@@ -5,15 +5,17 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { TeachersPortalAnswerV1 } from '../../shared/teachers/portal-v1';
 import { freeDesks, seatOf, useSeating } from '../../src/teachers/home/seating';
 import { openSchool, SCHOOL } from '../../src/teachers/school';
+import { PortalAwayError } from '../../src/teachers/server';
 
 const sent: { id: string; seats: readonly (string | null)[] }[] = [];
 /** Null while the school cannot be reached. */
 let answer: TeachersPortalAnswerV1 | null;
+let status: number;
 vi.mock('../../src/teachers/server', async (original) => ({
   ...(await original<object>()),
   saveChange: async (change: (typeof sent)[number]) => {
     sent.push(change);
-    if (!answer) throw new Error('offline');
+    if (!answer) throw new PortalAwayError(status);
     return answer;
   },
 }));
@@ -47,9 +49,11 @@ beforeEach(() => {
   openSchool(invented());
   sent.length = 0;
   answer = { state: 'saved' };
+  status = 503;
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -91,10 +95,11 @@ it('stays on the device through a page that closes', async () => {
 });
 it('says that it could not go without internet, keeps it and sends it when it is back', async () => {
   answer = null;
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
   const page = open();
   settle(page, SCHOOL.classes[0]!.students[0]!.id);
   await wait();
-  expect(page.now().trouble).toMatch(/guardado neste aparelho/u);
+  expect(page.now().trouble).toMatch(/^Sem internet: o mapa está guardado neste aparelho/u);
   cleanup();
   answer = { state: 'saved' };
   const again = open();
@@ -103,6 +108,33 @@ it('says that it could not go without internet, keeps it and sends it when it is
   expect(sent[1]!.seats).toEqual(sent[0]!.seats);
   expect(again.now().trouble).toBeNull();
   expect(localStorage).toHaveLength(0);
+});
+it.each([
+  [429, /^Muita coisa ao mesmo tempo: .*vai sozinho/u],
+  [503, /^A escola não respondeu: .*vai sozinho/u],
+])('goes again by itself when the school could not take it (%s)', async (why, told) => {
+  answer = null;
+  status = why;
+  const page = open();
+  settle(page, SCHOOL.classes[0]!.students[0]!.id);
+  await wait();
+  expect(page.now().trouble).toMatch(told);
+  answer = { state: 'saved' };
+  await wait(20_000);
+  expect(sent).toHaveLength(2);
+  expect(page.now().trouble).toBeNull();
+  expect(localStorage).toHaveLength(0);
+  await wait(60_000);
+  expect(sent).toHaveLength(2);
+});
+it('does not go again from a page that closed', async () => {
+  answer = null;
+  settle(open(), SCHOOL.classes[0]!.students[0]!.id);
+  await wait();
+  cleanup();
+  await wait(60_000);
+  expect(sent).toHaveLength(1);
+  expect(localStorage).toHaveLength(1);
 });
 it('never goes over what somebody else arranged meanwhile, and says so', async () => {
   const page = open();

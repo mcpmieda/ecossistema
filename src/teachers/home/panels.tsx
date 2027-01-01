@@ -38,6 +38,7 @@ import {
   type Lens,
   type Level,
   type Standing,
+  outlook,
 } from './standing';
 import { stateOf } from './year-sheet';
 
@@ -223,16 +224,6 @@ export function ClassPanel({
       </Button>
     </aside>
   );
-}
-
-/** What the student still needs, in one sentence. */
-export function outlook({ sum, missing, left }: Standing, term: ClassTerm): string {
-  if (sum === null) return `Ainda sem nota neste ${term.year ? 'ano' : 'trimestre'}.`;
-  if (missing === 0) return `Já tem os ${pointsText(term.min)} pontos.`;
-  if (left === 0) return `Fechou com ${pointsText(sum)} de ${pointsText(term.max)}.`;
-  return missing <= left
-    ? `Precisa de ${pointsText(missing)} dos ${pointsText(left)} pontos que ainda vai fazer.`
-    : `Faltam ${pointsText(missing)} pontos e só restam ${pointsText(left)}.`;
 }
 
 /** The trimesters of a student's year, each a touch away. */

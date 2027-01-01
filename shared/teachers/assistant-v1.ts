@@ -104,7 +104,7 @@ export type AssistantActionV1 =
   /** The school's room each class is in. */
   | { do: 'rooms'; classes: string[] }
   /** `rest` is the grade of whoever was not named and has none or, with `all`, of the whole class but for
-   * the `except`. "tirar" is of a grade that waits for the yes, and is not of them any more. With a `doubt` none is taken: half of the request could be the grade of somebody else. */
+   * the `except`. "tirar" is of a grade that waits for the yes, or was just saved, and is not of them any more. With a `doubt` none is taken: half of the request could be the grade of somebody else. */
   | {
       do: 'grade';
       class: string;
@@ -142,7 +142,11 @@ export type AssistantActionV1 =
       /** The final recovery is the fourth, and the whole year the fifth. */
       term: number;
       lens: '' | 'ajuda' | 'falta' | 'regua';
+      /** A day of the agenda, as 2027-03-12. */
+      day: string;
     }
+  /** The page itself, as with a finger on it. */
+  | { do: 'move'; to: 'down' | 'up' | 'start' | 'end' | 'back' | 'close'; little: boolean }
   /** To answer out loud from now on, or only on the page. */
   | { do: 'aloud'; on: boolean }
   | { do: 'study'; classes: string[]; who: string[]; when: WhenV1 }

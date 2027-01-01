@@ -13,8 +13,8 @@ import type { Mouth } from '../../src/teachers/home/aloud/mouth';
 import { aloudOrderIn, type Voice } from '../../src/teachers/home/aloud/orders';
 import { phraseOf, type OnPage } from '../../src/teachers/home/aloud/say';
 import type { Heard, LiveEars } from '../../src/teachers/home/live/ears';
-import { orderIn } from '../../src/teachers/home/live/for-robot';
-import { isMove } from '../../src/teachers/home/moves';
+import { orderIn } from '../../src/teachers/home/live/orders';
+import { moveIn } from '../../src/teachers/home/moves';
 import type { Draft } from '../../src/teachers/home/new-work/draft';
 import { replyIn } from '../../src/teachers/home/new-work/reading';
 import { openSchool, SCHOOL } from '../../src/teachers/school';
@@ -94,7 +94,7 @@ describe('a phrase', () => {
         (piece) =>
           replyIn(piece, {} as never, draft()) !== null ||
           ['hold', 'stop', 'end'].includes(orderIn(piece) ?? '') ||
-          isMove(piece.toLowerCase().replace(/[.,]/gu, '')) ||
+          moveIn(piece.toLowerCase().replace(/[.,]/gu, '')) !== null ||
           (['off', 'on', 'speaking'] as const).some((voice) => aloudOrderIn(piece, voice, true)),
       );
     });
@@ -242,7 +242,7 @@ describe('the microphone while it speaks', () => {
   const awake = vi.fn();
   const told = { open: vi.fn(), voice: vi.fn(), heard: vi.fn(), lost: vi.fn() };
   const hear = (text: string, others: string[] = []) =>
-    heard.heard({ text, others, isWhole: true, cost: 0 } satisfies Heard);
+    heard.heard({ text, others, isWhole: true, isOver: false, cost: 0 } satisfies Heard);
   const taken = () => told.heard.mock.calls.map(([{ text }]) => text as string);
 
   beforeEach(() => {

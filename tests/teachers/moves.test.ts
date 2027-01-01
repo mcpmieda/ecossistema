@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it, vi } from 'vitest';
-import { moves } from '../../src/teachers/home/moves';
+import { go, moveIn } from '../../src/teachers/home/moves';
+
+/** Says it: whether the page went anywhere. */
+const moves = (said: string): boolean => {
+  const move = moveIn(said);
+  if (move) go(move);
+  return move !== null;
+};
 
 const told: (string | number)[] = [];
 beforeEach(() => {
@@ -28,10 +35,23 @@ it.each([
   ['desce ate o final da pagina', 'fim'],
   ['volta pro comeco', 'topo'],
   ['sobe tudo', 'topo'],
+  // Why, and what there is to see, change nothing.
+  ['desce um pouco para mim ver o restante', 300],
+  ['desce que eu quero ver o que falta aparecer', 700],
+  ['da pra voce descer pra gente olhar as outras', 700],
+  ['sobe la pra eu ver a foto', -700],
+  ['desce pra eu ver o final', 'fim'],
+  ['tem mais embaixo', 700],
+  ['deixa eu ver o resto', 700],
+  ['mostra o resto', 700],
+  ['rola a tela pra cima', -700],
+  ['volta um pouquinho', -300],
 ])('moves the page: %s', (said, where) => {
   expect([moves(said), ...told]).toEqual([true, where]);
 });
 it('goes back, and never out of the portal', () => {
+  const first = { entries: () => [{ sameDocument: true }], currentEntry: { index: 0 } };
+  vi.stubGlobal('navigation', first);
   expect(moves('volta')).toBe(true);
   expect(location.hash).toBe('#hoje');
   const back = vi.spyOn(history, 'back').mockImplementation(() => undefined);
@@ -42,6 +62,20 @@ it('goes back, and never out of the portal', () => {
   expect(moves('volta pra tela anterior')).toBe(true);
   expect(back).toHaveBeenCalledTimes(1);
 });
+it('counts the pages by itself where the browser does not tell, and goes on with “mais”', async () => {
+  vi.stubGlobal('navigation', undefined);
+  const comes = (hash: string) =>
+    new Promise((done) => {
+      addEventListener('hashchange', done, { once: true });
+      location.hash = hash;
+    });
+  await comes('sala');
+  await comes('mapa');
+  const back = vi.spyOn(history, 'back').mockImplementation(() => undefined);
+  back.mockClear();
+  expect([moves('volta'), back.mock.calls.length]).toEqual([true, 1]);
+  expect([moves('desce'), moves('mais'), ...told]).toEqual([true, true, 700, 700]);
+});
 it.each([
   'desce as notas do 7a',
   'quem desceu de nota',
@@ -49,7 +83,27 @@ it.each([
   'volta pro 7a',
   'o fim do trimestre',
   'sobe a nota do davi',
+  'sobe meio ponto pra ele na prova',
+  'desce o davi pra ultima carteira',
+  'sobe essa foto',
+  'sobe o arquivo',
+  'quem desce de ano',
+  'nao desce',
+  'e o resto',
+  'o de baixo',
+  'final',
+  'fim de',
+  'volta pro',
+  'tem turma embaixo',
   'abre o comeco do ano',
 ])('leaves the rest for whoever reads it: %s', (said) => {
   expect([moves(said), ...told]).toEqual([false]);
+});
+it('leaves for whoever reads names what has one in it', () => {
+  expect(moveIn('desce ate o davi', () => true)).toBeNull();
+  expect(moveIn('desce ate o meio', () => false)).toEqual({
+    do: 'move',
+    to: 'down',
+    little: false,
+  });
 });

@@ -8,7 +8,8 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 
 - **Responda em português do Brasil, curto e simples.** Ele acompanha pelo celular, não lê inglês e não quer textos longos.
 - **Decisão que é mesmo dele vai pela caixa de pergunta,** que aparece na notificação do celular; em texto, ele não vê. Uma pergunta curta, com a sua sugestão em primeiro. O resto, decida e conte.
-- **Ele está dormindo ou saiu?** Não abra a caixa, porque ela trava a conversa. O que se desfaz fácil: escolha e conte depois. O que não se desfaz ou é proteção: só essa parte espera.
+- **Caixa de pergunta trava a conversa que a abre.** Só o líder a usa, com ele por perto, e mostra antes o print ou o vídeo de que a pergunta fala; as outras mandam tudo ao líder e seguem trabalhando.
+- **Ele está dormindo ou saiu?** Não abra a caixa. O que se desfaz fácil: escolha e conte depois. O que não se desfaz ou é proteção: só essa parte espera.
 - **Mostre o resultado em tela,** em imagem ou vídeo, quando a mudança é visual. Não mande imagem de cada passo.
 - **Diga o que não foi conferido.** "Publicado" e "validado com uso de verdade" são coisas diferentes.
 - **Nos testes dele, um print vale como relato completo:** leia tudo o que aparece nele, inclusive o que ele não comentou.
@@ -16,11 +17,14 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 ## Conversas em paralelo
 
 - **Dois nunca no mesmo arquivo.** A líder entrega a cada uma a lista do que é dela e do que não pode tocar; arquivo disputado passa de mão por mensagem.
-- **Integra uma PR por vez.** A `main` avançou? A próxima traz a `main` e roda a bateria de novo. Menos PRs, um pouco maiores, andam mais rápido que muitas pequenas na fila.
+- **Integra uma PR por vez, ou um lote.** A `main` avançou? A próxima traz a `main` e roda a bateria de novo. Três PRs verdes que não se cruzam (`git merge-tree`) vão juntas num ramo só: uma bateria no lugar de três. A de maior espera não pode ficar sempre para trás: segure a `main` para ela.
+- **Junte o topo da PR que está na sua frente** antes da bateria final: a árvore testada já é a da `main` de depois, e ninguém repete nada.
+- **Nuvem:** a conversa aberta pela líder não consegue se mudar sozinha, e, com o responsável no celular, a líder não consegue abrir uma lá. Ele abre, com "Você é a conversa N. Leia a PR X e faça o que está nela". Comentário na PR chega à conversa da nuvem sozinho, em segundos; recado direto cai.
 - **Conversa que já conhece o assunto vem antes de uma nova.**
 - **O computador tem dois núcleos.** Coisa pesada, uma por vez entre todas; bateria inteira, só no GitHub. Feche a prévia que não usa.
 - **Pasta de trabalho separada não precisa de `npm ci`:** ligue `node_modules` à da pasta principal e, no fim, desfaça só a ligação.
 - **Revisor independente acha o que o autor não vê.** Entregue o código e o que procurar, sem a sua conclusão. Peça o passo a passo de cada achado e confirme no código antes de mexer.
+- **Conferir no site gasta o limite das outras conversas:** a mesma conta tem 120 gravações por minuto, somando todas as abas. Muitos pedidos em seguida (ouvir todas as vozes, rodar um roteiro) fazem o site responder 429 a quem estiver gravando em outra conversa.
 
 ## Testes, CI e publicação
 
@@ -38,6 +42,7 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 
 - **O Chrome do Android apaga o que é da aba** (`sessionStorage`) sempre que o navegador reabre, e o sistema o fecha sozinho para liberar memória. O que precisa ficar vai no aparelho (`localStorage`), na conta ou no endereço.
 - **O Android não liga dois reconhecimentos de voz seguidos:** enquanto fecha o primeiro, diz que o microfone está ocupado. Espere e tente de novo antes de desistir.
+- **O Android manda a frase inteira de novo quando ela acaba,** mais de um segundo depois da última palavra: texto igual não é voz nova. Para achar isso, um vídeo da tela com som diz em que instante cada coisa aconteceu.
 - **iPhone:** confira em que versão do Safari cada função nova existe. `AbortSignal.any` só há a partir do iOS 17.4, e `(?<=` em expressão regular, do 16.4: antes disso, a página inteira deixa de abrir.
 - **Campo com letra menor que 16 px** faz o iPhone dar zoom sozinho.
 - **Página que abre abaixo de 100% responde 0,3 s mais tarde no Chrome do Android,** que espera um segundo toque para dar zoom. `touch-action: manipulation` na raiz tira a espera. Atraso sempre igual, em qualquer lugar da tela, é isto, e não a lentidão do código.
@@ -47,5 +52,7 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 
 - **Recurso novo nasce com o robô sabendo usar,** do jeito que uma pessoa comum pediria, no chat e no ao vivo ([guia](teachers/README.md)).
 - **Expressão regular grande custa na primeira vez que é usada,** e o robô tem centenas: as de um assunto só podem rodar quando a frase tem uma palavra dele (`OF_IT`, em `seats/said.ts`). Sem isso, o primeiro pedido do professor esperava mais de um segundo.
+- **O que a página faz e o Claude não sabe vira "não consigo".** A página rolava com "desce", mas "desce um pouco pra mim ver o restante" foi à IA, que mandou arrastar o dedo. Regra nova na página é ação nova nas regras dele, com um exemplo de palavras diferentes.
+- **Função pequena que todos usam mora num arquivo que não importa nada** (`setOf`, em `wordings.ts`). Num que importa os outros, fecha um círculo: a página abre, e um teste que entra por outro lado quebra.
 - **Antes de propor guardar um histórico, procure se ele já existe:** cada horário de aulas que uma turma teve já ficava em `attendance.schedule_version_v2`, e a migration que parecia necessária não era.
 - **Função escondida é função que não existe:** se ele perguntou onde fica, o lugar está errado.

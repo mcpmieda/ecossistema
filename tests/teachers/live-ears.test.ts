@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { browserEars, joined } from '../../src/teachers/home/live/browser-ears';
 import type { Heard } from '../../src/teachers/home/live/ears';
 
-type Result = { isFinal: boolean } & { transcript: string }[];
+type Result = { isFinal: boolean } & { transcript: string; confidence?: number }[];
 const listeners: Listener[] = [];
 class Listener {
   continuous = false;
@@ -71,6 +71,23 @@ describe('one request after another, by the browser', () => {
     listeners[0]!.say('quem está abaixo', 'abre o 7A');
     expect(heard).toEqual(['quem está abaixo', 'abre o 7A']);
     expect(listeners).toHaveLength(1);
+  });
+  it('hears nobody in the sentence that comes again when it is over, as Android gives it', async () => {
+    const overs: boolean[] = [];
+    const ears = browserEars()!;
+    const voice = vi.fn();
+    ears.on({ open: vi.fn(), voice, heard: ({ isOver }) => overs.push(isOver), lost: vi.fn() });
+    await ears.start(() => '');
+    const give = (transcript: string, confidence: number) =>
+      listeners.at(-1)!.onresult!({
+        resultIndex: 0,
+        results: [Object.assign([{ transcript, confidence }], { isFinal: true })],
+      });
+    give('abre o', 0);
+    give('abre o 7A', 0);
+    give('Abre o 7A', 0.9);
+    expect(voice).toHaveBeenCalledTimes(2);
+    expect(overs).toEqual([false, false, true]);
   });
   it('takes only what is new of a piece that went on after the request was taken', async () => {
     const ears = await begin();

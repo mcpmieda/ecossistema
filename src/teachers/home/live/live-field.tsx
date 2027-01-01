@@ -1,5 +1,5 @@
 import { Mic, Pause, X } from 'lucide-react';
-import type { CSSProperties } from 'react';
+import { useEffect, type CSSProperties, type RefObject } from 'react';
 import type { Live } from './use-live';
 import './live.css';
 
@@ -36,9 +36,18 @@ export function LiveEnd({ live }: Readonly<{ live: Live }>) {
     </>
   );
 }
-/** The field itself shows that it listens, and fills up in the silence after which what was said goes. */
-export const liveLook = ({ step, goesIn }: Live) => ({
+/** The field itself shows that it listens, and fills up with red in the silence after which what was said goes. */
+export const liveLook = ({ step, goesIn, isGone }: Live) => ({
   'data-live': step,
-  'data-goes': goesIn !== null,
+  'data-goes': isGone ? 'gone' : goesIn !== null,
   style: { '--goes': `${goesIn ?? 0}ms` } as CSSProperties,
 });
+/** Whether the robot is seen to listen: live, while somebody speaks and, without it, with the field `open`. */
+export const isListening = ({ step }: Live, open: boolean) =>
+  step === 'off' ? open : step === 'hearing';
+/** Of what is being said the last words are the ones to be seen. */
+export function useLastWords(field: RefObject<HTMLTextAreaElement | null>, { step, text }: Live) {
+  useEffect(() => {
+    if (step !== 'off' && field.current) field.current.scrollTop = field.current.scrollHeight;
+  }, [text]);
+}

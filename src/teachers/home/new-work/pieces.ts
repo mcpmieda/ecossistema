@@ -3,9 +3,9 @@ import { plainV1 } from '../../../../shared/teachers/names-v1';
 import { dateOf, isoOf, SCHOOL } from '../../school';
 import { subjectName } from '../../subjects';
 import { ALL, type Known } from '../answers';
-import { setOf, TERM, termOf } from '../question-text';
+import { TERM, termOf } from '../question-text';
 import { classIn, listIn } from '../understand';
-import { asWords } from '../wordings';
+import { asWords, setOf } from '../wordings';
 
 /*
  * What is said of a new activity besides its name: how much it is worth, its day or days, its classes and its

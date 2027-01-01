@@ -4,9 +4,8 @@ import { LONGEST_NAME } from '../activity';
 import type { Known } from '../answers';
 import { listener } from '../hearing';
 import { capital } from '../measures';
-import { setOf } from '../question-text';
 import { partIn } from '../understand';
-import { asWords } from '../wordings';
+import { asWords, setOf } from '../wordings';
 import { whole, withoutSubjects, type Sentence } from './pieces';
 
 /*
