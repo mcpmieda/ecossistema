@@ -1,6 +1,6 @@
 import { Button, Label, Slider } from '@heroui/react';
 import { Shuffle } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   isMissing,
   pointsText,
