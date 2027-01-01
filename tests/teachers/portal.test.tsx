@@ -26,6 +26,7 @@ import type {
   ClassHistoryV1,
   TeachersPortalAnswerV1,
   TeachersPortalChangeV1,
+  TeachersPortalV1,
 } from '../../shared/teachers/portal-v1';
 
 // Neither the robot nor the school is drawn here: there is no 3D in the page of a test.
@@ -2174,13 +2175,13 @@ describe('the week', () => {
   });
   it('has no lesson, not even the one of now, with the school closed', () => {
     const today = new Date(SCHOOL.today.date);
-    const daysOff = SCHOOL.daysOff as Map<string, string | null>;
+    const daysOff = SCHOOL.daysOff as Map<string, { kind: 'recesso'; text: null }>;
     for (let away = -7; away < 40; away += 1)
       daysOff.set(
         new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate() + away))
           .toISOString()
           .slice(0, 10),
-        null,
+        { kind: 'recesso', text: null },
       );
     try {
       open('semana');
@@ -2204,6 +2205,109 @@ describe('the week', () => {
     } finally {
       daysOff.clear();
     }
+  });
+  describe('with what the school’s calendar has', () => {
+    const inYear = (calendar: Partial<TeachersPortalV1>) => {
+      openSchool(invented(calendar));
+      onTestFinished(() => openSchool(invented()));
+    };
+    const CALENDAR: Partial<TeachersPortalV1> = {
+      saturdays: ['2027-03-13', '2027-04-10'],
+      daysOff: [
+        { day: '2027-04-21', kind: 'feriado', text: 'Tiradentes' },
+        { day: '2027-04-22', kind: 'evento', text: null },
+        ...['28', '29', '30'].map((day) => ({
+          day: `2027-06-${day}`,
+          kind: 'recesso' as const,
+          text: 'Recesso junino',
+        })),
+        ...['01', '02', '05'].map((day) => ({
+          day: `2027-07-${day}`,
+          kind: 'recesso' as const,
+          text: 'Recesso junino',
+        })),
+      ],
+    };
+    const days = () =>
+      [...document.querySelectorAll('.tw-days button')].map((day) => day.textContent);
+    const linesOf = (month: string) =>
+      within(screen.getByRole('region', { name: month }))
+        .queryAllByRole('listitem')
+        .map((line) => line.textContent!.trim());
+    const press = (name: RegExp | string) =>
+      act(async () => {
+        fireEvent.click(screen.getByRole('button', { name }));
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+      });
+
+    it('has the Saturday of its week alone, and makes up no lesson for it', async () => {
+      inYear(CALENDAR);
+      open('semana');
+      expect(days()).toHaveLength(6);
+      expect(days().at(-1)).toBe('sábado13letivo');
+      expect(screen.getByText(/^8 a 13 de março/u)).toBeTruthy();
+      expect(document.querySelector('.tw-saturday')!.textContent).toBe(
+        'Sábado letivo O horário deste dia não está aqui.',
+      );
+      await press(/^sábado/u);
+      expect(screen.queryByText('Projetores e sala de vídeo')).toBeNull();
+      await press('Próxima semana');
+      expect(screen.getByText(/^15 a 19 de março/u)).toBeTruthy();
+      expect(days()).toHaveLength(5);
+      expect(document.querySelector('.tw-saturday')).toBeNull();
+    });
+    it('has the year one press away, each day with its name, and opens the week of a day', async () => {
+      inYear(CALENDAR);
+      open('semana');
+      await press('Calendário do ano');
+      expect(location.hash).toBe('#calendario');
+      expect(linesOf('Fevereiro')).toEqual(['8 Começa o 1º trimestre']);
+      expect(linesOf('Março')).toEqual(['5 Caderno 6A, 8A, 9A', '13 Sábado letivo']);
+      expect(linesOf('Abril')).toEqual([
+        '10 Sábado letivo',
+        '21 Tiradentes feriado',
+        '22 Sem aula',
+      ]);
+      // A weekend breaks no row, and each month has its part of it.
+      expect(linesOf('Junho')).toEqual(['28 a 30 Recesso junino recesso']);
+      expect(linesOf('Julho')).toEqual(['1 a 5 Recesso junino recesso']);
+      expect(
+        within(screen.getByRole('list', { name: 'No ano' }))
+          .getAllByRole('listitem')
+          .map((item) => item.textContent),
+      ).toEqual([
+        '2 sábados letivos',
+        '1 feriado',
+        '6 dias de recesso',
+        '1 dia sem aula',
+        '1 atividade sua',
+      ]);
+      await press('quarta-feira, 21 de abril: Feriado · Tiradentes');
+      expect(location.hash).toBe('#semana');
+      expect(screen.getByText(/^19 a 23 de abril/u)).toBeTruthy();
+      expect(document.querySelector('.tw-why')!.textContent).toBe('Feriado · Tiradentes');
+      // Too far ahead to have anything booked.
+      expect(screen.queryByText('Projetores e sala de vídeo')).toBeNull();
+    });
+    it('goes from day to day by the arrows, over the weekends without lessons', async () => {
+      inYear(CALENDAR);
+      open('calendario');
+      const on = () => document.activeElement!.getAttribute('data-day');
+      const arrow = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
+      act(() => document.querySelector<HTMLElement>('[data-day="2027-04-09"]')!.focus());
+      arrow('ArrowRight');
+      expect(on()).toBe('2027-04-10');
+      arrow('ArrowRight');
+      expect(on()).toBe('2027-04-12');
+      arrow('ArrowUp');
+      expect(on()).toBe('2027-04-05');
+      expect(document.querySelectorAll('[data-day][tabindex="0"]')).toHaveLength(1);
+    });
+    it('says so when the school has no calendar yet', () => {
+      open('calendario');
+      expect(screen.getByText('O calendário de 2027 ainda não foi cadastrado.')).toBeTruthy();
+      expect(screen.getAllByRole('region')).toHaveLength(12);
+    });
   });
   it('is booked by asking, once the teacher agrees with where it is', async () => {
     vi.useFakeTimers();
@@ -2325,12 +2429,15 @@ describe('in a teacher’s place', () => {
 });
 
 describe('every page', () => {
-  it.each(['hoje', 'sala', 'mapa', 'notas', 'semana'])('%s opens and closes', async (page) => {
-    open('hoje');
-    await go(page);
-    expect(document.querySelector(`.tr[data-page="${page}"]`)).toBeTruthy();
-    expect(screen.getByLabelText('Peça ao portal')).toBeTruthy();
-  });
+  it.each(['hoje', 'sala', 'mapa', 'notas', 'semana', 'calendario'])(
+    '%s opens and closes',
+    async (page) => {
+      open('hoje');
+      await go(page);
+      expect(document.querySelector(`.tr[data-page="${page}"]`)).toBeTruthy();
+      expect(screen.getByLabelText('Peça ao portal')).toBeTruthy();
+    },
+  );
   it('only shows the map to who is not a godparent, and says who is', async () => {
     const [group, ...others] = invented().classes;
     const shown = (godparents: PortalClassV1['godparents']) => {

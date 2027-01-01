@@ -1,7 +1,16 @@
 import { Button } from '@heroui/react';
 import { ChevronLeft } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { DAY_NAMES, dateOf, isoOf, longDay, markOn, SCHOOL, type DayMark } from '../school';
+import {
+  DAY_NAMES,
+  dateOf,
+  hasCalendar,
+  isoOf,
+  longDay,
+  markOn,
+  SCHOOL,
+  type DayMark,
+} from '../school';
 import { go } from './pages';
 
 /** What has a day of its own: an activity of the teacher, or a trimester that closes. */
@@ -178,7 +187,7 @@ export function YearCalendar({
           <ChevronLeft size={15} aria-hidden="true" />
           Voltar à semana
         </Button>
-        {marks.length ? null : (
+        {hasCalendar() ? null : (
           <p className="ty-none">O calendário de {SCHOOL.year} ainda não foi cadastrado.</p>
         )}
         <ul className="ty-legend" aria-label="No ano">

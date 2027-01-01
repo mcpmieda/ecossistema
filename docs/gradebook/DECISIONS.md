@@ -4343,3 +4343,13 @@ Muda a BN-DEC-193, que dizia que ele não fala.
 - **Nunca passa da franquia grátis:** aos 900 mil dos 1 milhão de letras do mês, volta à voz do navegador. É ela que fala também enquanto não
   houver chave ou se o Google falhar.
 - **Falando, só obedece à ordem de calar e a "desligar",** para não obedecer a si mesmo. Com a voz ligada, "pode parar" também cala.
+
+## BN-DEC-202 - Sábado letivo na Semana e calendário do ano no Portal do Professor
+
+**Responsável, 01/01/2027,** sobre onde o professor vê o sábado letivo: "Mostra na agenda. No calendário da semana e em algum lugar ou botão onde
+consiga ver o ano todo."
+
+- **Na Semana,** o sábado só aparece quando é letivo. Como o horário dele não está no sistema, a tela diz isso e não inventa aula.
+- **No calendário do ano,** sábado letivo, feriado, recesso e dia sem aula têm cor e nome escrito, junto com os trimestres e as atividades do
+  professor. Tocar num dia abre a semana dele.
+- **Vale o calendário cadastrado no Centro,** nunca uma lista fixa. Ano sem calendário: a tela diz que ainda não foi cadastrado.

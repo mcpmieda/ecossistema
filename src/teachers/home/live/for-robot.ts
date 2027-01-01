@@ -175,7 +175,7 @@ const OF_PAGE = asWords(
 const THINGS = asWords(
   any(
     'notas?|medias?|trimestres?|tri|unidade|abaixo|recuperacao|recuperar|paralela|conselho|avaliac(?:ao|oes)|provas?|simulado|trabalhos?|atividades?|seminario|falt(?:a|as|ou|aram|osos|ando)|presenca|tir(?:ou|aram)|zer(?:o|ou|aram)|gabarit[a-z]+|chance',
-    'reprov[a-z]+|aprov[a-z]+|pass(?:ou|aram|ar|am?)|nao (?:me )?(?:fez|fizeram|entreg[a-z]+)|pendencias|pendentes?|em branco|alunos?|turmas?|projetor|data ?show|sala de video|reservas?|agenda|horario|aulas?|lanc(?:ar|ei|ado|ada|adas|ou)|prazo|feriado|avisos?|sistema|portal|chamada',
+    'reprov[a-z]+|aprov[a-z]+|pass(?:ou|aram|ar|am?)|nao (?:me )?(?:fez|fizeram|entreg[a-z]+)|pendencias|pendentes?|em branco|alunos?|turmas?|projetor|data ?show|sala de video|reservas?|agenda|horario|aulas?|lanc(?:ar|ei|ado|ada|adas|ou)|prazo|feriado|sabados? letivos?|calendario|avisos?|sistema|portal|chamada',
   ),
 );
 const ALSO = asWords(

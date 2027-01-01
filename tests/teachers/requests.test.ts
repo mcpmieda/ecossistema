@@ -1,5 +1,5 @@
 import { NOW } from './invented-school';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   isOver,
   otherFor,
@@ -329,6 +329,60 @@ describe('where to go', () => {
   it('is not a question about the trimester, nor grades in it', () => {
     expect(said('quem passou no 2º trimestre').open ?? null).toBeNull();
     expect(said('no 1 tri o 3 tirou 8').open ?? null).toBeNull();
+  });
+});
+
+describe('the calendar of the school', () => {
+  const saturdays = SCHOOL.saturdays as Set<string>;
+  afterEach(() => saturdays.clear());
+  const told = (text: string, heard = false) => {
+    const { page, line } = said(text, heard);
+    return [page, line];
+  };
+
+  it('has its Saturdays told at once, of the year, of a month or the one that comes', () => {
+    for (const day of ['2027-02-27', '2027-03-13', '2027-04-10', '2027-04-24']) saturdays.add(day);
+    const all =
+      'Em 2027 há 4 sábados letivos: 27/02, 13/03, 10/04 e 24/04. O próximo é 13 de março.';
+    for (const text of [
+      'quais são os sábados letivos?',
+      'quantos sábados letivos tem no ano',
+      'me mostra os sábados eletivos de 2027',
+    ])
+      expect([text, ...told(text, true)]).toEqual([text, 'calendario', all]);
+    for (const [text, line] of [
+      ['tem sábado letivo este mês?', 'Em março há 1 sábado letivo: 13/03.'],
+      ['tem sábado letivo mês que vem?', 'Em abril há 2 sábados letivos: 10/04 e 24/04.'],
+      [
+        'quais os sábados letivos de maio',
+        'Em maio não há sábado letivo. O próximo é 13 de março.',
+      ],
+      ['qual é o próximo sábado letivo?', 'O próximo é 13 de março.'],
+      ['esse sábado é letivo?', 'Sábado, 13 de março, é letivo.'],
+    ])
+      expect([text, ...told(text!)]).toEqual([text, 'calendario', line]);
+    saturdays.delete('2027-03-13');
+    expect(told('sábado é letivo?')[1]).toBe(
+      'Sábado, 13 de março, não é letivo. O próximo é 10 de abril.',
+    );
+  });
+  it('opens by its name, and says so when the school has none yet', () => {
+    const none = 'O calendário de 2027 ainda não foi cadastrado.';
+    expect(told('quais são os sábados letivos?')).toEqual(['calendario', none]);
+    expect(told('mostra o calendário do ano')).toEqual(['calendario', none]);
+    saturdays.add('2027-03-13');
+    for (const text of ['mostra o calendário do ano', 'calendário escolar', 'abre o calendário'])
+      expect([text, ...told(text)]).toEqual([text, 'calendario', '']);
+  });
+  it('is left alone with a word that is not known, or with something else to do', () => {
+    saturdays.add('2027-03-13');
+    for (const text of [
+      'quem faltou no sábado letivo?',
+      'cria uma atividade para o sábado letivo',
+      'manda o calendário para os pais',
+      'o que vai ter no sábado',
+    ])
+      expect([text, said(text).page ?? null]).toEqual([text, null]);
   });
 });
 

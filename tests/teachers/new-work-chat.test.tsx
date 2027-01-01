@@ -150,7 +150,10 @@ it('asks before a weekend, and a yes in any words is one', async () => {
   expect(sent).toEqual([{ ...CAED, from: '2027-03-13' }]);
 });
 it('asks before a holiday of the calendar', async () => {
-  (SCHOOL.daysOff as Map<string, string | null>).set('2027-03-15', 'Padroeiro da cidade');
+  (SCHOOL.daysOff as Map<string, object>).set('2027-03-15', {
+    kind: 'feriado',
+    text: 'Padroeiro da cidade',
+  });
   await say('cria uma atividade chamada caedi valendo 5 pontos dia 15');
   expect(balloon()).toMatch(
     /Nesse dia não tem aula \(Padroeiro da cidade\)\. Gravo assim mesmo\?$/u,

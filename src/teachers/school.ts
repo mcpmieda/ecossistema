@@ -341,6 +341,8 @@ export function whyOff(day: string): string | null {
   const why = SCHOOL.daysOff.get(day)?.text;
   return why ? ` (${why})` : '';
 }
+/** Whether the school has registered the calendar of the year. */
+export const hasCalendar = () => SCHOOL.daysOff.size + SCHOOL.saturdays.size > 0;
 const DAY_MARKS = {
   sabado: 'Sábado letivo',
   feriado: 'Feriado',

@@ -24,7 +24,7 @@ const twoTerms = () => {
       { id: 2, from: '2027-05-17', to: '2027-09-03', closesOn: '2027-09-03', state: 'open' },
       { id: 3, from: '2027-09-06', to: '2027-12-17', closesOn: null, state: 'ahead' },
     ],
-    daysOff: [{ day: '2027-03-15', text: 'Feriado da cidade' }],
+    daysOff: [{ day: '2027-03-15', kind: 'feriado', text: 'Feriado da cidade' }],
   });
   return {
     ...school,

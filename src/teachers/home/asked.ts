@@ -36,6 +36,11 @@ function schoolLines(): string[] {
     .sort(([one], [other]) => one.localeCompare(other))
     .slice(0, 6)
     .map(([day, { text }]) => [shortDay(day), text].filter(Boolean).join(' '));
+  const saturdays = [...SCHOOL.saturdays]
+    .filter((day) => day >= isoOf(SCHOOL.today.date))
+    .sort((one, other) => one.localeCompare(other))
+    .slice(0, 6)
+    .map(shortDay);
   return [
     `Ano de ${SCHOOL.year}: vale ${pointsText(annualMaximumMilli / 1000)} pontos, e o mínimo para passar é ${pointsText(minimumApprovalMilli / 1000)}.`,
     ...SCHOOL.terms.map(({ name, max, min, state, closesOn }) => {
@@ -44,6 +49,7 @@ function schoolLines(): string[] {
     }),
     `Recuperação final: ${STATES[SCHOOL.recovery.state].replace('aberto', 'aberta').replace('fechado', 'fechada')}.`,
     `Próximos dias sem aula: ${off.join('; ') || 'nenhum marcado'}.`,
+    `Próximos sábados letivos: ${saturdays.join('; ') || 'nenhum marcado'}.`,
     `Avisos da escola no sino: ${SCHOOL.notices.length}.`,
   ];
 }
