@@ -139,7 +139,7 @@ function deadlinesOf(parts: Readonly<Record<string, readonly Part[]>>): Deadline
 }
 
 /** The pages where the students sit as their godparent put them, and the school the camera goes in from. */
-const WITH_SEATS: readonly Tab[] = ['escola', 'sala', 'mapa'];
+const WITH_SEATS = new Set<Tab>(['escola', 'sala', 'mapa']);
 /** Reads the school again for who comes back to the portal, or opens one of the pages above, and gives a
  * way to read it now. */
 function useReadAgain(renew: (portal: TeachersPortalV1) => void, page: Tab): () => Promise<void> {
@@ -159,7 +159,7 @@ function useReadAgain(renew: (portal: TeachersPortalV1) => void, page: Tab): () 
       last.current = Date.now();
       void read();
     };
-    if (WITH_SEATS.includes(page)) back();
+    if (WITH_SEATS.has(page)) back();
     document.addEventListener('visibilitychange', back);
     return () => document.removeEventListener('visibilitychange', back);
   }, [page]);
