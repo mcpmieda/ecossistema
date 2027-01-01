@@ -574,7 +574,7 @@ const TAUGHT_BY =
 export function plainIn(said: string, { named }: At): AssistantActionV1 | null {
   if (named) return null;
   const line = LEARNS.test(plainV1(said)) ? TAUGHT_BY : dateIn(said);
-  return line && { do: 'say', line };
+  return line ? { do: 'say', line } : null;
 }
 
 export const workIn = (said: string, at: At): AssistantActionV1 | null =>

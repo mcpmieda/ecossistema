@@ -733,8 +733,11 @@ describe('the robot’s field', () => {
   });
   it('offers no way back when nothing was new', async () => {
     open('notas');
-    // As it already is.
+    // Another grade, and back to the one that is there.
+    await ask('na prova o 1 tirou 8');
+    await screen.findByText('Mudar Alana de 3,0 para 8,0?');
     await ask('na prova o 1 tirou 3');
+    await vi.waitFor(() => expect(screen.queryByText(/^Mudar Alana de 3,0 para 8/u)).toBeNull());
     fireEvent.click(await screen.findByRole('button', { name: 'Gravar' }));
     expect(await screen.findByText('Essas notas já estavam lançadas.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Desfazer' })).toBeNull();

@@ -1520,7 +1520,7 @@ function goingIn({ group, part, marks }: Shown, students: readonly Student[]): s
   const [[id, mark] = ['', null]] = marks;
   const before = students.find((one) => one.id === id)!;
   const old = marks.size === 1 ? markOf(before, part) : null;
-  return old === null || mark === null
+  return old === null || mark === null || old === mark
     ? `${count(marks.size)} do ${nameOf(classOf(group))}`
     : `Mudar ${firstName(before)} de ${written(old)} para ${written(mark)}?`;
 }
@@ -1542,6 +1542,11 @@ const waitingRow = (
         </strong>{' '}
         {next}
       </p>
+      <div className="ta-cards ta-elsewhere">
+        <Button onPress={() => seeIn(isInSheet ? 'sala' : 'notas')}>
+          {isInSheet ? 'Ver na sala' : 'Ver na tabela'}
+        </Button>
+      </div>
       <Button size="sm" variant="ghost" onPress={drop}>
         Descartar
       </Button>
@@ -1550,11 +1555,6 @@ const waitingRow = (
           Gravar
         </Button>
       ) : null}
-      <div className="ta-cards">
-        <Button onPress={() => seeIn(isInSheet ? 'sala' : 'notas')}>
-          {isInSheet ? 'Ver na sala' : 'Ver na tabela'}
-        </Button>
-      </div>
     </>
   );
 };
