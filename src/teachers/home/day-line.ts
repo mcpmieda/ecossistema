@@ -27,6 +27,8 @@ export function useDayLine(
   /** The first in sight, and where the line is going, which a quick touch goes on from. */
   const seen = useRef(start);
   const goal = useRef(start);
+  /** By the hand it goes where it is taken, and not where it was going. */
+  const isTaken = useRef(false);
   const last = Math.max(0, many - inSight);
   const see = (index: number) => {
     if (index === seen.current) return;
@@ -39,6 +41,7 @@ export function useDayLine(
     const width = widthIn(line.current);
     const isFar = Math.abs(to - seen.current) > NEAR;
     goal.current = to;
+    isTaken.current = false;
     // Far away there is nothing drawn on the way.
     if (isFar || !width) {
       see(to);
@@ -48,6 +51,7 @@ export function useDayLine(
     line.current?.scrollTo?.({ left: to * width, behavior: isCalm ? 'instant' : 'smooth' });
   };
   const rest = () => {
+    isTaken.current = false;
     // Something else stopped it on the way, as the page that got wider: it goes on.
     if (goal.current !== seen.current) return slideTo(goal.current);
     setInSight(sightFrom(seen.current));
@@ -60,22 +64,17 @@ export function useDayLine(
     const element = line.current!;
     let turned = 0;
     const width = () => element.scrollWidth / element.childElementCount;
-    /** By the hand it goes where it is taken, and not where it was going. */
-    let isTaken = false;
-    const settled = () => {
-      isTaken = false;
-      own.current.rest();
-    };
+    const settled = () => own.current.rest();
     let still: ReturnType<typeof setTimeout> | undefined;
     const scrolled = () => {
       if (width()) see(Math.round(element.scrollLeft / width()));
-      if (isTaken) goal.current = seen.current;
+      if (isTaken.current) goal.current = seen.current;
       if (TELLS_REST) return;
       clearTimeout(still);
       still = setTimeout(settled, STILL_MS);
     };
     const taken = () => {
-      isTaken = true;
+      isTaken.current = true;
     };
     // It opens where it is asked to, and is still there with the days wider or narrower.
     const resized = new ResizeObserver(() => {
@@ -113,7 +112,6 @@ export function useDayLine(
         removeEventListener('pointerup', release);
         removeEventListener('pointercancel', release);
         if (!isDragged) return;
-        isTaken = false;
         own.current.slideTo(seen.current);
         // What was under the mouse was not chosen, and the line holds at a day once it is there.
         const chosen = (event: Event) => event.stopPropagation();
