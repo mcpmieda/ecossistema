@@ -4337,6 +4337,8 @@ vem em ordem alfabética na sala 3d. A partir do primeiro reposicionamento, já 
   lado, na frente ou atrás de alguém, na frente da sala ou no fundo; voltar à ordem alfabética. Cabe mais de uma mudança no mesmo pedido.
 - **Nada muda sem o sim:** o robô abre o Mapa de Sala já com a mudança, diz quem vai para onde e pergunta "Posso mudar?". Vale o toque ou a
   palavra, também no ao vivo. Depois de gravar há "Desfazer".
+- **O sim é da turma e do mapa da pergunta:** com outra turma na tela, ou com o mapa já mudado por outro padrinho, ele mostra de novo e
+  pergunta outra vez. O "Desfazer" também só desfaz aquela mudança.
 - **Carteira ocupada troca os dois.** A do xerife fica sempre vazia. Entre dois alunos com o mesmo nome, ele pergunta qual.
 - **Só o padrinho muda (BN-DEC-196).** Aos outros o robô diz quem pode. Quem recusa de verdade é o servidor.
 - **Perguntar qualquer professor da turma pode:** "onde senta a Ana?", "quem senta do lado do Davi?".
