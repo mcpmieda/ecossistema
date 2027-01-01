@@ -656,14 +656,16 @@ export function useAssistant({
   const note = (line: string, mood: Mood, read = false) =>
     setAnswer({ kind: 'said', line, mood, tip: true, read });
   /** What was said near it, and not to it: it is only shown, for whoever did say it to the robot. */
-  const overheard = (text: string, act: () => void) =>
+  const overheard = (text: string, act: () => void) => {
+    const said = text.length > SHORT ? `${text.slice(0, SHORT)}…` : text;
     setAnswer({
       kind: 'said',
-      line: `Ouvi “${text.length > SHORT ? `${text.slice(0, SHORT)}…` : text}”, mas não pareceu para mim.`,
+      line: `Ouvi “${said}”, mas não pareceu para mim.`,
       mood: 'hear',
       tip: true,
       action: { label: 'Era para você', act },
     });
+  };
   /** An answer is on the page, and not something the robot told by itself. */
   const isTold = answer.kind === 'said' && !answer.tip;
 

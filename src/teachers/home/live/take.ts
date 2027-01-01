@@ -36,15 +36,20 @@ const THANKS_ALONE = /^(?:muito )?obrigad[oa][\s.!]*$/iu;
 const SOON_MS = 15_000;
 const ORDERS = { noise: 'nothing', hold: 'hold', end: 'end' } as const;
 
-export function takenOf(said: string, now: Now): Taken {
+/** What needs no reading: an order to the live voice itself, and the words that anybody in the room may say. */
+function shortOf(said: string, { isAsked, isWaiting, sinceLast }: Now): Taken | null {
   const order = orderIn(said);
   if (order) return { do: ORDERS[order] };
-  const isSoon = now.sinceLast < SOON_MS;
+  const isSoon = sinceLast < SOON_MS;
   if (YES_ALONE.test(said)) {
-    if (now.isAsked && isSoon) return { do: 'ask', text: said };
-    return { do: now.isWaiting ? 'confirm' : 'nothing' };
+    if (isAsked && isSoon) return { do: 'ask', text: said };
+    return { do: isWaiting ? 'confirm' : 'nothing' };
   }
-  if (THANKS_ALONE.test(said) && !isSoon) return { do: 'nothing' };
+  return THANKS_ALONE.test(said) && !isSoon ? { do: 'nothing' } : null;
+}
+export function takenOf(said: string, now: Now): Taken {
+  const short = shortOf(said, now);
+  if (short) return short;
   const text = asAsked(said);
   const { hearing, isClear } = now.read(text);
   const isToRoom = hearing !== null && isOfRoom(text, hearing);
