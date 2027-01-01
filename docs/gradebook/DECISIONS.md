@@ -4369,3 +4369,8 @@ consiga ver o ano todo."
 - **No calendário do ano,** sábado letivo, feriado, recesso e dia sem aula têm cor e nome escrito, junto com os trimestres e as atividades do
   professor. Tocar num dia abre a semana dele.
 - **Vale o calendário cadastrado no Centro,** nunca uma lista fixa. Ano sem calendário: a tela diz que ainda não foi cadastrado.
+- **A Agenda, no mesmo dia, com as palavras dele:** "Arrastando aqui, a linha de datas, o professor consegue ver as datas anteriores e posteriores
+  como se estivessem em uma linha contínua. Coloque em algum lugar o botão hoje, para ele voltar rapidamente ao hoje." Tocar na data abre "um
+  calendário no nosso estilo pra escolher a data", o prazo do trimestre fica ao lado dela e as setas têm mais espaço para o dedo. Dia passado é
+  só para ver.
+- Visto e aprovado por ele no computador e no celular: "Ficou boa".
