@@ -35,8 +35,7 @@ beforeAll(() => {
   };
 });
 const heard = (text: string) => hear([text], 'heard', known, { last: null });
-const after = (text: string, how: Parameters<typeof waitFor>[2] = {}) =>
-  waitFor(text, heard(text), how);
+const after = (text: string, pace = 1) => waitFor(text, heard(text), pace);
 const QUIET: Now = { isAsked: false, isWaiting: false, sinceLast: Infinity };
 const ANSWERED = { sinceLast: 5000 };
 const ASKED = { isAsked: true };
@@ -80,7 +79,7 @@ describe('the silence that ends a request', () => {
   });
 
   it('is short after an answer to the robot', () => {
-    expect(after('não, o outro', { isAnswer: true })).toBe(1000);
+    expect(waitFor('não, o outro', null)).toBe(1000);
   });
 });
 
@@ -103,8 +102,8 @@ describe('the pace of who speaks', () => {
   });
 
   it('changes the silence, which never goes over five seconds', () => {
-    expect(after('quem está abaixo da média', { pace: 1.4 })).toBe(1400);
-    expect(after('o 1 tirou 8, o 2 tirou 7', { pace: 2 })).toBe(5000);
+    expect(after('quem está abaixo da média', 1.4)).toBe(1400);
+    expect(after('o 1 tirou 8, o 2 tirou 7', 2)).toBe(5000);
   });
 });
 
