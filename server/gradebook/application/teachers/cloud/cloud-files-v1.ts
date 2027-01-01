@@ -66,11 +66,6 @@ async function viewV1(
   range: string | null,
 ): Promise<Response> {
   const { id, name, size } = item;
-  if (how === 'zip')
-    return answerV1(
-      { body: await zippedV1(drive, item) },
-      { type: 'application/zip', name: `${name}.zip`, isSaved: true },
-    );
   if (how === 'picture') {
     const picture = (await drive.pictures([id], 'large')).get(id);
     if (!picture) throw new CloudRefusedV1('away');
@@ -84,13 +79,19 @@ async function viewV1(
   return answerV1(await drive.open(item, range), { type: type ?? DOWNLOAD, name, isSaved: !type });
 }
 
-export async function openFileV1(
+export function openFileV1(
   entry: CloudEntryV1,
   { from, ids }: CloudTrailV1,
   how: CloudViewV1,
   range: string | null,
 ): Promise<Response> {
-  const { item } = await inBaseV1(entry, from, (base) => followOneV1(entry.drive, base, ids));
-  if (item.kind !== (how === 'zip' ? 'folder' : 'file')) throw new CloudRefusedV1('gone');
-  return viewV1(entry, item, how, range);
+  return inBaseV1(entry, from, async (base) => {
+    const { item } = await followOneV1(entry.drive, base, ids);
+    if (item.kind !== (how === 'zip' ? 'folder' : 'file')) throw new CloudRefusedV1('gone');
+    if (how !== 'zip') return viewV1(entry, item, how, range);
+    return answerV1(
+      { body: await zippedV1(entry.drive, item, base.hides) },
+      { type: 'application/zip', name: `${item.name}.zip`, isSaved: true },
+    );
+  });
 }

@@ -55,11 +55,15 @@ const WHY: Readonly<Partial<Record<CloudRefusalV1, string>>> = {
 };
 const AWAY = 'O OneDrive não respondeu.';
 class CloudPanelError extends Error {}
-async function ask<Answer>(query = '', change?: CloudPanelChangeV1): Promise<Answer> {
+async function ask<Answer>(
+  query = '',
+  change?: CloudPanelChangeV1,
+  patience = 40_000,
+): Promise<Answer> {
   const response = await fetch(`${TEACHERS_CLOUD_PANEL_PATH_V1}${query}`, {
     credentials: 'same-origin',
     cache: 'no-store',
-    signal: AbortSignal.timeout(40_000),
+    signal: AbortSignal.timeout(patience),
     ...(change && {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -114,19 +118,21 @@ function PickFolder({
   const [way, setWay] = useState<readonly CloudFolderOfV1[]>([]);
   const [folders, setFolders] = useState<readonly CloudFolderOfV1[] | null>(null);
   const [why, setWhy] = useState<string | null>(null);
+  /** How many times it was asked again. */
+  const [turn, setTurn] = useState(0);
   const here = way.at(-1);
   useEffect(() => {
     let isOld = false;
     setFolders(null);
     setWhy(null);
-    ask<CloudPickV1>(`?pastas=${here?.id ?? ''}`).then(
+    ask<CloudPickV1>(`?pastas=${here?.id ?? ''}`, undefined, 15_000).then(
       (found) => isOld || setFolders(found.folders),
       (cause: unknown) => isOld || setWhy(whyOf(cause)),
     );
     return () => {
       isOld = true;
     };
-  }, [here?.id]);
+  }, [here?.id, turn]);
   return (
     <Modal.Backdrop isOpen onOpenChange={(open) => open || onClose()}>
       <Modal.Container size="sm" placement="center">
@@ -152,7 +158,10 @@ function PickFolder({
                 </button>
               ))}
             </nav>
-            <ul className="tcloud-folders" aria-busy={!folders}>
+            <ul className="tcloud-folders" aria-busy={!folders && !why}>
+              {folders || why
+                ? null
+                : [1, 2, 3, 4, 5].map((line) => <li key={line} className="tcloud-coming" />)}
               {folders?.map((folder) => (
                 <li key={folder.id}>
                   <button type="button" onClick={() => setWay([...way, folder])}>
@@ -165,7 +174,14 @@ function PickFolder({
               {folders?.length === 0 ? (
                 <li className="tpanel-note">Nenhuma pasta aqui dentro.</li>
               ) : null}
-              {why ? <li className="tpanel-note">{why}</li> : null}
+              {why ? (
+                <li className="tpanel-note">
+                  <p>{why}</p>
+                  <Button size="sm" variant="secondary" onPress={() => setTurn(turn + 1)}>
+                    Tentar de novo
+                  </Button>
+                </li>
+              ) : null}
             </ul>
           </Modal.Body>
           <Modal.Footer>
@@ -413,14 +429,14 @@ type Counted = Readonly<Record<Shown, readonly CloudTeacherV1[]>>;
 
 const counted = new Intl.NumberFormat('pt-BR');
 /** What the OneDrive shares with each account has to be looked for once, thing by thing: it goes on while the page is
- * open, and from where it was when somebody comes back. */
+ * open, and by itself from where it was when somebody comes back. */
 function Search({
   index,
   isBusy,
   change,
 }: Readonly<{ index: CloudIndexV1 }> & Pick<CloudValue, 'isBusy' | 'change'>) {
-  const [isOn, setOn] = useState(false);
   const { read, shared, next } = index;
+  const [isOn, setOn] = useState(read > 0 && next !== null);
   useEffect(() => {
     if (!isOn || isBusy) return;
     if (next === null) return setOn(false);
@@ -574,7 +590,9 @@ function Teachers({
   teachers,
   suggested,
   ...value
-}: Readonly<{ teachers: readonly CloudTeacherV1[]; suggested: number }> & CloudValue) {
+}: Readonly<{ teachers: readonly CloudTeacherV1[]; suggested: readonly CloudTeacherV1[] }> &
+  CloudValue) {
+  const pairs = suggested.map((one) => ({ oid: one.oid, folder: one.suggested!.id }));
   return (
     <DeskCardV1
       icon={Cloud}
@@ -582,13 +600,13 @@ function Teachers({
       count={teachers.length}
       reading={value.isBusy}
       actions={
-        suggested ? (
+        pairs.length ? (
           <Button
             size="sm"
             isDisabled={value.isBusy}
-            onPress={() => void value.change({ operation: 'link-suggested' })}
+            onPress={() => void value.change({ operation: 'link-suggested', pairs })}
           >
-            {suggested === 1 ? 'Confirmar a sugerida' : `Confirmar as ${suggested} sugeridas`}
+            {pairs.length === 1 ? 'Confirmar a sugerida' : `Confirmar as ${pairs.length} sugeridas`}
           </Button>
         ) : null
       }
@@ -751,12 +769,12 @@ export function CloudSection() {
         />
       }
     >
-      {problem}
+      {problem ? <div className="tcloud-problem">{problem}</div> : null}
       <Stats lists={lists} loose={cloud.loose.length} />
       <Teachers
         {...value}
         teachers={lists[shown]}
-        suggested={without.filter(({ suggested }) => suggested?.isOnly).length}
+        suggested={without.filter(({ suggested }) => suggested?.isOnly)}
       />
       <div className="tpanel-two">
         <ForAll {...value} onPick={() => setPicking('give')} />

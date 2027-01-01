@@ -24,9 +24,9 @@ export const isWithV1 = (people: readonly string[] | null, who: WhoV1): boolean 
 
 export async function cloudIndexV1(database: DatabaseV1): Promise<CloudIndexV1> {
   const [row] = await database.query<Row>(
-    `SELECT coalesce(max(lidos),0)::int AS lidos,count(pronta_em)::int AS is_read,
+    `SELECT coalesce(max(lidos),0)::int AS lidos,count(*) FILTER(WHERE pronta_em IS NOT NULL AND NOT relendo)::int AS is_read,
       greatest(0,coalesce(ceil(extract(epoch FROM max(vez_ate)-now())),0))::int AS rest,
-      (SELECT count(*) FROM gradebook.nuvem_indice WHERE partilhada AND contas IS NULL)::int AS waiting,
+      (SELECT count(*) FROM gradebook.nuvem_indice WHERE perguntar)::int AS waiting,
       (SELECT count(*) FROM gradebook.nuvem_indice WHERE cardinality(contas)>0)::int AS shared
     FROM gradebook.nuvem_leitura`,
     [],
@@ -41,14 +41,14 @@ export async function cloudIndexV1(database: DatabaseV1): Promise<CloudIndexV1> 
 /** As many as may be shared one by one in folders that are shared. */
 const NESTED = 600;
 const NESTED_SQL = `gradebook.nuvem_indice i JOIN gradebook.nuvem_indice p ON p.item=i.pai AND p.partilhada
-  WHERE i.partilhada AND i.contas IS NULL`;
+  WHERE i.perguntar`;
 /** When everything in a shared folder came as shared too, what is in it says nothing of its own, and it would be a lot
  * to ask about. */
 async function onlyOwnV1(tx: Parameters<Parameters<DatabaseV1['transaction']>[0]>[0]) {
   const [row] = await tx.query<Row>(`SELECT count(*)::int AS many FROM ${NESTED_SQL}`, []);
   if (Number(row!.many) <= NESTED) return;
   await tx.executeNative(
-    `UPDATE gradebook.nuvem_indice SET contas='{}' WHERE item IN(SELECT i.item FROM ${NESTED_SQL})`,
+    `UPDATE gradebook.nuvem_indice SET contas='{}',perguntar=false WHERE item IN(SELECT i.item FROM ${NESTED_SQL})`,
     [],
   );
 }
@@ -62,9 +62,11 @@ async function keepV1(database: DatabaseV1, { items, next, isLast }: PageV1) {
     await tx.executeNative(
       `WITH x AS (SELECT * FROM jsonb_to_recordset($1::text::jsonb) AS x(id text,parent text,is_folder boolean,is_shared boolean,is_gone boolean)),
         gone AS (DELETE FROM gradebook.nuvem_indice WHERE item IN(SELECT id FROM x WHERE is_gone OR NOT(is_folder OR is_shared)))
-      INSERT INTO gradebook.nuvem_indice(item,pai,pasta,partilhada)
-        SELECT id,parent,is_folder,is_shared FROM x WHERE NOT is_gone AND (is_folder OR is_shared)
-      ON CONFLICT(item) DO UPDATE SET pai=EXCLUDED.pai,pasta=EXCLUDED.pasta,partilhada=EXCLUDED.partilhada,contas=NULL`,
+      INSERT INTO gradebook.nuvem_indice AS i(item,pai,pasta,partilhada,perguntar)
+        SELECT id,parent,is_folder,is_shared,is_shared FROM x WHERE NOT is_gone AND (is_folder OR is_shared)
+      -- Who it was shared with still holds until Microsoft is asked again.
+      ON CONFLICT(item) DO UPDATE SET pai=EXCLUDED.pai,pasta=EXCLUDED.pasta,partilhada=EXCLUDED.partilhada,
+        contas=CASE WHEN EXCLUDED.partilhada THEN i.contas END,perguntar=EXCLUDED.partilhada,vista=true`,
       [
         JSON.stringify(
           last.map(({ id, parent, isFolder, isShared, isGone }) => ({
@@ -77,10 +79,15 @@ async function keepV1(database: DatabaseV1, { items, next, isLast }: PageV1) {
         ),
       ],
     );
-    if (isLast) await onlyOwnV1(tx);
+    if (isLast) {
+      // What a new reading of everything did not see is not there any more.
+      await tx.executeNative('DELETE FROM gradebook.nuvem_indice WHERE NOT vista', []);
+      await onlyOwnV1(tx);
+    }
     await tx.executeNative(
       `UPDATE gradebook.nuvem_leitura SET proximo=$1,lidos=lidos+$2::integer,
-        pronta_em=CASE WHEN $3::integer::boolean THEN now() ELSE pronta_em END`,
+        pronta_em=CASE WHEN $3::integer::boolean THEN now() ELSE pronta_em END,
+        relendo=relendo AND NOT $3::integer::boolean`,
       [next, last.length, Number(isLast)],
     );
   });
@@ -99,7 +106,7 @@ const isBusy = (status: number) => status === 429 || status >= 500;
 async function askV1(drive: TeachersDriveV1, database: DatabaseV1): Promise<number> {
   const [rows, domains] = await Promise.all([
     database.query<Row>(
-      `SELECT item FROM gradebook.nuvem_indice WHERE partilhada AND contas IS NULL LIMIT ${ASKED}`,
+      `SELECT item FROM gradebook.nuvem_indice WHERE perguntar LIMIT ${ASKED}`,
       [],
     ),
     database.query<Row>(
@@ -116,7 +123,7 @@ async function askV1(drive: TeachersDriveV1, database: DatabaseV1): Promise<numb
   // Of who is not of the school nothing is kept.
   const isOurs = (one: string) => !one.includes('@') || ours.has(one.split('@')[1]!);
   await database.executeNative(
-    `UPDATE gradebook.nuvem_indice i SET contas=ARRAY(SELECT jsonb_array_elements_text(x.people))
+    `UPDATE gradebook.nuvem_indice i SET contas=ARRAY(SELECT jsonb_array_elements_text(x.people)),perguntar=false
     FROM jsonb_to_recordset($1::text::jsonb) AS x(id text,people jsonb) WHERE i.item=x.id`,
     [
       JSON.stringify(
@@ -130,11 +137,11 @@ async function askV1(drive: TeachersDriveV1, database: DatabaseV1): Promise<numb
   return items.length < ASKED ? 0 : REST_S;
 }
 
-/** The next reading is of everything. */
+/** The next reading is of everything. What is known goes on being used until it ends. */
 async function beginV1(database: DatabaseV1): Promise<void> {
-  await database.executeNative('DELETE FROM gradebook.nuvem_indice', []);
+  await database.executeNative('UPDATE gradebook.nuvem_indice SET vista=false', []);
   await database.executeNative(
-    'UPDATE gradebook.nuvem_leitura SET proximo=NULL,lidos=0,pronta_em=NULL',
+    'UPDATE gradebook.nuvem_leitura SET proximo=NULL,lidos=0,relendo=true',
     [],
   );
 }

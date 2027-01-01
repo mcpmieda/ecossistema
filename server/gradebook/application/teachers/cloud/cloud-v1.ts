@@ -36,14 +36,16 @@ const shareBaseV1 = (folder: string, way: readonly string[], root: string): Clou
   changes: 'none',
   // The account of another may not open it.
   opens: false,
+  hides: null,
 });
 /** A folder the school shows to every teacher, and where all of them put things. */
-const everybodysBaseV1 = (only: string, opens: boolean): CloudBaseV1 => ({
+const everybodysBaseV1 = (only: string, opens: boolean, root: string): CloudBaseV1 => ({
   ids: [],
   within: null,
   only,
   changes: 'own',
   opens,
+  hides: root,
 });
 /** What the OneDrive itself shares with the teacher, while it does. Here it is only seen and copied, whatever Microsoft
  * lets them do: to change it they open it there, with their own account. */
@@ -51,7 +53,7 @@ async function onDriveBaseV1(entry: CloudEntryV1, from: string): Promise<CloudBa
   const only = from.slice(CLOUD_ONEDRIVE_V1.length);
   const [told] = await entry.drive.sharedWith([only]);
   if (!told || !isWithV1(told.people, entry)) throw new CloudRefusedV1('gone');
-  return { ids: [], within: null, only, changes: 'none', opens: true };
+  return { ids: [], within: null, only, changes: 'none', opens: true, hides: null };
 }
 /** Whether the OneDrive itself also shares it with the person. It only says if there is where to open it, and Microsoft
  * asks again there. */
@@ -81,7 +83,7 @@ export async function inBaseV1<Done>(
   );
   if (!row) throw new CloudRefusedV1('gone');
   const item = String(row.item);
-  if (row.de === null) return work(everybodysBaseV1(item, await isSharedTooV1(entry, item)));
+  if (row.de === null) return work(everybodysBaseV1(item, await isSharedTooV1(entry, item), root));
   const folder = textOrNullV1(row.folder);
   if (folder === null) throw new CloudRefusedV1('gone');
   const written = String(row.trilha);
@@ -99,7 +101,7 @@ export async function inBaseV1<Done>(
   }
 }
 const stepsOf = (way: readonly DriveItemV1[]) => way.map(({ id, name }) => ({ id, name }));
-type SeenBaseV1 = Pick<CloudBaseV1, 'changes' | 'opens' | 'only'>;
+type SeenBaseV1 = Pick<CloudBaseV1, 'changes' | 'opens' | 'only' | 'hides'>;
 /** Who put each of these there, in a folder of everybody; nothing of what did not come by the portal. */
 async function puttersV1({ database }: CloudEntryV1, ids: readonly string[]) {
   const rows = await database.query<Row>(
@@ -193,9 +195,9 @@ const topOfSearchV1 = (
 ): Promise<Pick<SearchV1, 'base' | 'folders'>> =>
   inBaseV1(entry, at.from, async (base) => {
     const { item, way } = await followOneV1(entry.drive, base, at.ids);
-    const { changes, opens, only } = base;
+    const { changes, opens, only, hides } = base;
     return {
-      base: { changes, opens, only },
+      base: { changes, opens, only, hides },
       folders: way.length
         ? way.map(({ id, name }, index) => [id, name, index - 1])
         : [[item.id, '', -1]],
@@ -237,7 +239,7 @@ export async function searchV1(
     const inside = await entry.drive.insideOf(here);
     inside.forEach((items, index) =>
       items
-        .filter((item) => isShownV1(item) && item.parent === here[index])
+        .filter((item) => isShownV1(item) && item.parent === here[index] && item.id !== base.hides)
         .forEach((item) => keep(item, place + index)),
     );
     place += here.length;
@@ -261,14 +263,16 @@ export async function searchV1(
 }
 
 /** What there is in a folder, for who wants all of it in one .zip. */
-export async function readWholeV1(
+export function readWholeV1(
   entry: CloudEntryV1,
   { from, ids }: CloudTrailV1,
 ): Promise<CloudWholeV1> {
-  const { item } = await inBaseV1(entry, from, (base) => followOneV1(entry.drive, base, ids));
-  if (item.kind !== 'folder') throw new CloudRefusedV1('gone');
-  const { bytes, files, notebooks } = await wholeV1(entry.drive, item);
-  return { bytes, files, notebooks };
+  return inBaseV1(entry, from, async (base) => {
+    const { item } = await followOneV1(entry.drive, base, ids);
+    if (item.kind !== 'folder') throw new CloudRefusedV1('gone');
+    const { bytes, files, notebooks } = await wholeV1(entry.drive, item, base.hides);
+    return { bytes, files, notebooks };
+  });
 }
 
 /** Small pictures of some of what is in a folder. */

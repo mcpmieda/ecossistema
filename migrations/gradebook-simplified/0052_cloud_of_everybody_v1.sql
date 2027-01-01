@@ -3,6 +3,8 @@
 --   or delete it there; what is not here is of nobody in the portal, and is only seen and copied.
 -- - `nuvem_lixeira.inicio`: where the way back (`de`) begins, as in the address of the page: the teacher's own folder
 --   ('minha') or the `nuvem_envio` of the one of everybody.
+-- - `nuvem_indice` and `nuvem_leitura` (0051): a new reading of the whole OneDrive goes on beside what is known, which
+--   holds until it ends. `vista`: this reading saw it; `perguntar`: with whom it is shared is to be asked again.
 -- The Nuvem is the school's also in the test year (0047), which does not use these: a copy made from now on starts with
 -- them empty, and without the index of the OneDrive (0051).
 -- Additive. Apply BEFORE the deploy, after 0051.
@@ -20,6 +22,12 @@ END
 $$;
 
 ALTER TABLE gradebook.nuvem_lixeira ADD COLUMN inicio text NOT NULL DEFAULT 'minha';
+ALTER TABLE gradebook.nuvem_leitura ADD COLUMN relendo boolean NOT NULL DEFAULT false;
+ALTER TABLE gradebook.nuvem_indice ADD COLUMN vista boolean NOT NULL DEFAULT true,
+  ADD COLUMN perguntar boolean NOT NULL DEFAULT false;
+UPDATE gradebook.nuvem_indice SET perguntar=true WHERE partilhada AND contas IS NULL;
+DROP INDEX gradebook.nuvem_indice_espera_idx;
+CREATE INDEX nuvem_indice_espera_idx ON gradebook.nuvem_indice (item) WHERE perguntar;
 CREATE TABLE gradebook.nuvem_de_todos (
   item text PRIMARY KEY CHECK (item ~ '^[A-Za-z0-9!_-]{8,120}$'),
   oid uuid NOT NULL REFERENCES gradebook.professor_conta(oid),

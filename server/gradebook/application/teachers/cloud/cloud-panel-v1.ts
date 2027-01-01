@@ -198,18 +198,17 @@ async function mustBeOfTheSchoolV1({ drive, root }: PlaceV1, id: string): Promis
     if (id === own || (await climbV1(drive, own, id)) || (await climbV1(drive, id, own)))
       throw new CloudRefusedV1('inside-itself');
 }
+/** Gives a teacher one of the folders there are, or none; what it is called. */
 async function linkV1(
-  { drive, root }: PlaceV1,
   database: DatabaseV1,
+  folders: readonly DriveItemV1[],
   oid: string,
   folder: string | null,
   by: string,
 ): Promise<string> {
-  const { inside } = folder && root ? await drive.look([], root) : { inside: [] };
-  const found = inside.find(({ id }) => id === folder);
+  const found = folders.find(({ id }) => id === folder);
   // Only one of those in there, and never the one that keeps the folders of who left.
-  if (folder && (found?.kind !== 'folder' || found.parent !== root || !isPersonsV1(found.name)))
-    throw new CloudRefusedV1('gone');
+  if (folder && (!found || !isPersonsV1(found.name))) throw new CloudRefusedV1('gone');
   await database.transaction(async (tx) => {
     // A folder has one teacher: whoever had it stays without one.
     if (folder)
@@ -274,24 +273,34 @@ export async function changeCloudPanelV1(
         [],
       );
       for (const { item } of given) await mustBeOfTheSchoolV1({ drive, root: id }, String(item));
-      await database.executeNative('UPDATE gradebook.painel_professores SET nuvem_pasta=$1', [id]);
+      const { folders } = await rootFoldersV1({ drive, root: id });
+      await database.transaction(async (tx) => {
+        await tx.executeNative('UPDATE gradebook.painel_professores SET nuvem_pasta=$1', [id]);
+        // A folder that is not in the new one opens to nobody, and would keep its teacher from having another.
+        await tx.executeNative(
+          `DELETE FROM gradebook.nuvem_professor WHERE pasta IS NOT NULL
+            AND pasta NOT IN(SELECT jsonb_array_elements_text($1::text::jsonb))`,
+          [JSON.stringify(folders.map((folder) => folder.id))],
+        );
+      });
       break;
     }
     case 'link': {
-      const name = await linkV1(place, database, change.oid, change.folder, actor.name);
+      const { folders } = await rootFoldersV1(place);
+      const name = await linkV1(database, folders, change.oid, change.folder, actor.name);
       await tell(change.oid, change.folder ? 'link' : 'unlink', name);
       break;
     }
     case 'link-suggested': {
       const { folders } = await rootFoldersV1(place);
-      const { likely } = await pairUpV1(env, database, drive, folders);
-      for (const { oid, folder } of onlyPairsV1(likely))
-        await tell(oid, 'link', await linkV1(place, database, oid, folder, actor.name));
+      for (const { oid, folder } of change.pairs)
+        await tell(oid, 'link', await linkV1(database, folders, oid, folder, actor.name));
       break;
     }
     case 'create': {
       const made = await newFolderV1(place, change.name);
-      await linkV1(place, database, change.oid, made, actor.name);
+      const { folders } = await rootFoldersV1(place);
+      await linkV1(database, folders, change.oid, made, actor.name);
       await tell(change.oid, 'link', change.name);
       break;
     }

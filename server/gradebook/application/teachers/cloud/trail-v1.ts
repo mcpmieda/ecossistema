@@ -27,6 +27,8 @@ export type CloudBaseV1 = {
   readonly changes: 'all' | 'own' | 'none';
   /** Whether the person's own account opens it at Microsoft. */
   readonly opens: boolean;
+  /** Never reached nor seen by it, wherever the Secretaria puts it: the folder that has those of the teachers. */
+  readonly hides: string | null;
 };
 /** Something and the folders down to it, from the one where the way begins. */
 export type FollowedV1 = {
@@ -71,6 +73,7 @@ export async function followV1(
     // The same one twice is a way that goes round.
     if (ids.length > DEEP || !ids.every(isId) || new Set(ids).size !== ids.length)
       throw new CloudRefusedV1('gone');
+  if (base.hides !== null && ways.flat().includes(base.hides)) throw new CloudRefusedV1('gone');
   const wanted = [...new Set(ways.flat())];
   const last = inside ? ways[0]!.at(-1)! : undefined;
   const seen = await drive.look(wanted, last);
@@ -86,7 +89,7 @@ export async function followV1(
   return {
     followed,
     // What a shortcut shows as its own is in another folder.
-    inside: seen.inside.filter((item) => item.parent === last),
+    inside: seen.inside.filter((item) => item.parent === last && item.id !== base.hides),
     isCut: seen.isCut,
   };
 }

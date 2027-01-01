@@ -74,7 +74,12 @@ export const cloudPanelChangeSchemaV1 = z.discriminatedUnion('operation', [
   }),
   op('root', { id: cloudIdSchemaV1 }),
   op('link', { oid: z.guid(), folder: cloudIdSchemaV1.nullable() }),
-  op('link-suggested', {}),
+  op('link-suggested', {
+    pairs: z
+      .array(z.object({ oid: z.guid(), folder: cloudIdSchemaV1 }).strict())
+      .min(1)
+      .max(60),
+  }),
   op('create', { oid: z.guid(), name }),
   op('give', { id: cloudIdSchemaV1 }),
   op('take-back', { id: z.uuid() }),

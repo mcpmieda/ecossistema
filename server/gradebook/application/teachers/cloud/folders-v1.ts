@@ -229,6 +229,6 @@ export async function enterCloudV1(
     bin: textOrNullV1(row.bin),
     sends: yesV1(row.sends),
     robot: yesV1(row.robot),
-    mine: { ids: [folder], within: root, only: null, changes: 'all', opens: true },
+    mine: { ids: [folder], within: root, only: null, changes: 'all', opens: true, hides: null },
   };
 }

@@ -256,8 +256,11 @@ export type CloudPanelChangeV1 =
   | { operation: 'settings'; on?: boolean; sends?: boolean; robot?: boolean }
   | { operation: 'root'; id: string }
   | { operation: 'link'; oid: string; folder: string | null }
-  /** Every folder that may be of one teacher only. */
-  | { operation: 'link-suggested' }
+  /** The suggestions of the page, all at once. */
+  | {
+      operation: 'link-suggested';
+      pairs: readonly { readonly oid: string; readonly folder: string }[];
+    }
   /** A new folder with this name, for the teacher. */
   | { operation: 'create'; oid: string; name: string }
   | { operation: 'give'; id: string }

@@ -12,15 +12,19 @@ export const isShownV1 = ({ name }: Pick<DriveItemV1, 'name'>) =>
 export type InTreeV1 = { readonly item: DriveItemV1; readonly path: string };
 /** More than this is not gone through. It is less than a folder brings at once, so that nothing of one is left out. */
 const MOST = 900;
-/** Everything in a folder, each with its way in names from there; null when there is too much. */
-export async function treeV1(drive: TeachersDriveV1, folder: string): Promise<InTreeV1[] | null> {
+/** Everything in a folder but what it hides, each with its way in names from there; null when there is too much. */
+export async function treeV1(
+  drive: TeachersDriveV1,
+  folder: string,
+  hides: string | null = null,
+): Promise<InTreeV1[] | null> {
   const all: InTreeV1[] = [];
   let level = [{ id: folder, path: '' }];
   while (level.length) {
     const inside = await drive.insideOf(level.map(({ id }) => id));
     const found = inside.flatMap((items, index) =>
       items
-        .filter(({ parent }) => parent === level[index]!.id)
+        .filter(({ id, parent }) => parent === level[index]!.id && id !== hides)
         .map((item) => ({ item, path: level[index]!.path + item.name })),
     );
     all.push(...found);
@@ -33,8 +37,9 @@ export async function treeV1(drive: TeachersDriveV1, folder: string): Promise<In
 }
 
 /** What goes in the .zip of a folder; no `things` when it is too much. */
-export async function wholeV1(drive: TeachersDriveV1, folder: DriveItemV1) {
-  const all = (await treeV1(drive, folder.id))?.filter(({ item }) => isShownV1(item)) ?? null;
+export async function wholeV1(drive: TeachersDriveV1, folder: DriveItemV1, hides: string | null) {
+  const all =
+    (await treeV1(drive, folder.id, hides))?.filter(({ item }) => isShownV1(item)) ?? null;
   const files = all?.filter(({ item }) => item.kind === 'file') ?? [];
   const bytes = all ? files.reduce((sum, { item }) => sum + item.size, 0) : folder.size;
   const fits = all !== null && files.length <= CLOUD_ZIP_FILES_V1;
@@ -170,8 +175,9 @@ async function* partsV1(
 export async function zippedV1(
   drive: TeachersDriveV1,
   folder: DriveItemV1,
+  hides: string | null,
 ): Promise<ReadableStream<Bytes>> {
-  const { things } = await wholeV1(drive, folder);
+  const { things } = await wholeV1(drive, folder, hides);
   if (!things) throw new CloudRefusedV1('too-large');
   if (!things.length) throw new CloudRefusedV1('empty');
   const parts = partsV1(drive, things);
