@@ -5,13 +5,16 @@ import {
   type TestYearAnswerV1,
   type TestYearOperationV1,
 } from '../../../shared/test-year-v1';
+import { keepYearChoiceV1, readYearChoiceV1 } from '../ui/year-choice-v1';
 
 /*
- * The school year of test (BN-DEC-187) on this side: it is of the tab, from the moment its page opens until
- * it leaves, and every request of that page says so. Another tab, or this one after the page is closed, is in the
- * school. An address with `?teste=` and how far behind the day is opens in it.
+ * The school year of test (BN-DEC-187) on this side: a page is in it from the moment it opens until it leaves, and
+ * every request of that page says so. An address with `?teste=` and how far behind the day is opens in it, and goes
+ * on saying so. In the Centro, where it is one of the years to choose, it is kept as they are.
  */
 const KEY = 'ano-teste';
+/** The Centro is the page at the root; the portals of who teaches are at addresses of their own. */
+const isCentroV1 = () => location.pathname === '/';
 const WEEK_MS = 7 * 86_400_000;
 
 /** Of an address or of the tab: anything but a number of weeks is no test year. */
@@ -21,12 +24,14 @@ function openedInV1(): number | null {
   try {
     const address = new URL(location.href);
     if (!address.searchParams.has(TEST_YEAR_PARAMETER_V1))
-      return weeksOfV1(sessionStorage.getItem(KEY));
+      return weeksOfV1(isCentroV1() ? readYearChoiceV1(KEY) : sessionStorage.getItem(KEY));
     const asked = weeksOfV1(address.searchParams.get(TEST_YEAR_PARAMETER_V1));
     if (asked === null) sessionStorage.removeItem(KEY);
     else sessionStorage.setItem(KEY, String(asked));
-    address.searchParams.delete(TEST_YEAR_PARAMETER_V1);
-    history.replaceState(history.state, '', address);
+    if (isCentroV1()) {
+      address.searchParams.delete(TEST_YEAR_PARAMETER_V1);
+      history.replaceState(history.state, '', address);
+    }
     return asked;
   } catch {
     // A browser that keeps nothing of a tab has no test year.
@@ -59,11 +64,18 @@ export function inThisYearV1(address: string): string {
 /** The day and the time at the school. */
 export const schoolNowV1 = () => new Date(Date.now() - (TEST_WEEKS_V1 ?? 0) * WEEK_MS);
 
-/** Opens this tab again in the test year or, with null, in the school. */
+/** Opens this page again in the test year or, with null, in the school. */
 export function openTestYearV1(weeks: number | null): void {
-  const kept = weeksOfV1(String(weeks));
-  if (kept === null) sessionStorage.removeItem(KEY);
-  else sessionStorage.setItem(KEY, String(kept));
+  const kept = weeks === null ? null : String(weeks);
+  if (isCentroV1()) keepYearChoiceV1(KEY, kept);
+  else {
+    const address = new URL(location.href);
+    if (kept === null) {
+      sessionStorage.removeItem(KEY);
+      address.searchParams.delete(TEST_YEAR_PARAMETER_V1);
+    } else address.searchParams.set(TEST_YEAR_PARAMETER_V1, kept);
+    history.replaceState(history.state, '', address);
+  }
   location.reload();
 }
 
