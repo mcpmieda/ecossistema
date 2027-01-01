@@ -36,12 +36,12 @@ function onlyClass(groups: readonly SchoolClass[]): string | undefined {
 
 /** A class of which so few are below is well. */
 const FEW_BELOW = 0.1;
-/** How many of the students of some classes are so. */
+/** How many of the students of some classes are so; of `everyone`, when it is how the class is that was asked. */
 export function standingSaid(
   of: AloudStandingV1,
   many: number,
   groups: readonly SchoolClass[],
-  everyone: number,
+  everyone = many,
 ): AloudV1 {
   const isFew = of === 'below' && many > 0 && many <= everyone * FEW_BELOW;
   const only = onlyClass(groups);
@@ -69,7 +69,7 @@ export function studentsSaid(
   if (!standing) return each.size ? counted('students', each.size) : { say: 'none' };
   return each.size && each.size <= ALOUD_FEW_V1
     ? { say: 'list', of: standing, who: [...each.values()].map(({ student }) => student.id) }
-    : standingSaid(standing, each.size, groups, Number.POSITIVE_INFINITY);
+    : standingSaid(standing, each.size, groups);
 }
 /** Who has the most, or the least, of the points: only one of them, and when the first was asked for. */
 function firstSaid(

@@ -1075,6 +1075,7 @@ function sizesTold(asked: ActionV1<'classes'>, groups: readonly SchoolClass[], k
   const each = rooms.map(({ label, size }) => `${label}, ${size}`).join('; ');
   return {
     line: `${isAll ? 'Você tem' : 'São'} ${many(rooms.length, 'turma')} de ${together.format(subjects)}, com ${many(total(sizes), 'aluno')}${ends}${each}.`,
+    says: isAll ? { say: 'rooms', many: rooms.length } : undefined,
     ...(isAll && asked.open && inSchool(groups)),
   };
 }

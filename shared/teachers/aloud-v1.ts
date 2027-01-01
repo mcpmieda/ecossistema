@@ -29,12 +29,13 @@ export const ALOUD_LINES_V1 = {
   off: ['É dia sem aula. Quer que eu faça?'],
   weekend: ['É fim de semana. Quer que eu faça?'],
   saved: ['Tudo guardado.', 'Guardei tudo.'],
-  booked: ['Reserva feita.', 'Horário marcado.'],
+  booked: ['Horário marcado.', 'Marquei o horário.'],
   undone: ['Desfeito.', 'Desfiz.'],
+  dropped: ['Descartei.', 'Joguei fora.'],
   none: ['Ninguém.', 'Olhei todos: ninguém.'],
   failed: ['Essa eu fico devendo. O motivo está na tela.'],
   unknown: ['Repita, por favor.', 'Ouvi mal. Como é?', 'Essa me escapou. Como é?'],
-  welcome: ['De nada!', 'Imagina!', 'Por nada!'],
+  welcome: ['Imagina!', 'Disponha!'],
 } as const satisfies Record<string, readonly string[]>;
 export type AloudLineV1 = keyof typeof ALOUD_LINES_V1;
 /** What is left of some of them when the school wants it brief (BN-DEC-207). */
@@ -43,7 +44,7 @@ const BRIEF: Partial<Record<AloudLineV1, string>> = {
   card: 'Quer que eu faça?',
   free: 'Quer que eu marque?',
 };
-export const ALOUD_COUNTED_V1 = ['students', 'grades', 'saved-grades'] as const;
+export const ALOUD_COUNTED_V1 = ['students', 'grades', 'saved-grades', 'rooms'] as const;
 /** More than the school has of any of them. */
 export const ALOUD_MOST_V1 = 999;
 export const ALOUD_DAYS_V1 = [
@@ -217,10 +218,11 @@ const ofThem = (one: AloudCalledV1) => withWord(one, { F: 'da ', M: 'do ' }, 'de
 
 /** "São oito notas.", "É uma nota." */
 function countedWays(
-  { say, many }: Extract<PlainV1, { many: number; say: 'students' | 'grades' | 'saved-grades' }>,
+  { say, many }: Extract<PlainV1, { many: number; say: (typeof ALOUD_COUNTED_V1)[number] }>,
   isBrief: boolean,
 ) {
   const isOne = many === 1;
+  if (say === 'rooms') return [`Você tem ${numberAloudV1(many, true)} turma${isOne ? '' : 's'}.`];
   if (say === 'saved-grades')
     return [isOne ? 'Guardei a nota.' : `Guardei as ${numberAloudV1(many, true)} notas.`];
   const isShe = say === 'grades';
@@ -320,6 +322,7 @@ function waysOf(
     case 'students':
     case 'grades':
     case 'saved-grades':
+    case 'rooms':
       return countedWays(phrase, isBrief);
     case 'lesson': {
       const when = `${classAloud(phrase.class)}, ${phrase.day}, ${hourAloud(phrase.at)}.`;

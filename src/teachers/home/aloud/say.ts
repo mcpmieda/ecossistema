@@ -77,13 +77,20 @@ function askedOf(cards: NonNullable<OnPage['answer']['cards']>): AloudV1 {
   const people = cards.flatMap(({ who = '' }) =>
     [...who.matchAll(REFS_V1)].flatMap(([, label, number]) => {
       const group = SCHOOL.classes.find((one) => one.label === label);
-      return group?.students.find((one) => one.number === Number(number)) ?? [];
+      const student = group?.students.find((one) => one.number === Number(number));
+      return student ? [{ student, label: group!.label }] : [];
     }),
   );
-  if (people.length) return whoOf(people);
-  const among = cards
-    .filter(({ label }) => label !== 'Outra coisa')
-    .map(({ label }) => (ALOUD_CLASS_V1.test(label) ? label : PERIODS[label]));
+  const names = new Set(people.map(({ student }) => firstWord(student.name)));
+  const classes = new Set(people.map(({ label }) => label));
+  // Of one name, one in each class, the class says which.
+  const isOfClass = names.size === 1 && classes.size > 1 && classes.size === people.length;
+  if (people.length && !isOfClass) return whoOf(people.map(({ student }) => student));
+  const among = isOfClass
+    ? [...classes]
+    : cards
+        .filter(({ label }) => label !== 'Outra coisa')
+        .map(({ label }) => (ALOUD_CLASS_V1.test(label) ? label : PERIODS[label]));
   const isSaid = among.length > 1 && among.length <= ALOUD_FEW_V1;
   return isSaid && among.every((one) => one !== undefined)
     ? { say: 'which', among }
@@ -94,6 +101,7 @@ const LINES: readonly (readonly [RegExp, AloudLineV1])[] = [
   [/^Pronto\b/u, 'done'],
   [/^De nada!$/u, 'welcome'],
   [/^Ninguém\b/u, 'none'],
+  [/^(?:\d+ notas? descartadas?|Ficou como estava)\.$/u, 'dropped'],
 ];
 function ofAnswer({ answer, found }: OnPage): AloudV1 {
   const { line, mood, cards, lesson, says } = answer;

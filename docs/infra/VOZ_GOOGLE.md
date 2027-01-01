@@ -2,9 +2,9 @@
 
 Passo a passo para o responsável ligar a voz do Google no robô do Portal do Professor (BN-DEC-198). Leva uns 15 minutos. Enquanto não for feito, o robô fala com a voz do próprio navegador: nada quebra.
 
-**Quanto custa.** A voz escolhida (Chirp 3 HD) tem 1 milhão de letras grátis por mês; passando disso, são US$ 30 por milhão. O portal para sozinho em 900 mil e volta à voz do navegador até o mês virar. Cada frase é feita uma vez só e fica guardada no banco, e a lista de frases é curta: o esperado é gastar quase nada. Valores lidos em 01/01/2027 na [página de preços](https://cloud.google.com/text-to-speech/pricing).
+**Quanto custa.** A voz escolhida (Chirp 3 HD) tem 1 milhão de letras grátis por mês; passando disso, são US$ 30 por milhão. O portal para sozinho em 900 mil e volta à voz do navegador até o mês virar. Frase sem nome é feita uma vez só e fica guardada no banco. A que tem nome é feita de novo a cada vez, com umas 45 letras: com 17 professores, 22 dias de aula e 12 dessas por dia cada um, são umas 200 mil letras por mês. O limite só chega com mais de 50 por professor, todos os dias. Valores lidos em 01/01/2027 na [página de preços](https://cloud.google.com/text-to-speech/pricing).
 
-**O que vai ao Google.** Só frases de uma lista fechada, com números, turmas e horas ("São oito alunos. Estão na tela."). Nenhum nome de aluno, nenhuma nota e nenhum texto livre: o servidor recusa o resto. A documentação do Google diz que ele [não guarda o texto nem o áudio](https://docs.cloud.google.com/text-to-speech/docs/data-logging).
+**O que vai ao Google.** Só frases de modelos fechados, com números, turmas e horas ("No sétimo dê, oito estão abaixo da média.") e, quando são poucos alunos, o primeiro nome e a nota ("Quer que eu troque o sete do Davi por oito?", BN-DEC-215). Nunca sobrenome, escola ou texto livre: a página manda só o número do aluno no banco, e o servidor põe o primeiro nome, de aluno daquele professor, e recusa o resto. Frase com nome não fica guardada aqui. A documentação do Google diz que ele [não guarda o texto nem o áudio](https://docs.cloud.google.com/text-to-speech/docs/data-logging).
 
 ## O que só você pode fazer
 
@@ -20,7 +20,7 @@ A chave é como uma senha: gere, cole na Cloudflare e feche a página. Ela nunca
 
 Para conferir: em Painel dos Professores › Assistente › Voz do robô, toque numa voz. O mesmo bloco diz de quem é a voz agora e quantas letras do mês já foram.
 
-**Trocar a voz, a velocidade e o tanto que ele fala** é nesse bloco (BN-DEC-207). Cada exemplo ouvido tem umas 60 letras e fica guardado; ao escolher uma voz, as 56 frases mais ditas são feitas na hora: umas 1.700 letras, 0,2% do mês.
+**Trocar a voz, a velocidade e o tanto que ele fala** é nesse bloco (BN-DEC-207). Cada exemplo ouvido tem umas 60 letras e fica guardado; ao escolher uma voz, as 96 frases mais ditas são feitas na hora: umas 2.100 letras, 0,2% do mês.
 
 **Para desligar,** apague a chave no Google ou o segredo na Cloudflare. O robô volta à voz do navegador.
 
