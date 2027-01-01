@@ -1,6 +1,4 @@
-import { Button } from '@heroui/react';
-import { Armchair, Table2 } from 'lucide-react';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { pointsText, type Mark } from '../../school';
 import { subjectName } from '../../subjects';
 import { movedLine } from '../changes';
@@ -90,11 +88,7 @@ function Line({ of: { line } }: Readonly<{ of: OfSubject }>) {
 }
 
 /** One student on the stage and, under it, a card of each thing there is to know of them. */
-export function actOfOne(
-  subjects: readonly OfSubject[],
-  id: string,
-  { onSheet, onRoom }: Readonly<{ onSheet: () => void; onRoom: () => void }>,
-): Act {
+export function actOfOne(subjects: readonly OfSubject[], id: string, ways: ReactNode): Act {
   const [first] = subjects as [OfSubject];
   const { student, group, term, standing } = first;
   const { absences } = student;
@@ -168,16 +162,7 @@ export function actOfOne(
             <p>{moved}</p>
           </section>
         ) : null}
-        <div className="la-ways">
-          <Button variant="secondary" size="sm" onPress={onSheet}>
-            <Table2 size={15} aria-hidden="true" />
-            Abrir nas Notas
-          </Button>
-          <Button variant="secondary" size="sm" onPress={onRoom}>
-            <Armchair size={15} aria-hidden="true" />
-            Ver na Sala
-          </Button>
-        </div>
+        {ways}
       </div>
     ),
   };

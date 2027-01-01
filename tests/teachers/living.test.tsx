@@ -3,6 +3,7 @@ import { invented, NOW } from './invented-school';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActionV1 } from '../../shared/teachers/assistant-v1';
+import { readAction } from '../../src/teachers/home/actions';
 import {
   classesTold,
   studentsTold,
@@ -82,7 +83,7 @@ describe('an answer that is drawn', () => {
   it('has whoever fits in their class, the largest class first, and how many they are of all', () => {
     const { title, line, big, blocks, tone } = manyOf(studentsTold(STUDENTS, known()).draws);
     expect(title).toBe('11 alunos com 6 ou mais faltas no mês');
-    expect(line).toBe('14% dos 81 alunos de 3 turmas');
+    expect(line).toBe('11 de 81 alunos (14%), nas suas 3 turmas. Só tenho as faltas do mês.');
     expect([big, tone]).toEqual(['11', 'low']);
     expect(blocks.map(({ label, people }) => [label, people.length])).toEqual([
       ['6A', 4],
@@ -125,12 +126,31 @@ describe('an answer that is drawn', () => {
     expect(people[0]!.lines.map(({ subject }) => subject)).toEqual(['Português', 'Redação']);
   });
   it('has the classes in their order, each with who is the furthest behind', () => {
-    const { big, title, blocks, isOfClasses } = manyOf(classesTold(CLASSES, known()).draws);
-    expect(isOfClasses).toBe(true);
+    const { big, title, blocks, front } = manyOf(classesTold(CLASSES, known()).draws);
+    // Its room is the one that is lit.
+    expect(front!.label).toBe(big);
     expect(title).toBe(`${big}: maior aproveitamento no 1º trimestre`);
     const shares = blocks.map(({ text }) => Number.parseInt(text!, 10));
     expect(shares).toEqual([...shares].sort((a, b) => b - a));
     for (const { people } of blocks) expect(people.length).toBeLessThanOrEqual(3);
+  });
+  it.each([
+    ['share', /^8A: aproveitamento de \d+% no 1º trimestre$/u, / e \d+ abaixo/u],
+    ['absences', /^8A: \d+ faltas no mês$/u, /^\d+ de \d+ alunos faltaram\./u],
+    ['size', /^8A: \d+ alunos$/u, / e \d+ abaixo/u],
+  ] as const)('has one class by itself, unless it is the one in sight: %s', (of, titled, lined) => {
+    const asked = { ...CLASSES, of, classes: ['8A'] };
+    const own = SCHOOL.classes.find(({ label }) => label === '8A')!;
+    const { draws } = classesTold(asked, known());
+    const { title, line, big, front, blocks } = manyOf(draws);
+    expect([big, front, blocks.length]).toEqual(['8A', own, 1]);
+    expect(title).toMatch(titled);
+    expect(line).toMatch(lined);
+    // Counted again, as the page does, it is the same.
+    expect(classesTold(draws!.action as typeof asked, known()).draws).toEqual(draws);
+    expect(classesTold(asked, known({ inSight: true })).draws).toBeDefined();
+    expect(classesTold(asked, known({ inSight: true, group: own })).draws).toBeUndefined();
+    expect(classesTold({ ...asked, open: true }, known()).draws).toBeUndefined();
   });
 });
 
@@ -143,6 +163,19 @@ describe('a student that is asked for', () => {
     expect(draws({ inSight: true, group: own() })).toBeDefined();
     expect(draws({ inSight: true, inSheet: true, group: own() })).toBeUndefined();
     expect(draws({ inSight: true, inSheet: true })).toBeDefined();
+  });
+  it('is of another class in the sheet of this one, also when that class is said', () => {
+    const at = known({ inSight: true, inSheet: true });
+    const said = (who: string, named: string) => {
+      const reading = readAction(
+        { ...STUDENT, who: [who] },
+        at,
+        SCHOOL.classes.find(({ label }) => label === named)!,
+      );
+      return typeof reading === 'string' ? reading : reading.draws;
+    };
+    expect(said('8A:4', '8A')).toBeDefined();
+    expect(said('6A:4', '6A')).toBeUndefined();
   });
   it('is only lit in the room when one grade of theirs is asked there', () => {
     const grade = { ...STUDENT, open: false, part: 'Prova' };
@@ -172,7 +205,7 @@ describe('the page of an answer', () => {
   it('goes back to the answer before, with the grades as they are now', async () => {
     const at = known();
     await open(STUDENT);
-    const { rerender } = render(<LivingPage known={at} onStudent={() => undefined} />);
+    const { rerender } = render(<LivingPage known={at} onOpen={() => undefined} />);
     const name = at.grades['2']![3]!.name;
     expect(onStage()).toBe(name);
     await open(CLASSES);
@@ -184,7 +217,7 @@ describe('the page of an answer', () => {
       ...at.grades,
       2: at.grades['2']!.map((one) => (one.number === 4 ? { ...one, absences: 9 } : one)),
     };
-    rerender(<LivingPage known={{ ...at, grades }} onStudent={() => undefined} />);
+    rerender(<LivingPage known={{ ...at, grades }} onOpen={() => undefined} />);
     await back();
     expect(onStage()).toBe(name);
     expect(screen.getByText('no mês: vale uma conversa')).toBeTruthy();
@@ -193,7 +226,7 @@ describe('the page of an answer', () => {
     await open(CLASSES);
     await open(STUDENT);
     await open(STUDENTS, 900);
-    render(<LivingPage known={known()} onStudent={() => undefined} />);
+    render(<LivingPage known={known()} onOpen={() => undefined} />);
     expect(onStage()).toMatch(/^11 alunos/u);
     await back();
     expect(onStage()).toMatch(/maior aproveitamento/u);
@@ -207,17 +240,17 @@ describe('the page of an answer', () => {
     await open({ ...CLASSES, of: 'absences' });
     await open({ ...CLASSES, when: '1' });
     const at = known();
-    const { rerender } = render(<LivingPage known={at} onStudent={() => undefined} />);
+    const { rerender } = render(<LivingPage known={at} onOpen={() => undefined} />);
     const second = (id: string) =>
       classTerm(SCHOOL.terms[1]!, SCHOOL.classes.find((one) => one.id === id)!.parts);
     // There is no grade in the second yet: what was asked stays.
-    rerender(<LivingPage known={{ ...at, termOf: second }} onStudent={() => undefined} />);
+    rerender(<LivingPage known={{ ...at, termOf: second }} onOpen={() => undefined} />);
     expect(onStage()).toMatch(/no 1º trimestre/u);
   });
   it('gives way to the page of the day when it can no longer be shown', async () => {
     await open({ ...STUDENT, who: ['8A:99'] });
     expect(tabNow()).toBe('resposta');
-    await act(async () => void render(<LivingPage known={known()} onStudent={() => undefined} />));
+    await act(async () => void render(<LivingPage known={known()} onOpen={() => undefined} />));
     expect(location.hash).toBe('#hoje');
     // Of a visit before, there is nothing to draw it from.
     history.replaceState(null, '', '#resposta-99');

@@ -1,8 +1,9 @@
-import { useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { nameWords } from '../../school';
-import { SchoolPicture, type Light } from '../../school-picture';
+import type { Light } from '../../school-picture';
 import { Face } from '../../ui';
 import type { Block, Drawn, Figure, Person } from './drawn';
+import { LitSchool } from './lit-school';
 import { Portraits, type Act } from './living';
 
 /** More than these in the answer and each one is a photo with what they have under it, a few of each class. */
@@ -80,7 +81,7 @@ function Card({ one, at, place }: Readonly<{ one: Person; at: number; place: num
   );
 }
 function Part({
-  block: { label, people, text, figure },
+  block: { label, title, people, text, figure },
   from,
   isRanked,
   isDense,
@@ -105,6 +106,11 @@ function Part({
           {figure ? <Drawing figure={figure} /> : null}
         </h3>
       ) : null}
+      {title && people.length ? (
+        <h3>
+          <b>{title}</b>
+        </h3>
+      ) : null}
       <ul>
         {shown.map((one, at) => (
           <Card key={one.id} one={one} at={from + at} place={isRanked ? at + 1 : null} />
@@ -120,8 +126,8 @@ function Part({
 }
 
 /** Many students, or the classes side by side: who they are on the stage and, under it, each one in their class. */
-export function actOfMany(answer: Drawn, id: string, light: Light): Act {
-  const { title, line, big, fits, blocks, isRanked, isOfClasses, tone } = answer;
+export function actOfMany(answer: Drawn, id: string, light: Light, ways?: ReactNode): Act {
+  const { title, line, big, fits, blocks, isRanked, front, tone } = answer;
   let from = 0;
   const firsts = blocks.map(({ people }) => {
     const first = from;
@@ -132,21 +138,26 @@ export function actOfMany(answer: Drawn, id: string, light: Light): Act {
     id,
     look: LOOKS[tone],
     big,
-    picture: isOfClasses ? (
-      <SchoolPicture light={light} className="th-object th-school" />
+    picture: front ? (
+      <LitSchool light={light} room={front.room} />
     ) : (
       <Portraits students={blocks.flatMap(({ people }) => people.map(({ student }) => student))} />
     ),
     title,
     line,
-    under: blocks.map((block, at) => (
-      <Part
-        key={`${block.label} ${at}`}
-        block={block}
-        from={firsts[at]!}
-        isRanked={isRanked}
-        isDense={fits > IN_CARDS}
-      />
-    )),
+    under: (
+      <>
+        {blocks.map((block, at) => (
+          <Part
+            key={`${block.label} ${at}`}
+            block={block}
+            from={firsts[at]!}
+            isRanked={isRanked}
+            isDense={fits > IN_CARDS}
+          />
+        ))}
+        {ways}
+      </>
+    ),
   };
 }

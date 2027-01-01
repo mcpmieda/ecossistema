@@ -157,6 +157,64 @@
   width: 100%;
 }
 
+/* The open school, with the lamp of a room going on over the day. The photo is there until then. */
+.la-school {
+  aspect-ratio: 3 / 2;
+}
+.la-school > * {
+  position: absolute;
+  inset: 0;
+}
+/* The ground is round the school in the still, and not in the photo. */
+.la-school > .la-roofs {
+  inset: 9% 10% auto;
+}
+.la-school > canvas {
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.la-school > :is(.la-roofs, canvas) {
+  transition: opacity 0.35s;
+}
+.la-school[data-open='true'] > .la-roofs {
+  opacity: 0;
+  pointer-events: none;
+}
+.la-school[data-open='true'] > canvas {
+  opacity: 1;
+}
+.la-school[data-open='true'] > canvas + canvas {
+  animation: la-lamp 0.7s 0.9s ease both;
+}
+@keyframes la-lamp {
+  from {
+    opacity: 0;
+  }
+}
+.la-school > .la-sign {
+  padding: 3px 10px;
+  border-radius: 99px;
+  animation: la-lamp 0.3s 1.3s ease both;
+  background: #ffd27a;
+  box-shadow: 0 0 28px 4px rgb(255 210 122 / 0.5);
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 700;
+  inset: auto;
+  translate: -50% calc(-100% - 12px);
+  white-space: nowrap;
+}
+.la-sign::after {
+  position: absolute;
+  top: calc(100% - 1px);
+  left: 50%;
+  border: 6px solid transparent;
+  border-top-color: #ffd27a;
+  content: '';
+  translate: -50% 0;
+}
+
 /* A student: the photo from edge to edge, the name and the number. The rest comes with a touch. */
 .la-card {
   --lit: var(--navy);
@@ -598,9 +656,13 @@
     flex-basis: 50%;
   }
   .la .th-school {
-    bottom: 3cqh;
-    left: 14%;
-    width: 72%;
+    bottom: 0;
+    left: 4%;
+    width: 92%;
+    height: auto;
+  }
+  .la-ways {
+    grid-column: 1 / -1;
   }
   /* Two classes of one student each share a line. */
   .la-blocks {

@@ -564,8 +564,9 @@ export function HomePortal({
         return (
           <LivingPage
             known={assistant.known}
-            onStudent={(id, who, page) => {
-              openStudent(id, who);
+            onOpen={(id, page, who) => {
+              pickClass(id);
+              setStudentId(who);
               coming.current = who;
               go(page);
             }}

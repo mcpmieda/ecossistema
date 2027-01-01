@@ -1,7 +1,7 @@
 import type { ActionV1, MeasureV1 } from '../../../../shared/teachers/assistant-v1';
 import { isMissing, markOf, pointsText, type SchoolClass, type Student } from '../../school';
 import { subjectName } from '../../subjects';
-import { many, percentOf, sumOf, termsOf, WORDS, type Period } from '../measures';
+import { many, sumOf, termsOf, WORDS, type Period } from '../measures';
 import { MANY_ABSENCES, passingShare, type Level } from '../standing';
 
 /*
@@ -19,6 +19,8 @@ export type Seen = {
 export type Counted = {
   /** What was asked, as it is said over the answer; of a list in its order, only of what and when. */
   title: string;
+  /** What goes with it: how many they are of all, and what came of them. */
+  line: string;
   measure: MeasureV1;
   first: 'most' | 'least';
   period: Period;
@@ -77,7 +79,10 @@ export type Person = {
 };
 /** By class or, of a list in its order, all together. Of a question about classes, with what each one has. */
 export type Block = {
+  /** The class. */
   label: string;
+  /** Who they are, where there is no class to say. */
+  title?: string;
   people: Person[];
   text?: string;
   figure?: Figure;
@@ -90,7 +95,8 @@ export type Drawn = {
   fits: number;
   blocks: Block[];
   isRanked: boolean;
-  isOfClasses: boolean;
+  /** The class at the front, in an answer about classes. */
+  front: SchoolClass | null;
   tone: 'low' | 'high' | 'plain';
 };
 
@@ -203,13 +209,15 @@ const FIRSTS: Partial<Record<MeasureV1['of'], readonly [most: string, least: str
 };
 const classesOf = (groups: Iterable<SchoolClass>) => new Set([...groups].map(({ label }) => label));
 function titleOf({ title, measure, first, isRanked }: Counted, fits: number): string {
+  // What is said of many is said of one.
+  if (!isRanked && fits === 1) return `1 aluno ${title.replaceAll('ados na', 'ado na')}`;
   if (!isRanked) return `${many(fits, 'aluno')} ${title}`;
   const words = FIRSTS[measure.of]?.[first === 'most' ? 0 : 1];
   if (!words) return title;
   return `${fits === 1 ? 'O aluno' : `Os ${fits}`} ${words}${title}`;
 }
 function ofStudents(counted: Counted): Drawn {
-  const { measure, seen, isRanked } = counted;
+  const { line, measure, seen, isRanked } = counted;
   const people = peopleIn(
     seen.filter(({ fits }) => fits),
     counted,
@@ -227,31 +235,33 @@ function ofStudents(counted: Counted): Drawn {
   else if (POINTS.has(measure.of) || HIGH.has(measure.of)) tone = 'high';
   return {
     title: titleOf(counted, fits),
-    line: isRanked
-      ? `${all} alunos, ${classes} turmas`
-      : `${percentOf(fits, all)} dos ${all} alunos de ${classes} turmas`,
+    line: line || `${all} alunos, ${classes} turmas`,
     big: isRanked ? (people[0]?.lines[0]?.value ?? '') : String(fits),
     fits,
     blocks: isRanked
       ? [{ label: '', people }]
       : inClass.sort((a, b) => b.people.length - a.people.length),
     isRanked,
-    isOfClasses: false,
+    front: null,
     tone,
   };
 }
 /** As many of each class as are seen at once. */
 const FIRST = 3;
+/** And when it is the only one. */
+const OF_ONE = 8;
 /** The classes side by side, each with who to look at first in it. */
 function ofClasses({ title, line, measure, period, rows }: OfClasses): Drawn {
+  const [{ group: front }] = rows as [OfClasses['rows'][number]];
+  const isOne = rows.length === 1;
   return {
     title,
     line,
-    big: rows[0]!.group.label,
+    big: front.label,
     fits: 0,
     blocks: rows.map(({ group, text, share, people }) => ({
-      label: group.label,
-      text,
+      // The page is of it already.
+      ...(isOne ? { label: '', title: WORDS[measure.of].most } : { label: group.label, text }),
       figure:
         share === null
           ? undefined
@@ -260,8 +270,9 @@ function ofClasses({ title, line, measure, period, rows }: OfClasses): Drawn {
               share: share / 100,
               least: passingShare(termsOf(group, period)[0]!) / 100,
             },
-      people: peopleIn(people.slice(0, FIRST), {
+      people: peopleIn(people.slice(0, isOne ? OF_ONE : FIRST), {
         title,
+        line,
         measure,
         first: 'most',
         period,
@@ -270,7 +281,7 @@ function ofClasses({ title, line, measure, period, rows }: OfClasses): Drawn {
       }),
     })),
     isRanked: false,
-    isOfClasses: true,
+    front,
     tone: 'plain',
   };
 }

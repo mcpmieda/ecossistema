@@ -9,7 +9,7 @@ import type { Flying } from './school-map';
 import { freeDesks, seated } from './seating';
 
 /** The 3D comes by itself while nobody is waiting for anything, or when it is opened. */
-const bringSchool = async () => (schoolHere = await import('./school-map'));
+export const bringSchool = async () => (schoolHere = await import('./school-map'));
 type SchoolFiles = typeof import('./school-map');
 type SchoolMap = SchoolFiles['default'];
 let schoolHere: SchoolFiles | undefined;
@@ -149,11 +149,12 @@ export function useSchoolFlight({
   const its = useRef('');
   if (!flying) its.current = `${group.subject} ${broken}`;
   useEffect(() => {
-    if (!['hoje', 'sala', 'escola'].includes(tab) || flying) return;
+    const isOfAll = tab === 'hoje' || tab === 'resposta';
+    if (!(isOfAll || tab === 'sala' || tab === 'escola') || flying) return;
     // Whoever asked the browser to spend little gets it when it is asked for.
     if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
     const others = new Map<number, ClassPlan>();
-    if (tab !== 'hoje')
+    if (!isOfAll)
       for (const one of classes) {
         const plan = planFor(one, phone);
         if (plan) others.set(plan.room, plan);

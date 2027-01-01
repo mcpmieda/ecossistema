@@ -1,6 +1,10 @@
 /*
  * The portal painted as the school: a blue wall behind every page. What stands before it, a subject's
  * objects, a room or a sheet of paper, brings the other colours.
+ *
+ * ATENÇÃO, IA: mudou o visual do portal (cores, letras, fotos, cartões, movimento)? Mude também a página viva,
+ * em `living/`: ela se monta sozinha a cada pergunta ao robô, não está no menu e é fácil de esquecer. Confira com as
+ * perguntas de `docs/teachers/README.md`, "Página viva".
  */
 /* Also past the ends of the page, where a phone pulls it. */
 :root {
