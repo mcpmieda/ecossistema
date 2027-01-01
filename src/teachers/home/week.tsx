@@ -43,13 +43,14 @@ const SHIFTS = [
   { id: 'matutino', name: 'Manhã' },
   { id: 'vespertino', name: 'Tarde' },
 ] as const;
+const EVERY_LESSON = [SCHOOL, ...SCHOOL.lessonsBefore].flatMap(({ lessons }) => lessons);
 /** A day has five lessons a shift; a sixth, on some days, only counts for whoever teaches it. */
 const SLOTS = SHIFTS.map(({ id, name }) => ({
   id,
   name,
   slots: [1, 2, 3, 4, 5, 6].filter(
     (slot) =>
-      slot < 6 || SCHOOL.lessons.some((lesson) => lesson.shift === id && lesson.slot === slot),
+      slot < 6 || EVERY_LESSON.some((lesson) => lesson.shift === id && lesson.slot === slot),
   ),
 }));
 const TODAY = isoOf(SCHOOL.today.date);
@@ -69,10 +70,8 @@ const lendsOn = (day: string) => day >= LENDS_FROM && day < LENDS_UNTIL;
 const dateNumber = (day: string) => dateOf(day).getDate();
 const counted = (many: number, one: string) => `${many} ${one}${many === 1 ? '' : 's'}`;
 const dayName = (weekday: number) => DAY_NAMES[weekday]!.replace('-feira', '');
-const lessonAt = (weekday: number, shift: string, slot: number) =>
-  SCHOOL.lessons.find(
-    (lesson) => lesson.weekday === weekday && lesson.shift === shift && lesson.slot === slot,
-  );
+const lessonAt = (day: string, shift: string, slot: number) =>
+  lessonsOn(day).find((lesson) => lesson.shift === shift && lesson.slot === slot);
 const isNow = ({ lesson: { start, end }, day }: Place, now: number) =>
   day === TODAY && hasSchool(day) && start <= now && now < end;
 const samePlace = (one: Place | undefined, { lesson, day }: Place) =>
@@ -213,11 +212,10 @@ function Lent({
   bookings: BookingsState;
   onPick: (place: Place) => void;
 }>) {
-  const weekday = weekdayOf(day);
   const isPicked = (shift: string, slot: number) =>
     picked?.day === day && picked.lesson.shift === shift && picked.lesson.slot === slot;
   const cell = (resource: (typeof RESOURCES)[number], shift: Lesson['shift'], slot: number) => {
-    const lesson = lessonAt(weekday, shift, slot);
+    const lesson = lessonAt(day, shift, slot);
     const held = bookings.at(day, { shift, slot })[resource.id];
     if (held?.teacher)
       return (
@@ -461,7 +459,7 @@ function Days({
   const dayIn = (each: string, index: number) => {
     const weekday = weekdayOf(each);
     const mark = markOn(each);
-    const lessons = `${lessonsOn(weekday).length} aulas`;
+    const lessons = `${lessonsOn(each).length} aulas`;
     const told = hasSchool(each) ? lessons : 'sem aula';
     const marked = (!phone && mark?.text) || (mark?.name ?? told);
     return (
@@ -489,7 +487,7 @@ function Days({
           : SLOTS.map(({ id: shift, slots }) => (
               <div key={shift} className="tw-shift">
                 {slots.map((slot) => {
-                  const lesson = lessonAt(weekday, shift, slot);
+                  const lesson = lessonAt(each, shift, slot);
                   return <div key={slot}>{lesson ? lessonIn(lesson, each) : null}</div>;
                 })}
               </div>
@@ -517,7 +515,7 @@ function Days({
 
 /** "35 aulas, 2 reservas", of the days in sight. */
 function toldOf(sight: readonly string[], { mine }: BookingsState): string {
-  const many = sight.filter(hasSchool).flatMap((day) => lessonsOn(weekdayOf(day))).length;
+  const many = sight.filter(hasSchool).flatMap(lessonsOn).length;
   const lessons = many ? counted(many, 'aula') : 'Sem aula';
   // Of the weeks gone by, and of the ones far ahead, it is not known here what is booked.
   if (!sight.some(lendsOn)) return lessons;
@@ -730,7 +728,7 @@ function Agenda({
           {phone && weekday === 6 ? <Saturday /> : null}
           {phone ? (
             <ol key={day} className="tw-list">
-              {lessonsOn(weekday).map((lesson) => (
+              {lessonsOn(day).map((lesson) => (
                 <li key={lesson.id}>
                   <time>
                     {clock(lesson.start)}

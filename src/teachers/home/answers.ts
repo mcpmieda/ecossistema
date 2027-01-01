@@ -12,7 +12,6 @@ import {
   hasSchool,
   isMissing,
   isoOf,
-  lessonsOn,
   lessonsToday,
   longDay,
   markOf,
@@ -1318,7 +1317,8 @@ export function lessonsTold({ day, class: name, rooms }: ActionV1<'lessons'>, kn
   if (only && !SCHOOL.lessons.some(({ group }) => isOf(group)))
     throw new Unanswered(`Não há aula sua ${placeOf(only)} no horário.`);
   const called = rooms ? withRoom : nameOf;
-  const lessonsOf = (weekday: number) => lessonsOn(weekday).filter(({ group }) => isOf(group));
+  const lessonsOf = (weekday: number) =>
+    SCHOOL.lessons.filter((lesson) => lesson.weekday === weekday && isOf(lesson.group));
   const usual = (weekday: number) =>
     lessonsOf(weekday).map(({ start, group }) =>
       only ? clock(start) : `${clock(start)} ${called(group)}`,
