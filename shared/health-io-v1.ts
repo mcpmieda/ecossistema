@@ -12,7 +12,11 @@ export async function healthDeadlineV1<T>(
   timeout: unknown = new Error('health-read-aborted'),
 ): Promise<T> {
   const controller = new AbortController();
-  const signal = parent ? AbortSignal.any([parent, controller.signal]) : controller.signal;
+  const { signal } = controller;
+  // By hand: AbortSignal.any only exists from Safari 17.4, and an iPhone that stopped before it still opens the Centro.
+  const leave = () => controller.abort(parent!.reason);
+  if (parent?.aborted) leave();
+  else parent?.addEventListener('abort', leave, { once: true });
   let rejectAbort: (() => void) | undefined;
   const timer = setTimeout(() => controller.abort(timeout), ms);
   try {
@@ -29,6 +33,7 @@ export async function healthDeadlineV1<T>(
     ]);
   } finally {
     clearTimeout(timer);
+    parent?.removeEventListener('abort', leave);
     if (rejectAbort) signal.removeEventListener('abort', rejectAbort);
   }
 }
