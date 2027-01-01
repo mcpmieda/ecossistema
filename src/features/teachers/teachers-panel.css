@@ -427,7 +427,12 @@
 
 .tpanel-speakers {
   flex-wrap: wrap;
+  justify-content: flex-start;
   gap: 0.35rem;
+}
+
+.tpanel-voice > .tpanel-two {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
 }
 
 .tpanel-speakers .toggle-button[data-now='true'] {

@@ -134,7 +134,7 @@ export const ALOUD_COMMON_V1: readonly AloudV1[] = [
 ];
 
 /** How many of them are still to be made, and whether the last ones could not be. */
-export type AloudReadyV1 = { left: number; isAway: boolean };
+export type AloudReadyV1 = { left: number; isAway: boolean; letters: number };
 
 export const ALOUD_PATH_V1 = '/api/gradebook/teachers-aloud';
 export type AloudAnswerV1 =
@@ -142,3 +142,5 @@ export type AloudAnswerV1 =
   | { state: 'said'; audio: string }
   /** Without the key, with the month's letters spent or nobody there to say it: the browser's own voice does. */
   | { state: 'away' };
+/** A voice to be chosen, with the letters the month has had until it. */
+export type AloudSampleV1 = AloudAnswerV1 & { letters: number };

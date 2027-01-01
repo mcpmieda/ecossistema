@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ACCOUNTS_PATH_V1, type AccountViewV1 } from '../../../shared/platform-accounts-v1';
 import { LOCK_PATH_V1 } from '../../../shared/platform-lock-v1';
-import type { AloudAnswerV1, AloudReadyV1 } from '../../../shared/teachers/aloud-v1';
+import type { AloudReadyV1, AloudSampleV1 } from '../../../shared/teachers/aloud-v1';
 import type { AskedLineV1 } from '../../../shared/teachers/assistant-v1';
 import type {
   MarkHistoryV1,
@@ -125,12 +125,12 @@ beforeEach(() => {
     if (address === ACCOUNTS_PATH_V1) return new Response(null, { status: 503 });
     if (asked.has('ouvir')) {
       wanted.push(asked);
-      return Response.json({ state: 'away' } satisfies AloudAnswerV1);
+      return Response.json({ state: 'away', letters: 12_404 } satisfies AloudSampleV1);
     }
     if (asked.has('frases')) {
       readied += 1;
       const left = 12 - readied * 6;
-      return Response.json({ left, isAway: false } satisfies AloudReadyV1);
+      return Response.json({ left, isAway: false, letters: 14_066 } satisfies AloudReadyV1);
     }
     if (asked.has('pedidos')) {
       wanted.push(asked);
@@ -582,6 +582,7 @@ describe('the voice of the robot', () => {
     expect(sent).toEqual([]);
     await user.click(use);
     await waitFor(() => expect(readied).toBe(2));
+    expect(await screen.findByText(/14\.066 de 900\.000 letras/u)).toBeTruthy();
     expect(sent).toEqual([{ operation: 'assistant', speaker: 'Leda', pace: 85, brief: true }]);
   });
   it('says whose it is while it is not Google’s, and has nothing to be heard', async () => {

@@ -9,6 +9,7 @@ import {
   ALOUD_PATH_V1,
   type AloudAnswerV1,
   type AloudReadyV1,
+  type AloudSampleV1,
 } from '../../../shared/teachers/aloud-v1';
 import { TEACHERS_PANEL_PATH_V1, type TeachersPanelV1 } from '../../../shared/teachers/panel-v1';
 import { adminSessionCookieV1, testEnv } from '../../fixtures';
@@ -253,9 +254,11 @@ describe('the voice the school chooses', () => {
     expect(out).toEqual([]);
   });
   it('is heard before it is chosen, and paid for once', async () => {
-    const hear = () => centro<AloudAnswerV1>('&ouvir=Kore&ritmo=85&curta=1');
-    expect([await hear(), await hear()]).toEqual([SAID, SAID]);
-    expect(made()).toEqual([['Oito alunos. Quer que eu mude essa nota?', 'Kore', 0.85]]);
+    const hear = async () => (await centro<AloudSampleV1>('&ouvir=Kore&ritmo=85&curta=1')).answer;
+    const text = 'Oito alunos. Quer que eu mude essa nota?';
+    const heard = { ...SAID.answer, letters: text.length };
+    expect([await hear(), await hear()]).toEqual([heard, heard]);
+    expect(made()).toEqual([[text, 'Kore', 0.85]]);
     expect((await centro<TeachersPanelV1>('')).answer.assistant.speaker).toBe('Puck');
   });
   it('has the phrases it says the most made, some at a time, and none of them twice', async () => {
@@ -269,11 +272,12 @@ describe('the voice the school chooses', () => {
     while (left) ({ left } = await ready());
     expect(out).toHaveLength(ALOUD_COMMON_V1.length);
     expect(new Set(out.map(({ text }) => text)).size).toBe(ALOUD_COMMON_V1.length);
-    expect(await ready()).toEqual({ left: 0, isAway: false });
+    const letters = out.reduce((sum, { text }) => sum + text.length, 0);
+    expect(await ready()).toEqual({ left: 0, isAway: false, letters });
   });
   it('says that they cannot be made now, instead of asking for ever', async () => {
     back = () => new Response('no', { status: 429 });
-    expect((await centro<AloudReadyV1>('&frases=1', {})).answer).toEqual({
+    expect((await centro<AloudReadyV1>('&frases=1', {})).answer).toMatchObject({
       left: ALOUD_COMMON_V1.length,
       isAway: true,
     });

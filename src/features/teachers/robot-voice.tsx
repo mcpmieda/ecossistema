@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, ToggleButton, ToggleButtonGroup } from '@heroui/react';
 import { Volume2 } from 'lucide-react';
-import type { AloudAnswerV1, AloudReadyV1 } from '../../../shared/teachers/aloud-v1';
+import type { AloudReadyV1, AloudSampleV1 } from '../../../shared/teachers/aloud-v1';
 import { TEACHERS_PANEL_PATH_V1, type TeachersPanelV1 } from '../../../shared/teachers/panel-v1';
 import {
   LETTERS_A_MONTH_V1,
@@ -46,7 +46,7 @@ async function askVoice<Answer>(
 }
 
 /** A voice said out loud, one at a time: which one is on its way or is being heard, and whether the last one never came. */
-function useSample(year: number) {
+function useSample(year: number, onLetters: (letters: number) => void) {
   const [heard, setHeard] = useState<{ speaker: SpeakerV1; isOn: boolean } | 'away' | null>(null);
   const context = useRef<AudioContext | null>(null);
   const playing = useRef<Playing | null>(null);
@@ -70,12 +70,13 @@ function useSample(year: number) {
     context.current ??= new AudioContext();
     void context.current.resume();
     setHeard({ speaker, isOn: false });
-    const answer = await askVoice<AloudAnswerV1>(year, {
+    const answer = await askVoice<AloudSampleV1>(year, {
       ouvir: speaker,
       ritmo: String(pace),
       ...(brief && { curta: '1' }),
-    }).catch((): AloudAnswerV1 => ({ state: 'away' }));
-    const sound = answer.state === 'said' ? await soundIn(context.current, answer.audio) : null;
+    }).catch(() => null);
+    if (answer) onLetters(answer.letters);
+    const sound = answer?.state === 'said' ? await soundIn(context.current, answer.audio) : null;
     if (mine !== run.current) return;
     setHeard(sound ? { speaker, isOn: true } : 'away');
     if (sound)
@@ -107,15 +108,17 @@ function Chooser({
   now,
   year,
   sounds,
+  onLetters,
   onChoose,
 }: Readonly<{
   now: RobotVoiceV1;
   year: number;
   sounds: boolean;
+  onLetters: (letters: number) => void;
   onChoose: (voice: RobotVoiceV1) => void;
 }>) {
   const [wanted, setWanted] = useState(now);
-  const { heard, hear } = useSample(year);
+  const { heard, hear } = useSample(year, onLetters);
   const want = (change: Partial<RobotVoiceV1>) => {
     const next = { ...wanted, ...change };
     setWanted(next);
@@ -191,6 +194,8 @@ export function RobotVoice() {
   const { speaker, pace, brief, letters, sounds = false } = panel.assistant;
   /** How many of the phrases it says the most are still to be made in this voice. */
   const [left, setLeft] = useState(0);
+  /** With what was heard and made here, after the panel was read. */
+  const [spent, setSpent] = useState(letters);
   const run = useRef(0);
   useEffect(() => () => void (run.current += 1), []);
   const choose = async (voice: RobotVoiceV1) => {
@@ -198,15 +203,14 @@ export function RobotVoice() {
     const mine = run.current;
     if (!(await change({ operation: 'assistant', ...voice })) || !sounds) return;
     // Whatever is not made now is made when somebody asks for it.
-    let ready: AloudReadyV1;
+    let ready: AloudReadyV1 | null;
     do {
-      ready = await askVoice<AloudReadyV1>(panel.year, { frases: '1' }, 'POST').catch(() => ({
-        left: 0,
-        isAway: true,
-      }));
+      ready = await askVoice<AloudReadyV1>(panel.year, { frases: '1' }, 'POST').catch(() => null);
       if (mine !== run.current) return;
-      setLeft(ready.isAway ? 0 : ready.left);
-    } while (ready.left && !ready.isAway);
+      if (ready) setSpent(ready.letters);
+      if (ready?.isAway) ready = null;
+      setLeft(ready?.left ?? 0);
+    } while (ready?.left);
   };
   return (
     <DeskCardV1
@@ -224,9 +228,10 @@ export function RobotVoice() {
           now={{ speaker, pace, brief }}
           year={panel.year}
           sounds={sounds}
+          onLetters={setSpent}
           onChoose={(voice) => void choose(voice)}
         />
-        <Whose sounds={sounds} letters={letters} />
+        <Whose sounds={sounds} letters={Math.max(spent, letters)} />
       </div>
     </DeskCardV1>
   );

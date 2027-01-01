@@ -11,6 +11,7 @@ import {
   type AloudAnswerV1,
   type AloudAskedV1,
   type AloudReadyV1,
+  type AloudSampleV1,
 } from '../../../../shared/teachers/aloud-v1';
 import {
   LETTERS_A_MONTH_V1,
@@ -71,10 +72,20 @@ const madeSchema = z.object({ audioContent: z.base64().min(1) });
 
 /** The month of Google's bill. */
 const MONTH_SQL = `date_trunc('month',now() AT TIME ZONE 'America/Los_Angeles')::date`;
+const LETTERS_SQL = `COALESCE((SELECT letras FROM robo_voz.mes WHERE mes=${MONTH_SQL}),0)`;
 /** The voice the school chose, and the letters this month had of it: of the school and of the year of test, which speak
  * with the same one. */
 export const ROBOT_VOICE_COLUMNS_V1 = `(SELECT voz FROM robo_voz.ajuste) AS speaker,
-  COALESCE((SELECT letras FROM robo_voz.mes WHERE mes=${MONTH_SQL}),0) AS letters`;
+  ${LETTERS_SQL} AS letters`;
+/** The letters of the month with what was asked for just now. */
+const withLettersV1 = <Answer>(
+  database: GradebookPostgresTransactionalPortV1,
+  answer: Answer,
+): Promise<Answer & { letters: number }> =>
+  database.transaction(async (tx) => {
+    const [row] = await tx.query<Record<string, unknown>>(`SELECT ${LETTERS_SQL} AS letters`);
+    return { ...answer, letters: Number(row!.letters) };
+  });
 
 /** A text in a voice, as it is kept. */
 type SpokenV1 = { speaker: string; pace: number; text: string };
@@ -173,7 +184,7 @@ export async function sampleAloudV1(
   database: GradebookPostgresTransactionalPortV1,
   key: string | undefined,
   { speaker, pace, brief }: RobotVoiceV1,
-): Promise<AloudAnswerV1> {
+): Promise<AloudSampleV1> {
   const spoken = { speaker, pace, text: aloudSampleV1(brief) };
   const audio = await database.transaction(async (tx) => {
     const [row] = await tx.query<Record<string, unknown>>(
@@ -182,7 +193,10 @@ export async function sampleAloudV1(
     );
     return row!.audio as string | null;
   });
-  return audio ? { state: 'said', audio } : newV1(database, key, spoken);
+  return withLettersV1(
+    database,
+    audio ? { state: 'said', audio } : await newV1(database, key, spoken),
+  );
 }
 
 /** Makes some of what is said the most, in the voice of the school: how many are still to be made, and whether there is
@@ -212,5 +226,5 @@ export async function readyAloudV1(
     missing.slice(0, AT_ONCE).map((spoken) => newV1(database, key, spoken)),
   );
   const said = made.filter(({ state }) => state === 'said').length;
-  return { left: missing.length - said, isAway: said < made.length };
+  return withLettersV1(database, { left: missing.length - said, isAway: said < made.length });
 }
