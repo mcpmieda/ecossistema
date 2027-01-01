@@ -4412,9 +4412,6 @@ consiga ver o ano todo."
   calendário no nosso estilo pra escolher a data", o prazo do trimestre fica ao lado dela e as setas têm mais espaço para o dedo. Dia passado é
   só para ver.
 - Visto e aprovado por ele no computador e no celular: "Ficou boa".
-- **O horário de cada época, no mesmo dia,** sugestão aprovada com "Sim para sua sugestão do horário": numa semana passada, a Agenda e o robô
-  mostram o horário de aulas que valia nela, e não o atual. Antes de 23/10/2026, quando o primeiro horário foi lido do Smecel, vale o mais
-  antigo que há.
 
 ## BN-DEC-204 - O botão "Ano" no Portal do Professor
 
@@ -4432,3 +4429,13 @@ turma."
   nem reprovado: "Na média", "Abaixo", "Já tem 60,0".
 - **Trimestre sem nota não conta como zero.** Um que fechou com avaliação em branco conta o que foi feito.
 - **Com o "Ano" na tela, o robô responde do ano,** sem perguntar de qual período.
+
+## BN-DEC-209 - Dia passado mostra o horário de aulas daquela época
+
+**Responsável, 01/01/2027,** ao aprovar a sugestão: "Sim para sua sugestão do horário".
+
+- **Na Agenda e no robô,** um dia que passou tem o horário de aulas que valia nele, e não o atual, também quando a troca caiu no meio da
+  semana.
+- **Vale o que o Coletor leu do Smecel,** a partir do dia em que leu. O primeiro horário foi lido em 23/10/2026: de antes disso não há nada
+  guardado, e a tela e o robô dizem isso, em vez de mostrar outro como se fosse o da época.
+- **Nada a guardar a mais:** cada horário que uma turma teve já ficava no banco.
