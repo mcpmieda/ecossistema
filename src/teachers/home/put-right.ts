@@ -15,9 +15,9 @@ const MEANT = any(
   `${any('e', 'era', 'foi')}${TO}`,
 );
 /** "Não, as notas dele", and not "não mostra", which asks for nothing. */
-const AGAIN = any('(?<=,\\s*)(?=[a-z])', '(?=(?:[oa]s?|[dn][oa]s?|todas?|todos|so) )');
+const AGAIN = '(?=(?:[oa]s?|[dn][oa]s?|todas?|todos|so) )';
 const PUTS_RIGHT = new RegExp(
-  `^(?:${NO})*nao${GAP}?${any(`${IT}(?:$|${GAP}$|${GAP}${MEANT})`, MEANT, AGAIN)}`,
+  `^(?:${NO})*nao(?:${GAP}?${any(`${IT}(?:$|${GAP}$|${GAP}${MEANT})`, MEANT, AGAIN)}| ?,${GAP}?(?=[a-z]))`,
   'u',
 );
 

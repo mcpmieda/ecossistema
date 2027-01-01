@@ -1,5 +1,14 @@
 /* The live voice. The field is edged in red while it listens, brighter while somebody speaks, and fills up from the
    left in the silence after which what was said goes. */
+/* In a conversation nothing changes its place, whatever is said or answered: there is room for two lines, and the robot is
+   in the middle of what it takes when it grows. */
+.ta[data-live='true'] textarea {
+  height: calc(2 * 20px + 14px);
+}
+.ta[data-live='true'] .tb-robot[data-small='true'] {
+  transform: translateX(calc(var(--robot) * (1 - var(--robot-small)) * 0.36))
+    scale(var(--robot-small));
+}
 .ta textarea:is([data-live='listening'], [data-live='hearing']) {
   box-shadow: inset 0 0 0 1.5px rgb(255 90 98 / 0.6);
 }

@@ -66,6 +66,7 @@ import { useNewWork } from './new-work/use-new-work';
 import { isSame, type Seating } from './seating';
 import { seatsIn } from './seats/said';
 import { seenIn } from './in-sight';
+import { inTurn, turnIn } from './in-turn';
 import type { SetMark } from './panels';
 import { Clip } from './papers/clip';
 import { NotRead } from './papers/file-kind';
@@ -77,6 +78,7 @@ import { isInFront, Pointing, usePointing } from './pointing';
 import { headlineOf, type Draws } from './living/drawn';
 import { actionNow, openAnswer, useAnswer } from './living/steps';
 import { bringInSight, moveIn, moves } from './moves';
+import { rightIn } from './put-right';
 import { asAsked } from './question-mark';
 import { setOf } from './question-text';
 import { recordedDictation } from './recording';
@@ -273,7 +275,9 @@ const UNDO = 'Desfazer';
 const WORK_FIRST = 'Antes, grave ou cancele a atividade nova.';
 const NO_GRADES = 'A escola desligou o lançamento de notas por aqui.';
 const BACK = [/^(desfa\w*|volta atras)( tudo| isso)?$/u];
-const SHUT = [/^(?:pode )?(?:fech(?:a|ar|e)|tira)(?: (?:isso|a resposta|daqui|da tela))?$/u];
+const SHUT = [
+  /^(?:pode )?(?:fech(?:a|ar|e)|tira)(?: (?:isso|ai|el[ea]|daqui|(?:d?[ao]|ess[ea]|dess[ea]) (?:resposta|tela|pagina|ficha|aluno|aluna)))*$/u,
+];
 /** Good manners, answered at once: they ask for nothing. */
 const GREETINGS = 'oi+|ola|opa|e ai|alo|bom dia|boa tarde|boa noite|tudo bem|tudo bom|robo';
 const HELLO = [new RegExp(`^(?:(?:${GREETINGS})(?: |$))+$`, 'u')];
@@ -746,7 +750,8 @@ export function useAssistant({
     else if (says(BACK, wanted) && work.isOpen()) fail(WORK_FIRST);
     // What is in sight is undone first: it may not be a grade.
     else if (says(BACK, wanted)) (answer.action?.label === UNDO ? answer.action.act : undo)();
-    else if (says(SHUT, wanted)) close();
+    // An answer that is a page is shut by going back.
+    else if (says(SHUT, wanted)) page === 'resposta' && !isTold ? moves('volta') : close();
     else if (says(THANKS, wanted)) setAnswer({ kind: 'said', line: 'De nada!', mood: 'cheer' });
     else return !work.isOpen() && moves(wanted);
     return true;
@@ -1279,23 +1284,41 @@ export function useAssistant({
     if (action) return { ...made, action, how: 'typed' };
     return { ...made, ...sightOf(text, made.isInstead) };
   };
+  /** "A primeira da lista", "o próximo": one of those who were told or, with nobody told, of the class in sight. */
+  const turnOf = (
+    masked: string,
+    there: ActionV1<'student'> | null,
+    before: readonly (AssistantActionV1 | null)[],
+  ): ActionV1<'student'> | null => {
+    const turn = turnIn(masked);
+    if (!turn) return null;
+    const told = before.find((one) => one?.do === 'students');
+    const read = told && readAction(told, { ...known, isDrawn: true });
+    const draws = typeof read === 'object' && read.draws?.kind === 'students' ? read.draws : null;
+    const ofClass = inSight && turn.isOfClass ? grades[group.id]! : [];
+    const list = draws
+      ? draws.counted.seen.map((one) => `${one.group.label}:${one.student.number}`)
+      : ofClass.map(({ number }) => `${group.label}:${number}`);
+    const last = there ?? before.find((one) => one?.do === 'student');
+    const who = inTurn(turn, list, last?.who[0]?.replace(/[{}]/gu, ''));
+    const same = last ?? ({ do: 'student', when: '', part: '', of: '' } as const);
+    return who ? { ...same, who: [who], open: turn.isSeen || there !== null } : null;
+  };
   /** A student's page, or a piece of it, that is asked to be seen. */
   const sightOf = (
     text: string,
     isInstead = false,
   ): Pick<Made, 'action' | 'brings' | 'how'> | null => {
     if (waits(latest.current) || work.isOpen()) return null;
-    const there = page === 'resposta' ? actionNow() : undefined;
-    const before = isInstead ? eve.current.talk : talk.current;
+    const inPage = page === 'resposta' ? actionNow() : undefined;
+    const there = inPage?.do === 'student' ? inPage : null;
+    const before = (isInstead ? eve.current.talk : talk.current).map(({ did }) => did).reverse();
     // "Deixa eu ver", alone, is of who thinks: it is taken out of what is heard.
     const { said, isLost } = listener(known, true).listen(text.replace(SEES, 'ver '));
     // "Todas as notas do 7A" are of the class.
     if ((said.named || isLost) && !said.masked.includes('{')) return null;
-    const seen = seenIn(
-      said.masked,
-      there?.do === 'student' ? there : null,
-      before.map(({ did }) => did).reverse(),
-    );
+    const inList = turnOf(said.masked, there, before);
+    const seen = inList ? { action: inList, piece: null } : seenIn(said.masked, there, before);
     if (!seen) return null;
     const { action, piece } = seen;
     return {
@@ -2277,6 +2300,10 @@ export function AssistantBar({
     lost: (why) => assistant.note(LIVE_LOST[why], why === 'silence' ? 'rest' : 'sorry', true),
   });
   const isLive = live.step !== 'off';
+  // The last words are the ones to be seen.
+  useEffect(() => {
+    if (isLive) field.current!.scrollTop = field.current!.scrollHeight;
+  }, [live.text]);
   const aloud = useAloud(
     MOUTH,
     { answer, draft: work.draft, found: shown?.found.size ?? 0, marks: shown?.marks.size ?? 0 },
@@ -2332,7 +2359,7 @@ export function AssistantBar({
   const lit = usePointing(answer.at);
   const [mood, word] = lit.length
     ? (['light'] as const)
-    : moodOf(assistant, open, voice.listening || voice.asking || live.step === 'hearing');
+    : moodOf(assistant, isLive ? live.step === 'hearing' : open, voice.listening || voice.asking);
 
   let row = rowOf({ ...assistant, close }, grades);
   let step: string = row ? answer.kind : 'nada';
@@ -2348,10 +2375,11 @@ export function AssistantBar({
         aria-label="Pedir ao portal"
         data-reading={reading}
         data-row={row !== null}
+        data-live={isLive}
         data-front={isInFront(lit[0])}
         onBlur={(event) => event.currentTarget.contains(event.relatedTarget) || setOpen(false)}
       >
-        {open && !row && !text ? (
+        {open && !row && !text && !isLive ? (
           <Suggestions examples={examples} ending={leftLine(assistant.left)} onShow={show} />
         ) : null}
         <div className="ta-box">

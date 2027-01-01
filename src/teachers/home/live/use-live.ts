@@ -13,6 +13,8 @@ import { ownPace, waitsFor, type Waits } from './turn';
 export const LIVE_ENDS_MS = 120_000;
 export const LIVE_WARNS_MS = 90_000;
 const TICK_MS = 50;
+/** What goes sooner than this is not seen to be going. */
+const SEEN_MS = 800;
 /** Between two words nobody rests for this long. */
 const RESTS_MS = 300;
 /** What is heard and has no word by now is of the room. */
@@ -128,7 +130,7 @@ export function useLive(ears: LiveEars | null, told: Told) {
     const { acts, ends } = waitsOf(heard);
     const isDone = heard.text === done?.text;
     if (!isDone && quiet >= acts) give(heard);
-    else setGoesIn(isDone ? null : acts);
+    else setGoesIn(isDone || acts < SEEN_MS ? null : acts);
     if (quiet >= ends) end(heard);
   };
   const latest = useRef(tick);

@@ -30,7 +30,7 @@
   transition: background-color 0.25s;
 }
 /* The words leave the robot its place, which grows with it. */
-.ta[data-row='true'] {
+.ta:is([data-row='true'], [data-live='true']) {
   --beside: calc(var(--robot) + 4px);
 }
 .ta form {

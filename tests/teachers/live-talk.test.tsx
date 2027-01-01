@@ -1,0 +1,172 @@
+// @vitest-environment jsdom
+import { invented, NOW } from './invented-school';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ComponentType } from 'react';
+import type { AssistantRequestV1 } from '../../shared/teachers/assistant-v1';
+import type { PortalClassV1 } from '../../shared/teachers/portal-v1';
+import { openSchool } from '../../src/teachers/school';
+
+// The robot is not drawn here: there is no 3D in the page of a test.
+vi.mock('../../src/teachers/home/robot/scene', () => ({
+  mountRobot: () => ({
+    feel: vi.fn(),
+    touch: vi.fn(),
+    tick: vi.fn(),
+    look: vi.fn(),
+    live: vi.fn(),
+    dispose: vi.fn(),
+  }),
+}));
+
+/** The browser's recognition on a phone: what is said comes word by word and, more than a second after the last one, all
+ * of it again, which is then over. */
+type Piece = { isFinal: boolean; 0: { transcript: string; confidence: number }; length: 1 };
+class Listener {
+  static now: Listener | null = null;
+  onaudiostart?: () => void;
+  onend?: () => void;
+  onresult?: (event: { resultIndex: number; results: Piece[] }) => void;
+  pieces: Piece[] = [];
+  start() {
+    Listener.now = this;
+    this.onaudiostart?.();
+  }
+  stop() {}
+  abort() {}
+  hear(transcript: string, isOver: boolean) {
+    if (!this.pieces.length || this.pieces.at(-1)!.isFinal)
+      this.pieces = [
+        ...this.pieces,
+        { isFinal: false, 0: { transcript, confidence: 0 }, length: 1 },
+      ];
+    const piece = { isFinal: isOver, 0: { transcript, confidence: isOver ? 0.9 : 0 }, length: 1 };
+    this.pieces = [...this.pieces.slice(0, -1), piece as Piece];
+    this.onresult?.({ resultIndex: this.pieces.length - 1, results: this.pieces });
+  }
+}
+vi.stubGlobal('SpeechRecognition', Listener);
+vi.stubGlobal('AudioContext', class {});
+const asked: AssistantRequestV1[] = [];
+globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestInit) => {
+  const url = String(address);
+  if (!url.includes('/teachers-portal')) return new Response(null, { status: 404 });
+  if (options?.method !== 'POST') return Response.json(url.includes('faltas') ? {} : school());
+  if (!url.includes('pedido')) return Response.json({ state: 'kept' });
+  asked.push(JSON.parse(String(options.body)) as AssistantRequestV1);
+  return Response.json({ state: 'off' });
+});
+/** Portuguese in three classes, and Arts in two others: as whoever has no Arts in the class in sight. */
+const school = () => {
+  const [six, eight, nine] = invented().classes as [PortalClassV1, PortalClassV1, PortalClassV1];
+  let many = 0;
+  const oneDavi = (one: PortalClassV1): PortalClassV1 => ({
+    ...one,
+    students: one.students.map((student) =>
+      student.name.startsWith('DAVI') && many++ ? { ...student, name: 'OTTO REIS LIMA' } : student,
+    ),
+  });
+  return invented({
+    classes: [six, { ...eight, subject: 'ARTE' }, { ...nine, subject: 'ARTE' }].map(oneDavi),
+  });
+};
+
+let Portal: ComponentType<{ now: number; onLeave: () => void }>;
+const scrolled = vi.fn();
+beforeAll(async () => {
+  window.matchMedia = (query: string) =>
+    ({
+      matches: query.includes('reduce'),
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }) as unknown as MediaQueryList;
+  window.scrollTo = () => undefined;
+  window.scrollBy = scrolled as typeof window.scrollBy;
+  Element.prototype.scrollIntoView = () => undefined;
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+  Object.assign(navigator, { permissions: { query: async () => ({ state: 'granted' }) } });
+  openSchool(school());
+  Portal = (await import('../../src/teachers/home/portal')).HomePortal;
+});
+const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+beforeEach(async () => {
+  openSchool(school());
+  asked.length = 0;
+  scrolled.mockClear();
+  vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1 });
+  history.replaceState(null, '', '#sala');
+  render(<Portal now={NOW} onLeave={() => undefined} />);
+  const field = screen.getByLabelText('Peça ao portal');
+  fireEvent.change(field, { target: { value: 'liga o modo ao vivo' } });
+  await act(async () => fireEvent.submit(field.closest('form')!));
+  await pass(300);
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const WORD_MS = 130;
+/** Says it, and gives in how long, from the last word on, the page did it: none when it did not. */
+async function say(text: string, isDone: () => boolean = () => false): Promise<number> {
+  const words = text.split(' ');
+  for (const at of words.keys()) {
+    act(() => Listener.now!.hear(words.slice(0, at + 1).join(' '), false));
+    if (at < words.length - 1) await pass(WORD_MS);
+  }
+  let took = Infinity;
+  for (let ms = 50; ms <= 3000; ms += 50) {
+    await pass(50);
+    if (ms === 1200) act(() => Listener.now!.hear(text, true));
+    if (took === Infinity && isDone()) took = ms;
+  }
+  return took;
+}
+const balloon = () => document.querySelector('.ta-answer')!.textContent ?? '';
+const title = () => document.querySelector('.la')?.getAttribute('aria-label') ?? '';
+const classNow = () => document.querySelector('.tr-letters')?.textContent ?? '';
+const subjectNow = () =>
+  document.querySelector(
+    '.tp-choices--subjects [aria-checked="true"], .tp-choices--subjects [data-selected="true"]',
+  )?.textContent ?? '';
+/** What the page takes, after the last word, to do what it understands. */
+const SOON_MS = 700;
+
+it('does what was asked in the first video, one thing after another, at once and at the first time', async () => {
+  expect(await say('abre o sexto ano A para mim', () => classNow() === '6A')).toBeLessThan(SOON_MS);
+  expect(await say('deixa eu ver Davi', () => balloon().includes('Davi'))).toBeLessThan(SOON_MS);
+  // His grades, one by one, and not the same words again.
+  expect(await say('deixa eu ver as notas dele', () => title().startsWith('DAVI'))).toBeLessThan(
+    SOON_MS,
+  );
+  expect(scrolled).toHaveBeenCalled();
+  scrolled.mockClear();
+  await say('deixa eu ver na tela');
+  expect(title()).toMatch(/^DAVI/u);
+  scrolled.mockClear();
+  expect(await say('desce um pouco a página', () => scrolled.mock.calls.length > 0)).toBeLessThan(
+    SOON_MS,
+  );
+  expect(scrolled).toHaveBeenCalledTimes(1);
+  scrolled.mockClear();
+  const long =
+    'não eu pedi para ver todas as notas na tela toda aqui para você descer a página e colocar na tela isso';
+  for (const again of ['deixa eu ver todas as notas na tela', long]) {
+    const hash = location.hash;
+    expect(await say(again, () => scrolled.mock.calls.length > 0)).toBeLessThan(SOON_MS);
+    expect([location.hash, title().startsWith('DAVI')]).toEqual([hash, true]);
+    scrolled.mockClear();
+  }
+  await say('abre as notas do 6A');
+  expect(location.hash).toBe('#notas');
+  expect(
+    await say('não era a tela do Davi no caso', () => title().startsWith('DAVI')),
+  ).toBeLessThan(SOON_MS);
+  expect(await say('abre arte', () => subjectNow() === 'Arte')).toBeLessThan(SOON_MS);
+  expect(asked).toEqual([]);
+});

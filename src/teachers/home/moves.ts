@@ -19,7 +19,7 @@ const TO = '(?:(?:ir|ate|sobe|desce|volta|rola) )*(?:ate )?(?:pro|pra o|para o|a
 const START = whole(`${TO} (?:comeco|inicio|topo)${PAGE}|sobe tudo`);
 const END = whole(`${TO} (?:fim|final|rodape)${PAGE}|desce tudo`);
 const BACK = whole(
-  `volta(?:r)?(?: (?:pra |para |a |na )?(?:pagina|tela)(?: (?:anterior|de antes))?)?`,
+  `volta(?:r)?(?: (?:pra |para |a |na )?(?:pagina|tela|lista)(?: (?:anterior|de antes))?)?`,
 );
 const A_LITTLE = /\b(?:pouco|pouquinho|tiquinho)\b/u;
 
@@ -41,12 +41,20 @@ function goBack(): void {
   else location.hash = 'hoje';
 }
 
+/** "Mais", right after one of them. */
+const AGAIN = whole(`(?:mais|continua|de novo)${MORE}${LITTLE}`);
+const SOON_MS = 20_000;
+let before = { said: '', at: -Infinity };
+/** What was said in so many words, "mais" too. */
+const wordsOf = (said: string) =>
+  AGAIN.test(said) && performance.now() - before.at < SOON_MS ? before.said : said;
 /** Which of them was said, by its words alone (`plain`): -1 when they ask for something else. */
 export const moveIn = (said: string) =>
-  [START, END, DOWN, UP, BACK].findIndex((way) => way.test(said));
+  [START, END, DOWN, UP, BACK].findIndex((way) => way.test(wordsOf(said)));
 const howToGo = () => (reducedMotion() ? 'auto' : 'smooth');
 /** Goes where it was told to; false when it was told something else. */
-export function moves(said: string): boolean {
+export function moves(told: string): boolean {
+  const said = wordsOf(told);
   const behavior = howToGo();
   const by = (way: number) =>
     scrollBy({ top: way * seen() * (A_LITTLE.test(said) ? SOME : MOST), behavior });
@@ -56,6 +64,7 @@ export function moves(said: string): boolean {
   else if (UP.test(said)) by(-1);
   else if (BACK.test(said)) goBack();
   else return false;
+  before = { said, at: performance.now() };
   return true;
 }
 
