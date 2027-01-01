@@ -1761,6 +1761,38 @@ describe('the grades', () => {
     school = invented();
     openSchool(school);
   });
+  it('still goes back on a grade once the school is read again, unless somebody typed over it', async () => {
+    onTestFinished(() => {
+      school = invented();
+      openSchool(school);
+    });
+    const CAMILA = 'Camila Figueira Prado';
+    open('notas');
+    type(LATE, PROVA, '7');
+    await leave(LATE, PROVA);
+    await vi.waitFor(() => expect(sent).toHaveLength(1), 3000);
+    let later = Date.now();
+    /** The school with this grade where the teacher typed theirs, and with one of somebody else. */
+    const readWith = async (grade: number, others: number) => {
+      school = invented();
+      const { students } = school.classes[0]!;
+      Object.assign(students[25]!.marks, { [PROVA]: grade });
+      Object.assign(students.find(({ name }) => name === CAMILA.toUpperCase())!.marks, {
+        [PROVA]: others,
+      });
+      later += 70_000;
+      vi.spyOn(Date, 'now').mockReturnValue(later);
+      await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+      vi.mocked(Date.now).mockRestore();
+      await vi.waitFor(() => expect(field(CAMILA, PROVA).value).toBe(`${others},0`), 5000);
+    };
+    const undo = () => screen.queryByRole('button', { name: 'Desfazer' });
+    await readWith(7, 3);
+    expect(undo()).toBeTruthy();
+    await readWith(6, 4);
+    expect(field(LATE, PROVA).value).toBe('6,0');
+    expect(undo()).toBeNull();
+  });
   it('joins a digit to the same one typed over what was there: a 75 over a 7 is a 7,5', () => {
     open('notas');
     const own = () => field('Breno Barreto Lima', PROVA);
@@ -2331,6 +2363,26 @@ describe('every page', () => {
     expect(seats()).toEqual(before);
     expect(sent).toEqual([]);
     expect(shown([]).textContent).toMatch(/ainda não tem padrinho/u);
+  });
+  it('has what a godparent changed meanwhile as soon as the map is opened, with no reload', async () => {
+    open('hoje');
+    school = invented();
+    const [group] = school.classes;
+    const last = group!.students.at(-1)!;
+    Object.assign(group!, { seats: [last.id] });
+    onTestFinished(() => {
+      school = invented();
+      openSchool(school);
+    });
+    const later = Date.now() + 70_000;
+    vi.spyOn(Date, 'now').mockReturnValue(later);
+    await go('mapa');
+    vi.mocked(Date.now).mockRestore();
+    const first = document.querySelector('.tm-seats button')!;
+    await vi.waitFor(
+      () => expect(first.getAttribute('aria-label')!.toUpperCase()).toContain(last.name),
+      5000,
+    );
   });
   it('puts the class back as the school has it when a change is refused', async () => {
     answer.mockReturnValueOnce({ state: 'refused', reason: 'not-godparent' });

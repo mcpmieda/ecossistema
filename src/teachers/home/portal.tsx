@@ -138,8 +138,11 @@ function deadlinesOf(parts: Readonly<Record<string, readonly Part[]>>): Deadline
   return [...found.values(), ...closing].sort((a, b) => a.day.localeCompare(b.day)).slice(0, 3);
 }
 
-/** Reads the school again for who comes back to the page, and gives a way to read it now. */
-function useReadAgain(renew: (portal: TeachersPortalV1) => void): () => Promise<void> {
+/** The pages where the students sit as their godparent put them, and the school the camera goes in from. */
+const WITH_SEATS = new Set<Tab>(['escola', 'sala', 'mapa']);
+/** Reads the school again for who comes back to the portal, or opens one of the pages above, and gives a
+ * way to read it now. */
+function useReadAgain(renew: (portal: TeachersPortalV1) => void, page: Tab): () => Promise<void> {
   const latest = useRef(renew);
   useEffect(() => {
     latest.current = renew;
@@ -148,16 +151,18 @@ function useReadAgain(renew: (portal: TeachersPortalV1) => void): () => Promise<
     const portal = await readAgain();
     if (portal) latest.current(portal);
   };
+  const last = useRef<number | null>(null);
   useEffect(() => {
-    let last = Date.now();
+    last.current ??= Date.now();
     const back = () => {
-      if (document.visibilityState === 'hidden' || Date.now() - last < AGAIN_MS) return;
-      last = Date.now();
+      if (document.visibilityState === 'hidden' || Date.now() - last.current! < AGAIN_MS) return;
+      last.current = Date.now();
       void read();
     };
+    if (WITH_SEATS.has(page)) back();
     document.addEventListener('visibilitychange', back);
     return () => document.removeEventListener('visibilitychange', back);
-  }, []);
+  }, [page]);
   return read;
 }
 
@@ -352,6 +357,7 @@ export function HomePortal({
   const { shown: asked, answer } = assistant;
   const readNow = useReadAgain(
     (portal) => !assistant.isWaiting && marks.renew(portal) && bookings.renew(),
+    tab,
   );
   useInSight(assistant, tab, phone);
 
