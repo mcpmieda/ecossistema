@@ -118,13 +118,11 @@ const CHANGES: ReadonlySet<CloudOrderV1['do']> = new Set([
 ]);
 type Change = Extract<Step, { kind: 'change' }>;
 const small = (line: string) => line.charAt(0).toLocaleLowerCase('pt-BR') + line.slice(1);
-/** "Mover a prova para Provas, enviar a lista a Marta e criar a pasta 8B". */
-const together = (lines: readonly string[]) => {
-  const [first, ...others] = lines;
-  if (!others.length) return first!;
-  const all = others.map(small);
-  return [[first, ...all.slice(0, -1)].join('; '), all.at(-1)].join('; e ');
-};
+/** "Uma coisa; outra; e mais uma". */
+const joined = (lines: readonly string[]) =>
+  lines.length < 2 ? lines.join('') : `${lines.slice(0, -1).join('; ')}; e ${lines.at(-1)}`;
+/** "Mover a prova para Provas; e criar a pasta 8B": what will be done, of which only the first has a capital. */
+const together = ([first, ...others]: readonly string[]) => joined([first!, ...others.map(small)]);
 
 export async function runSteps(plan: Plan, tools: Tools): Promise<FilesAnswer> {
   const told: string[] = [];
@@ -148,7 +146,7 @@ export async function runSteps(plan: Plan, tools: Tools): Promise<FilesAnswer> {
     }
     goesBack = null;
     const said = [
-      lines.length && `Desfiz: ${together(lines)}.`,
+      lines.length && `Desfiz: ${joined(lines)}.`,
       left.length && `Isto não dá para desfazer: ${left.join('; ')}.`,
     ];
     return { line: said.filter(Boolean).join(' '), isBack: lines.length > 0 };

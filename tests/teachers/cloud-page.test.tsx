@@ -257,8 +257,17 @@ beforeEach(async () => {
 });
 let made = 0;
 /** What is open over the page would be there again in the next one. */
-afterEach(async () => {
-  const shut = screen.queryByRole('button', { name: /^(?:Concluir|Cancelar|Fechar)$/u });
+async function shut() {
+  const viewer = document.querySelector<HTMLElement>('.nv-viewer');
+  if (!viewer) return;
+  const name = /^(?:Concluir|Cancelar|Fechar)$/u;
+  fireEvent.click(within(viewer).getByRole('button', { name }));
+  await act(async () => undefined);
+  const sure = screen.queryByRole('button', { name: 'Sair sem salvar' });
+  if (sure) fireEvent.click(sure);
+  await waitFor(() => expect(document.querySelector('.nv-viewer')).toBeNull());
+}
+afterEach(() => shut().finally(cleanup));
   if (document.querySelector('.nv-viewer') && shut) {
     fireEvent.click(shut);
     await act(async () => undefined);
@@ -475,7 +484,7 @@ it('downloads a whole folder, and says how much is too much', async () => {
     (await screen.findByText('Provas tem mais de 500 arquivos')).closest('[role="dialog"]')!,
   );
   parts.getByText('De uma vez, vêm até 1 GB. Baixe por partes:');
-  parts.getByRole('button', { name: 'Baixar os arquivos soltos' });
+  await parts.findByRole('button', { name: 'Baixar os arquivos soltos' });
   expect(saved).toEqual(['Provas.zip zip']);
   // Each folder in it comes by itself.
   fireEvent.click(parts.getByRole('button', { name: 'Baixar 1º trimestre' }));
