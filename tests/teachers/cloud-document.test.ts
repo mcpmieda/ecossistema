@@ -1,0 +1,469 @@
+import { describe, expect, it } from 'vitest';
+import type { CloudOrderV1 } from '../../shared/teachers/cloud-v1';
+import { linesNow, withEdits, type Written } from '../../src/teachers/cloud/editor/paper';
+import { isNamedV1 } from '../../shared/teachers/file-names-v1';
+import { isOfFilesFromAfar } from '../../src/teachers/cloud/robot/hand';
+import { choiceIn } from '../../src/teachers/cloud/robot/names';
+import { inDocument, partOf, questionsOf } from '../../src/teachers/cloud/robot/in-document';
+import { runSteps, type Step, type Tools, type Undone } from '../../src/teachers/cloud/robot/steps';
+import type { Line } from '../../src/teachers/cloud/robot/pages';
+import { plainTextOf } from '../../src/teachers/cloud/robot/plain-text';
+
+const EXAM: Line[] = [
+  ['1', 'AVALIAÇÃO DE LÍNGUA PORTUGUESA'],
+  ['2', 'Aluno:                      Turma: 7º A'],
+  ['3', 'Data: 12/03/2027'],
+  ['5', '1. Leia o texto e responda: o que o autor quis dizer?'],
+  ['6', '__________________________'],
+  ['7', '2. Dê um exemplo.'],
+  ['8', '3) Marque a questão dissertativa:'],
+  ['9', 'a) O cordel nasceu no Nordeste.'],
+  ['10', 'b) O cordel não tem rima.'],
+  ['12', 'Boa prova!'],
+];
+const ask = (text: string, lines = EXAM, isPending = false) =>
+  inDocument(text, lines, { isPending, thisYear: 2027 });
+const edits = (text: string, lines = EXAM) => {
+  const order = ask(text, lines);
+  return order?.do === 'edit' ? order.edits.map(({ at, text: to }) => [at, to]) : order;
+};
+
+describe('what the page understands of the document that is open', () => {
+  it('reads and takes out a question, and puts right the number of the next ones', () => {
+    expect(questionsOf(EXAM).map(({ number, lines }) => [number, lines.length])).toEqual([
+      [1, 2],
+      [2, 1],
+      [3, 3],
+    ]);
+    expect(ask('lê a questão 1 pra mim')).toEqual({
+      do: 'tell',
+      line: '1. Leia o texto e responda: o que o autor quis dizer?',
+    });
+    expect(ask('robô, lê a questão três')).toMatchObject({
+      line: expect.stringContaining('nasceu no Nordeste') as string,
+    });
+    expect(edits('tira a questão dois')).toEqual([
+      ['7', null],
+      ['8', '2) Marque a questão dissertativa:'],
+    ]);
+    expect(edits('apaga a última questão')).toEqual([
+      ['8', null],
+      ['9', null],
+      ['10', null],
+    ]);
+    // There is no such question, and Claude sees what it is about.
+    expect(ask('tira a questão 9')).toBeNull();
+  });
+  it('changes the only date as it was written', () => {
+    expect(edits('muda a data pra 15 de março')).toEqual([['3', 'Data: 15/03/2027']]);
+    expect(edits('troca a data da prova para quinze de abril')).toEqual([
+      ['3', 'Data: 15/04/2027'],
+    ]);
+    expect(edits('muda a data pra 5/4', [['1', 'Dia 12 de março de 2027']])).toEqual([
+      ['1', 'Dia 5 de abril de 2027'],
+    ]);
+    expect(edits('coloca a data 15/03', [['1', 'Data: ____/____/______']])).toEqual([
+      ['1', 'Data: 15/03/2027'],
+    ]);
+    // With two of them, which one is not for the page to guess.
+    expect(
+      ask('muda a data pra 15 de março', [
+        ['1', '12/03/2027'],
+        ['2', '20/03/2027'],
+      ]),
+    ).toBeNull();
+    expect(ask('muda a data pra amanhã')).toBeNull();
+  });
+  it('puts a word in the place of another, with its capital', () => {
+    expect(edits("troca 'dissertativa' por 'múltipla escolha'")).toEqual([
+      ['8', '3) Marque a questão múltipla escolha:'],
+    ]);
+    expect(edits('troca avaliação por prova')).toEqual([['1', 'Prova DE LÍNGUA PORTUGUESA']]);
+    // "Cordel" is in two lines.
+    expect(edits('substitui cordel por repente')).toHaveLength(2);
+    // A piece of a word is not the word.
+    expect(ask('troca test por prova')).toBeNull();
+  });
+  it('puts a line at the end as it was dictated, and leaves to Claude what is to be written', () => {
+    expect(ask('põe no fim: entregar até sexta')).toEqual({
+      do: 'edit',
+      edits: [{ at: '12', text: 'Entregar até sexta', after: true }],
+      line: 'Pus no fim: “Entregar até sexta”.',
+    });
+    expect(ask('no final escreve Vale 10 pontos')).toMatchObject({
+      edits: [{ text: 'Vale 10 pontos' }],
+    });
+    expect(ask('põe no fim mais duas questões')).toBeNull();
+    expect(ask('coloca o gabarito no final')).toBeNull();
+  });
+  it('saves, lets go or keeps with another name', () => {
+    expect(ask('pode salvar', EXAM, true)).toEqual({ do: 'save' });
+    expect(ask('salva isso aí', EXAM, true)).toEqual({ do: 'save' });
+    expect(ask('não salva não', EXAM, true)).toEqual({ do: 'forget' });
+    // With nothing changed, "salva" is of something else.
+    expect(ask('salva')).toBeNull();
+    expect(ask('salva com outro nome')).toEqual({ do: 'save-as', name: '' });
+    expect(ask('salva como Prova do 7B')).toEqual({ do: 'save-as', name: 'Prova do 7B' });
+  });
+  it('takes out several questions, by their numbers alone too, and not when one is not there', () => {
+    const all = [
+      ['5', null],
+      ['6', null],
+      ['8', null],
+      ['9', null],
+      ['10', null],
+      ['7', '1. Dê um exemplo.'],
+    ];
+    for (const text of ['tira as questões 1 e 3', 'tira a 1 e a 3', 'apaga a um e a três'])
+      expect(edits(text), text).toEqual(all);
+    expect(edits('tira a 2')).toEqual([
+      ['7', null],
+      ['8', '2) Marque a questão dissertativa:'],
+    ]);
+    expect(ask('tira a 1 e a 9')).toBeNull();
+    expect(ask('tira a data')).toBeNull();
+  });
+  it('changes how much a question is worth, as it was written', () => {
+    const worth = (text: string) =>
+      edits(text, [
+        ['1', 'Valor: 10,0'],
+        ['2', '01. (1,0) Explique.'],
+        ['3', '02. Cite dois exemplos. Vale 2 pontos.'],
+        ['4', '03. Ligue as colunas.'],
+      ]);
+    for (const text of [
+      'aumenta o valor da 1 para 1,5',
+      'aumenta o valor da questão 1 pra um e meio',
+      'a questão um agora vale 1,5 ponto',
+      'muda a primeira para valer 1,5',
+    ])
+      expect(worth(text), text).toEqual([['2', '01. (1,5) Explique.']]);
+    expect(worth('a 2 vale meio ponto')).toEqual([
+      ['3', '02. Cite dois exemplos. Vale 0,5 pontos.'],
+    ]);
+    expect(worth('a 2 vale três pontos')).toEqual([
+      ['3', '02. Cite dois exemplos. Vale 3 pontos.'],
+    ]);
+    expect(worth('o valor da 1 para 1,0')).toEqual({
+      do: 'tell',
+      line: 'A questão 1 já vale 1,0.',
+    });
+    // It says nothing of it, or may be of its number.
+    expect(worth('aumenta o valor da 3 para 2')).toBeNull();
+    expect(worth('muda a 1 para 3')).toBeNull();
+  });
+  it('asks what was not said, and is opened with nothing else', () => {
+    const then = (text: string, answer: string) => {
+      const order = ask(text);
+      return order?.do === 'ask' ? edits(order.begins + answer) : order;
+    };
+    expect(then('muda a data', 'quinze de março')).toEqual([['3', 'Data: 15/03/2027']]);
+    expect(then('troca a palavra rima', 'métrica')).toEqual([
+      ['10', 'b) O cordel não tem métrica.'],
+    ]);
+    expect(ask('aumenta o valor da 2')).toMatchObject({ do: 'ask', line: 'Para quanto?' });
+    for (const text of [
+      'edita a atividade',
+      'quero editar essa prova',
+      'deixa eu mudar',
+      'editar aqui',
+    ])
+      expect(ask(text), text).toEqual({ do: 'open' });
+  });
+  it('changes a word only in the question that was said, and in no other place that it does not know', () => {
+    expect(edits('troca cordel por repente na questão 3')).toEqual([
+      ['9', 'a) O repente nasceu no Nordeste.'],
+      ['10', 'b) O repente não tem rima.'],
+    ]);
+    expect(ask('troca cordel por repente na questão 1')).toBeNull();
+    expect(ask('troca prova por avaliação no título')).toBeNull();
+  });
+  it('sends Claude only the questions that are spoken of', () => {
+    const of = (text: string) => partOf(text, EXAM)?.map(([at]) => at);
+    expect(of('põe mais uma alternativa na 3')).toEqual(['8', '9', '10', '12']);
+    expect(of('deixa a questão 2 mais fácil')).toEqual(['7', '8']);
+    for (const text of ['corrige o português', 'cria mais uma questão depois da 2', 'tira a 9'])
+      expect(of(text), text).toBeUndefined();
+  });
+  it('knows from another page what is of the files', () => {
+    for (const text of [
+      'abre a minha prova do 7º B',
+      'abre a minha planilha de entregas',
+      'cadê meu plano de aula',
+      'abre a pasta de provas',
+      'manda o arquivo pra Marta',
+      'mostra os meus slides do cordel',
+    ])
+      expect(isOfFilesFromAfar(text), text).toBe(true);
+    for (const text of [
+      'quanto a Camila tirou na prova',
+      'abre a prova do 7B',
+      'mostra as notas',
+      'qual a minha próxima aula',
+      'lança 7 na prova',
+      'mostra a pasta do aluno',
+    ])
+      expect(isOfFilesFromAfar(text), text).toBe(false);
+  });
+});
+
+describe('what was changed and was not saved', () => {
+  const pages: Written = { kind: 'pages', lines: EXAM.slice(0, 3) };
+  const change = (at: string, text: string | null, after = false) => ({ at, text, after });
+  it('goes on from what was changed before, also in a line that is new', () => {
+    const first = withEdits(pages, new Map(), [
+      change('3', 'Data: 15/03/2027'),
+      change('3', 'Linha nova', true),
+      change('1', null),
+    ]);
+    if (typeof first === 'string') throw new Error(first);
+    expect(linesNow(pages, first)).toEqual([
+      ['2', EXAM[1]![1]],
+      ['3', 'Data: 15/03/2027'],
+      ['3+1', 'Linha nova'],
+    ]);
+    const next = withEdits(pages, first, [change('3+1', 'Outra'), change('3+1', 'Depois', true)]);
+    if (typeof next === 'string') throw new Error(next);
+    expect(linesNow(pages, next).slice(-2)).toEqual([
+      ['3+1', 'Outra'],
+      ['3+2', 'Depois'],
+    ]);
+    // Each is called as it was before any of them.
+    const back = withEdits(pages, next, [change('3+1', null), change('3+2', null)]);
+    if (typeof back === 'string') throw new Error(back);
+    const same = withEdits(pages, back, [change('3', 'Data: 12/03/2027')]);
+    // As it was before, nothing was changed there.
+    expect(typeof same === 'string' ? same : [...same.keys()]).toEqual(['1']);
+  });
+  it('puts and takes out several new lines at once, each in its place', () => {
+    const many = withEdits(
+      pages,
+      new Map(),
+      ['11. Nova', 'a) um', 'b) dois', 'c) três'].map((text) => change('3', text, true)),
+    );
+    if (typeof many === 'string') throw new Error(many);
+    const texts = (edits: Parameters<typeof linesNow>[1]) =>
+      linesNow(pages, edits)
+        .slice(3)
+        .map(([, text]) => text);
+    expect(texts(many)).toEqual(['11. Nova', 'a) um', 'b) dois', 'c) três']);
+    const more = withEdits(pages, many, [
+      change('3+1', 'x', true),
+      change('3+1', 'y', true),
+      change('3+3', null),
+    ]);
+    expect(typeof more === 'string' ? more : texts(more)).toEqual([
+      '11. Nova',
+      'x',
+      'y',
+      'a) um',
+      'c) três',
+    ]);
+    const none = withEdits(
+      pages,
+      many,
+      ['3+1', '3+2', '3+3', '3+4'].map((at) => change(at, null)),
+    );
+    expect(typeof none === 'string' ? none : [...none]).toEqual([]);
+  });
+  it('does not touch a formula, nor what is not there', () => {
+    const cells: Written = {
+      kind: 'cells',
+      sheets: [
+        {
+          name: 'Notas',
+          rows: 3,
+          columns: 2,
+          widths: [],
+          cells: new Map([
+            ['A1', { text: '7', isFormula: false }],
+            ['B1', { text: '14', isFormula: true }],
+          ]),
+          joined: new Map(),
+          covered: new Set(),
+          isCut: false,
+        },
+      ],
+    };
+    expect(withEdits(cells, new Map(), [change('Notas!B1', '9')])).toMatch(/fórmula/u);
+    expect(withEdits(cells, new Map(), [change('Outra!A1', '9')])).toMatch(/não achei/u);
+    const empty = withEdits(cells, new Map(), [change('Notas!A2', '8')]);
+    expect(typeof empty === 'string' ? empty : linesNow(cells, empty)).toEqual([
+      ['Notas!A1', '7'],
+      ['Notas!B1', '14 (fórmula)'],
+      ['Notas!A2', '8'],
+    ]);
+  });
+});
+
+describe('a request in steps', () => {
+  const seen = { trail: null, where: [], things: [] };
+  const folder = (name: string): CloudOrderV1 => ({ do: 'folder', name });
+  const queue = (...orders: CloudOrderV1[]) => orders.map((order) => ({ order, seen }));
+  /** Each folder is a step: with "!" in its name it asks first, and with "?" it fails. */
+  function school({ rounds = [] as CloudOrderV1[][] } = {}) {
+    const did: string[] = [];
+    const asked: { done: readonly string[]; read: number }[] = [];
+    const undos: (() => Promise<Undone>)[] = [];
+    const tools: Tools = {
+      stepOf: async ({ order }): Promise<Step> => {
+        if (order.do === 'say') return { kind: 'told', line: order.line };
+        if (order.do === 'open') return { kind: 'told', line: 'Abri a pasta.', isSeen: true };
+        const name = 'name' in order ? order.name : order.do;
+        return {
+          kind: 'change',
+          line: `Criar ${name}`,
+          yes: 'Sim, criar',
+          asks: name.includes('!'),
+          work: async () => {
+            if (name.includes('?')) throw new Error('falhou');
+            did.push(name);
+            let tries = 0;
+            const undo = async () => {
+              // With "#", only the second time.
+              if (name.includes('#') && (tries += 1) === 1) throw new Error('falhou');
+              did.push(`-${name}`);
+            };
+            // What is sent does not come back.
+            return name.includes('@')
+              ? { line: `Enviei ${name}.` }
+              : { line: `Criei ${name}.`, undo, undone: `${name} saiu` };
+          },
+        };
+      },
+      goOn: async (done, read) => {
+        asked.push({ done: [...done], read: read.length });
+        return { queue: queue(...(rounds.shift() ?? [])), more: false, cost: 10 };
+      },
+      read: async () => [{ name: 'a.txt', isCells: false, lines: [['1', 'a']], isCut: false }],
+      onStep: () => undefined,
+      whyOf: () => 'O OneDrive não respondeu.',
+      isStopped: () => false,
+      onChanged: () => undefined,
+      onDone: (undo) => {
+        undos.push(undo);
+        return async () => ({ line: 'Desfeito.', by: 'page', cost: 0 });
+      },
+    };
+    const plan = (orders: CloudOrderV1[], more = false) =>
+      runSteps({ queue: queue(...orders), more, by: 'claude', cost: 1 }, tools);
+    return { did, asked, undos, plan };
+  }
+  it('does at once what is simple, and undoes all of it from the last one', async () => {
+    const { did, plan, undos } = school();
+    const answer = await plan([folder('A'), folder('B')]);
+    expect(answer).toMatchObject({ line: 'Criei A. Criei B.', cost: 1 });
+    expect(answer.ways).toBeUndefined();
+    expect(await undos[0]!()).toEqual({ line: 'Desfiz: B saiu; e A saiu.', isBack: true });
+    expect(did).toEqual(['A', 'B', '-B', '-A']);
+  });
+  it('leaves what could not be undone to be tried again, and may go back while it asks', async () => {
+    const { did, plan, undos } = school();
+    await plan([folder('A'), folder('B#'), folder('C!')]);
+    // "C!" waits for a yes, and the others may be undone already.
+    expect(undos).toHaveLength(1);
+    await expect(undos[0]!()).rejects.toThrow('falhou');
+    await undos[0]!();
+    expect(did).toEqual(['A', 'B#', '-B#', '-A']);
+  });
+  it('says what does not come back, and does not take another thing for it', async () => {
+    const { did, plan, undos } = school();
+    await plan([folder('A')]);
+    const answer = await plan([folder('B@')]);
+    expect(answer.undo).toBeUndefined();
+    expect(await undos[1]!()).toEqual({
+      line: 'Isto não dá para desfazer: Enviei B@.',
+      isBack: false,
+    });
+    expect(did).toEqual(['A', 'B@']);
+  });
+  it('asks once for all that waits for a yes, and does nothing without it', async () => {
+    const { did, plan } = school();
+    const answer = await plan([folder('A'), folder('B!'), folder('C')]);
+    expect(did).toEqual(['A']);
+    expect(answer.line).toBe('Criei A. Criar B!; e criar C. Posso?');
+    expect((await answer.ways![1]!.act()).line).toBe('O resto fica como está.');
+    expect(did).toEqual(['A']);
+    const again = await plan([folder('D!')]);
+    expect(again.ways![0]!.label).toBe('Sim, criar');
+    expect((await again.ways![0]!.act()).line).toBe('Criei D!.');
+    expect(did).toEqual(['A', 'D!']);
+  });
+  it('says how far it went when something fails, and what was done may be undone', async () => {
+    const { did, plan, undos } = school();
+    const answer = await plan([folder('A'), folder('B?'), folder('C')]);
+    expect(answer.line).toBe('Criei A. Parei em criar B?: o OneDrive não respondeu.');
+    expect(answer.undo).toBeDefined();
+    expect(did).toEqual(['A']);
+    expect(undos).toHaveLength(1);
+    expect(await school().plan([folder('B?')])).toMatchObject({
+      line: 'O OneDrive não respondeu.',
+      isFailed: true,
+    });
+  });
+  it('asks Claude again with what there is by then, and goes on with what was decided before reading', async () => {
+    const looks = school({ rounds: [[folder('dentro')]] });
+    await looks.plan([{ do: 'open', n: 1 }], true);
+    expect(looks.asked).toEqual([{ done: ['Abri a pasta.'], read: 0 }]);
+    expect(looks.did).toEqual(['dentro']);
+
+    const reads = school({ rounds: [[{ do: 'say', line: 'São três questões.' }]] });
+    const answer = await reads.plan([{ do: 'read', n: [1] }, folder('depois')]);
+    expect(reads.asked).toEqual([{ done: [], read: 1 }]);
+    expect(answer).toMatchObject({ line: 'São três questões. Criei depois.', cost: 11 });
+  });
+  it('does not go on for ever', async () => {
+    const endless = school({
+      rounds: Array.from({ length: 30 }, (): CloudOrderV1[] => [{ do: 'read', n: [1] }]),
+    });
+    const answer = await endless.plan([{ do: 'read', n: [1] }]);
+    expect(endless.asked.length).toBeLessThanOrEqual(5);
+    expect(answer.isFailed).toBe(true);
+  });
+});
+
+describe('a text of Windows', () => {
+  const bytes = (...some: number[]) => Uint8Array.from(some).buffer;
+  const save = async (file: ArrayBuffer, text: string) => [
+    ...new Uint8Array(await plainTextOf(file)!.written(text).arrayBuffer()),
+  ];
+  it('is saved as it was written, with its accents and the mark that Excel looks for', async () => {
+    // "Ação" of before UTF-8.
+    const old = bytes(0x41, 0xe7, 0xe3, 0x6f);
+    expect(plainTextOf(old)!.text).toBe('Ação');
+    expect(await save(old, 'São')).toEqual([0x53, 0xe3, 0x6f]);
+    // With a letter it did not have, it is all of now.
+    expect((await save(old, 'ã→')).slice(0, 5)).toEqual([0xef, 0xbb, 0xbf, 0xc3, 0xa3]);
+    const marked = bytes(0xef, 0xbb, 0xbf, 0xc3, 0xa7);
+    expect(plainTextOf(marked)!.text).toBe('ç');
+    expect(await save(marked, 'a')).toEqual([0xef, 0xbb, 0xbf, 0x61]);
+    expect(await save(bytes(0xc3, 0xa7), 'a')).toEqual([0x61]);
+    expect(plainTextOf(bytes(0xff, 0xfe, 0x41, 0))).toBeNull();
+  });
+});
+
+describe('the name of a file, as it is said', () => {
+  it('is the same in letters, in numbers and in Roman ones', () => {
+    for (const [name, said] of [
+      ['AVALIAÇÃO DE ARTE III TRIMESTRE.docx', 'avaliação de arte do terceiro trimestre'],
+      ['PROVA 3º TRI.docx', 'prova terceiro trimestre'],
+      ['I BIMESTRE', 'primeiro bimestre'],
+      ['Prova do 7A.docx', 'prova do sétimo'],
+      ['Recados.txt', 'recad'],
+    ] as const)
+      expect(isNamedV1(name, said), said).toBe(true);
+    for (const [name, said] of [
+      ['PROVA 2023.docx', 'prova terceiro'],
+      ['Prova do 17.docx', 'sétimo'],
+    ] as const)
+      expect(isNamedV1(name, said), said).toBe(false);
+  });
+  it('chooses among what was just offered', () => {
+    const choices = ['Abrir ARTE 6A.docx', 'Abrir ARTE 7B.docx', 'Abrir AVALIAÇÃO 30-10.docx'];
+    expect(choiceIn('a do sexto ano', choices)).toBe(choices[0]);
+    expect(choiceIn('a do dia 30/10', choices)).toBe(choices[2]);
+    // Two have it.
+    expect(choiceIn('a de arte', choices)).toBeNull();
+    expect(choiceIn('a do sexto ano', [])).toBeNull();
+  });
+});

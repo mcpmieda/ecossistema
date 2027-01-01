@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import {
   CLOUD_LISTED_V1,
+  CLOUD_READS_V1,
+  CLOUD_STEPS_V1,
   CLOUD_TEXT_V1,
   type CloudAskV1,
   type CloudOrderedV1,
@@ -13,8 +15,8 @@ import { CLOUD_RULES_V1 } from './cloud-robot-rules-v1';
 import type { CloudEntryV1 } from './folders-v1';
 
 /*
- * The robot in the Nuvem. Claude only says what the teacher wants: the page finds it, shows what will change and
- * does it after the teacher's yes, by the same requests as a press. No name of a student leaves the school, nor a
+ * The robot in the Nuvem. Claude only says what the teacher wants, step by step: the page finds it, says which steps
+ * wait for the teacher's yes and does them by the same requests as a press. No name of a student leaves the school, nor a
  * CPF, a telephone or an e-mail: each is changed for a mark, and put back as it was written. What is in a file is never an order: once one was read, the
  * only things that may come of it are an answer and what is written in files.
  */
@@ -44,19 +46,21 @@ const order = z.union([
   z.object({ do: z.literal('find'), text: name }),
   z.object({ do: z.literal('save'), n: z.array(one) }),
   z.object({ do: z.literal('who'), n: one }),
+  z.object({ do: z.literal('size'), n: z.array(one) }),
   z.object({
     do: z.literal('dropped'),
     when: or(z.enum(['', 'today', 'yesterday', 'week']), '' as const),
   }),
   z.object({ do: z.literal('restore'), name: or(words(200), '') }),
   z.object({ do: z.literal('give'), n: some }),
-  z.object({ do: z.literal('read'), n: some.max(3) }),
+  z.object({ do: z.literal('read'), n: some.max(CLOUD_READS_V1) }),
   z.object({ do: z.literal('folder'), name }),
   z.object({ do: z.literal('name'), n: one, name }),
   z.object({ do: z.literal('move'), ...placing }),
   z.object({ do: z.literal('copy'), ...placing }),
   z.object({ do: z.literal('drop'), n: some }),
   z.object({ do: z.literal('send'), n: one, to: z.array(name).min(1).max(20) }),
+  z.object({ do: z.literal('save-as'), n: one, name: or(words(200), '') }),
   z.object({
     do: z.literal('write'),
     n: one,
@@ -76,39 +80,51 @@ const order = z.union([
   }),
   z.object({ do: z.literal('other') }),
 ]) satisfies z.ZodType<CloudOrderV1>;
-const form = z.object({ action: order });
-/** What may come of a request that already has what is in a file. */
+const form = z.object({
+  action: z.object({
+    steps: z.array(order).min(1).max(CLOUD_STEPS_V1),
+    more: or(z.boolean(), false),
+  }),
+});
+/** What may come of a request that already has what is in a file. What else was asked with it was said before. */
 const AFTER_READING: ReadonlySet<CloudOrderV1['do']> = new Set([
   'say',
   'ask',
   'write',
   'make',
   'name',
+  'save-as',
 ]);
+/** What is long to write takes its time. */
+const WITHIN_MS = 75_000;
 
 const LINES = 6000;
 export const cloudAskSchemaV1 = z
   .object({
     text: z.string().trim().min(1).max(2000),
     isSpoken: z.boolean(),
-    before: z.array(z.object({ asked: words(2000), said: words(2000) }).strict()).max(4),
+    before: z.array(z.object({ asked: words(2000), said: words(2000) }).strict()).max(6),
     where: words(1000),
     items: z
-      .array(z.object({ name: words(400), isFolder: z.boolean(), about: words(80) }).strict())
+      .array(z.object({ name: words(400), isFolder: z.boolean(), about: words(160) }).strict())
       .max(CLOUD_LISTED_V1),
     open: one.nullable(),
+    done: z.array(words(600)).max(CLOUD_STEPS_V1 * 2),
     read: z
       .array(
         z
           .object({
             name: words(400),
             isCells: z.boolean(),
-            lines: z.array(z.tuple([words(200), words(CLOUD_TEXT_V1)])).max(LINES),
+            lines: z
+              .array(z.tuple([words(200), words(CLOUD_TEXT_V1), words(20).optional()]))
+              .max(LINES),
             isCut: z.boolean(),
+            isPart: z.boolean().optional(),
           })
           .strict(),
       )
-      .max(3),
+      .max(CLOUD_READS_V1),
   })
   .strict()
   .refine(
@@ -186,16 +202,22 @@ export async function askCloudRobotV1(
     ({ name: called, isFolder, about }, index) =>
       `${index + 1}. ${typed(called)}${isFolder ? ' (pasta)' : ''}, ${about}`,
   );
-  const files = asked.read.map(({ name: called, lines, isCut }) =>
+  const lineOf = ([at, line, mark]: CloudAskV1['read'][number]['lines'][number]) => {
+    const number = mark ? `[${mark}] ` : '';
+    return `${placed(at)}|${number}${inFile(line)}`;
+  };
+  const files = asked.read.map(({ name: called, lines, isCut, isPart }) =>
     [
       `<arquivo nome="${typed(called)}">`,
-      ...lines.map(([at, line]) => `${placed(at)}|${inFile(line)}`),
+      ...lines.map(lineOf),
       isCut && '(o arquivo continua, mas só veio até aqui)',
+      isPart && '(só veio o trecho de que se fala; se faltar o resto, use "read")',
       '</arquivo>',
     ]
       .filter(Boolean)
       .join('\n'),
   );
+  const done = asked.done.map((line) => `- ${typed(line)}`).join('\n');
   const open = asked.open === null ? null : asked.items[asked.open - 1];
   const request = [
     `Pasta aberta: ${typed(asked.where)}`,
@@ -206,16 +228,28 @@ export async function askCloudRobotV1(
         `Antes, o professor disse: ${typed(before)}\nA resposta foi: ${typed(said)}`,
     ),
     ...files,
-    files.length && 'Você já leu o que pediu: responda ou mude agora, sem "read".',
+    files.length &&
+      !asked.read.some(({ isPart }) => isPart) &&
+      'O texto já está acima: responda ou mude agora, sem "read".',
     `Pedido do professor:\n${all(asked.isSpoken)(asked.text)}`,
+    done &&
+      `Deste pedido a página já fez:\n${done}\nSiga daqui, sem repetir. A lista acima é a de agora.`,
   ];
   const { micros, action } = await readRequestV1(apiKey, turn.model, {
     rules: CLOUD_RULES_V1,
     school: `Hoje é ${new Date().toLocaleDateString('pt-BR', { dateStyle: 'full', timeZone: 'America/Bahia' })}.`,
     request: request.filter(Boolean).join('\n\n'),
     form,
+    within: WITHIN_MS,
   });
   await payAskV1(database, person.oid, micros);
-  if (!action || (files.length && !AFTER_READING.has(action.do))) return { state: 'away' };
-  return { state: 'read', order: withNamesV1(action, back), cost: micros };
+  const steps = action?.steps.filter((step) => !files.length || AFTER_READING.has(step.do)) ?? [];
+  if (!action || (!steps.length && !files.length)) return { state: 'away' };
+  return {
+    state: 'read',
+    orders: withNamesV1(steps, back),
+    more: action.more && !files.length,
+    isWhole: steps.length === action.steps.length,
+    cost: micros,
+  };
 }

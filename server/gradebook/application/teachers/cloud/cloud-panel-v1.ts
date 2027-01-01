@@ -113,7 +113,7 @@ export async function openCloudPanelV1(
     database.query<Row>(`${SENT_SQL_V1} WHERE e.de IS NULL ORDER BY e.nome`, []),
     database.query<Row>(
       `SELECT id::text,${isoSqlV1('em')} AS at,quem,oid::text,tipo,nome,antes,robo::int AS robot
-      FROM gradebook.nuvem_mudanca ORDER BY id DESC LIMIT ${LAST}`,
+      FROM gradebook.nuvem_mudanca m ORDER BY m.id DESC LIMIT ${LAST}`,
       [],
     ),
     database.executeNative(

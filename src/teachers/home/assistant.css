@@ -427,6 +427,71 @@
   }
 }
 
+/* Over a file, only the robot, small and in the corner, with the microphone beside it: the sheet has the whole page, and
+ * what is not one of them lets a touch go by. What it says comes out of it. */
+.ta[data-corner='true'] {
+  --robot: 74px;
+  --robot-small: 1;
+  --beside: 84px;
+
+  bottom: calc(10px + var(--under));
+  left: 8px;
+  width: min(372px, 100 * var(--vw) - 16px);
+  pointer-events: none;
+  translate: none;
+}
+.ta[data-corner='true'] .ta-box {
+  background: none;
+  box-shadow: none;
+}
+.ta[data-corner='true'] form {
+  min-height: 60px;
+  align-items: center;
+}
+.ta[data-corner='true'] :is(form > *, .ta-answer > div) {
+  pointer-events: auto;
+}
+.ta[data-corner='true'] form :is(.ta-mic, .ta-send) {
+  width: 48px;
+  height: 48px;
+  box-shadow: 0 6px 20px rgb(6 8 40 / 0.5);
+}
+.ta[data-corner='true'] .ta-send-voice {
+  width: auto;
+}
+.ta[data-corner='true'] .ta-answer > div {
+  width: fit-content;
+  max-width: calc(100% - 46px);
+  box-sizing: border-box;
+  border-radius: 18px 18px 18px 5px;
+  margin: 0 0 4px 46px;
+  box-shadow: 0 10px 30px -6px rgb(6 8 40 / 0.6);
+}
+.ta[data-corner='true'] .ta-answer .ta-cards[data-asks='true'] .button {
+  min-height: 42px;
+  border-radius: 12px;
+}
+/* What is done at once is not told before it is done. */
+.ta[data-corner='true'][data-reading='true'] .ta-answer > div {
+  animation-delay: 0.4s;
+}
+.ta[data-corner='true'] .ta-running {
+  display: none;
+}
+.ta[data-corner='true'] .th-time rect {
+  animation-duration: var(--reads);
+  stroke: none;
+}
+/* The field comes while somebody writes. */
+.ta[data-writing='true'] form {
+  padding-left: 6px;
+  border-radius: 30px;
+  margin-left: 78px;
+  background: rgb(20 24 84);
+  box-shadow: 0 10px 30px -6px rgb(6 8 40 / 0.6);
+  pointer-events: auto;
+}
+
 /* In the day, under the teacher's own notes, where it covers no class. */
 @media (min-width: 1001px) {
   .tr:is([data-page='hoje'], [data-page='resposta']) .ta {
