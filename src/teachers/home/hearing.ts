@@ -257,7 +257,7 @@ const isToOpen = ({ named, request, isOfSeveral }: Said, { isGoingOn }: Talk): b
 function gradeApart(
   { masked, isSpoken, named, isOfSeveral: isMany }: Said,
   known: Known,
-): AssistantActionV1 | null {
+): Alone | null {
   const [who, ...others] = masked.match(NAMED) ?? [];
   const [, label, number] = /\{(\w+):(\d+)\}/u.exec(who ?? '') ?? [];
   const first = SCHOOL.classes.find((group) => group.label === label);
@@ -267,7 +267,7 @@ function gradeApart(
   const { reading } = understand(words, students, term, part, isSpoken);
   const [mark, ...more] = reading?.marks ?? [];
   if (!mark || more.length || reading!.doubts.length || reading!.unread !== null) return null;
-  return {
+  const did: AssistantActionV1 = {
     do: 'grade',
     class: '',
     part: partIn(words, term)?.part.name ?? '',
@@ -278,6 +278,7 @@ function gradeApart(
     except: [],
     doubt: '',
   };
+  return { isRead: true, reading: readAction(did, known), did };
 }
 function aloneIn(said: Said, { students, term, part }: Aim, known: Known, talk: Talk): Alone {
   const { isSpoken, request, named, isSaid, exact, masked, list, isApart } = said;
@@ -294,9 +295,7 @@ function aloneIn(said: Said, { students, term, part }: Aim, known: Known, talk: 
   });
   if (question) return { isRead: true, reading: readAction(question, known, exact), did: question };
   const isOpened = isToOpen(said, talk);
-  const apart = isApart ? gradeApart(said, known) : null;
-  if (apart) return { isRead: true, reading: readAction(apart, known), did: apart };
-  if (isApart) return { ...UNREAD, isRead: isOpened };
+  if (isApart) return gradeApart(said, known) ?? { ...UNREAD, isRead: isOpened };
   const readOf = (words: string) => understand(words, students, term, part, isSpoken);
   const own = readOf(request);
   // "Abre o 7A hoje" is of the class.
