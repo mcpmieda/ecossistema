@@ -223,12 +223,9 @@ it('sends and brings a content with no account in the request, and only from Mic
     item: { id: 'ARQUIVO09' },
   });
   expect(others.at(-1)!.init.headers).toEqual({ 'Content-Range': 'bytes 5-9/10' });
-  const file = { content: 'https://escola-my.sharepoint.com/baixar' } as never;
-  other = () => new Response('parte', { status: 206 });
-  expect((await drive.open(file, 'bytes=0-4')).status).toBe(206);
   for (const { init } of others)
     expect(JSON.stringify(init.headers ?? {})).not.toContain('segredo');
-  // Without that address the content is asked of Graph, which answers with one: the part is asked there.
+  // The content is asked of Graph, which answers with an address of it: the part is asked there.
   other = (url) =>
     url.includes('/content')
       ? new Response(null, {
@@ -236,8 +233,8 @@ it('sends and brings a content with no account in the request, and only from Mic
           headers: { Location: 'https://escola.sharepoint.com/c' },
         })
       : new Response('parte', { status: 206 });
-  const moved = { id: 'ARQUIVO01', content: null } as never;
-  expect((await drive.open(moved, 'bytes=0-4')).status).toBe(206);
+  const file = { id: 'ARQUIVO01' } as never;
+  expect((await drive.open(file, 'bytes=0-4')).status).toBe(206);
   expect(others.at(-1)!.init.headers).toEqual({ Range: 'bytes=0-4' });
   tell = () => ({ status: 200, body: { uploadUrl: 'https://outro.example/envio' } });
   await expect(
@@ -296,5 +293,57 @@ it('brings the pictures there are, and who each folder is shared with', async ()
     { people: null, status: 200 },
     { people: null, status: 403 },
     { people: [], status: 200 },
+  ]);
+});
+
+it('reads what there is in the whole drive, and then what changed, with what is shared', async () => {
+  const pages: { body: object; headers?: Record<string, string> }[] = [
+    {
+      body: {
+        value: [
+          { id: 'RAIZ00001', root: {}, folder: {} },
+          {
+            id: 'PASTA0001',
+            folder: {},
+            shared: { scope: 'users' },
+            parentReference: { id: 'RAIZ' },
+          },
+          { id: 'PASTA0002', folder: {}, shared: {}, parentReference: { id: 'PASTA0001' } },
+          { id: 'ATALHO001', remoteItem: {}, folder: {} },
+          { id: 'ARQUIVO01', deleted: {} },
+        ],
+        '@odata.nextLink': 'https://graph.microsoft.com/v1.0/drives/b!drive/root/delta?token=2',
+      },
+      headers: { 'Preference-Applied': 'hierarchicalsharing' },
+    },
+    {
+      body: {
+        value: [],
+        '@odata.deltaLink': 'https://graph.microsoft.com/v1.0/drives/b!drive/root/delta?token=3',
+      },
+    },
+  ];
+  other = () => {
+    const page = pages.shift();
+    return page
+      ? Response.json(page.body, { headers: page.headers })
+      : new Response(null, { status: 410 });
+  };
+  const first = (await drive.changes(null))!;
+  const item = { isFolder: true, isShared: false, isGone: false };
+  expect(first.items).toEqual([
+    { ...item, id: 'PASTA0001', parent: 'RAIZ', isShared: true },
+    { ...item, id: 'PASTA0002', parent: 'PASTA0001' },
+    { ...item, id: 'ARQUIVO01', parent: null, isFolder: false, isGone: true },
+  ]);
+  expect([first.isLast, first.isExact]).toEqual([false, true]);
+  const last = (await drive.changes(first.next))!;
+  expect([last.isLast, last.isExact, last.next.endsWith('token=3')]).toEqual([true, false, true]);
+  // It does not know any more how far it went.
+  expect(await drive.changes(last.next)).toBeNull();
+  expect(others.map(({ url }) => /token=\d|top=\d+/u.exec(url)![0])).toEqual([
+    'top=1000',
+    'token=2',
+    'token=3',
   ]);
 });

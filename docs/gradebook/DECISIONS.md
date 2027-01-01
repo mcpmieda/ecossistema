@@ -4297,6 +4297,8 @@ uma aba só do OneDrive.
   sugestão no Centro, e a Secretaria confirma. Sem pasta, o portal diz isso e não abre nada.
 - **Excluir no portal manda para a lixeira do portal,** de onde o professor restaura. "Apagar de vez" vai para a lixeira da Microsoft, que
   ainda guarda por um tempo. O robô nunca apaga de vez.
+- **"Compartilhados com você"** mostra o que o OneDrive da Secretaria compartilha com a conta de cada um, conferido com a Microsoft em cada
+  pedido. No portal é só para ver, baixar e copiar; para mudar, a pessoa abre no Word ou no Excel com a própria conta.
 - **Mostrar a todos** é do Centro, só depois de escolhida a pasta dos professores, e nunca uma pasta que tenha as deles ou a lixeira.
 - **Enviar a outro professor** vale só dentro do portal: nenhum compartilhamento do OneDrive muda. Quem recebe vê, baixa e copia.
 - **O robô pede licença para tudo que muda um arquivo,** mostra antes o que vai mudar, e dá para desfazer. O que está escrito num arquivo nunca

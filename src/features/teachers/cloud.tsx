@@ -19,6 +19,7 @@ import {
   TEACHERS_CLOUD_PANEL_PATH_V1,
   type CloudChangeLineV1,
   type CloudFolderOfV1,
+  type CloudIndexV1,
   type CloudPanelChangeV1,
   type CloudPanelV1,
   type CloudPickV1,
@@ -407,9 +408,37 @@ function Shared({ folder, suggested, isShared }: CloudTeacherV1) {
 type Shown = 'todos' | 'com' | 'sem';
 type Counted = Readonly<Record<Shown, readonly CloudTeacherV1[]>>;
 
+const counted = new Intl.NumberFormat('pt-BR');
+/** What the OneDrive shares with each account has to be looked for once, thing by thing: it goes on while the page is
+ * open, and from where it was when somebody comes back. */
+function Search({
+  index,
+  isBusy,
+  change,
+}: Readonly<{ index: CloudIndexV1 }> & Pick<CloudValue, 'isBusy' | 'change'>) {
+  const [isOn, setOn] = useState(false);
+  const { read, shared, isDone } = index;
+  useEffect(() => {
+    if (!isOn || isBusy) return;
+    if (isDone) setOn(false);
+    else void change({ operation: 'index' }).then((went) => went || setOn(false));
+  }, [isOn, isBusy, isDone, change]);
+  const many = `${counted.format(read)} itens lidos, ${counted.format(shared)} compartilhados`;
+  return (
+    <DeskGroupV1 label="Compartilhados com cada professor">
+      <output className="tpanel-note">{read ? many : 'Falta ler o OneDrive uma vez.'}</output>
+      {isDone ? null : (
+        <Button size="sm" variant="secondary" isDisabled={isOn} onPress={() => setOn(true)}>
+          {isOn ? 'Lendo' : 'Ler agora'}
+        </Button>
+      )}
+    </DeskGroupV1>
+  );
+}
+
 /** What the Nuvem does in the portal, and the folder that has the ones of the teachers. */
 function Settings({
-  cloud: { settings, root, isTest },
+  cloud: { settings, root, isTest, index },
   isBusy,
   change,
   lists,
@@ -478,6 +507,7 @@ function Settings({
           </Button>
         )}
       </DeskGroupV1>
+      {index ? <Search index={index} isBusy={isBusy} change={change} /> : null}
       <DeskGroupV1 label="Professores com pasta" columns={3}>
         <DeskChoiceV1<Shown>
           label="Professores com pasta"

@@ -70,7 +70,6 @@ export function memoryDriveV1(
     program: PROGRAMS.test(one.name) ? `https://onedrive.example.invalid/dav/${one.id}` : null,
     parent: one.parent ?? ROOT,
     tag: `${one.id},${one.tag}`,
-    content: one.bytes ? one.id : null,
   });
   const no = (reason: CloudRefusalV1): DriveResultV1 => ({ done: false, reason });
   const yes = (one: ThingV1 | null): DriveResultV1 => ({ done: true, item: one && itemOf(one) });
@@ -286,6 +285,18 @@ export function memoryDriveV1(
         })),
       ];
     },
+    changes: async () => ({
+      items: [...things.values()].map(({ id, parent, bytes, people }) => ({
+        id,
+        parent: parent ?? ROOT,
+        isFolder: !bytes,
+        isShared: people !== null,
+        isGone: false,
+      })),
+      next: 'https://onedrive.example.invalid/daqui',
+      isLast: true,
+      isExact: true,
+    }),
     sharedWith: async (ids) =>
       ids.map((id) => ({ people: things.get(id)?.people ?? null, status: 200 })),
   };

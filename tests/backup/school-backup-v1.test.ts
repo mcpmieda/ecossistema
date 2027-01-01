@@ -195,6 +195,9 @@ describe('the copy of the school', () => {
       [
         // What was asked of the robot goes after its days.
         'gradebook.assistente_pedido',
+        // Read again of the OneDrive.
+        'gradebook.nuvem_indice',
+        'gradebook.nuvem_leitura',
         'gradebook.nuvem_mudanca',
         // A photo on its way.
         'student_photos.write_payload_v1',

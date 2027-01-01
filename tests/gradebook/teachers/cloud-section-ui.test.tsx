@@ -35,6 +35,8 @@ const panel = {
 } as unknown as TeachersPanelV1;
 let cloud: CloudPanelV1;
 let refusal: object | null;
+/** How far each part of the search of what is shared goes. */
+let steps: NonNullable<CloudPanelV1['index']>[] = [];
 const sent: CloudPanelChangeV1[] = [];
 /** The folders of the OneDrive, by the one they are in. */
 const INSIDE: Record<string, CloudFolderOfV1[]> = {
@@ -58,6 +60,7 @@ beforeEach(() => {
     ],
     loose: [folder('p-paulo', 'PAULO'), folder('p-ana', 'ANA')],
     unread: 403,
+    index: { read: 0, shared: 0, isDone: false },
     school: [],
     changes: [
       {
@@ -78,6 +81,7 @@ beforeEach(() => {
     if (options?.method === 'POST') {
       sent.push(JSON.parse(String(options.body)) as CloudPanelChangeV1);
       if (refusal) return Response.json(refusal, { status: 409 });
+      if (sent.at(-1)!.operation === 'index') cloud = { ...cloud, index: steps.shift()! };
     }
     return Response.json(cloud);
   });
@@ -145,6 +149,21 @@ it('makes a folder with the first name, and says why it could not', async () => 
   await user.click(button('Criar'));
   expect(await screen.findByText('Já existe uma pasta com esse nome.')).toBeTruthy();
   expect(sent).toEqual([{ operation: 'create', oid: 'paula', name: 'PAULA' }]);
+});
+
+it('looks for what the OneDrive shares, part after part, until there is no more', async () => {
+  const user = userEvent.setup();
+  steps = [
+    { read: 12000, shared: 0, isDone: false },
+    { read: 20500, shared: 34, isDone: true },
+  ];
+  expect(await screen.findByText('Falta ler o OneDrive uma vez.')).toBeTruthy();
+  await user.click(button('Ler agora'));
+  expect(await screen.findByText('20.500 itens lidos, 34 compartilhados')).toBeTruthy();
+  expect(sent).toEqual([{ operation: 'index' }, { operation: 'index' }]);
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: /Ler agora|Lendo/u })).toBeNull(),
+  );
 });
 
 it('shows a folder to everybody only after saying what that means', async () => {

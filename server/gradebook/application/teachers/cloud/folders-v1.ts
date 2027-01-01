@@ -154,6 +154,7 @@ export type CloudEntryV1 = {
   readonly database: DatabaseV1;
   readonly person: PortalPersonV1;
   readonly oid: string;
+  readonly email: string | null;
   readonly root: string;
   readonly folder: string;
   /** Where what they delete waits, once there is something. */
@@ -200,7 +201,7 @@ export async function enterCloudV1(
   const oid = (person.admin && person.as) || person.oid;
   const row = await database.transaction(async (tx) => {
     const [found] = await tx.query<Row>(
-      `SELECT c.nome,c.acesso::int AS access,p.portal_aberto::int AS open,p.nuvem::int AS is_on,p.nuvem_pasta AS root,
+      `SELECT c.nome,c.email,c.acesso::int AS access,p.portal_aberto::int AS open,p.nuvem::int AS is_on,p.nuvem_pasta AS root,
         p.nuvem_envios::int AS sends,p.assistente_nuvem::int AS robot,n.pasta AS folder,n.lixeira AS bin,
         (n.oid IS NULL)::int AS is_new
       FROM gradebook.painel_professores p LEFT JOIN gradebook.professor_conta c ON c.oid=$1::uuid AND c.no_grupo
@@ -231,6 +232,7 @@ export async function enterCloudV1(
     database,
     person,
     oid,
+    email: textOrNullV1(row.email),
     root,
     folder,
     bin: textOrNullV1(row.bin),

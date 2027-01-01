@@ -60,6 +60,7 @@ const entry = (): CloudEntryV1 => ({
   } as never,
   person: { oid: 'helena', name: 'Helena', admin: false },
   oid: 'helena',
+  email: null,
   root: 'RAIZ00000000',
   folder,
   bin,
@@ -70,6 +71,8 @@ const entry = (): CloudEntryV1 => ({
 /** What Claude was asked, and what it says for each. */
 const asked: CloudAskV1[] = [];
 const orders: CloudOrderV1[] = [];
+/** What the OneDrive itself shares with the teacher. */
+let lent: string[] = [];
 /** The cloud is closed to the teacher. */
 let closed: object | null = null;
 
@@ -83,7 +86,12 @@ async function cloud(url: URL, options?: RequestInit): Promise<unknown> {
   if (options?.method !== 'POST') {
     if (has('lixeira')) return readBinV1(entry());
     if (has('enviados'))
-      return { received: [], sent: [], people: [{ oid: 'paulo', name: 'PAULO NUNES' }] };
+      return {
+        received: [],
+        sent: [],
+        onDrive: (await drive.look(lent)).items,
+        people: [{ oid: 'paulo', name: 'PAULO NUNES' }],
+      };
     if (has('imagens')) return {};
     if (has('versoes')) return [];
     return readFolderV1(entry(), trail);
@@ -167,6 +175,7 @@ beforeEach(async () => {
   openSchool({ ...school, assistant: { ...school.assistant, on: true } });
   localStorage.clear();
   closed = null;
+  lent = [];
   bin = null;
   dropped = [];
   asked.length = 0;
@@ -282,6 +291,28 @@ it('moves with the keys, and never out of sight of why it could not', async () =
   await waitFor(() => expect(names()).toContain('Lista.docx'));
 });
 
+it('has what the OneDrive shares with the teacher, to see and to copy, and nothing to change', async () => {
+  const books = drive.add(null, 'LIVROS DIDÁTICOS');
+  drive.things.get(books)!.people = ['helena'];
+  drive.add(books, 'Capítulo 1.pdf', { bytes: new Uint8Array(9) });
+  lent = [books];
+  fireEvent.click(screen.getByRole('radio', { name: 'Compartilhados' }));
+  await screen.findByText('Compartilhados com você no OneDrive');
+  press(/^LIVROS DIDÁTICOS/u);
+  await screen.findByText('Capítulo 1.pdf');
+  expect(location.hash).toBe(`#nuvem/de:onedrive.${books}/${books}`);
+  expect(screen.queryByRole('button', { name: 'Novo' })).toBeNull();
+  press('Opções de Capítulo 1.pdf');
+  const options = (await screen.findAllByRole('menuitem')).map((one) => one.textContent);
+  expect(options).toEqual([
+    'Abrir',
+    'Abrir no OneDrive',
+    'Baixar',
+    'Copiar link',
+    'Copiar para os meus',
+    'Detalhes',
+  ]);
+});
 it('the robot does what it was told only after the yes, by a touch or a word', async () => {
   await say('exclui os recados');
   expect(await screen.findByText('Mandar Recados.txt para a lixeira. Posso?')).toBeTruthy();

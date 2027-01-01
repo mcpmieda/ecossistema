@@ -1,5 +1,6 @@
 import {
   CLOUD_MINE_V1,
+  CLOUD_ONEDRIVE_V1,
   type CloudDroppedV1,
   type CloudFolderV1,
   type CloudFoundV1,
@@ -12,6 +13,7 @@ import {
 import { normalizeStudentNameV1 } from '../../../../../shared/student-identity/reconciliation-normalization-v1';
 import { seal, unseal } from '../../../../auth/sealed';
 import { textOrNullV1, yesV1 } from '../agenda-v1';
+import { isWithV1, sharedOnDriveV1 } from './cloud-index-v1';
 import { cloudItemV1, type DriveItemV1 } from './drive-v1';
 import { ownerOfV1, type CloudEntryV1 } from './folders-v1';
 import { climbV1, CloudRefusedV1, followOneV1, followV1, type CloudBaseV1 } from './trail-v1';
@@ -34,14 +36,24 @@ const shareBaseV1 = (folder: string, way: readonly string[], root: string): Clou
   only: way.at(-1)!,
   isReadOnly: true,
 });
+/** What the OneDrive itself shares with the teacher, while it does. Here it is only seen and copied, whatever Microsoft
+ * lets them do: to change it they open it there, with their own account. */
+async function onDriveBaseV1(entry: CloudEntryV1, from: string): Promise<CloudBaseV1> {
+  const only = from.slice(CLOUD_ONEDRIVE_V1.length);
+  const [told] = entry.env.TEACHERS_CLOUD_TEST ? [] : await entry.drive.sharedWith([only]);
+  if (!told || !isWithV1(told.people, entry)) throw new CloudRefusedV1('gone');
+  return { ids: [], within: null, only, isReadOnly: true };
+}
 /** Where a way begins: the teacher's folder or what was sent to them, which may have been moved since: then it is
  * looked for in the folder of whoever sent it, and nowhere else. */
 export async function inBaseV1<Done>(
-  { drive, database, oid, root, mine }: CloudEntryV1,
+  entry: CloudEntryV1,
   from: string,
   work: (base: CloudBaseV1) => Promise<Done>,
 ): Promise<Done> {
+  const { drive, database, oid, root, mine } = entry;
   if (from === CLOUD_MINE_V1) return work(mine);
+  if (from.startsWith(CLOUD_ONEDRIVE_V1)) return work(await onDriveBaseV1(entry, from));
   const [row] = await database.query<Row>(
     `SELECT e.item,e.trilha,e.de::text,n.pasta AS folder FROM gradebook.nuvem_envio e
     LEFT JOIN gradebook.nuvem_professor n ON n.oid=e.de
@@ -68,10 +80,11 @@ export async function inBaseV1<Done>(
   }
 }
 const stepsOf = (way: readonly DriveItemV1[]) => way.map(({ id, name }) => ({ id, name }));
-/** Of somebody else, the person's account may not open it at Microsoft. */
-const seenV1 = (item: DriveItemV1, isReadOnly: boolean) => ({
+/** What a teacher sent, the account of another may not open at Microsoft. */
+const opensV1 = (from: string) => from === CLOUD_MINE_V1 || from.startsWith(CLOUD_ONEDRIVE_V1);
+const seenV1 = (item: DriveItemV1, from: string) => ({
   ...cloudItemV1(item),
-  ...(isReadOnly && { web: null, program: null }),
+  ...(!opensV1(from) && { web: null, program: null }),
 });
 
 export const readFolderV1 = (
@@ -82,7 +95,7 @@ export const readFolderV1 = (
     if (base.only !== null && !ids.length) {
       // Above what was sent there is only it.
       const { item } = await followOneV1(entry.drive, base, [base.only]);
-      const items = [seenV1(item, true)];
+      const items = [seenV1(item, from)];
       return {
         state: 'folder',
         name: '',
@@ -99,10 +112,10 @@ export const readFolderV1 = (
       state: 'folder',
       name: item.name,
       way: stepsOf(way),
-      items: inside.filter(isShown).map((one) => seenV1(one, base.isReadOnly)),
+      items: inside.filter(isShown).map((one) => seenV1(one, from)),
       isCut,
       isReadOnly: base.isReadOnly,
-      web: base.isReadOnly ? null : item.web,
+      web: opensV1(from) ? item.web : null,
     };
   });
 
@@ -155,7 +168,7 @@ export async function searchV1(
     const name = normalizeStudentNameV1(item.name);
     if (words.every((word) => name.includes(word)))
       found.push({
-        item: seenV1(item, at.from !== CLOUD_MINE_V1),
+        item: seenV1(item, at.from),
         way: wayToV1(folders, within),
       });
     if (item.kind === 'folder' && folders.length < FOLDERS)
@@ -222,7 +235,7 @@ export async function readBinV1({
     .map((item) => {
       const row = known.get(item.id);
       return {
-        item: seenV1(item, true),
+        item: { ...cloudItemV1(item), web: null, program: null },
         name: row ? String(row.nome) : item.name,
         from: row ? String(row.onde) : null,
         at: row ? String(row.at) : null,
@@ -248,7 +261,9 @@ export const sentOfV1 = (row: Row): CloudSentV1 => ({
   to: sideOf(row.para, row.para_nome),
   at: String(row.at),
 });
-export async function readSharedV1({ database, oid, sends }: CloudEntryV1): Promise<CloudSharedV1> {
+export async function readSharedV1(entry: CloudEntryV1): Promise<CloudSharedV1> {
+  const { database, oid, sends } = entry;
+  const onDrive = sharedOnDriveV1(entry);
   const rows = await database.query<Row>(
     `${SENT_SQL_V1} WHERE e.de=$1::uuid OR e.para=$1::uuid OR e.para IS NULL ORDER BY e.em DESC`,
     [oid],
@@ -263,6 +278,7 @@ export async function readSharedV1({ database, oid, sends }: CloudEntryV1): Prom
   return {
     received: all.filter(({ by }) => by?.oid !== oid),
     sent: all.filter(({ by }) => by?.oid === oid),
+    onDrive: await onDrive,
     people: people?.map((row) => ({ oid: String(row.oid), name: String(row.nome) })) ?? null,
   };
 }

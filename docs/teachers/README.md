@@ -344,7 +344,7 @@ O aplicativo alcança o OneDrive **inteiro** da Secretaria, também as planilhas
 - **O pedido nunca diz qual é a pasta.** Ela é a da conta que entrou (`enterCloudV1`, `folders-v1.ts`).
 - **O pedido traz o caminho de ids até o item,** e o servidor relê esse caminho inteiro, de uma vez, em cada pedido: cada um tem de estar dentro do anterior, o primeiro dentro da pasta do professor, e ela dentro da pasta que a escola escolheu (`followV1`, `trail-v1.ts`). Vale para a origem e para o destino. Nada é comparado por nome nem por endereço, e o que é de outro OneDrive (um atalho) não existe aqui.
 - **Toda operação nova passa por ali.** `tests/gradebook/teachers/cloud-v1.test.ts` tenta sair por cada uma: id de outra pasta, mover para fora, a pasta de outro professor, a dos professores antigos. Criou uma operação? Some a tentativa.
-- **O que foi enviado por outro professor** começa no item enviado, é só para ver, baixar e copiar, e só vale enquanto o item ainda está na pasta de quem enviou.
+- **O que foi enviado por outro professor, ou compartilhado no OneDrive,** começa no próprio item, é só para ver, baixar e copiar, e só vale enquanto o item ainda está na pasta de quem enviou.
 - **Nenhum endereço da Microsoft que abre sem conta chega ao navegador:** o conteúdo passa pelo servidor, também no envio, em partes de 5 MB, e o endereço de envio vai e volta cifrado. Só imagem, som e vídeo abrem no nosso endereço; HTML, SVG e o resto, só como download.
 - **Gravar por cima** só vale para a versão que foi lida (`If-Match`): se alguém salvou antes, nada muda e a página avisa.
 
@@ -361,7 +361,11 @@ O aplicativo alcança o OneDrive **inteiro** da Secretaria, também as planilhas
 | Enviar a um professor | aparece em "Compartilhados", só dentro do portal; o OneDrive não muda |
 | Mostrar a todos | o Centro escolhe uma pasta; a que tem, ou está dentro, da dos professores ou da lixeira é recusada, também quando a dos professores é trocada |
 
-**Compartilhados do próprio OneDrive:** ainda não aparecem no portal; o botão "Ver no OneDrive o que outras pessoas compartilharam" abre a página da Microsoft. Falta saber, no site, se a permissão do aplicativo (`Sites.Selected`) lê com quem cada item está compartilhado: quando não lê, o Centro mostra "Não sei" e diz isso acima da lista; o código da resposta fica no `data-answer` dessa linha.
+**Compartilhados com você, do próprio OneDrive** (`cloud-index-v1.ts`): a Microsoft não responde a um aplicativo o que está compartilhado com uma conta. Por isso o OneDrive inteiro é lido uma vez, no Centro ("Ler agora"), e depois só o que mudou, quando alguém abre a guia (`delta`). O índice (`nuvem_indice`) só tem ids, nunca nome de arquivo, e **não autoriza nada**: em cada pedido a Microsoft diz de novo com quem o item está compartilhado. A trilha começa no item (`onedrive.<id>`).
+
+- No portal, esses itens são só para ver, baixar e copiar, mesmo para quem pode gravar: para mudar, a pessoa abre no Word ou no Excel, com a própria conta. As planilhas de notas aparecem aí, e um "excluir" pelo portal quebraria a leitura delas.
+- Ficam de fora a pasta do próprio professor, o que está numa lixeira do portal, o que só tem link aberto a todos ou a um grupo, e o que outra pessoa compartilhou do OneDrive dela (o botão leva à página da Microsoft). O ano de teste não tem essa lista.
+- Quando a Microsoft não diz com quem uma pasta está compartilhada, o Centro mostra "Não sei" e avisa acima da lista; o código da resposta fica no `data-answer` dessa linha.
 
 **De quem é cada pasta** (`pairsV1`): liga sozinha só quando está compartilhada com a conta de um único professor, e com o nome dele; só pelo nome, é sugestão. Pasta com "PROFESSOR" no começo do nome nunca é de ninguém. Conta que sai do grupo perde o acesso, e a pasta continua ligada a ela até a Secretaria trocar.
 

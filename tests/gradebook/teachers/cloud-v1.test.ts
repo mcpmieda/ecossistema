@@ -686,6 +686,111 @@ describe('the panel of the Centro', () => {
   });
 });
 
+describe('what the OneDrive itself shares', () => {
+  const shared = async (who: Who) =>
+    (await (await ask(who, `${TEACHERS_CLOUD_PATH_V1}?enviados=1`)).json()) as CloudSharedV1;
+  const seen = async (who: Who) => (await shared(who)).onDrive.map(({ name }) => name);
+  const from = (...ids: string[]): CloudTrailV1 => ({ from: `onedrive.${ids[0]}`, ids });
+  const withThem = (id: string, ...people: string[]) => {
+    drive.things.get(id)!.people = people.map((name) => `${name}@example.invalid`);
+  };
+  let books: string;
+  let chapter: string;
+  beforeEach(async () => {
+    books = drive.add(null, 'LIVROS');
+    chapter = drive.add(books, 'Capítulo 1.pdf', { bytes: text('livro') });
+    withThem(books, 'helena', 'de-fora');
+    withThem(at.helena, 'helena');
+    withThem(at.exam, 'helena', 'paulo');
+    withThem(at.workbook, 'paulo');
+    await panel({ operation: 'create', oid: PAULA, name: 'PAULA' });
+    const answer = await panel({ operation: 'index' });
+    expect(answer.index).toMatchObject({ shared: 4, isDone: true });
+  });
+
+  it('shows each teacher what is shared with their account, out of their own folder', async () => {
+    expect(await seen(IS.helena)).toEqual(['LIVROS']);
+    expect(await seen(IS.paulo)).toEqual(['Notas.xlsb', 'Prova do 7A.docx']);
+    expect(await seen(IS.paula)).toEqual([]);
+    const { onDrive } = await shared(IS.paulo);
+    // It opens at Microsoft, with the account it is shared with.
+    expect(onDrive.every(({ web }) => web !== null)).toBe(true);
+    expect(names(await open(IS.helena, from(books)))).toEqual(['Capítulo 1.pdf']);
+    expect(await (await content(IS.helena, from(books, chapter))).text()).toBe('livro');
+  });
+
+  it('opens nothing that is not shared with who asks, whatever is written down', async () => {
+    for (const [who, id] of [
+      [IS.paulo, books],
+      [IS.helena, at.workbook],
+      [IS.paula, at.exam],
+      [IS.helena, at.root],
+    ] as const)
+      expect(await open(who, from(id))).toEqual(REFUSED);
+    // Nor what is beside what is shared.
+    expect(await open(IS.paulo, { from: `onedrive.${at.exam}`, ids: [at.term] })).toEqual(REFUSED);
+    // Microsoft is asked at each request: no longer shared, it does not open, nor is it seen.
+    withThem(books, 'de-fora');
+    expect(await open(IS.helena, from(books))).toEqual(REFUSED);
+    expect(await seen(IS.helena)).toEqual([]);
+  });
+
+  it('is only seen and copied: nothing in it changes by the portal', async () => {
+    const page = from(books, chapter);
+    for (const request of [
+      { operation: 'rename', at: page, name: 'Outro.pdf' },
+      { operation: 'drop', items: [page] },
+      { operation: 'move', items: [page], into: mine() },
+      { operation: 'folder', into: from(books), name: 'Nova' },
+      { operation: 'send', at: page, to: [PAULO] },
+    ] as const)
+      expect(await change(IS.helena, request)).toEqual({ state: 'refused', reason: 'read-only' });
+    const over = await put(IS.helena, `${queryOf(page)}&versao=v1`, text('x'));
+    expect(await over.json()).toEqual({ state: 'refused', reason: 'read-only' });
+    await change(IS.helena, { operation: 'copy', items: [page], into: mine() });
+    expect(names(await open(IS.helena))).toContain('Capítulo 1.pdf');
+  });
+
+  it('leaves out what waits in a bin, and begins again when Microsoft lost the place', async () => {
+    await change(IS.helena, { operation: 'drop', items: [mine(at.tests, at.term, at.exam)] });
+    const rest = await panel({ operation: 'index' });
+    expect(rest.index!.isDone).toBe(true);
+    expect(await seen(IS.paulo)).toEqual(['Notas.xlsb']);
+    const changes = vi.spyOn(drive, 'changes').mockResolvedValueOnce(null);
+    expect((await panel({ operation: 'index' })).index).toEqual({
+      read: 0,
+      shared: 0,
+      isDone: false,
+    });
+    expect(await seen(IS.paulo)).toEqual([]);
+    await panel({ operation: 'index' });
+    expect(changes.mock.calls.map(([place]) => place)).toEqual([expect.any(String), null]);
+    expect(await seen(IS.paulo)).toEqual(['Notas.xlsb']);
+  });
+
+  it('takes as shared only the folder, when everything in it comes as shared too', async () => {
+    withThem(chapter, 'helena');
+    const inner = drive.add(books, 'ANEXOS');
+    withThem(inner, 'helena');
+    const real = drive.changes.bind(drive);
+    vi.spyOn(drive, 'changes').mockImplementation(async (place) => ({
+      ...(await real(place))!,
+      isExact: false,
+    }));
+    await panel({ operation: 'index' });
+    expect(await seen(IS.helena)).toEqual(['LIVROS']);
+  });
+
+  it('is not there in the test year', async () => {
+    isTest = true;
+    await school.exec('DELETE FROM gradebook.nuvem_professor');
+    expect(await seen(IS.helena)).toEqual([]);
+    expect(await open(IS.helena, from(books))).toEqual(REFUSED);
+    expect((await panel()).index).toBeNull();
+    expect(await panel({ operation: 'index' })).toMatchObject({ reason: 'off' });
+  });
+});
+
 describe('the test year', () => {
   it('has a folder of its own, and never touches the ones of the teachers', async () => {
     isTest = true;

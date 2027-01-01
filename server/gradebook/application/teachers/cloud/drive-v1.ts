@@ -6,7 +6,7 @@ import type {
 } from '../../../../../shared/teachers/cloud-v1';
 import type { RuntimeEnv } from '../../../../env';
 import { getGraphToken, GraphError, graphRequest } from '../../../../graph/client';
-import { graphDefaultsV1, graphUrlV1 } from '../../../../graph/request-policy-v1';
+import { graphDefaultsV1, graphFetchV1, graphUrlV1 } from '../../../../graph/request-policy-v1';
 import { graphDriveIdV1, readBoundedV1 } from '../../../onedrive-sync/graph-drive-v1';
 
 /*
@@ -15,12 +15,11 @@ import { graphDriveIdV1, readBoundedV1 } from '../../../onedrive-sync/graph-driv
  * (trail-v1.ts).
  */
 
-/** Something in the drive, with what never leaves the server: the folder it is in and where its content is. */
+/** Something in the drive, with what never leaves the server: the folder it is in, and which one was seen. */
 export type DriveItemV1 = CloudItemV1 & {
   readonly parent: string | null;
   /** What changes it says which one it saw. */
   readonly tag: string;
-  readonly content: string | null;
 };
 export type DriveChangeV1 =
   | { readonly kind: 'folder'; into: string; name: string; clash: 'fail' | 'rename' }
@@ -63,7 +62,23 @@ export interface TeachersDriveV1 {
   versions(id: string): Promise<CloudVersionV1[]>;
   /** Who each of these is shared with. */
   sharedWith(ids: readonly string[]): Promise<SharingV1[]>;
+  /** What there is in the whole drive or, from where it went last time, what changed since; null when Microsoft does not
+   * know that place any more. `isExact`: only what has a sharing of its own comes as shared. */
+  changes(from: string | null): Promise<{
+    readonly items: readonly IndexedV1[];
+    readonly next: string;
+    readonly isLast: boolean;
+    readonly isExact: boolean;
+  } | null>;
 }
+/** What is known of something of the drive without looking at it. */
+export type IndexedV1 = {
+  readonly id: string;
+  readonly parent: string | null;
+  readonly isFolder: boolean;
+  readonly isShared: boolean;
+  readonly isGone: boolean;
+};
 /** The accounts something is shared with, by their ids and e-mails; null when Microsoft does not say, and what it
  * answered. */
 export type SharingV1 = { readonly people: readonly string[] | null; readonly status: number };
@@ -75,7 +90,9 @@ const TRIP = 20;
 const PAGES = 3;
 const FIELDS =
   'id,name,size,file,folder,package,remoteItem,lastModifiedDateTime,lastModifiedBy,eTag,cTag,webUrl,webDavUrl,parentReference';
-const WITH_CONTENT = `${FIELDS},@microsoft.graph.downloadUrl`;
+/** What is asked of the whole drive, a thousand things at a time: where each one is, and if it is shared. */
+const INDEXED = 'id,folder,file,package,remoteItem,shared,deleted,root,parentReference';
+const SCANNED = 1000;
 
 type GraphItemV1 = {
   id?: string;
@@ -92,9 +109,15 @@ type GraphItemV1 = {
   webUrl?: string;
   webDavUrl?: string;
   parentReference?: { id?: string; driveId?: string };
-  '@microsoft.graph.downloadUrl'?: string;
+  shared?: { scope?: string };
+  deleted?: object;
+  root?: object;
 };
-type PageV1 = { value?: GraphItemV1[]; '@odata.nextLink'?: string };
+type PageV1 = {
+  value?: GraphItemV1[];
+  '@odata.nextLink'?: string;
+  '@odata.deltaLink'?: string;
+};
 type AskV1 = { method?: string; url: string; headers?: Record<string, string>; body?: object };
 type ToldV1<Body> = { status: number; headers?: Record<string, string>; body?: Body };
 
@@ -122,11 +145,21 @@ function driveItemV1(item: GraphItemV1 | null | undefined, drive: string): Drive
     program: item.webDavUrl ?? null,
     parent: item.parentReference?.id ?? null,
     tag: item.eTag,
-    content: item['@microsoft.graph.downloadUrl'] ?? null,
+  };
+}
+/** Null for what is no folder nor file of this drive. */
+function indexedV1(item: GraphItemV1): IndexedV1 | null {
+  if (!item.id || item.root || item.remoteItem) return null;
+  return {
+    id: item.id,
+    parent: item.parentReference?.id ?? null,
+    isFolder: item.folder !== undefined,
+    isShared: item.shared?.scope !== undefined,
+    isGone: item.deleted !== undefined,
   };
 }
 /** Without what never leaves the server. */
-export const cloudItemV1 = ({ parent: _, tag: __, content: ___, ...item }: DriveItemV1) => item;
+export const cloudItemV1 = ({ parent: _, tag: __, ...item }: DriveItemV1) => item;
 
 const REFUSALS: Readonly<Record<number, CloudRefusalV1>> = {
   400: 'name',
@@ -303,7 +336,7 @@ export function graphDriveV1(env: RuntimeEnv, siteId: string): TeachersDriveV1 {
     async look(ids, inside) {
       const items = await itemsV1();
       const asks = ids.map((id) => ({
-        url: `${items}/${encodeURIComponent(id)}?$select=${WITH_CONTENT}`,
+        url: `${items}/${encodeURIComponent(id)}?$select=${FIELDS}`,
       }));
       const told = await ask<GraphItemV1 & PageV1>([
         ...asks,
@@ -427,9 +460,7 @@ export function graphDriveV1(env: RuntimeEnv, siteId: string): TeachersDriveV1 {
       );
     },
     async open(item, range) {
-      return item.content
-        ? contentV1(item.content, range)
-        : throughV1(`${await atV1(item.id)}/content`, range);
+      return throughV1(`${await atV1(item.id)}/content`, range);
     },
     asPdf: async (id) => throughV1(`${await atV1(id)}/content?format=pdf`),
     async pictures(ids, size) {
@@ -471,6 +502,35 @@ export function graphDriveV1(env: RuntimeEnv, siteId: string): TeachersDriveV1 {
         size: version.size ?? 0,
         isNow: index === 0,
       }));
+    },
+    async changes(from) {
+      const first = `/drives/${encodeURIComponent(await driveV1())}/root/delta?$select=${INDEXED}&$top=${SCANNED}`;
+      const correlationId = crypto.randomUUID();
+      const response = await graphFetchV1({
+        url: graphUrlV1(from ?? first),
+        correlationId,
+        dependencies: graphDefaultsV1,
+        init: {
+          headers: {
+            Authorization: `Bearer ${await getGraphToken(env)}`,
+            Accept: 'application/json',
+            Prefer: 'hierarchicalsharing',
+          },
+        },
+      }).catch((cause: unknown) => {
+        if (cause instanceof GraphError && cause.status === 410) return null;
+        throw cause;
+      });
+      if (!response) return null;
+      const page = (await response.json()) as PageV1;
+      const next = page['@odata.nextLink'] ?? page['@odata.deltaLink'];
+      if (!next) throw new GraphError(502, correlationId);
+      return {
+        items: (page.value ?? []).flatMap((item) => indexedV1(item) ?? []),
+        next,
+        isLast: page['@odata.nextLink'] === undefined,
+        isExact: /hierarchicalsharing/iu.test(response.headers.get('Preference-Applied') ?? ''),
+      };
     },
     async sharedWith(ids) {
       type Shared = { user?: { id?: string; email?: string } };

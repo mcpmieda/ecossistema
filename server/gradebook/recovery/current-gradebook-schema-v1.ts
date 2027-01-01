@@ -123,9 +123,10 @@ export const GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1 = [
   'gradebook-simplified/0048_teachers_cloud_v1.sql',
   'gradebook-simplified/0049_class_godparents_v1.sql',
   'gradebook-simplified/0050_robot_aloud_v1.sql',
+  'gradebook-simplified/0051_cloud_shared_v1.sql',
 ] as const;
 
-/** The teachers' portal and its panel in the Centro (0038 to 0049). */
+/** The teachers' portal and its panel in the Centro (0038 to 0051). */
 const GRADEBOOK_TEACHERS_TABLES_V1 = [
   'assistente_pedido',
   'assistente_uso',
@@ -136,6 +137,8 @@ const GRADEBOOK_TEACHERS_TABLES_V1 = [
   'mudanca_encerrada',
   'nota_mudanca',
   'nuvem_envio',
+  'nuvem_indice',
+  'nuvem_leitura',
   'nuvem_lixeira',
   'nuvem_mudanca',
   'nuvem_professor',

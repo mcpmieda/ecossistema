@@ -1,12 +1,13 @@
 import { Avatar, Button } from '@heroui/react';
 import { ExternalLink, RotateCcw, School, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import type {
-  CloudDroppedV1,
-  CloudItemV1,
-  CloudSentV1,
-  CloudSharedV1,
-  CloudTrailV1,
+import {
+  CLOUD_ONEDRIVE_V1,
+  type CloudDroppedV1,
+  type CloudItemV1,
+  type CloudSentV1,
+  type CloudSharedV1,
+  type CloudTrailV1,
 } from '../../../shared/teachers/cloud-v1';
 import { teacherPhotoSrcV1 } from '../../../shared/teachers/portal-v1';
 import { change, CloudError, readBin, readFolder, readShared, WHY, whyOf } from './cloud-server';
@@ -131,7 +132,7 @@ export function SharedPage({
   return (
     <div className="nv-places-in">
       {why ? <Missing why={why} read={read} /> : null}
-      {found && !found.received.length && !found.sent.length ? (
+      {found && !found.received.length && !found.sent.length && !found.onDrive.length ? (
         <Empty title="Ninguém enviou nada ainda." />
       ) : null}
       {school.length ? (
@@ -152,6 +153,24 @@ export function SharedPage({
               onAway={() => void take(sent)}
               away={`Tirar ${sent.name} da lista`}
             />
+          ))}
+        </Part>
+      ) : null}
+      {found?.onDrive.length ? (
+        <Part title="Compartilhados com você no OneDrive">
+          {found.onDrive.map((item) => (
+            <li key={item.id}>
+              <button
+                type="button"
+                onClick={() => onOpen(item, { from: `${CLOUD_ONEDRIVE_V1}${item.id}`, ids: [] })}
+              >
+                <KindPicture item={item} />
+                <span>
+                  <strong>{item.name}</strong>
+                  <small>{whenText(item.changedAt)}</small>
+                </span>
+              </button>
+            </li>
           ))}
         </Part>
       ) : null}

@@ -177,7 +177,24 @@ export async function inventedCloudV1(make: typeof memoryDriveV1, pg: PGlite) {
     'SELECT oid::text,nome FROM gradebook.professor_conta',
   );
   const oid = (name: string) => rows.find(({ nome }) => nome.startsWith(name))!.oid;
+  // Shared in the OneDrive itself: a folder of the school and a file of a colleague.
+  const books = drive.add(administration, 'LIVROS DIDÁTICOS', { changedAt: ago(40) });
+  drive.things.get(books)!.people = ['helena.duarte@escola.example'];
+  await document(books, 'Português 7º ano.pdf', 40, await invitedPdf('Livro', 3), 'SECRETARIA');
+  const project = await document(
+    marcos,
+    'Projeto interdisciplinar.docx',
+    3,
+    undefined,
+    'MARCOS TAVARES',
+  );
+  drive.things.get(project)!.people = [
+    'marcos.tavares@escola.example',
+    'helena.duarte@escola.example',
+  ];
   await pg.exec(`
+    DELETE FROM gradebook.nuvem_indice;
+    UPDATE gradebook.nuvem_leitura SET proximo=NULL,lidos=0,pronta_em=NULL,vez_ate=NULL;
     DELETE FROM gradebook.nuvem_envio; DELETE FROM gradebook.nuvem_lixeira; DELETE FROM gradebook.nuvem_mudanca;
     DELETE FROM gradebook.nuvem_professor;
     UPDATE gradebook.painel_professores SET nuvem=true,nuvem_pasta='${root}';
