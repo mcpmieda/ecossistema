@@ -15,8 +15,9 @@ export function ProposalView({
         </button>
       </header>
       <ol>
-        {lines.map(({ before, after }, index) => (
-          <li key={index}>
+        {lines.map(({ at, before, after }, index) => (
+          <li key={index} data-cell={at !== undefined}>
+            {at ? <b>{at}</b> : null}
             {before ? <del>{before}</del> : null}
             {after === null ? null : <ins>{after}</ins>}
           </li>

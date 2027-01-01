@@ -1,7 +1,10 @@
-import type { CloudItemV1, CloudOrderV1 } from '../../../../shared/teachers/cloud-v1';
+import {
+  splitNameV1,
+  type CloudItemV1,
+  type CloudOrderV1,
+} from '../../../../shared/teachers/cloud-v1';
 import { plainV1 } from '../../../../shared/teachers/names-v1';
 import { fluent } from '../../home/speech';
-import { splitNameV1 } from '../../../../shared/teachers/cloud-v1';
 
 /*
  * What the page understands of a request about the files by itself, at once and for nothing. Only what is said whole,
@@ -45,8 +48,7 @@ function called(items: readonly CloudItemV1[], text: string): number[] {
 /** With more than these in doubt the teacher looks at the list. */
 const FEW = 4;
 
-/** What was asked, when it is clear; null when it takes more than the page knows. `files` is whether it is of the files
- * for sure, for who listens to the whole class. */
+/** What was asked, when it is clear; null when it takes more than the page knows. */
 export function orderIn(text: string, items: readonly CloudItemV1[]): CloudOrderV1 | null {
   const said = wordsOf(fluent(text)).join(' ');
   if (BIN.test(said)) return { do: 'go', to: 'bin' };
@@ -96,6 +98,11 @@ function spelled(text: string, words: string): string {
 
 const OF_FILES =
   /\b(?:arquivos?|pastas?|documentos?|planilhas?|slides?|apresentac(?:ao|oes)|pdfs?|word|excel|power ?point|lixeira|onedrive|nuvem|renome\w*|baix(?:a|ar)|download)\b/u;
-/** Out loud, with the class around: whether it is of the files. */
+/** Whether it is of the files for sure: with the class around, the robot hears everybody. */
 export const isOfFiles = (text: string, items: readonly CloudItemV1[]) =>
   orderIn(text, items) !== null || OF_FILES.test(plainV1(text));
+/** Whether it may be: "abre a prova do 7A", with the files on the page, is not of the grades. */
+export const mayBeOfFiles = (text: string, items: readonly CloudItemV1[]) => {
+  const said = wordsOf(fluent(text)).join(' ');
+  return isOfFiles(text, items) || [OPENS, SAVES, FINDS, DROPS].some((one) => one.test(said));
+};

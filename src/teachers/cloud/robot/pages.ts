@@ -75,7 +75,7 @@ function rewrite(paragraph: Element, next: string): void {
   if (before === after) return;
   const letters = pieces.filter(({ isFixed }) => !isFixed);
   if (!letters.length) {
-    paragraph.append(runLike(paragraph, null, after));
+    paragraph.appendChild(runLike(paragraph, null, after));
     return;
   }
   let start = 0;
@@ -117,12 +117,12 @@ function runLike(paragraph: Element, like: Element | null, text: string): Elemen
   const make = (name: string) => xml.createElementNS(space, prefix ? `${prefix}:${name}` : name);
   const run = make('r');
   const looks = like && [...like.children].find(({ localName }) => localName === 'rPr');
-  if (looks) run.append(looks.cloneNode(true));
+  if (looks) run.appendChild(looks.cloneNode(true));
   const letters = make('t');
   letters.textContent = text;
   if (space?.includes('wordprocessingml'))
     letters.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
-  run.append(letters);
+  run.appendChild(letters);
   return run;
 }
 /** A paragraph that looks as another one, under it. */
@@ -134,11 +134,11 @@ function under(paragraph: Element, text: string): Element {
   if (looks) {
     const own = looks.cloneNode(true) as Element;
     for (const section of [...own.getElementsByTagNameNS('*', 'sectPr')]) section.remove();
-    next.append(own);
+    next.appendChild(own);
   }
   const like = [...paragraph.getElementsByTagNameNS('*', 'r')].at(-1) ?? null;
-  next.append(runLike(next, like, flat(text)));
-  paragraph.after(next);
+  next.appendChild(runLike(next, like, flat(text)));
+  paragraph.parentNode!.insertBefore(next, paragraph.nextSibling);
   return next;
 }
 /** A cell of a table, and a place of the document that says how its pages are, keep a paragraph, without a word. */

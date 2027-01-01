@@ -23,8 +23,9 @@ export type FilesHand = {
     text: string,
     how: { isSpoken: boolean; signal: AbortSignal },
   ) => Promise<FilesAnswer | null>;
-  /** Out loud: whether it is clearly of the files. */
+  /** Whether it is of the files for sure, and whether it may be. */
   readonly isOfFiles: (text: string) => boolean;
+  readonly mayBeOfFiles: (text: string) => boolean;
   /** Nobody waits for a yes any more. */
   readonly drop: () => void;
 };

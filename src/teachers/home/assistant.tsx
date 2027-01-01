@@ -1191,6 +1191,8 @@ export function useAssistant({
     const wanted = bare(fluent(text));
     if (!hand || made.action || made.isCard || says(HELLO, wanted)) return null;
     if (answers(wanted)) return cameOf('', UNREAD, true);
+    // What the page knows of the classes is answered here too, at once.
+    if (!hand.mayBeOfFiles(text) && readLive(text).isClear) return null;
     call.current?.abort();
     const control = new AbortController();
     call.current = control;

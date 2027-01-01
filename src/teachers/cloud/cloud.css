@@ -966,6 +966,17 @@
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
+.nv-proposal li[data-cell='true'] {
+  display: flex;
+  gap: 12px;
+}
+.nv-proposal li b {
+  min-width: 2.6rem;
+  color: var(--quiet);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.7;
+}
 .nv-proposal li + li {
   border-top: 1px solid #eff0f6;
 }

@@ -31,13 +31,18 @@ import { countText, sizeText, whenText } from '../kinds';
 import { NEW_FILES } from '../new-files';
 import type { Place } from '../use-cloud';
 import { lendHand, type FilesAnswer, type FilesHand } from './hand';
-import { isOfFiles, orderIn } from './orders';
+import { isOfFiles, mayBeOfFiles, orderIn } from './orders';
 import { canWrite, editWords, NotReadable, readWords } from './words';
 
 /** What will change in a file, for the teacher to read before saying yes. */
 export type Proposal = {
   readonly title: string;
-  readonly lines: readonly { readonly before: string | null; readonly after: string | null }[];
+  readonly lines: readonly {
+    /** The cell, in a workbook. */
+    readonly at?: string;
+    readonly before: string | null;
+    readonly after: string | null;
+  }[];
 };
 type Files = {
   /** The folder on the page and what is in it, in the order it is seen; null in the other places. */
@@ -176,6 +181,7 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
       // What was read is what is changed: another one may have been saved meanwhile.
       const made = await editWords(item, await readContent(at, 'file'), edits);
       const change = ({ at: place, text, after }: CloudEditV1) => ({
+        ...(place.includes('!') && { at: place.split('!').at(-1)! }),
         before: after ? null : (was.get(place) ?? ''),
         after: text,
       });
@@ -432,6 +438,7 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
         return answer;
       },
       isOfFiles: (text) => isOfFiles(text, now.current.items),
+      mayBeOfFiles: (text) => mayBeOfFiles(text, now.current.items),
       drop: () => setProposal(null),
     };
     lendHand(hand);

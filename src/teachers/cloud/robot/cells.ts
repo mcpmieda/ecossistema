@@ -80,15 +80,15 @@ function write(sheet: Document, at: string, text: string | null): CellProblem | 
   if (number !== null) {
     const value = sheet.createElementNS(space, 'v');
     value.textContent = number;
-    cell.append(value);
+    cell.appendChild(value);
     return null;
   }
   cell.setAttribute('t', 'inlineStr');
   const [is, letters] = [sheet.createElementNS(space, 'is'), sheet.createElementNS(space, 't')];
   letters.textContent = text;
   letters.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
-  is.append(letters);
-  cell.append(is);
+  is.appendChild(letters);
+  cell.appendChild(is);
   return null;
 }
 
@@ -101,7 +101,7 @@ function workOutAgain(book: Document): void {
   calc.setAttribute('fullCalcOnLoad', '1');
   if (found) return;
   const after = BEFORE_CALC.flatMap((name) => inside(book.documentElement, name) ?? [])[0];
-  after?.after(calc);
+  after?.parentNode!.insertBefore(calc, after.nextSibling);
 }
 const DECLARED = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 const written = (xml: Document) => {
