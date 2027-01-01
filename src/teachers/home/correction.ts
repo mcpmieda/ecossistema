@@ -149,14 +149,15 @@ const GRADE = String.raw`(\d{1,3}(?:\.\d{1,2})?(?: e mei[oa])?|nao fez|faltou|nf
 const IS = any(
   '(?:(?:quem )?(?:tirou|fez) )?(?:foi|era|eh)(?: (?:para|pra) ser)?',
   '(?:(?:a |essa )?nota|(?:o )?(?:nome|aluno)|(?:a )?aluna)(?: cert[oa])? (?:foi|era|eh)',
+  '(?:o )?certo (?:foi|era|eh)',
   'quis dizer',
 );
 const GOT = any('tirou', 'ficou(?: com)?', 'teve', 'fez', 'levou', 'foi', 'era', 'eh', 'com');
-const AROUND = any('e', 'ah', 'ai', 'mas', 'opa', 'ops', 'epa', 'eita', 'robo', 'espera', 'so');
+const AROUND = any('e|ah|ai|ih+|xi+|mas|opa|ops|epa|eita|poxa|putz?|nossa|robo|espera|so');
 /** What says that something was wrong. */
 const WRONG = any(
   'nao|errado|(?:foi )?engano|corrig[a-z]+|correcao|quer dizer|alias|digo|na verdade|perdao|desculpa|falei errado',
-  '(?:eu )?(?:me )?(?:errei|enganei|confundi|troquei)(?: (?:o|de) (?:nome|alun[oa]))?',
+  '(?:eu )?(?:me )?(?:errei|enganei|confundi|troquei)(?: (?:os?|as?|de) (?:nome|alun[oa])s?)?',
   '(?:eu )?(?:gravei|lancei|coloquei|botei|pus)(?: a nota)? (?:errad[oa]|(?:no|na|pro|pra) (?:alun[oa] )?errad[oa])',
 );
 const BEGINS = new RegExp(`^(?:${AROUND} )*${WRONG} (?:(?:${AROUND}|${WRONG}) )*`, 'u');
@@ -171,13 +172,14 @@ const NOT_THIS = way(maybe(IS), WHO, ' ', maybe('mas', 'e sim', 'sim'), maybe(IS
 const INSTEAD = any('(?:e )?nao(?: foi| era| eh)?', '(?:em vez|ao inves|no lugar)');
 const THIS_NOT = way(maybe(IS), WHO, ` ${INSTEAD} `, WHO);
 /** "Troca o Davi pela Camila", "passa a nota do Davi pra Camila", "tira o Davi e põe a Camila". */
-const NOTE = maybe('(?:a )?(?:nota|nome)');
+const OF_IT = String.raw`o \d{1,2}(?:\.\d+)?`;
+const NOTE = maybe('(?:a )?(?:nota|nome)', OF_IT);
 const MOVES = way('(?:troc|mud|pass|tir)[a-z]* ', NOTE, WHO, ' (?:e (?:poe|bota|coloca) )?', WHO);
 /** Without the grade it may be of who sits where. */
-const MOVES_SEATS = /^(?:troc|mud|pass)[a-z]* (?!(?:a )?(?:nota|nome) )/u;
+const MOVES_SEATS = /^(?:troc|mud|pass)[a-z]* (?!(?:(?:a )?(?:nota|nome)|o \d\S*) )/u;
 /** "A nota do Davi era da Camila", "a nota que eu dei pro Davi é da Camila", "o 7 do Davi era da Camila". */
 const ITS = way(
-  String.raw`(?:a nota|o (\d{1,2}(?:\.\d+)?))(?: que (?:eu )?(?:dei|lancei|gravei|coloquei|botei|pus))? `,
+  `(?:a nota|${OF_IT})(?: que (?:eu )?(?:dei|lancei|gravei|coloquei|botei|pus))? `,
   WHO,
   ` ${IS} `,
   WHO,
@@ -269,16 +271,14 @@ type Way = (said: Said, waiting: Waiting) => Fix | Doubt | null | undefined;
 const fromOneToOther: Way = ({ said, isWrong }, waiting) => {
   const isOfSeats = waiting.saved && !isWrong && MOVES_SEATS.test(said);
   const [, moved, to] = (!isOfSeats && MOVES.exec(said)) || [];
-  const [, grade, its, whose] = ITS.exec(said) ?? [];
+  const [, its, whose] = ITS.exec(said) ?? [];
   const [, not, but] = (isWrong && NOT_THIS.exec(said)) || [];
   const [, one, other] = THIS_NOT.exec(said) ?? [];
   const [wrong, right] = waitingOf(other, waiting) === null ? [one, other] : [other, one];
   const into = to ?? whose ?? but ?? right;
   if (!into) return undefined;
   const from = waitingOf(moved ?? its ?? not ?? wrong, waiting);
-  if (from === null || numbersIn(into).includes(from)) return null;
-  const isAnother = grade !== undefined && waiting.marks.get(from) !== Number(grade);
-  return isAnother ? null : goes(waiting, from, into);
+  return from === null || numbersIn(into).includes(from) ? null : goes(waiting, from, into);
 };
 const leaving: Way = ({ said }, waiting) => {
   // "Apaga a nota do Davi", once it is saved, is to have none there: it does not go back to another.
@@ -358,6 +358,9 @@ export function fixIn(masked: string, waiting: Waiting): Fix | Doubt | null {
   // Of what is saved already it may only be asked.
   if (waiting.saved && masked.includes('?')) return null;
   if (waiting.saved === 'lately' && !OF_GRADES.test(words)) return null;
+  // "O 8 do Davi", who has 7 there, is another one.
+  for (const [, grade, who] of words.matchAll(/(?:^| )o (\d{1,2}(?:\.\d+)?) d[ao] #(\d+)/gu))
+    if (waiting.marks.get(Number(who)) !== Number(grade)) return null;
   const isWrong = BEGINS.test(`${words} `);
   const said = `${words} `.replace(isWrong ? BEGINS : STARTS, '').trim();
   for (const one of WAYS) {

@@ -149,6 +149,9 @@ describe('a grade that was just saved, put right', () => {
     'o 7 do Davi era da Camila',
     'passa a nota do Davi pra Camila',
     'tira o Davi e põe a Camila',
+    'tira o 7 do Davi e põe na Camila',
+    'ih, confundi os alunos, era a Camila',
+    'o certo é a Camila',
   ])('is of somebody else: %s', (said) => {
     expect(fixed(said, SAVED)).toBe('-4 3=7');
     expect(fixed(said)).toBe('-4 3=7');
@@ -161,6 +164,7 @@ describe('a grade that was just saved, put right', () => {
     'apaga a nota do Davi',
     // The grade that is said is not the one that is there.
     'o 8 do Davi era da Camila',
+    'tira o 8 do Davi',
   ])('is another request: %s', (said) => expect(fixed(said, SAVED)).toBe(''));
   it('has to be said to be of a grade, with something else asked since', () => {
     expect(fixed('não, foi a Camila', LATELY)).toBe('');

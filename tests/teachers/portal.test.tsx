@@ -1430,7 +1430,7 @@ describe('the robot’s field', () => {
         await ask('sim');
         expect(await screen.findByText('Nota corrigida')).toBeTruthy();
         await vi.waitFor(() => expect(sent).toHaveLength(2), 3000);
-        expect(last().toSorted()).toEqual(marks);
+        expect(last().sort()).toEqual(marks);
         // Both go back together.
         await ask('desfaz');
         await vi.waitFor(() => expect(sent).toHaveLength(3), 3000);
@@ -1451,8 +1451,8 @@ describe('the robot’s field', () => {
       it('goes back to what was there before all of it, and not to the grade of a moment ago', async () => {
         open('notas');
         await saves('na prova o 2 tirou 8', 'Mudar Breno Barreto de 7,0 para 8,0?');
-        await saves('não, era 9', 'Mudar Breno Barreto de 8,0 para 9,0?');
-        const moves = 'Tiro o 9,0 de Breno Barreto, que volta a 7,0, e ponho em Camila Figueira?';
+        await saves('não, era 6', 'Mudar Breno Barreto de 8,0 para 6,0?');
+        const moves = 'Tiro o 6,0 de Breno Barreto, que volta a 7,0, e ponho em Camila Figueira?';
         await say('não, foi a Camila Figueira', moves);
       });
       it('is of what was asked since, unless it is said to be of the grade', async () => {
