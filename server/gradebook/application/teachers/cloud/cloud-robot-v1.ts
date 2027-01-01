@@ -174,12 +174,13 @@ const withNames = <Value>(value: Value, back: (text: string) => string): Value =
 
 /** What the teacher wants of their files: one more of today's requests, and what it cost in the month. */
 export async function askCloudRobotV1(
-  { env, database, person, robot }: CloudEntryV1,
+  { env, database, person, oid, robot }: CloudEntryV1,
   asked: CloudAskV1,
 ): Promise<CloudOrderedV1> {
   const apiKey = env.ANTHROPIC_API_KEY;
   if (!apiKey || !robot) return { state: 'off' };
-  const turn = await takeTurnV1(database, person, null);
+  // Whoever is in the Nuvem came in already, also with only the test year's portal open to them.
+  const turn = await takeTurnV1(database, { ...person, admin: true, as: oid }, null);
   if ('state' in turn) return { state: turn.state === 'over' ? 'over' : 'off' };
   const own = turn.students.filter(({ classId, isHere }) => isHere && turn.own.has(classId));
   const { all, inFile, back } = marksV1([own, turn.students]);

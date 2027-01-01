@@ -186,8 +186,7 @@ const NOTHING = { items: [], isCut: false };
 export async function sharedOnDriveV1(
   entry: CloudEntryV1,
 ): Promise<{ items: CloudItemV1[]; isCut: boolean }> {
-  const { env, drive, database, folder } = entry;
-  if (env.TEACHERS_CLOUD_TEST) return NOTHING;
+  const { drive, database, folder } = entry;
   const [reading] = await database.query<Row>(
     `SELECT (pronta_em<now()-interval '${FRESH}')::int AS is_old FROM gradebook.nuvem_leitura WHERE pronta_em IS NOT NULL`,
     [],
