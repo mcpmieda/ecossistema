@@ -11,6 +11,7 @@ import {
   markOn,
   SCHOOL,
   shortDay,
+  type DayMark,
 } from '../school';
 import { together } from './measures';
 import { nearDay } from './new-work/pieces';
@@ -39,7 +40,7 @@ const MONTHS = Array.from({ length: 12 }, (_, month) => plainV1(nameOf(new Date(
 const MONTH = MONTHS.join('|');
 const WEEKDAYS = DAY_NAMES.map((name) => plainV1(name.replace('-feira', '')));
 /** "Abril o calendário" is how the microphone hears "abre o calendário". */
-const OF_MONTH = new RegExp(`\\b(?:de|em|mostra|mostrar|ver|veja|pra|para|mes) (${MONTH})\\b`, 'u');
+const OF_MONTH = asWords(`(?:de|em|mostra|mostrar|ver|veja|pra|para|mes) (${MONTH})`);
 const THIS_MONTH = asWords('(?:n?es[st]e|des[st]e|[dn]o) mes');
 const NEXT_MONTH = asWords('mes que vem|proximo mes');
 /** "Quando é o recesso?" is of the one that comes too. */
@@ -132,20 +133,32 @@ function dayIn(words: string): string | null {
   const isNext = asWords('que vem|(?:outra|proxima) semana').test(words);
   return isoOf(after(isNext ? 7 - ((now + 6) % 7) + ((weekday + 6) % 7) : (weekday - now + 7) % 7));
 }
-/** What a day is, and the lessons the teacher has on it. Asked whether it is something, it may be not. */
-function dayTold(day: string, asked?: Kind): Told {
+/** What the teacher has on a day. */
+function lessonsTold(day: string, mark: DayMark | null): string {
   const weekday = dateOf(day).getDay();
-  const mark = markOn(day);
+  if (mark?.kind === 'sabado') return 'O horário deste dia não está aqui.';
+  if (!hasSchool(day) || weekday % 6 === 0) return 'Não há aula.';
   const many = lessonsOn(weekday).length;
-  const mine = many ? `Você tem ${many} ${many === 1 ? 'aula' : 'aulas'}.` : 'Você não tem aula.';
-  let told = mine;
-  if (mark?.kind === 'sabado') told = 'O horário deste dia não está aqui.';
-  else if (!hasSchool(day) || weekday % 6 === 0) told = 'Não há aula.';
-  const isNot = asked && asked !== 'evento' && mark?.kind !== asked;
-  const not = isNot ? `, não é ${asked === 'sabado' ? 'letivo' : asked}` : '';
-  const line = `${dayNamed(day)}${not}${mark ? `: ${markTold(mark)}` : ''}. ${told}`;
+  if (!many) return 'Você não tem aula.';
+  return many === 1 ? 'Você tem 1 aula.' : `Você tem ${many} aulas.`;
+}
+/** "Não é letivo": what a day is asked to be, and is not. */
+const AS_ASKED = { sabado: 'letivo', feriado: 'feriado', recesso: 'recesso', evento: null };
+/** What a day is, and the lessons the teacher has on it. */
+function dayTold(day: string, asked?: Kind): Told {
+  const mark = markOn(day);
+  const isNot = asked && AS_ASKED[asked] && mark?.kind !== asked;
+  const said = [
+    dayNamed(day),
+    isNot ? `, não é ${AS_ASKED[asked]}` : '',
+    mark ? `: ${markTold(mark)}` : '',
+    `. ${lessonsTold(day, mark)}`,
+  ];
+  const line = said.join('');
   // A Sunday is not in the agenda.
-  return weekday % 6 || mark ? { page: 'semana', lessons: { day }, line } : { page: null, line };
+  return dateOf(day).getDay() % 6 || mark
+    ? { page: 'semana', lessons: { day }, line }
+    : { page: null, line };
 }
 /** "7 de setembro, terça: Independência do Brasil", or from one day to another. */
 function rowTold({ from, to, kind, text, detail }: Line): string {
@@ -159,8 +172,10 @@ function rowTold({ from, to, kind, text, detail }: Line): string {
 }
 const FEW = 4;
 /** In a list: "07/09 (Independência do Brasil)". */
-const inList = ({ from, to, text, detail }: Line) =>
-  `${shortDay(from)}${from === to ? '' : ` a ${shortDay(to)}`}${detail ? ` (${text})` : ''}`;
+const inList = ({ from, to, text, detail }: Line) => {
+  const days = from === to ? shortDay(from) : `${shortDay(from)} a ${shortDay(to)}`;
+  return detail ? `${days} (${text})` : days;
+};
 const daysIn = ({ from, to, kind }: Line) =>
   ALL_DAYS.filter((day) => day >= from && day <= to && markOn(day)?.kind === kind).length;
 const isOf = (kind: Kind) => (line: Line) =>
@@ -182,7 +197,8 @@ function kindTold(kind: Kind, words: string): string {
   const which = isList ? `: ${together.format(found.map(inList))}` : '';
   // The only one there is was just told.
   const isTold = isList && (month !== null || (found.length === 1 && found[0] === next));
-  return `${where} há ${count} ${count === 1 ? one : many}${which}.${isTold ? '' : ` ${soon}`}`;
+  const told = `${where} há ${count} ${count === 1 ? one : many}${which}.`;
+  return isTold ? told : `${told} ${soon}`;
 }
 /** "Quando voltam as aulas?", with the year going, is after a break: that is for Claude. */
 const isOfBreak = (words: string) =>
@@ -190,13 +206,12 @@ const isOfBreak = (words: string) =>
 /** The first or the last day of lessons of the year. */
 function spanTold(isEnd: boolean): string {
   const day = SCHOOL.span[isEnd ? 'to' : 'from'];
-  if (!day) return NO_CALENDAR();
+  if (!day) return `O calendário de ${SCHOOL.year} ainda não foi cadastrado.`;
   const away = daysTo(day);
-  const verb = isEnd ? ['terminam', 'terminaram'] : ['começam', 'começaram'];
-  return `As aulas de ${SCHOOL.year} ${verb[Number(away < 0)]} em ${longDay(dateOf(day))}${away > 1 ? `, daqui a ${away} dias` : ''}.`;
+  const verb = (isEnd ? ['terminam', 'terminaram'] : ['começam', 'começaram'])[Number(away < 0)];
+  const when = `As aulas de ${SCHOOL.year} ${verb} em ${longDay(dateOf(day))}`;
+  return away > 1 ? `${when}, daqui a ${away} dias.` : `${when}.`;
 }
-const NO_CALENDAR = () => `O calendário de ${SCHOOL.year} ainda não foi cadastrado.`;
-
 /** The week to go to, by where it is from this one; null when none is said. */
 function weekIn(words: string): number | null {
   if (asWords('semana que vem|proxima semana|semana seguinte').test(words)) return 1;
@@ -217,6 +232,26 @@ function agendaTold(words: string): Told | null {
   return { page: 'semana', lessons: { day }, line: '' };
 }
 
+/** On the calendar, with this to say when there is one. */
+const onCalendar = (line: () => string): Told => ({
+  page: 'calendario',
+  line: hasCalendar() ? line() : `O calendário de ${SCHOOL.year} ainda não foi cadastrado.`,
+});
+/** "Este sábado é letivo?" */
+function saturdayTold(): Told {
+  const day = isoOf(after(6 - SCHOOL.today.date.getDay()));
+  if (SCHOOL.saturdays.has(day)) return dayTold(day);
+  return onCalendar(() => `${dayNamed(day)}, não é letivo. ${kindTold('sabado', 'quando e')}`);
+}
+/** The calendar, or a month of it; null when neither is asked for. */
+function monthTold(words: string): Told | null {
+  const [, month] = OF_MONTH.exec(words) ?? [];
+  if (!CALENDAR.test(words) && !(month && GOES.test(words))) return null;
+  const told = onCalendar(() => '');
+  if (!month) return told;
+  return { ...told, lessons: { day: isoOf(new Date(SCHOOL.year, MONTHS.indexOf(month), 1)) } };
+}
+
 /** What is asked of the calendar or of the agenda, with the page where it is; null when it is something else. */
 export function calendarIn(words: string): Told | null {
   if (!isKnown(words)) return null;
@@ -224,24 +259,10 @@ export function calendarIn(words: string): Told | null {
   if (isEnd || YEAR_BEGINS.test(words))
     return isOfBreak(words) ? null : { page: 'calendario', line: spanTold(isEnd) };
   const [kind] = KINDS.find(([, said]) => said.test(words)) ?? [];
-  const isOfSaturday = kind === 'sabado';
-  // "Sábado letivo" has a day in its name that is none.
-  const day = isOfSaturday ? null : dayIn(words);
+  if (kind === 'sabado')
+    return THIS_SATURDAY.test(words) ? saturdayTold() : onCalendar(() => kindTold(kind, words));
+  const day = dayIn(words);
   if (day && ASKS_OF_DAY.test(words)) return dayTold(day, kind);
-  if (isOfSaturday && THIS_SATURDAY.test(words) && hasCalendar()) {
-    const saturday = isoOf(after(6 - SCHOOL.today.date.getDay()));
-    return SCHOOL.saturdays.has(saturday)
-      ? dayTold(saturday)
-      : { page: 'calendario', line: `${dayNamed(saturday)}, não é letivo. ${nextOf('sabado')}` };
-  }
-  if (kind)
-    return { page: 'calendario', line: hasCalendar() ? kindTold(kind, words) : NO_CALENDAR() };
-  const [, month] = OF_MONTH.exec(words) ?? [];
-  if (!day && (CALENDAR.test(words) || (month && GOES.test(words)))) {
-    const first = new Date(SCHOOL.year, MONTHS.indexOf(month!), 1);
-    const at = month ? { lessons: { day: isoOf(first) } } : {};
-    return { page: 'calendario', line: hasCalendar() ? '' : NO_CALENDAR(), ...at };
-  }
-  return agendaTold(words);
+  if (kind) return onCalendar(() => kindTold(kind, words));
+  return (day ? null : monthTold(words)) ?? agendaTold(words);
 }
-const nextOf = (kind: Kind) => kindTold(kind, 'quando e');

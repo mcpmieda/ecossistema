@@ -2341,7 +2341,8 @@ describe('the week', () => {
     it('goes on past the week, back to before it, and to today in one press', async () => {
       inYear(CALENDAR);
       open('semana');
-      const today = screen.getByRole<HTMLButtonElement>('button', { name: 'Hoje' });
+      const today = document.querySelector<HTMLButtonElement>('.tw-tools button')!;
+      expect(today.textContent).toBe('Hoje');
       expect(today.disabled).toBe(true);
       await press('Semana anterior');
       expect(span()).toBe('1 a 5 de março');
@@ -2350,10 +2351,10 @@ describe('the week', () => {
       expect(document.querySelector('.tw-span small')!.textContent).toBe('7 aulas');
       expect(screen.queryByText('Projetores e sala de vídeo')).toBeNull();
       expect(today.disabled).toBe(false);
-      await press('Hoje');
+      await act(async () => void fireEvent.click(today));
       expect([span(), chosen()]).toEqual(['8 a 13 de março', '2027-03-10']);
       expect(today.disabled).toBe(true);
-      const line = screen.getByRole('group', { name: 'Dias' });
+      const line = screen.getByRole('group', { name: 'Dias' }).firstElementChild!;
       act(() => (dayOn('2027-03-10') as HTMLElement).focus());
       for (const [key, day] of [
         ['ArrowRight', '2027-03-11'],
@@ -2404,7 +2405,7 @@ describe('the week', () => {
           .map((item) => item.textContent),
       ).toEqual([
         '2 sábados letivos',
-        '1 feriado',
+        '1 dia de feriado',
         '6 dias de recesso',
         '1 dia sem aula',
         '1 atividade sua',
@@ -2435,7 +2436,7 @@ describe('the week', () => {
     it('says so when the school has no calendar yet', () => {
       open('calendario');
       expect(screen.getByText('O calendário de 2027 ainda não foi cadastrado.')).toBeTruthy();
-      expect(screen.getAllByRole('region')).toHaveLength(12);
+      expect(document.querySelectorAll('[data-month]')).toHaveLength(12);
     });
   });
   it('is booked by asking, once the teacher agrees with where it is', async () => {

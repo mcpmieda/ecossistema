@@ -36,7 +36,7 @@ import { subjectName, subjectObjects } from '../subjects';
 import { toneOf } from '../ui';
 import { isOver, RESOURCES, type BookingsState, type Place } from './bookings';
 import { go } from './pages';
-import { useDayLine } from './day-line';
+import { useDayLine, type DayLine } from './day-line';
 import { agendaDays, DayPicker, markTold, YearCalendar, type Dated } from './year-calendar';
 
 const SHIFTS = [
@@ -102,8 +102,9 @@ export function inAgenda(day: string): string {
   const days = agendaDays();
   return days[placeIn(days, day)]!;
 }
-/** What is chosen in the agenda: a day and the lesson beside it, when there is one. */
-export type AgendaAt = { day: string; lesson?: Place | undefined };
+/** What is chosen in the agenda: a day and the lesson beside it, when there is one. Asked of the robot, the day comes
+ * with its week, also when it is in sight already. */
+export type AgendaAt = { day: string; lesson: Place | undefined; isAsked?: boolean };
 /** It opens on the next lesson or, without one, on today; in the year that is over, on its last day. */
 export function agendaNow(now: number): AgendaAt {
   const lesson = nextLesson(now);
@@ -417,30 +418,46 @@ function Days({
   line,
   phone,
   day,
+  now,
+  picked,
+  bookings,
   onDay,
-  lessonIn,
+  onPick,
 }: Readonly<{
   days: readonly string[];
-  line: ReturnType<typeof useDayLine>;
+  line: DayLine;
   phone: boolean;
   day: string;
+  now: number;
+  picked: Place | undefined;
+  bookings: BookingsState;
   onDay: (day: string) => void;
-  lessonIn: (lesson: Lesson, day: string) => ReactNode;
+  onPick: (place: Place) => void;
 }>) {
   const at = placeIn(days, day);
   /** The Tab key stops on the day that is chosen or, when it is not in sight, on the first that is. */
   const stop = line.isSeen(at) ? at : line.first;
-  const walk = (event: KeyboardEvent<HTMLElement>) => {
+  const walk = (event: KeyboardEvent<HTMLButtonElement>) => {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
-    const from = days.indexOf((event.target as HTMLElement).dataset.date ?? '');
-    const next = step && from >= 0 ? days[from + step] : undefined;
+    const next = step && days[days.indexOf(event.currentTarget.dataset.date!) + step];
     if (!next) return;
     event.preventDefault();
     onDay(next);
-    event.currentTarget
-      .querySelector<HTMLElement>(`[data-date="${next}"]`)
+    line.line.current
+      ?.querySelector<HTMLElement>(`[data-date="${next}"]`)
       ?.focus({ preventScroll: true });
   };
+  const lessonIn = (lesson: Lesson, on: string) => (
+    <LessonButton
+      place={{ lesson, day: on }}
+      now={now}
+      picked={samePlace(picked, { lesson, day: on })}
+      bookings={bookings}
+      onPick={onPick}
+    >
+      <time>{clock(lesson.start)}</time>
+    </LessonButton>
+  );
   const dayIn = (each: string, index: number) => {
     const weekday = weekdayOf(each);
     const mark = markOn(each);
@@ -460,6 +477,7 @@ function Days({
           data-kind={mark?.kind}
           title={mark ? markTold(mark) : undefined}
           onClick={() => onDay(each)}
+          onKeyDown={walk}
         >
           {phone ? dayName(weekday).slice(0, 3) : dayName(weekday)}
           <b>{dateNumber(each)}</b>
@@ -480,20 +498,117 @@ function Days({
     );
   };
   return (
-    <div
-      ref={line.line}
-      role="group"
-      className="tw-line"
-      aria-label="Dias"
-      style={{ '--in-sight': line.inSight } as CSSProperties}
-      onKeyDown={walk}
-    >
-      {days.map((each, index) => (
-        <div key={each} data-chosen={each === day}>
-          {line.isNear(index) ? dayIn(each, index) : null}
-        </div>
-      ))}
-    </div>
+    <fieldset aria-label="Dias">
+      {/* A group that slides by itself does not stop at a day. */}
+      <div
+        ref={line.line}
+        className="tw-line"
+        style={{ '--in-sight': line.inSight } as CSSProperties}
+      >
+        {days.map((each, index) => (
+          <div key={each} data-chosen={each === day}>
+            {line.isNear(index) ? dayIn(each, index) : null}
+          </div>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** What is in sight, with the ways to another week, to today and to the year, and beside them what closes next. */
+function AgendaHead({
+  phone,
+  day,
+  sight,
+  told,
+  line,
+  isAway,
+  works,
+  onDay,
+  onTurn,
+  onToday,
+}: Readonly<{
+  phone: boolean;
+  day: string;
+  sight: readonly string[];
+  /** How much there is in those days. */
+  told: string;
+  line: DayLine;
+  /** Today is not the day chosen, or is not in sight. */
+  isAway: boolean;
+  works: readonly Dated[];
+  onDay: (day: string) => void;
+  onTurn: (way: 1 | -1) => void;
+  onToday: () => void;
+}>) {
+  const [isChoosing, setChoosing] = useState(false);
+  return (
+    <header className="tw-head">
+      <h1 className="tr-letters">Agenda</h1>
+      <div className="tw-tools">
+        <Button size="sm" data-away={isAway} isDisabled={!isAway} onPress={onToday}>
+          Hoje
+        </Button>
+        <Button size="sm" onPress={() => go('calendario')}>
+          <CalendarRange size={15} aria-hidden="true" />
+          {phone ? 'Ano todo' : 'Calendário do ano'}
+        </Button>
+      </div>
+      <div className="tw-week">
+        <Button
+          isIconOnly
+          variant="ghost"
+          aria-label="Semana anterior"
+          isDisabled={line.isStart}
+          onPress={() => onTurn(-1)}
+        >
+          <ChevronLeft size={26} aria-hidden="true" />
+        </Button>
+        <Popover isOpen={isChoosing} onOpenChange={setChoosing}>
+          <Button variant="ghost" className="tw-span">
+            <span>
+              {spanOf(sight, phone)}
+              <ChevronDown size={14} aria-hidden="true" />
+            </span>
+            <small>{told}</small>
+          </Button>
+          <Popover.Content placement="bottom" className="ty-pop">
+            <Popover.Dialog aria-label="Escolher o dia">
+              <DayPicker
+                works={works}
+                day={day}
+                onDay={(one) => {
+                  setChoosing(false);
+                  onDay(one);
+                }}
+              />
+            </Popover.Dialog>
+          </Popover.Content>
+        </Popover>
+        <Button
+          isIconOnly
+          variant="ghost"
+          aria-label="Próxima semana"
+          isDisabled={line.isEnd}
+          onPress={() => onTurn(1)}
+        >
+          <ChevronRight size={26} aria-hidden="true" />
+        </Button>
+      </div>
+      <ul aria-label="Próximos prazos">
+        {deadlinesOf(works).map(({ id, day: closes, title, detail }) => (
+          <li key={id}>
+            <time dateTime={closes}>
+              <b>{dateNumber(closes)}</b>
+              {dateOf(closes).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')}
+            </time>
+            <span>
+              <strong>{title}</strong> <small>{detail}</small>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </header>
   );
 }
 
@@ -527,10 +642,10 @@ function Agenda({
   const isSeen = (one: string) => line.isSeen(placeIn(days, one));
   // Chosen here or by a request, it comes into sight.
   useEffect(() => {
-    if (!isSeen(day) && line.goal.current !== sightOf(day)) line.slideTo(sightOf(day));
+    const isToCome = at.isAsked || !isSeen(day);
+    if (isToCome && line.goal.current !== sightOf(day)) line.slideTo(sightOf(day));
   }, [at]);
   const [isOpen, setOpen] = useState(false);
-  const [isChoosing, setChoosing] = useState(false);
   const choose = (one: string) => onAt({ day: one, lesson: picked });
   const pick = (place: Place) => onAt({ day: place.day, lesson: place });
   /** The week before the one in sight, or after it, on the same day of it. */
@@ -566,80 +681,21 @@ function Agenda({
   );
   return (
     <div className="tw">
-      <header className="tw-head">
-        <h1 className="tr-letters">Agenda</h1>
-        <div className="tw-tools">
-          <Button
-            size="sm"
-            data-away={isAway}
-            isDisabled={!isAway}
-            onPress={() => {
-              choose(today!);
-              line.slideTo(sightOf(today!));
-            }}
-          >
-            Hoje
-          </Button>
-          <Button size="sm" onPress={() => go('calendario')}>
-            <CalendarRange size={15} aria-hidden="true" />
-            {phone ? 'Ano todo' : 'Calendário do ano'}
-          </Button>
-        </div>
-        <div className="tw-week">
-          <Button
-            isIconOnly
-            variant="ghost"
-            aria-label="Semana anterior"
-            isDisabled={line.isStart}
-            onPress={() => turn(-1)}
-          >
-            <ChevronLeft size={26} aria-hidden="true" />
-          </Button>
-          <Popover isOpen={isChoosing} onOpenChange={setChoosing}>
-            <Button variant="ghost" className="tw-span">
-              <span>
-                {spanOf(sight, phone)}
-                <ChevronDown size={14} aria-hidden="true" />
-              </span>
-              <small>{told}</small>
-            </Button>
-            <Popover.Content placement="bottom" className="ty-pop">
-              <Popover.Dialog aria-label="Escolher o dia">
-                <DayPicker
-                  works={works}
-                  day={day}
-                  onDay={(one) => {
-                    setChoosing(false);
-                    choose(one);
-                  }}
-                />
-              </Popover.Dialog>
-            </Popover.Content>
-          </Popover>
-          <Button
-            isIconOnly
-            variant="ghost"
-            aria-label="Próxima semana"
-            isDisabled={line.isEnd}
-            onPress={() => turn(1)}
-          >
-            <ChevronRight size={26} aria-hidden="true" />
-          </Button>
-        </div>
-        <ul aria-label="Próximos prazos">
-          {deadlinesOf(works).map(({ id, day: closes, title, detail }) => (
-            <li key={id}>
-              <time dateTime={closes}>
-                <b>{dateNumber(closes)}</b>
-                {dateOf(closes).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')}
-              </time>
-              <span>
-                <strong>{title}</strong> <small>{detail}</small>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </header>
+      <AgendaHead
+        phone={phone}
+        day={day}
+        sight={sight}
+        told={told}
+        line={line}
+        isAway={isAway}
+        works={works}
+        onDay={choose}
+        onTurn={turn}
+        onToday={() => {
+          choose(today!);
+          line.slideTo(sightOf(today!));
+        }}
+      />
       <div className="tw-body">
         <div className="tw-sheet">
           <div className="tw-days">
@@ -659,18 +715,11 @@ function Agenda({
               line={line}
               phone={phone}
               day={day}
+              now={now}
+              picked={picked}
+              bookings={bookings}
               onDay={choose}
-              lessonIn={(lesson, on) => (
-                <LessonButton
-                  place={{ lesson, day: on }}
-                  now={now}
-                  picked={samePlace(picked, { lesson, day: on })}
-                  bookings={bookings}
-                  onPick={pick}
-                >
-                  <time>{clock(lesson.start)}</time>
-                </LessonButton>
-              )}
+              onPick={pick}
             />
           </div>
           <p className="tw-told" data-off={!hasSchool(day)}>

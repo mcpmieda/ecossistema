@@ -158,3 +158,4 @@ export function useDayLine(
     isNear: (index: number) => index >= first - NEAR && index < first + inSight + NEAR,
   };
 }
+export type DayLine = ReturnType<typeof useDayLine>;

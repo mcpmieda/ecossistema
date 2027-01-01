@@ -281,7 +281,7 @@ describe('what is not of grades', () => {
     expect(said('mostra a régua, por favor').lens).toBe('regua');
     // With a word that nobody knows it may be anything else.
     expect(said('a escola vai abrir amanhã?').isNone).toBe(true);
-    expect(said('vai ter aula hoje?').isNone).toBe(true);
+    expect(said('vai ter reunião hoje?').isNone).toBe(true);
     expect(said('não precisa reservar o projetor').isNone).toBe(true);
   });
   it('is not understood without guessing', () => {

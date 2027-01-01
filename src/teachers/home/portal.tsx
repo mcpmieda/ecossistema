@@ -18,7 +18,6 @@ import {
   clock,
   comingLessons,
   isMissing,
-  isoOf,
   lessonsToday,
   recoversIn,
   SCHOOL,
@@ -268,7 +267,11 @@ export function HomePortal({
       setStudentId(to.student ?? null);
       const lesson = to.lessons && lessonIn(to.lessons);
       if (to.lessons)
-        setAgenda((at) => ({ lesson: lesson ?? at.lesson, day: inAgenda(to.lessons!.day) }));
+        setAgenda((at) => ({
+          lesson: lesson ?? at.lesson,
+          day: inAgenda(to.lessons!.day),
+          isAsked: true,
+        }));
       if (!to.page || to.page === tab) return;
       coming.current = to.student ?? null;
       if (tab === 'escola' && to.page === 'sala' && !to.lens) flight.enter(classOf(to.group));

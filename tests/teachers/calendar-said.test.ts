@@ -1,9 +1,10 @@
+// It opens the school, which the pages read as they are loaded.
+import { invented } from './invented-school';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { TeachersPortalV1 } from '../../shared/teachers/portal-v1';
 import { plainV1 } from '../../shared/teachers/names-v1';
 import { calendarIn } from '../../src/teachers/home/calendar-said';
 import { openSchool } from '../../src/teachers/school';
-import { invented } from './invented-school';
 
 type DayOff = TeachersPortalV1['daysOff'][number];
 const off = (day: string, text: string | null, kind: DayOff['kind'] = 'feriado'): DayOff => ({

@@ -46,8 +46,8 @@ export type Line = {
   to: string;
   kind: DayMark['kind'] | 'trimestre' | 'atividade';
   text: string;
-  /** Said small, after it. */
-  detail?: string | undefined;
+  /** Said small, after it; with nothing more to say, it is blank. */
+  detail: string;
 };
 /** What the school's calendar has in a month. A weekend in the middle breaks no row. */
 export function marksIn(days: readonly string[]): Line[] {
@@ -59,7 +59,7 @@ export function marksIn(days: readonly string[]): Line[] {
     const text = mark?.text ?? mark?.name;
     if (row && row.kind === mark?.kind && row.text === text) row.to = day;
     else {
-      const detail: string | undefined = text === mark?.name ? undefined : mark?.name.toLowerCase();
+      const detail = mark && text !== mark.name ? mark.name.toLowerCase() : '';
       row = mark && { from: day, to: day, kind: mark.kind, text: text!, detail };
       if (row) lines.push(row);
     }
@@ -67,8 +67,12 @@ export function marksIn(days: readonly string[]): Line[] {
   return lines;
 }
 const TERM_ENDS = SCHOOL.terms.flatMap(({ name, from, to }): Line[] => [
-  ...(from ? [{ from, to: from, kind: 'trimestre' as const, text: `Começa o ${name}` }] : []),
-  ...(to ? [{ from: to, to, kind: 'trimestre' as const, text: `Termina o ${name}` }] : []),
+  ...(from
+    ? [{ from, to: from, kind: 'trimestre' as const, text: `Começa o ${name}`, detail: '' }]
+    : []),
+  ...(to
+    ? [{ from: to, to, kind: 'trimestre' as const, text: `Termina o ${name}`, detail: '' }]
+    : []),
 ]);
 const dayNumber = (day: string) => Number(day.slice(8));
 
@@ -88,15 +92,16 @@ const STEPS: Readonly<Record<string, number>> = {
   ArrowDown: 7,
 };
 /** The arrows go from day to day, over the ones that do not open. */
-function walk(event: KeyboardEvent<HTMLElement>): void {
+function walk(event: KeyboardEvent<HTMLButtonElement>): void {
   const step = STEPS[event.key];
-  let at = ALL_DAYS.indexOf((event.target as HTMLElement).dataset.day ?? '');
-  if (!step || at < 0) return;
+  if (!step) return;
   event.preventDefault();
-  let day: string | undefined;
-  do day = ALL_DAYS[(at += step)];
-  while (day && !opens(day));
-  event.currentTarget.querySelector<HTMLElement>(`[data-day="${day}"]`)?.focus();
+  let at = ALL_DAYS.indexOf(event.currentTarget.dataset.day!) + step;
+  while (ALL_DAYS[at] && !opens(ALL_DAYS[at]!)) at += step;
+  event.currentTarget
+    .closest('.ty')
+    ?.querySelector<HTMLElement>(`[data-day="${ALL_DAYS[at]}"]`)
+    ?.focus();
 }
 
 /** What is written of the year besides the school's calendar: the trimesters, and what is of the teacher. */
@@ -165,8 +170,11 @@ function MonthDays({
         tabIndex={day === stop ? 0 : -1}
         aria-pressed={chosen === undefined ? undefined : day === chosen}
         aria-current={isToday ? 'date' : undefined}
-        aria-label={`${DAY_NAMES[date.getDay()]}, ${longDay(date)}${said ? `: ${said}` : ''}`}
+        aria-label={[`${DAY_NAMES[date.getDay()]}, ${longDay(date)}`, said]
+          .filter(Boolean)
+          .join(': ')}
         onFocus={() => onStop(day)}
+        onKeyDown={walk}
         onClick={() => onDay(day)}
       >
         {index + 1}
@@ -181,13 +189,13 @@ function MonthDays({
             {day.charAt(0)}
           </i>
         ))}
-        {days.map(dayIn)}
+        {days.map((day, index) => dayIn(day, index))}
       </div>
       {lines.length ? (
         <ul>
           {lines.map(({ from, to, kind, text, detail }) => (
             <li key={`${from} ${kind} ${text}`} data-kind={kind}>
-              <b>{from === to ? dayNumber(from) : `${dayNumber(from)} a ${dayNumber(to)}`}</b>
+              <b>{from === to ? dayNumber(from) : `${dayNumber(from)} a ${dayNumber(to)}`}</b>{' '}
               <span>
                 {text} {detail ? <small>{detail}</small> : null}
               </span>
@@ -210,7 +218,7 @@ export function DayPicker({
   const { id, name, days } = MONTHS[at]!;
   const isHere = stop.startsWith(id);
   return (
-    <section className="ty ty-pick" aria-label={name} onKeyDown={walk}>
+    <section className="ty ty-pick" aria-label={name}>
       <header>
         <Button
           isIconOnly
@@ -298,7 +306,7 @@ export function YearCalendar({
           ))}
         </ul>
       </header>
-      <div className="ty-months" ref={months} onKeyDown={walk}>
+      <div className="ty-months" ref={months}>
         {MONTHS.map(({ id, name, days }) => (
           <section key={id} data-month={id} aria-label={name}>
             <h2>{name}</h2>
