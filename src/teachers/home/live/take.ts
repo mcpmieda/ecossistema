@@ -42,6 +42,7 @@ type Now = {
 const YES = setOf(
   'sim ta tao bom bem aham uhum ok okay certo isso mesmo e entao pronto beleza claro combinado quero pode confirmo confirma confirmar',
 );
+export const isYes = (said: string): boolean => wordsIn(said).every((word) => YES.has(word));
 const NO_ALONE =
   /^(?:n[ãa]o|nada|deixa(?: pra l[áa])?|esque[cç]\p{L}*|cancela\p{L}*|apaga\p{L}*)[\s.!]*$/iu;
 /** What Whisper also writes over a noise: only whoever was just answered says it. */
@@ -54,8 +55,7 @@ const ORDERS = { noise: 'nothing', hold: 'hold', end: 'end', stop: 'stop' } as c
 function shortOf(said: string, { isAsked, isWaiting, sinceLast }: Now): Taken | null {
   const order = orderIn(said);
   if (order) return { do: ORDERS[order] };
-  if (wordsIn(said).every((word) => YES.has(word)))
-    return isAsked || isWaiting ? { do: 'ask', text: said } : { do: 'nothing' };
+  if (isYes(said)) return isAsked || isWaiting ? { do: 'ask', text: said } : { do: 'nothing' };
   if (NO_ALONE.test(said)) {
     if (isAsked) return { do: 'ask', text: said };
     return { do: isWaiting ? 'keep' : 'nothing' };
