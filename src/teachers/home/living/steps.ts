@@ -45,7 +45,7 @@ const onAsked = (tell: () => void) => {
     watching.delete(tell);
   };
 };
-const actionNow = () => asked[stepNow() - 1];
+export const actionNow = () => asked[stepNow() - 1];
 /** The answer in the address, and which one it is. */
 export function useAnswer(): { step: number; action: Asked | undefined } {
   const step = useSyncExternalStore(onAsked, stepNow);

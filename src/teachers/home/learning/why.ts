@@ -3,17 +3,17 @@ import { MOMENT_MOST_V1, type ActV1, type MomentV1 } from '../../../../shared/te
 import { isCommonV1, plainV1 } from '../../../../shared/teachers/names-v1';
 import { SCHOOL } from '../../school';
 import { subjectName } from '../../subjects';
-import { Unread, type Known } from '../answers';
+import { studentsInDay, Unread, type Known } from '../answers';
 import { isOfCalendar } from '../calendar-said';
 import { hear, listener, NAMED } from '../hearing';
-import { isMove } from '../moves';
+import { isMoving, moveIn } from '../moves';
 import { workIn } from '../new-work/reading';
-import { setOf } from '../question-text';
+import { toldOnScreen } from '../on-screen';
 import { isAsking } from '../questions';
 import { seatsIn } from '../seats/said';
 import { fluent } from '../speech';
 import { isGiving, isOnTheWay } from '../understand';
-import { plainly } from '../wordings';
+import { plainly, setOf } from '../wordings';
 
 /*
  * Why the page did not understand a request by itself (BN-DEC-210): the words it does not know, and the ones that were
@@ -31,7 +31,10 @@ const bare = (text: string) =>
     .trim();
 /** What the page does with a request by itself; null when it does not know. */
 export function actIn(text: string, { known, page, talk }: Then): ActV1 | null {
-  if (isMove(bare(fluent(text)))) return 'move';
+  const said = fluent(text);
+  const isOfSomebody = () => listener(known, false).listen(text).said.masked.includes('{');
+  if (moveIn(bare(said), isOfSomebody)) return 'move';
+  if (studentsInDay(said, known) ?? (known.seen && toldOnScreen(said, known.seen))) return 'say';
   const work = workIn([text], known, known.work ?? null);
   if (work) return work.do;
   try {
@@ -80,7 +83,7 @@ export function unknownIn(text: string, known: Known): string[] {
     /^\d/u.test(word) ||
     // A letter is of a class.
     word.length < 2 ||
-    [isAsking, isCommonV1, isOnTheWay, isGiving, isOfCalendar].some((has) => has(word)) ||
+    [isAsking, isCommonV1, isOnTheWay, isGiving, isMoving, isOfCalendar].some((has) => has(word)) ||
     OF_THE_REST.has(word) ||
     own.has(word);
   const left = bare(plainly(plainV1(said.masked.replace(NAMED, ' '))));
@@ -147,6 +150,9 @@ export async function whyNot(text: string, then: Then, signal: AbortSignal): Pro
   const why: Why = { as: null, extra: null, unknown, several: said.isOfSeveral };
   const words = text.trim().split(/\s+/u);
   if (words.length > LONGEST) return why;
+  // It knows it whole, and something else kept it from it: grades that waited, or the other class.
+  const whole = actIn(text, then);
+  if (whole) return { ...why, as: whole };
   const isUnknown = (word: string) =>
     (word.match(/[\p{L}\d]+/gu) ?? []).some((one) => unknown.includes(one));
   const lost = run(0, words.length).filter((at) => isUnknown(words[at]!));

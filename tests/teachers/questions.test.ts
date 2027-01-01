@@ -427,6 +427,10 @@ describe('the room', () => {
     ['onde ficam as minhas turmas?', 'salas todas'],
     ['em que sala ficam as turmas?', 'salas todas'],
     ['em que salas eu dou aula?', 'salas todas'],
+    // Rooms 7 and 8 are under the others.
+    ['eu tenho alguma aula na sala do porão?', 'salas 8A'],
+    ['tem turma minha embaixo?', 'salas 8A'],
+    ['qual turma minha fica na sala de baixo?', 'salas 8A'],
     ['onde eu dou aula essa semana?', 'salas todas'],
     ['quais são as salas?', 'salas todas'],
     ['em que sala ficam os oitavos anos?', 'salas 8A'],

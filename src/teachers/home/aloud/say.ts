@@ -29,6 +29,8 @@ export type OnPage = {
   found: number;
   marks: number;
   changed: number;
+  /** One that was saved goes from who it was not to whom it is of. */
+  isMoved?: boolean;
   /** The new activity that waits. */
   draft: Draft | null;
 };
@@ -76,7 +78,7 @@ function ofAnswer({ answer, found }: OnPage): AloudV1 {
 }
 /** The phrase for it, or nothing to say. */
 export function phraseOf(page: OnPage): AloudV1 | null {
-  const { answer, marks, changed, draft } = page;
+  const { answer, marks, changed, isMoved, draft } = page;
   // What the robot tells by itself is for the eyes.
   if (answer.tip || answer.kind === 'reading') return null;
   if (/^Não (?:entendi|ouvi)/u.test(answer.line)) return { say: 'unknown' };
@@ -85,6 +87,6 @@ export function phraseOf(page: OnPage): AloudV1 | null {
   if (answer.kind === 'saved') return { say: 'saved' };
   if (answer.kind === 'said') return ofAnswer(page);
   if (draft) return ofDraft(draft);
-  if (marks === 1 && changed === 1) return { say: 'change' };
+  if (marks && (isMoved || (marks === 1 && changed === 1))) return { say: 'change' };
   return marks ? counted('grades', marks) : null;
 }

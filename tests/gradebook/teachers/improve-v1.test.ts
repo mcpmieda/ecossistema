@@ -66,6 +66,7 @@ const ASKED: AskedV1 = {
   written: null,
   answered: 1500,
   moment: MOMENT,
+  instead: null,
 };
 
 let school: PGlite;
@@ -304,6 +305,23 @@ describe('what there was around a request', () => {
     expect(askedSchemaV1.parse({ ...ASKED, moment: reads({ unknown: ['(('] }) }).moment).toBeNull();
     const { moment: _, ...before } = ASKED;
     expect(askedSchemaV1.parse(before).moment).toBeNull();
+  });
+  it('is of the whole request, which takes the place of what was done before it was over', async () => {
+    const early = await keep({ text: 'quem está abaixo' });
+    const other = await keep({ text: 'quem passou' }, { oid: MARCOS });
+    await keep({ text: 'quem está abaixo no 7B', cost: 400, instead: early });
+    // Of somebody else, or of long ago, nothing goes.
+    const late = await keep({ text: 'quem faltou', instead: other }, { secondsAgo: 400 });
+    await keep({ text: 'quem mais faltou', instead: late });
+    const { rows } = await school.query(
+      'SELECT texto AS text,custo_micros AS cost FROM gradebook.assistente_pedido ORDER BY id',
+    );
+    expect(rows).toEqual([
+      { text: 'quem passou', cost: 1000 },
+      { text: 'quem está abaixo no 7B', cost: 1400 },
+      { text: 'quem faltou', cost: 1000 },
+      { text: 'quem mais faltou', cost: 1000 },
+    ]);
   });
   it('has no more than the table takes: the other ways it was heard go first', async () => {
     const all = (letter: string, word = letter): MomentV1 => {

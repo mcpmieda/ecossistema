@@ -4427,6 +4427,19 @@ consiga ver o ano todo."
   só para ver.
 - Visto e aprovado por ele no computador e no celular: "Ficou boa".
 
+## BN-DEC-203 - O robô entende os nomes falados pelo som, e pergunta na dúvida
+
+**Responsável, 01/01/2027:** "Veja os nomes dos nossos alunos e faça um treino falando a pronúncia correta para ver o que o navegador entende.
+E faça uma adaptação." E sobre o W: "nem sempre o W vai ter som de V, já que W se fala U também."
+
+- **Regra de som, nunca lista de nomes:** letra de dois sons vale nos dois (W, X, CH, H do começo, Y), e ninguém ouve como o nome termina.
+- **Nome trocado é pior que nome não entendido.** Dois parecidos, o robô pergunta qual; só um pouco parecido vira botão para tocar, e nunca
+  aluno escolhido sozinho.
+- **Quem está na tela vem primeiro;** quem é de outra turma aparece com a turma ao lado.
+- **Nota de um nome que existe em duas turmas** pergunta qual, sem ir à IA.
+- **O treino usa os nomes reais só no computador da escola:** nenhum nome de aluno entra no código, nos testes nem no GitHub. Ao ouvir, vai ao
+  navegador só o nome solto.
+
 ## BN-DEC-204 - O botão "Ano" no Portal do Professor
 
 **Responsável, 01/01/2027,** com o print dos três trimestres no alto do portal: "Construir aqui um botão de 'ano' que vê o ano todo por
@@ -4443,6 +4456,54 @@ turma."
   nem reprovado: "Na média", "Abaixo", "Já tem 60,0".
 - **Trimestre sem nota não conta como zero.** Um que fechou com avaliação em branco conta o que foi feito.
 - **Com o "Ano" na tela, o robô responde do ano,** sem perguntar de qual período.
+
+## BN-DEC-205 - O ao vivo age na hora, segue a conversa e aceita correção
+
+**Responsável, 01/01/2027,** depois do primeiro teste com voz de verdade num Android: "de cara precisa de muitas mudanças para ficar mais
+inteligente. [...] Ele ainda parece ter muitas travas quando está mostrando uma turma. [...] Tente retirar possíveis travas que esteja
+dificultando realizar tarefas mais detalhadas no portal do professor. Deixe ele mais permissivo. Deixe ele entender mais os pedidos. Sempre
+de forma rápida." Muda a BN-DEC-193 nas esperas e em quem é para o robô.
+
+- **O que não muda nada acontece na hora:** abrir, mostrar, rolar e responder saem perto de meio segundo depois da última palavra, antes de
+  ele saber se a fala acabou. Quem continua falando completa o mesmo pedido, que é refeito inteiro no lugar do primeiro.
+- **O que grava ou muda alguma coisa espera a frase inteira,** e continua pedindo a palavra ou o toque.
+- **Tudo o que se ouve é para ele (BN-DEC-206):** "Ouvi…, mas não pareceu para mim" saiu. O que a página não entende vai à IA. "Sim",
+  "quero" e "pode" respondem ao que está perguntado na tela, enquanto estiver lá.
+- **O vermelho que enche o campo fica:** "a animação do vermelho preenchendo a tela para dar tempo de falar. Achei super bacana e
+  inteligente." Com a espera menor ele enche mais depressa, e termina junto com a ação.
+- **Pergunta sobre o que está na tela** se responde com o que ela mostra: "esse três é do terceiro trimestre mesmo?", "de onde saiu esse
+  21?", "por que tá vermelho?". O que for além disso vai à IA com a tela junto, pela turma e pelo número, sem nome.
+- **Mexer na página é com ele:** "desce um pouco para mim ver o restante" foi à IA, que respondeu que não consegue rolar a tela. Agora a
+  página aceita qualquer motivo depois do movimento, e a IA também sabe rolar, voltar, fechar e abrir a agenda num dia. Gravar, descartar e
+  desfazer, ela pede, com um botão ou um "sim".
+- **"Porão" e "sala de baixo" são as salas 7 e 8.**
+- **Ele segue a conversa:** "as notas dele", "e em Arte", "o próximo", "a primeira da lista", "mais", e "ele" é de quem se falou por último.
+- **Pedir de novo é porque não serviu:** em vez de repetir o mesmo texto, ele abre.
+- **"Não, era…", "não, eu pedi…", "não é isso"** são para ele: faz o certo, ou volta uma tela e pergunta.
+- **Não achou exatamente? Faz o mais próximo:** só para abrir e mostrar. "Abre Arte" abre a primeira turma de Arte quando a da tela não tem.
+
+## BN-DEC-206 - O robô muda, desfaz, pensa e fala com uma regra só
+
+**Responsável, 01/01/2027:** "Essa parte de excluir alguma coisa ou mudar alguma coisa, pelo robô, e pelo ao vivo, precisa ser muito bem escrita,
+muito bem elaborada e estudada a fundo. [...] a IA do portal poderia pensar mais por si só também, do que só depender das nossas travas. Além
+disso, pode deixar ele mais espontâneo, e não muito sério, nas falas." O estudo, com a escada de risco e o plano, está em
+[`ROBO.md`](../teachers/ROBO.md). As respostas dele, no mesmo dia:
+
+- **No ao vivo, "sim", "quero" e "pode" também confirmam,** como resposta à pergunta que está na tela, também para nota: "Sim ou pode também
+  vale. Porque é natural".
+- **Sem trava por causa da sala de aula:** "Não precisa se preocupar em relação a o professor estar em sala e passar nota não, porque eles não
+  fazem isso e eles sabem que se a voz estiver alta o aluno vai ouvir. Então você não precisa criar travas para isso não, porque o professor
+  geralmente manda nota ou faz alguma coisa na sala dos professores ou em casa". No ao vivo, o que se ouve é para o robô. Substitui, da
+  BN-DEC-193, "nem tudo que se fala na sala é para o robô" e "'sim' solto não grava"; e, da BN-DEC-198, o motivo de ele começar calado. O nome
+  de aluno na voz do Google é outra decisão.
+- **O que protege o dado fica:** ele pergunta antes de gravar, não escolhe entre dois alunos, pergunta de novo o que ouviu mal e deixa desfazer.
+- **As tarefas simples ele faz na hora, com Desfazer:** criar pasta, renomear ou mover um arquivo, trocar dois alunos de lugar. "Se ele entender
+  certo pode sim, para essas tarefas mais simples. Para as notas, continua perguntando". Na dúvida, pergunta. Muda a BN-DEC-195, em que tudo que
+  muda um arquivo pedia licença.
+- **O jeito de falar:** "Mais solto, só que não com tanta gíria". Nunca brinca com nota baixa, falta, erro ou aluno.
+
+**Escolhas do agente, para o responsável rever:** mudar ou apagar mais de cinco notas já gravadas, ou excluir vários arquivos de uma vez, só no
+toque; 2 minutos para desfazer sem perguntar.
 
 ## BN-DEC-207 - A escola escolhe a voz do robô
 

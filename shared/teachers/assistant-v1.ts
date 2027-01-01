@@ -105,7 +105,7 @@ export type AssistantActionV1 =
   /** The school's room each class is in. */
   | { do: 'rooms'; classes: string[] }
   /** `rest` is the grade of whoever was not named and has none or, with `all`, of the whole class but for
-   * the `except`. "tirar" is of a grade that waits for the yes, and is not of them any more. With a `doubt` none is taken: half of the request could be the grade of somebody else. */
+   * the `except`. "tirar" is of a grade that waits for the yes, or was just saved, and is not of them any more. With a `doubt` none is taken: half of the request could be the grade of somebody else. */
   | {
       do: 'grade';
       class: string;
@@ -143,7 +143,11 @@ export type AssistantActionV1 =
       /** The final recovery is the fourth, and the whole year the fifth. */
       term: number;
       lens: '' | 'ajuda' | 'falta' | 'regua';
+      /** A day of the agenda, as 2027-03-12. */
+      day: string;
     }
+  /** The page itself, as with a finger on it. */
+  | { do: 'move'; to: 'down' | 'up' | 'start' | 'end' | 'back' | 'close'; little: boolean }
   /** To answer out loud from now on, or only on the page. */
   | { do: 'aloud'; on: boolean }
   | { do: 'study'; classes: string[]; who: string[]; when: WhenV1 }
@@ -221,6 +225,8 @@ export type AskedV1 = {
   answered: number;
   /** What there was around it. */
   moment: MomentV1 | null;
+  /** By what number it was kept before it was all said: said live, it may be done early, and again with the rest. */
+  instead: string | null;
 };
 /** How each of them did with what was said out loud: how many requests, how many of them the page understood
  * by itself, what they cost and, in milliseconds, until the microphone was open and until the words came. */
@@ -232,7 +238,7 @@ export type EarsTriedV1 = {
   written: number;
 };
 /** `at` is ISO, and `file` is how the name of what was sent ends, when it is kept. */
-export type AskedLineV1 = Omit<AskedV1, 'did' | 'moment'> & {
+export type AskedLineV1 = Omit<AskedV1, 'did' | 'moment' | 'instead'> & {
   id: string;
   at: string;
   file: PaperEndV1 | null;

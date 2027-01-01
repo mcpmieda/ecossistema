@@ -36,16 +36,14 @@ describe('why the page did not understand a request', () => {
   );
   afterEach(() => void vi.unstubAllGlobals());
   it.each([
-    // It would have rolled.
     [
-      'desce um pouco para mim ver o restante',
-      { as: 'move', extra: 'ver o restante', unknown: ['restante'] },
+      'quem está abaixo da média aí por obséquio',
+      { as: 'students', extra: 'por obséquio', unknown: ['obséquio'] },
     ],
+    // Said so, and by something else not done.
+    ['desce um pouco para mim ver o restante', { as: 'move', extra: null, unknown: [] }],
     ['eu tenho alguma aula na sala do porão?', { unknown: ['porão'] }],
-    [
-      'esse três é do terceiro trimestre mesmo',
-      { as: 'open', extra: 'esse três … mesmo', unknown: [] },
-    ],
+    ['esse três é do terceiro trimestre mesmo', { unknown: [] }],
     [
       'abre aí rapidinho a tabela do 8A que eu vou projetar',
       { as: 'open', extra: 'rapidinho … que eu vou projetar', unknown: ['rapidinho', 'projetar'] },
@@ -59,15 +57,15 @@ describe('why the page did not understand a request', () => {
     const words =
       'ontem eu estava conversando com a coordenadora sobre a festa junina e ela disse que';
     expect(await why(`${words} era para abrir a tabela do 6A`)).toMatchObject({ as: null });
-    const text = 'desce um pouco para mim ver o restante';
+    const text = 'quem está abaixo da média aí por obséquio';
     // The page is left, and the phone gives it no other moment.
     vi.stubGlobal('requestIdleCallback', () => undefined);
     const control = new AbortController();
     const found = why(text, control.signal);
     control.abort();
-    expect(await found).toMatchObject({ as: null, unknown: ['restante'] });
+    expect(await found).toMatchObject({ as: null, unknown: ['obséquio'] });
     vi.stubGlobal('requestIdleCallback', (next: () => void) => setTimeout(next));
-    expect(await why(text, AbortSignal.abort())).toMatchObject({ as: null, unknown: ['restante'] });
+    expect(await why(text, AbortSignal.abort())).toMatchObject({ as: null, unknown: ['obséquio'] });
   });
   it('is no word of what the page understands', () => {
     for (const text of [
@@ -208,6 +206,21 @@ describe('what the teacher does after an answer', () => {
     touch('<button>Desfazer</button>');
     late.end();
     expect(await told()).toEqual([]);
+  });
+  it('is of the whole request, when it went on after it was done: the first one is replaced', async () => {
+    const { result } = renderHook(useAfter, { initialProps: HERE });
+    const tell = vi.fn(async (_: AbortSignal, before: Promise<string | null> | null) =>
+      before ? `${await before}, inteiro` : '7',
+    );
+    result.current.begin(tell);
+    touch('<button>Desfazer</button>');
+    result.current.goesOn();
+    result.current.begin(tell);
+    result.current.end('closed');
+    // And the next one is another.
+    result.current.begin(tell);
+    result.current.end('closed');
+    expect(new Set((await told()).map(([id]) => id))).toEqual(new Set(['7, inteiro', '7']));
   });
   it('is not told of a request that the school did not keep', async () => {
     const { result } = renderHook(useAfter, { initialProps: HERE });
