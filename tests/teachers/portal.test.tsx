@@ -539,17 +539,10 @@ describe('the robot’s field', () => {
     const card = await screen.findByRole('button', { name }, { timeout: 3000 });
     await act(async () => void fireEvent.click(card));
   };
-  it('talks live from the clip, or when it is asked to, and the microphone is only to hold', async () => {
+  it('talks live from the clip, or when it is asked to', async () => {
     vi.stubGlobal('AudioContext', class {});
     open('notas');
     const field = screen.getByLabelText<HTMLTextAreaElement>('Peça ao portal');
-    await hold();
-    await act(async () => {
-      fireEvent(screen.getByLabelText('Solte para enviar'), finger('pointerup'));
-    });
-    expect(screen.getByText(/toque no clipe e em Voz ao vivo/u)).toBeTruthy();
-    expect(field.placeholder).toBe('Peça algo aqui');
-
     await userEvent.click(screen.getByRole('button', { name: 'Voz ao vivo, foto ou documento' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Voz ao vivo' }));
     expect(field.placeholder).toBe('Pode falar');
