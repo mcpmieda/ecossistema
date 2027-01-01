@@ -158,7 +158,7 @@ describe('what is said of an answer', () => {
     expect([of({}), of({ name: '' }), of({ from: '2027-03-13' }), of({ isTyped: true })]).toEqual([
       'O cartão está na tela.',
       'Falta completar o cartão.',
-      'É dia sem aula. O cartão está na tela.',
+      'É fim de semana. O cartão está na tela.',
       null,
     ]);
   });
@@ -174,6 +174,7 @@ describe('what is said of an answer', () => {
 describe('the microphone while it speaks', () => {
   let heard: Parameters<LiveEars['on']>[0];
   let quiet: () => void;
+  let beside: LiveEars;
   let isSpeaking = false;
   let echo: ReadonlySet<string> | null = null;
   const mouth = {
@@ -193,7 +194,8 @@ describe('the microphone while it speaks', () => {
     vi.clearAllMocks();
     [isSpeaking, echo] = [true, echoOf({ say: 'students', many: 8 })];
     const ears = { next, on: (handlers: typeof heard) => void (heard = handlers) };
-    earsBeside(ears as unknown as LiveEars, mouth as unknown as Mouth).on(told);
+    beside = earsBeside(ears as unknown as LiveEars, mouth as unknown as Mouth);
+    beside.on(told);
   });
   it('takes nothing but the order to be quiet', () => {
     heard.voice();
@@ -217,11 +219,17 @@ describe('the microphone while it speaks', () => {
     isSpeaking = false;
     quiet();
     expect(next).toHaveBeenCalledOnce();
-    for (const text of ['são 8 alunos estão na tela', 'alunos na tela', 'quem faltou hoje'])
-      hear(text);
+    for (const text of ['são 8 alunos estão na tela', 'alunos na tela']) hear(text);
+    expect([taken(), next.mock.calls.length]).toEqual([[], 3]);
+    // The end of it, and a request right after.
+    hear('estão na tela abre o 7B', ['estão na tela abre o 7D']);
     echo = null;
+    hear('estão na tela abre o 7B agora');
+    expect(taken()).toEqual(['abre o 7B', 'abre o 7B agora']);
+    expect(told.heard.mock.calls[0]![0]).toMatchObject({ others: ['abre o 7D'] });
+    beside.next();
     hear('na tela');
-    expect(taken()).toEqual(['quem faltou hoje', 'na tela']);
+    expect(taken().at(-1)).toBe('na tela');
   });
   it('knows a class and an hour as a microphone writes them', () => {
     const lesson = echoOf({ say: 'lesson', class: '7B', day: 'hoje', at: 555 });

@@ -13,6 +13,7 @@ export const ALOUD_LINES_V1 = {
   card: 'O cartão está na tela.',
   lacks: 'Falta completar o cartão.',
   off: 'É dia sem aula. O cartão está na tela.',
+  weekend: 'É fim de semana. O cartão está na tela.',
   saved: 'Tudo guardado.',
   booked: 'Reserva feita.',
   undone: 'Desfeito.',

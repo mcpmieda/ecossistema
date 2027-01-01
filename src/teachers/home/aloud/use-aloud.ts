@@ -72,6 +72,8 @@ export function useAloud(
   return {
     voice,
     quiet,
+    /** Nothing else is waited for after it. */
+    isOrder: (text: string): boolean => aloudOrderIn(text, voice, true) !== null,
     /** What is still to be asked of what was said, once it speaks or is quiet as it was told: null when it was only
      * that. */
     left: (text: string, isNear: boolean): string | null => {

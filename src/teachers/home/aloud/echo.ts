@@ -1,5 +1,5 @@
 import { aloudTextV1, type AloudV1 } from '../../../../shared/teachers/aloud-v1';
-import type { LiveEars } from '../live/ears';
+import type { Heard, LiveEars } from '../live/ears';
 import { orderIn } from '../live/for-robot';
 import type { Mouth } from './mouth';
 import { aloudOrderIn, wordsIn } from './orders';
@@ -26,38 +26,59 @@ export function isEcho(heard: string, echo: ReadonlySet<string>): boolean {
   return words.filter((one) => echo.has(one)).length >= words.length * SAME;
 }
 
+/** What was said after it, when the end of what the robot said came first: nothing when it is all of the robot. */
+export function withoutEcho(heard: string, echo: ReadonlySet<string>): string {
+  if (isEcho(heard, echo)) return '';
+  const words = heard.trim().split(/\s+/u);
+  const first = words.findIndex((one) => !echo.has(wordsIn(one)));
+  // One word alone may be of anybody: "está abaixo".
+  return first > 1 ? words.slice(first).join(' ') : heard;
+}
+
 /** The ears beside a mouth: they do not take what it says for a request. */
 export function earsBeside(ears: LiveEars, mouth: Mouth): LiveEars {
+  /** What the robot had just said when the request in hand began. */
+  let late: ReadonlySet<string> | null = null;
+  const next = () => {
+    late = null;
+    ears.next();
+  };
+  /** While it speaks, only to be quiet, and not to listen any more, are for it. */
+  const over = (told: Parameters<LiveEars['on']>[0], heard: Heard) => {
+    const echo = mouth.echo()!;
+    const own = wordsIn(heard.text)
+      .split(' ')
+      .filter((one) => !echo.has(one))
+      .join(' ');
+    const isHushed = [heard.text, own, ...heard.others].some(
+      (one) => aloudOrderIn(one, 'speaking', true) === 'hush',
+    );
+    if (isHushed) mouth.silenced();
+    else if (orderIn(own) === 'end') {
+      mouth.hush();
+      told.voice();
+      told.heard({ ...heard, text: own, others: [], isWhole: true });
+    }
+  };
   return {
     ...ears,
+    next,
     on: (told) => {
       ears.on({
         ...told,
         voice: () => mouth.isSpeaking() || told.voice(),
         heard: (heard) => {
-          const echo = mouth.echo();
-          if (!mouth.isSpeaking()) {
-            if (!echo || !isEcho(heard.text, echo)) told.heard(heard);
-            return;
-          }
-          const own = wordsIn(heard.text)
-            .split(' ')
-            .filter((one) => !echo?.has(one))
-            .join(' ');
-          const isTold = [heard.text, own, ...heard.others].some(
-            (one) => aloudOrderIn(one, 'speaking', true) === 'hush',
-          );
-          if (isTold) mouth.silenced();
-          // "Desligar" is of the live voice itself, whoever is speaking.
-          else if (orderIn(own) === 'end') {
-            mouth.hush();
-            told.voice();
-            told.heard({ ...heard, text: own, others: [], isWhole: true });
-          }
+          if (mouth.isSpeaking()) return over(told, heard);
+          late ??= mouth.echo();
+          if (!late) return told.heard(heard);
+          const text = withoutEcho(heard.text, late);
+          if (!text) return next();
+          const others = heard.others.map((one) => withoutEcho(one, late!)).filter(Boolean);
+          told.heard({ ...heard, text, others });
         },
       });
       // What was heard until here is of nobody: the next request begins now.
-      mouth.onQuiet(() => ears.next());
+      mouth.onQuiet(next);
     },
   };
 }

@@ -55,7 +55,8 @@ function ofDraft(draft: Draft): AloudV1 | null {
   // The teacher is writing in it.
   if (draft.isTyped) return null;
   if (!isReady(draft)) return { say: 'lacks' };
-  return { say: weekendsIn(draft).length + daysOffIn(draft).length ? 'off' : 'card' };
+  if (weekendsIn(draft).length) return { say: 'weekend' };
+  return { say: daysOffIn(draft).length ? 'off' : 'card' };
 }
 const LINES: Readonly<Record<string, AloudV1>> = {
   'Pronto.': { say: 'done' },
