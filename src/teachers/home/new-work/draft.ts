@@ -1,0 +1,192 @@
+import type { ActionV1 } from '../../../../shared/teachers/assistant-v1';
+import type { TeachersPortalChangeV1 } from '../../../../shared/teachers/portal-v1';
+import {
+  classOf,
+  classTerm,
+  DAY_NAMES,
+  dateOf,
+  longDay,
+  SCHOOL,
+  takesGrades,
+  type ClassTerm,
+  type SchoolClass,
+  type Term,
+} from '../../school';
+import { hasRoom, POINTS, typedIn, type ClassHere, type Typed } from '../activity';
+import { ALL, groupsCalled, Unanswered, type Known } from '../answers';
+import { capital, nameOf, together } from '../measures';
+
+/*
+ * The new activity the robot has open in the middle of the page: what was said of it until now, whatever is
+ * missing. It waits there for the teacher's yes, and what is asked next is first of it.
+ */
+export type Draft = Typed & {
+  /** The trimester, and the classes it is for, by their ids. */
+  term: Term['id'];
+  classes: readonly string[];
+  /** How many times the robot wrote in it: the boxes of the days begin again with what it wrote. */
+  told: number;
+};
+/** The longest name the school takes. */
+const LONGEST = 80;
+
+const termIn = (id: Term['id'], group: SchoolClass): ClassTerm =>
+  classTerm(
+    SCHOOL.terms.find((term) => term.id === id)!,
+    group.parts,
+  );
+/** Where it may go: every class of the teacher that takes grades in its trimester. */
+export const placesOf = ({ term }: Pick<Draft, 'term'>): ClassHere[] =>
+  SCHOOL.classes
+    .map((group) => ({ group, students: group.students, term: termIn(term, group) }))
+    .filter((place) => takesGrades(place.term, place.group));
+/** Where it goes, the class with less left to give first: what fits there fits in all of them. */
+export const chosenOf = (draft: Draft): ClassHere[] =>
+  placesOf(draft)
+    .filter(({ group }) => draft.classes.includes(group.id))
+    .sort((one, other) => typedIn(draft, one.term).free - typedIn(draft, other.term).free);
+
+/** The classes that were said. Of one with two subjects of theirs, and none said, nobody here knows which. */
+function classesIn({ classes }: ActionV1<'activity'>, known: Known): SchoolClass[] {
+  if (classes.includes(ALL)) return [...SCHOOL.classes];
+  return [
+    ...new Set(
+      classes.flatMap((name) => {
+        const found = groupsCalled(name, known);
+        return found.length === 1 ? found : [];
+      }),
+    ),
+  ];
+}
+/** The trimester it is for: the one that was said, the one in sight or, when that one takes no grades, the
+ * one that does. */
+function termFor(
+  { when, classes }: ActionV1<'activity'>,
+  said: readonly SchoolClass[],
+  known: Known,
+  now: Draft | null,
+): Term['id'] {
+  const shown = known.termOf(known.group.id);
+  const isOpen = (term: Term) =>
+    (said.length ? said : SCHOOL.classes).some((group) => takesGrades(term, group));
+  const termOf = (id: string | undefined) => SCHOOL.terms.find((term) => String(term.id) === id);
+  const asked = termOf(when) ?? termOf(now ? String(now.term) : undefined);
+  const term = asked ?? (isOpen(shown) ? shown : SCHOOL.terms.find(isOpen)) ?? shown;
+  const shut = classes.includes(ALL) ? undefined : said.find((group) => !takesGrades(term, group));
+  if (shut || !isOpen(term)) {
+    const where = shut ? ` do ${nameOf(shut)}` : '';
+    throw new Unanswered(`O ${term.name}${where} não recebe atividade nova agora.`);
+  }
+  return term.id;
+}
+const isOfYear = (day: string) => day.startsWith(`${SCHOOL.year}-`);
+/** A new one with what was said, or the one that waits with what changes in it. */
+export function drafted(action: ActionV1<'activity'>, known: Known, now: Draft | null): Draft {
+  const said = classesIn(action, known);
+  const term = termFor(action, said, known, now);
+  const usual = known.inSight ? [known.group] : SCHOOL.classes;
+  const classes = said.length || now ? said : usual.length === 1 ? usual : [];
+  const open = classes.filter((group) => takesGrades(termIn(term, group), group));
+  const [from, to] = [action.from, action.to].filter((day) => day && isOfYear(day)).sort();
+  const name = action.name.trim().slice(0, LONGEST);
+  return {
+    term,
+    classes: open.length ? open.map(({ id }) => id) : (now?.classes ?? []),
+    name: name ? capital(name) : (now?.name ?? ''),
+    worth: action.max > 0 ? POINTS.format(action.max) : (now?.worth ?? ''),
+    from: from ?? now?.from ?? null,
+    to: from ? (to !== from && to) || null : (now?.to ?? null),
+    told: (now?.told ?? 0) + 1,
+  };
+}
+
+/** What is still to be said, in the order it is asked. */
+const ASKED = {
+  name: 'qual é o nome',
+  worth: 'quanto vale',
+  day: 'que dia é',
+  classes: 'de qual turma é',
+} as const;
+export type Lack = keyof typeof ASKED;
+export function lacksIn({ name, worth, from, to, classes }: Draft): Lack[] {
+  const has = { name: name.trim(), worth, day: from ?? to, classes: classes.length };
+  return (Object.keys(ASKED) as Lack[]).filter((one) => !has[one]);
+}
+const dayTold = (day: string) => {
+  const date = dateOf(day);
+  return `${DAY_NAMES[date.getDay()]!.replace('-feira', '')}, ${longDay(date)}`;
+};
+/** What is in it, in words. */
+export function toldOf({ name, worth, from, to, classes }: Draft): string[] {
+  const [start, end] = [from ?? to, to ?? from];
+  const days = start && end && start !== end ? `de ${dayTold(start)} a ${dayTold(end)}` : start;
+  return [
+    name.trim() && `“${name.trim()}”`,
+    worth && `${worth} ${worth === '1' ? 'ponto' : 'pontos'}`,
+    start && (start === end ? dayTold(start) : days),
+    classes.length &&
+      `para ${classes.length === 1 ? 'o ' : ''}${together.format(classes.map((id) => nameOf(classOf(id))))}`,
+  ].filter((one): one is string => Boolean(one));
+}
+/** Why it cannot go as it is, where something in it is wrong; null when it is only not finished. */
+function wrongIn(draft: Draft): string | null {
+  const [tight] = chosenOf(draft);
+  if (!tight) return null;
+  const where = `O ${nameOf(tight.group)}`;
+  const { max, over, free, period } = typedIn(draft, tight.term);
+  if (!hasRoom(tight, null))
+    return free > 0
+      ? `${where} já tem dez atividades no ${tight.term.name}.`
+      : `${where} não tem mais pontos para distribuir no ${tight.term.name}.`;
+  if (max !== null && over)
+    return `${where} só tem ${POINTS.format(free)} para distribuir. Quanto vale?`;
+  return period.problem ?? null;
+}
+/** What the robot says while it waits: what is wrong, what is missing or whether it may go. */
+export function askedOf(draft: Draft): string {
+  const wrong = wrongIn(draft);
+  if (wrong) return wrong;
+  const lacks = lacksIn(draft).map((one) => ASKED[one]);
+  if (lacks.length) return `${capital(together.format(lacks))}?`;
+  return `${toldOf(draft).join(', ')}. Posso gravar?`;
+}
+/** Whether the school may take it as it is. */
+export const isReady = (draft: Draft): boolean =>
+  wrongIn(draft) === null &&
+  lacksIn(draft).length === 0 &&
+  typedIn(draft, chosenOf(draft)[0]!.term).isReady;
+/** It is in the page, for whoever reads the next request. */
+export const cardTold = (draft: Draft): string =>
+  `Cartão aberto na tela: atividade nova, ainda sem gravar. Tem: ${toldOf(draft).join(', ') || 'nada'}. Falta: ${
+    lacksIn(draft)
+      .map((one) => ASKED[one])
+      .join(', ') || 'só o sim do professor'
+  }.`;
+
+/** The same that the window of "Nova atividade" sends. */
+export function changeOf(draft: Draft): TeachersPortalChangeV1 {
+  const [id, ...also] = draft.classes as readonly [string, ...string[]];
+  const { max } = typedIn(draft, termIn(draft.term, classOf(id)));
+  const { name, from = null, to = null, term } = draft;
+  return {
+    operation: 'activity',
+    id,
+    also,
+    part: null,
+    term,
+    name: name.trim(),
+    max: max!,
+    from,
+    to,
+  };
+}
+/** The classes it goes to that have one with its name already. */
+export function sameNamed(draft: Draft): string[] {
+  const name = draft.name.trim().toLocaleLowerCase('pt-BR');
+  const isSame = (part: { name: string }) => part.name.toLocaleLowerCase('pt-BR') === name;
+  return name
+    ? chosenOf(draft)
+        .filter(({ term }) => term.parts.some(isSame))
+        .map(({ group }) => nameOf(group))
+    : [];
+}

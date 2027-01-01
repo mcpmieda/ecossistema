@@ -1,0 +1,96 @@
+/* The new activity the robot has open: in the middle of what is left over the robot's own field, with the page
+ * out of reach behind it. Its fields are those of the window of "Nova atividade" (activity.css). */
+.nw {
+  --field: 78px;
+
+  position: fixed;
+  z-index: 24;
+  display: grid;
+  padding: calc(var(--bars) + 8px) 12px calc(var(--field) + 74px);
+  background: rgb(8 10 46 / 0.5);
+  inset: 0;
+  place-items: center;
+  animation: ta-in 0.2s ease both;
+}
+.nw-card {
+  display: grid;
+  overflow: hidden;
+  width: min(28.5rem, 100%);
+  max-height: 100%;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 30px 70px -20px rgb(6 8 40 / 0.8);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  animation: nw-in 0.38s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+@keyframes nw-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+  }
+}
+.nw-card > header {
+  display: grid;
+  align-items: center;
+  padding: 16px 14px 6px 22px;
+  column-gap: 10px;
+  grid-template-columns: 1fr auto;
+}
+.nw-card > header > h2 {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+.nw-card > header > p {
+  color: var(--quiet);
+  font-size: 13px;
+  grid-row: 2;
+}
+.nw-card > header > .button {
+  grid-area: 1 / 2 / 3;
+}
+.nw-card > form {
+  overflow-y: auto;
+  padding: 8px 22px 14px;
+  overscroll-behavior: contain;
+}
+.nw-card > form output {
+  color: var(--quiet);
+  font-size: 13px;
+}
+.nw-card > footer {
+  display: flex;
+  align-items: center;
+  padding: 10px 22px 18px;
+  gap: 8px;
+}
+.nw-card > footer > p {
+  min-width: 0;
+  flex: 1;
+  color: #8a5a00;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.3;
+}
+.nw-card > footer > p[data-problem='true'] {
+  color: #c5283a;
+}
+
+@media (max-width: 759px) {
+  /* Over the robot's field, which is over the bar of the pages. A keyboard takes the place of both. */
+  .nw {
+    --field: max(calc(140px + var(--under)), var(--keyboard, 0px) - 62px);
+
+    padding: calc(env(safe-area-inset-top) / 0.9 + 8px) 8px calc(var(--field) + 62px);
+  }
+  .nw-card > header {
+    padding: 12px 10px 2px 18px;
+  }
+  .nw-card > form {
+    padding: 6px 18px 10px;
+    gap: 12px;
+  }
+  .nw-card > footer {
+    padding: 8px 18px 14px;
+  }
+}

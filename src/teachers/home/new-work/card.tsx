@@ -1,0 +1,76 @@
+import { Button } from '@heroui/react';
+import { X } from 'lucide-react';
+import { useId } from 'react';
+import { SCHOOL } from '../../school';
+import { ActivityFields, ClassesFor, hasRoom, NO_ROOM, typedIn } from '../activity';
+import { together } from '../measures';
+import { chosenOf, isReady, placesOf, sameNamed } from './draft';
+import type { NewWork } from './use-new-work';
+import './card.css';
+
+/** The new activity in the middle of the page, with what was said of it in its fields: the same ones of the window of
+ * "Nova atividade". The robot's field stays free under it, for what is still to be said, and nobody but the teacher
+ * saves it. */
+export function NewWorkCard({
+  work: { draft, problem, busy, change, drop },
+  onSave,
+}: Readonly<{ work: NewWork; onSave: () => void }>) {
+  const title = useId();
+  const form = useId();
+  if (!draft) return null;
+  const places = placesOf(draft);
+  const [tight = places[0]!] = chosenOf(draft);
+  const { max } = typedIn(draft, tight.term);
+  const same = sameNamed(draft);
+  const warning =
+    problem ||
+    (same.length ? `O ${together.format(same)} já tem uma atividade com esse nome.` : '');
+  return (
+    <div className="nw">
+      <section
+        className="ac nw-card"
+        role="dialog"
+        aria-labelledby={title}
+        onKeyDown={(event) => event.key === 'Escape' && drop()}
+      >
+        <header>
+          <h2 id={title}>Nova atividade</h2>
+          <p>{tight.term.name}</p>
+          <Button isIconOnly size="sm" variant="ghost" aria-label="Cancelar" onPress={drop}>
+            <X size={16} />
+          </Button>
+        </header>
+        <form
+          id={form}
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSave();
+          }}
+        >
+          <ActivityFields key={draft.told} typed={draft} term={tight.term} onChange={change} />
+          {SCHOOL.classes.length > 1 ? (
+            <ClassesFor
+              label="Turma"
+              classes={places}
+              fits={places.filter((place) => hasRoom(place, max)).map(({ group }) => group.id)}
+              why={NO_ROOM}
+              chosen={draft.classes}
+              onChange={(classes) => change({ classes })}
+            />
+          ) : null}
+        </form>
+        <footer>
+          <p role="alert" data-problem={problem !== ''}>
+            {warning}
+          </p>
+          <Button variant="secondary" onPress={drop}>
+            Cancelar
+          </Button>
+          <Button type="submit" form={form} isDisabled={!isReady(draft)} isPending={busy}>
+            Gravar
+          </Button>
+        </footer>
+      </section>
+    </div>
+  );
+}
