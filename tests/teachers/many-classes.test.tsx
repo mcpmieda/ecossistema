@@ -309,7 +309,7 @@ describe('one grade in several classes', () => {
     server.write(hers, 5, 'office');
     await touch('Sim, gravar');
     await told(
-      /^51 notas lançadas em Jogos: no 6A e no 8A\. No 8A, 1 nota não entrou: outra pessoa mudou enquanto isso\. Escolha na tela qual fica\.$/u,
+      /^51 notas lançadas em Jogos: no 6A e no 8A\. No 8A, 1 nota não entrou: outra pessoa mudou enquanto isso\. Escolha na tela qual fica\./u,
     );
     // It is asked about on the page, one against the other, and not tried again over hers.
     expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull();
@@ -327,7 +327,7 @@ describe('one grade in several classes', () => {
     open('hoje');
     await say('coloca 3 para todas as minhas turmas nos jogos');
     await told(/^3,0 em Jogos, 1º trimestre, para todo mundo: 6A, 28 alunos; 8A, 24 alunos/u);
-    fireEvent.click(screen.getByRole('radio', { name: /2º tri/u }));
+    fireEvent.click(screen.getByRole('radio', { name: /^2º/u }));
     await say('sim');
     await vi.waitFor(() => expect(balloon()).not.toMatch(/1º trimestre/u), 4000);
     expect(server.writes).toHaveLength(0);

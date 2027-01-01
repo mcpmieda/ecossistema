@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { PartV1 } from '../../shared/teachers/portal-v1';
 import { Unanswered, type Known } from '../../src/teachers/home/answers';
 import { listener } from '../../src/teachers/home/hearing';
-import { planOf } from '../../src/teachers/home/many/plan';
+import { planOf, type GradeAll } from '../../src/teachers/home/many/plan';
 import { manyIn } from '../../src/teachers/home/many/said';
 import { classTerm, isMissing, markOf, openSchool, SCHOOL } from '../../src/teachers/school';
 
@@ -122,10 +122,17 @@ describe('where it goes', () => {
       const one = <What>(list: readonly What[]) => list[Math.floor(next() * list.length)]!;
       const said = one([['todas'], ['6A', '8A'], ['8A', '9A'], ['9A']]);
       const [rest, all] = [one([0, 1, 3, 5]), next() < 0.5];
-      const action = {
-        do: 'grade' as const,
-        ...{ class: '', part: one(['jogos', 'mapa', 'caderno']), when: '', doubt: '' },
-        ...{ marks: [], rest, all, except: [], classes: said },
+      const action: GradeAll = {
+        do: 'grade',
+        class: '',
+        part: one(['jogos', 'mapa', 'caderno']),
+        when: '',
+        marks: [],
+        rest,
+        all,
+        except: [],
+        doubt: '',
+        classes: said,
       };
       let plan: ReturnType<typeof planOf>;
       try {
