@@ -367,6 +367,7 @@ Uma PR de cada vez, cada uma útil sozinha.
 |---|---|---|
 | **0a. Ex-aluno fora da IA** | a troca de nomes passa a conhecer também quem estudou nos anos anteriores; sozinha, antes de a escola criar 2027 | |
 | **0b. A correção tira a nota errada** (PR #1894) | "não, foi a Camila" troca a nota de dono em vez de somar outra; o Claude passa a saber quais notas esperam o sim | |
+| **0c. A correção depois de gravar** (junto com este estudo) | "não, foi a Camila" depois do "Gravar" pergunta "Tiro o 7,0 de Davi e ponho em Camila?", e quem tinha a nota errada volta ao que tinha antes | |
 | **1. Mudar com segurança** | o objeto da mudança, a escada, a confirmação única e as regras do "sim"; o servidor confere o `de` nos lugares, na atividade e na versão do arquivo | os cinco jeitos de esperar o sim (notas, reserva, atividade, lugares, arquivos) e as três listas de "sim" e "não" |
 | **2. Desfazer** | o caderno único, "desfaz" e "refaz" em qualquer tela | os quatro desfazeres de hoje |
 | **3. Jeito de falar** | as frases num arquivo só, com variações; seis linhas nas regras; frases novas da voz alta | as frases soltas pelos arquivos |
