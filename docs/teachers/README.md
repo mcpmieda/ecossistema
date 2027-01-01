@@ -115,7 +115,7 @@ Como o do WhatsApp: segurar grava, soltar envia, arrastar para a esquerda cancel
 
 | Situação | O que acontece |
 |---|---|
-| Toque rápido | ensina a segurar |
+| Toque rápido | abre a voz ao vivo (abaixo) |
 | Solta no meio da última palavra | ouve mais 0,3 s antes de parar |
 | Pausa longa, no Android | o navegador para sozinho; o botão fica branco até ele voltar a ouvir |
 | Arrasta para a esquerda até o fim | cancela na hora, sem esperar o navegador |
@@ -128,6 +128,27 @@ Como o do WhatsApp: segurar grava, soltar envia, arrastar para a esquerda cancel
 | Primeira vez | o toque só pede a permissão, e a gravação começa no seguinte |
 | O navegador demora a começar e não perguntou nada (iPhone) | começa travada, porque não se sabe se o dedo ainda está lá |
 | "Bloquear" no aviso do navegador | só o professor libera, no próprio navegador: nenhum site pode perguntar de novo |
+
+### A voz ao vivo (BN-DEC-193)
+
+Um toque no microfone abre a conversa contínua: o professor fala um pedido atrás do outro, sem apertar nada, e a página responde na tela. Segurar continua como sempre. A pasta é `src/teachers/home/live/`.
+
+| Peça | O que faz |
+|---|---|
+| `browser-ears.ts`, `recorded-ears.ts` | os dois jeitos de ouvir, o do navegador e o da Cloudflare, com a mesma forma (`LiveEars`) |
+| `turn.ts` | quanto silêncio encerra o pedido, conforme o que foi dito: 1 s para o que já se entende inteiro, 3 s para o que não pode acabar ali ("quem está abaixo no"), 3,5 s para notas em lista, nunca mais de 5 s; ajusta-se ao ritmo de quem fala |
+| `for-robot.ts` | se a fala é para o robô, para a sala, ou é invenção do Whisper; "espera aí" e "pode parar" |
+| `take.ts` | o que se faz com cada fala |
+| `use-live.ts` | o relógio: uma fala por vez, na ordem; 2 minutos sem pedido encerram, com aviso aos 90 segundos |
+| `live-field.tsx` | a linha vermelha no campo, que se enche enquanto o silêncio corre, e os botões Pausar e Encerrar |
+
+- **A página decide se entendeu** com as mesmas regras de sempre (`readLive`, em `assistant.tsx`), sem fazer nada. O que ela entende, obedece. O que não entende só vai à IA com sinal de que é pedido; sem ele, aparece "Ouvi “…”, mas não pareceu para mim", com o botão "Era para você".
+- **"Sim" solto não grava nota:** numa sala cheia, qualquer um diz "sim". Gravar pede a palavra ("grava") ou o toque. Um "sim" vale só até 15 segundos depois de uma pergunta do robô. Tocar num botão não encerra a voz ao vivo.
+- **Voltou a falar logo depois** (2,5 s) e o pedaço sozinho não faz sentido: junta com o pedido anterior e responde de novo ("quem está abaixo" … "no 7B").
+- **Na Cloudflare, silêncio não é enviado nem pago.** A gravação recomeça a cada 4 segundos de silêncio, para a primeira palavra não se perder; a cada pausa, tudo o que foi dito do pedido é escrito de novo. Sala barulhenta, sem pausa nenhuma, escreve a cada 5 segundos.
+- **No navegador, o menor número de reinícios:** cada um faz um som no Android, e nada desliga isso. Parado em silêncio, ele volta cada vez mais devagar (0,3 s, 1 s, 3 s).
+- **Pausar e Encerrar fecham o microfone na hora,** e a luz do celular apaga. Aba escondida pausa sozinha.
+- **Só o celular de verdade prova:** quantos sons o Android faz em 2 minutos de silêncio; se ele repete o que já disse; o iPhone com iOS 27, em que o reconhecimento do navegador pode ficar surdo depois da primeira vez (nele, prefira a Cloudflare); alunos falando perto.
 
 ### A fala escrita na Cloudflare (BN-DEC-170)
 
@@ -196,6 +217,13 @@ Mais da metade das erradas é letra de turma que se perdeu. Uma foi nota: "nove 
   - **O robô confirma antes de reservar (BN-DEC-185):** ele acha a aula, abre a Semana nela e pergunta: "Projetor 1 para o 7A, amanhã, 08:20. Posso reservar?", com os botões "Sim, reservar", "Reservar Sala de vídeo" (ou o projetor, para quem pediu a sala), quando está livre na mesma aula, e "Não". Vale também falado: "pode", "reserva", "não". Nada é reservado antes do sim. Quando o que foi pedido já está todo reservado nas próximas aulas, ele oferece o outro (`otherFor`, em `bookings.ts`). Cancelar continua na hora, com "Reservar de novo".
   - **O que fica com a IA de propósito:** a história comprida com o pedido no meio, o dia de cada falta (o portal só tem as do mês), comparar dois trimestres lado a lado, somar ou tirar pontos.
   - **Medido em 31/12/2026:** em 1.134 falas do dia a dia, a página entendia 49% e passou a entender 88%. Três revisores escreveram perto de 5.900 frases para derrubar o robô e acharam 1.431 respostas grátis erradas, quase metade já antiga; sobraram 26, de frases raras. Um quarto, às cegas e com 450 frases novas, achou 9 erradas em 184 respostas grátis, 5 delas de reserva, e nenhuma ficou. As frases e o roteiro estão fora do Git, em `.claude/voz-banco/frases-escritas/falas/`.
+- **Criar atividade (BN-DEC-190)**, em `src/teachers/home/new-work/`. O pedido vira a ação `activity`, da página (`workIn`, em `reading.ts`) ou do Claude, e ela só preenche o cartão (`card.tsx`), com os campos da janela "Nova atividade" (`ActivityFields`, em `activity.tsx`). Quem grava é o professor, pela mesma chamada.
+  - **Como a frase é lida:** valor, dias, turmas e trimestre saem dela um por um (`pieces.ts`), e o que sobra tem de ser o nome (`names.ts`) ou palavra conhecida. Sobrou outra coisa, vai para o Claude. O nome solto ("atividade lendas do folclore vale 5 pontos") só vale com os pontos ou o dia ditos, e nunca se citar aluno, avaliação que já existe ou palavra de outra pergunta.
+  - **O cartão aberto é o contexto:** `known.work` e `assistant.work.draft`. O próximo `ask` é dele: primeiro o sim ou o não (`replyIn`), depois o que muda (`workIn`), depois o resto. O Claude recebe o que está nele (`cardTold`). O que o robô diz é `lineOf`.
+  - **Soletrado** (`spelling.ts`): as letras são juntadas antes de o pedido ser lido, porque a leitura tira palavra repetida e troca "q" por "que". Letras de turma ("7A, B e C") não soletram nada.
+  - **Conversa sobre o nome:** vai ao Claude, que sugere em `ideas`; cada ideia é um botão com a ação pronta, sem gastar outra pergunta. O nome `apagar` tira o que está lá. Ensaiado num Sonnet, fora do site, com 35 falas de conversa.
+  - **Os dias:** "dia 15" é o deste mês, ou o do próximo quando já passou mais de uma semana; "sexta" é a que vem chegando, e "sexta que vem", a da outra semana. Com uma data no cartão, "é sexta" é a sexta ao lado dela, e "dia 22", o do mês dela. Dia que não existe é pergunta. Fim de semana (`weekendsIn`) e dia sem aula do calendário (`daysOffIn`, pelo `hasSchool` da agenda) pedem confirmação. "No feriado mesmo" é um sim; "é feriado mesmo" não grava, porque pode ser de quem só notou agora.
+  - **Medido em 01/01/2027** com 350 frases que um revisor escreveu às cegas: das 90 armadilhas, nenhuma virou atividade; dos 130 pedidos de criar, 62 saíram de graça e certos, 68 foram para o Claude e nenhum saiu errado. Das 8.735 falas guardadas, 3 viram "criar atividade", e as 3 pedem isso. As 197 que sobraram para o Claude foram ensaiadas num Sonnet com o texto das regras, fora do site: 99 dos 107 pedidos saíram iguais ao gabarito, os outros 8 só no jeito do nome ou numa dúvida, e uma das 90 armadilhas ("copia a atividade de cordel pro 7C") abriu o cartão. No site, no "2026 teste" e só por escrito: criar, pedir ideias, apagar o nome, soletrar, corrigir, confirmar o sábado, gravar em duas turmas e desfazer deram certo.
 - **O que a página sabe de cor (BN-DEC-173):** quantas e quais são as turmas e quantos alunos têm (`sizesIn`), o que falta lançar (`blanksIn`), quando o trimestre e a recuperação final abrem e fecham (`termsIn`) e as horas do dia (`lessonsIn`), todas em `work-questions.ts`. Cada resposta traz tudo daquele assunto de uma vez, para servir a qualquer jeito de perguntar: "quantas turmas", "quais são" e "qual a maior" são a mesma resposta.
 - **Em que sala (BN-DEC-180):** "qual é a sala do 7B?" (`roomsIn` e `roomsTold`), "em que sala eu dou aula na segunda?" e "onde é minha próxima aula?" (`lessonsIn`, com `rooms`: as aulas, cada uma com a sala). A sala é a de Painel › Turmas e salas; sem ela, o robô diz que a Secretaria ainda não informou. A aula de agora e a próxima sempre vêm com a sala.
   - **O mapa acende:** a resposta abre a escola em 3D, a luz sobe das salas perguntadas e o resto escurece (`shine`, em `school-scene.ts`); a placa mostra em dourado a turma de que se perguntou. Só com salas do andar de baixo, o de cima sai da frente. "Quais são as minhas turmas?" acende as de todas elas e, sendo as oito salas, a escola fica clara. Fica aceso enquanto a resposta está na tela: girar a escola e trocar de andar não apagam; um toque fora dela (`onPick` sem sala), outra página ou o X apagam.

@@ -18,6 +18,7 @@ import {
   markOf,
   pointsText,
   SCHOOL,
+  whyOff,
   type ClassTerm,
   type Part,
   type SchoolClass,
@@ -26,10 +27,12 @@ import {
 import { REFUSALS, saveChange } from '../server';
 import { subjectName } from '../subjects';
 import { DayBoxes } from './day-boxes';
+import { nameOf } from './measures';
 import { hasStarted } from './standing';
 import './activity.css';
 
-const POINTS = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
+/** Points as they are typed: 2,5. */
+export const POINTS = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
 const cents = (value: number) => Math.round(value * 100) / 100;
 /** The points a text stands for; null while it is not a number over zero. */
 const pointsIn = (text: string) => {
@@ -71,16 +74,17 @@ type WindowOf = Readonly<{
   onClose: () => void;
 }>;
 
-/** The other classes, for the same thing to be done in them at once. The ones it does not fit in are
- * out of reach. */
-function AlsoIn({
-  others,
+/** The classes for the same thing to be done in at once. The ones it does not fit in are out of reach. */
+export function ClassesFor({
+  label: title,
+  classes,
   fits,
   why,
   chosen,
   onChange,
 }: Readonly<{
-  others: readonly ClassHere[];
+  label: string;
+  classes: readonly ClassHere[];
   fits: readonly string[];
   why: string;
   chosen: readonly string[];
@@ -90,8 +94,8 @@ function AlsoIn({
   return (
     <div className="ac-also">
       <p>
-        <span>Também em</span>
-        {fits.length < others.length ? <small>{why}</small> : null}
+        <span>{title}</span>
+        {fits.length < classes.length ? <small>{why}</small> : null}
         <Button
           size="sm"
           variant="ghost"
@@ -102,21 +106,31 @@ function AlsoIn({
         </Button>
       </p>
       <ToggleButtonGroup
-        aria-label="Também em"
+        aria-label={title}
         className="tp-choices"
         isDetached
         selectionMode="multiple"
         selectedKeys={chosen}
         onSelectionChange={(keys) => onChange([...keys].map(String))}
       >
-        {others.map(({ group: { id, label } }) => (
-          <ToggleButton key={id} id={id} isDisabled={!fits.includes(id)}>
-            {label}
+        {classes.map(({ group }) => (
+          <ToggleButton
+            key={group.id}
+            id={group.id}
+            isDisabled={!fits.includes(group.id) && !chosen.includes(group.id)}
+          >
+            {nameOf(group)}
           </ToggleButton>
         ))}
       </ToggleButtonGroup>
     </div>
   );
+}
+
+/** Why the school did not take it, and in which class; without an answer it was not reached. */
+export function whyNot(answer: Extract<TeachersPortalAnswerV1, { state: 'refused' }> | null) {
+  if (!answer) return 'Sem internet. Tente de novo.';
+  return (answer.at ? `${classOf(answer.at).label}: ` : '') + REFUSALS[answer.reason];
 }
 
 /** The window itself: its fields, the other classes it is for too and, when the school does not take
@@ -163,8 +177,7 @@ function PartsWindow({
       onSaved(answer.parts!);
       return onClose();
     }
-    const where = answer?.at ? `${classOf(answer.at).label}: ` : '';
-    setProblem(answer ? where + REFUSALS[answer.reason] : 'Sem internet. Tente de novo.');
+    setProblem(whyNot(answer));
   };
   return (
     <Modal.Backdrop isOpen onOpenChange={(open) => open || onClose()}>
@@ -187,7 +200,14 @@ function PartsWindow({
             >
               {children}
               {others.length ? (
-                <AlsoIn others={others} fits={able} why={why} chosen={also} onChange={setPicked} />
+                <ClassesFor
+                  label="Também em"
+                  classes={others}
+                  fits={able}
+                  why={why}
+                  chosen={also}
+                  onChange={setPicked}
+                />
               ) : null}
             </form>
             {problem ? (
@@ -221,6 +241,18 @@ function PartsWindow({
   );
 }
 
+/** "Sábado" or "domingo", when a day is one of them. */
+export function weekendOf(day: string): 'sábado' | 'domingo' | null {
+  const weekday = dateOf(day).getDay();
+  if (weekday === 0) return 'domingo';
+  return weekday === 6 ? 'sábado' : null;
+}
+/** "21 de abril, sem aula (Tiradentes)", "13 de março, sábado" or only the day. */
+function dayTold(day: string): string {
+  const why = whyOff(day);
+  const off = why === null ? null : `sem aula${why}`;
+  return [longDay(dateOf(day)), weekendOf(day) ?? off].filter(Boolean).join(', ');
+}
 /** What is wrong with the period, or what it says; nothing while there is no day. */
 function periodOf(from: string | null | undefined, to: string | null | undefined) {
   if (from === undefined || to === undefined) return { problem: 'Esse dia não existe.' };
@@ -229,9 +261,7 @@ function periodOf(from: string | null | undefined, to: string | null | undefined
   if (!start || !end) return {};
   return {
     text:
-      start === end
-        ? `Só no dia ${longDay(dateOf(start))}.`
-        : `De ${longDay(dateOf(start))} a ${longDay(dateOf(end))}.`,
+      start === end ? `Só no dia ${dayTold(start)}.` : `De ${dayTold(start)} a ${dayTold(end)}.`,
   };
 }
 /** The activities of a trimester but one, what they are worth and what is left to give. */
@@ -241,69 +271,70 @@ function givenIn({ parts, activities }: ClassTerm, but?: string) {
   return { others, given, free: cents(activities - given) };
 }
 
-/**
- * An activity of the teacher: what it is called, what it is worth and when it happens. One day alone
- * is the whole period. Here, and only here, is what the activities of the trimester still have to
- * give.
- */
-export function ActivityDialog({
-  part,
-  ...window
-}: WindowOf &
-  Readonly<{
-    /** The one to change; without it, a new one. */
-    part?: Part;
-  }>) {
-  const { group, students, term } = window.here;
-  const [name, setName] = useState(part?.name ?? '');
-  const [worth, setWorth] = useState(part?.max ? POINTS.format(part.max) : '');
-  const [from, setFrom] = useState<string | null | undefined>(part?.from ?? null);
-  const [to, setTo] = useState<string | null | undefined>(
-    part && part.to !== part.from ? part.to : null,
-  );
-  const { others, given, free } = givenIn(term, part?.id);
+/** The longest name the school takes. */
+export const LONGEST_NAME = 80;
+/** An activity as it is typed. A day is undefined while what is there is none. */
+export type Typed = {
+  name: string;
+  worth: string;
+  from: string | null | undefined;
+  to: string | null | undefined;
+};
+/** What is made of it in a trimester of a class: its points, whether they are over what is left to give, and
+ * its days. It `isReady` once the school may take it. */
+export function typedIn({ name, worth, from, to }: Typed, term: ClassTerm, but?: string) {
+  const { others, given, free } = givenIn(term, but);
   const max = pointsIn(worth);
   const over = max !== null && max > free;
-  const left = Math.max(0, cents(free - (max ?? 0)));
   const period = periodOf(from, to);
+  const isReady = name.trim() !== '' && max !== null && !over && period.text !== undefined;
+  return { others, given, free, max, over, period, isReady };
+}
+/** Why one more may not fit in a class. */
+export const NO_ROOM = 'As apagadas não têm esses pontos.';
+/** Whether one more, worth that many points, fits in a class. */
+export function hasRoom({ term }: ClassHere, max: number | null): boolean {
+  const { free, others } = givenIn(term);
+  return free >= (max ?? 0.01) && others.length < MOST_ACTIVITIES_V1;
+}
+
+/** The fields of an activity: what it is called, what it is worth and when it happens. One day alone is the
+ * whole period. Here, and only here, is what the activities of the trimester still have to give. */
+export function ActivityFields({
+  typed,
+  term,
+  part,
+  autoFocus = false,
+  onChange,
+}: Readonly<{
+  typed: Typed;
+  term: ClassTerm;
+  /** The one that changes; without it, a new one. */
+  part?: Part;
+  autoFocus?: boolean;
+  onChange: (change: Partial<Typed>) => void;
+}>) {
+  const { others, given, free, max, over, period } = typedIn(typed, term, part?.id);
+  const left = Math.max(0, cents(free - (max ?? 0)));
   const share = (points: number) => `${(points / term.activities) * 100}%`;
   return (
-    <PartsWindow
-      {...window}
-      others={part ? [] : window.others}
-      title={part ? 'Mudar atividade' : 'Nova atividade'}
-      verb={part ? 'Salvar' : 'Criar'}
-      isReady={name.trim() !== '' && max !== null && !over && period.text !== undefined}
-      fits={(other) => {
-        const there = givenIn(other.term);
-        return there.free >= (max ?? 0.01) && there.others.length < MOST_ACTIVITIES_V1;
-      }}
-      why="As apagadas não têm esses pontos."
-      save={(also) =>
-        saveChange({
-          operation: 'activity',
-          id: group.id,
-          also,
-          part: part?.id ?? null,
-          term: term.id,
-          name: name.trim(),
-          max: max!,
-          from: from ?? null,
-          to: to ?? null,
-        })
-      }
-      drop={
-        part && !hasStarted(students, part.id)
-          ? () => saveChange({ operation: 'drop-activity', id: group.id, part: part.id })
-          : undefined
-      }
-    >
-      <TextField autoFocus={!part} value={name} onChange={setName} maxLength={80}>
+    <>
+      <TextField
+        autoFocus={autoFocus}
+        value={typed.name}
+        onChange={(name) => onChange({ name })}
+        maxLength={LONGEST_NAME}
+      >
         <Label>Nome</Label>
         <Input placeholder="Mapa do relevo" />
       </TextField>
       <div className="ac-worth">
-        <Worth label="Vale" value={worth} isWrong={over} onChange={setWorth} />
+        <Worth
+          label="Vale"
+          value={typed.worth}
+          isWrong={over}
+          onChange={(worth) => onChange({ worth })}
+        />
         <div className="ac-balance" data-over={over}>
           <output>
             {over ? 'Passou. ' : null}
@@ -329,18 +360,79 @@ export function ActivityDialog({
         </div>
       </div>
       <div className="ac-period">
-        <DayBoxes label="Início" year={SCHOOL.year} value={from ?? null} onChange={setFrom} />
+        <DayBoxes
+          label="Início"
+          year={SCHOOL.year}
+          value={typed.from ?? null}
+          onChange={(from) => onChange({ from })}
+        />
         <DayBoxes
           label="Fim"
           hint="se durar mais"
           year={SCHOOL.year}
-          value={to ?? null}
-          onChange={setTo}
+          value={typed.to ?? null}
+          onChange={(to) => onChange({ to })}
         />
         <output data-problem={period.problem !== undefined}>
           {period.problem ?? period.text ?? 'Um dia só já basta.'}
         </output>
       </div>
+    </>
+  );
+}
+
+/** An activity of the teacher, new or to be changed. */
+export function ActivityDialog({
+  part,
+  ...window
+}: WindowOf &
+  Readonly<{
+    /** The one to change; without it, a new one. */
+    part?: Part;
+  }>) {
+  const { group, students, term } = window.here;
+  const [typed, setTyped] = useState<Typed>({
+    name: part?.name ?? '',
+    worth: part?.max ? POINTS.format(part.max) : '',
+    from: part?.from ?? null,
+    to: part && part.to !== part.from ? part.to : null,
+  });
+  const { max, isReady } = typedIn(typed, term, part?.id);
+  return (
+    <PartsWindow
+      {...window}
+      others={part ? [] : window.others}
+      title={part ? 'Mudar atividade' : 'Nova atividade'}
+      verb={part ? 'Salvar' : 'Criar'}
+      isReady={isReady}
+      fits={(other) => hasRoom(other, max)}
+      why={NO_ROOM}
+      save={(also) =>
+        saveChange({
+          operation: 'activity',
+          id: group.id,
+          also,
+          part: part?.id ?? null,
+          term: term.id,
+          name: typed.name.trim(),
+          max: max!,
+          from: typed.from ?? null,
+          to: typed.to ?? null,
+        })
+      }
+      drop={
+        part && !hasStarted(students, part.id)
+          ? () => saveChange({ operation: 'drop-activity', id: group.id, part: part.id })
+          : undefined
+      }
+    >
+      <ActivityFields
+        typed={typed}
+        term={term}
+        part={part}
+        autoFocus={!part}
+        onChange={(change) => setTyped((now) => ({ ...now, ...change }))}
+      />
     </PartsWindow>
   );
 }

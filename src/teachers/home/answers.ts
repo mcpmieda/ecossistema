@@ -62,6 +62,7 @@ import {
   type Period,
   type Somebody,
 } from './measures';
+import type { Draft } from './new-work/draft';
 import { forAll, hasStarted, meanOf, standingOf } from './standing';
 import { classIn, partCalled, type Card, type Reading } from './understand';
 
@@ -82,6 +83,8 @@ export type Known = {
   booked: BookingsState['mine'];
   /** The assessment of a grade that does not say it. */
   partOf: (group: SchoolClass) => Part | undefined;
+  /** The new activity that waits in its card: what is asked next is first of it. */
+  work?: Draft | null;
   /** How the year ended, once somebody asks and it is read; null when it could not be. */
   finals?: TeachersFinalsV1 | null;
 };
@@ -237,7 +240,7 @@ function groupsWith(
   const hasAny = (look: MeasureV1) =>
     found.some((group) => eachIn(group, known).some((one) => valueOf(one, look, period) !== null));
   const empty = looks.find((look) => !hasAny(look));
-  if (empty?.of === 'absences') throw new Unanswered('As faltas do mês ainda não chegaram.');
+  if (empty?.of === 'absences') throw new Unanswered(`${capital(noAbsences())}.`);
   if (empty && isOfEnd(empty)) throw new Unanswered(noEnd(known));
   if (empty)
     throw new Unanswered(
@@ -246,6 +249,11 @@ function groupsWith(
   return found;
 }
 
+/** They are of the month that goes: of a year that is over none will come. */
+const noAbsences = () =>
+  SCHOOL.today.date.getFullYear() > SCHOOL.year
+    ? `${SCHOOL.year} acabou, e não há mais faltas do mês`
+    : 'as faltas do mês ainda não chegaram';
 /** An assessment as the class calls it; of several classes, as the teacher did. */
 const partName = (part: string, groups: readonly SchoolClass[], period: Period): string => {
   const [own] = termsOf(groups[0]!, period).flatMap((term) => partCalled(part, term) ?? []);
@@ -645,9 +653,7 @@ function yearLine(student: Student, terms: readonly ClassTerm[], end?: FinalV1):
   );
 }
 const absentIn = ({ absences }: Student): string =>
-  absences === null
-    ? 'as faltas do mês ainda não chegaram'
-    : `${WORDS.absences.text(absences)} no mês`;
+  absences === null ? noAbsences() : `${WORDS.absences.text(absences)} no mês`;
 const absentLine = (student: Student): string =>
   student.absences === null ? '' : ` ${capital(absentIn(student))}.`;
 type One = { group: SchoolClass; student: Student };

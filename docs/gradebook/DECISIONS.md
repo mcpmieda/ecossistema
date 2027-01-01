@@ -4194,6 +4194,33 @@ material. Não só nessa turma né, de forma geral".
   no voo da escola. A mesa do professor continua com os livros dela.
 - Na cena "em alerta", cada aluno fica na carteira do Mapa de Sala, e a do xerife, vazia.
 
+## BN-DEC-190 - O robô cria atividade, e o professor confirma no cartão
+
+**Responsável, 31/12/2026 e 01/01/2027:** "seria interessantíssimo se ele pudesse criar uma atividade"; "se ele pedir só cria uma atividade,
+ele vai perguntar a data, perguntar o nome da atividade [...]. Se o professor já falar o texto ou a data, ele vai só confirmar na tela. O
+professor vai clicar em gravar [...]. Vai mostrar um quadrinho assim no meio, vai pedir para confirmar o nome, aí o professor pode mudar o
+nome, pode mudar a data"; "sempre que o professor estiver lá olhando para essa tela e ele mandar um áudio pedindo para consertar algo, aí a
+IA tem que consertar".
+
+- Um pedido falado ou escrito abre o cartão no meio da tela com o que foi dito: nome, valor, dia ou período e turmas. O que falta, o robô
+  pergunta. Tudo se muda ali, à mão.
+- **Com o cartão aberto, o próximo pedido é dele:** "muda pra 3 pontos", "não, é dia 15", "também no 7B". Pergunta de outra coisa é
+  respondida, e o que mudaria a página ou lançaria nota espera: "Antes, grave ou cancele a atividade nova".
+- **Quem grava é o professor,** no botão ou dizendo "grava", "sim", "pode". A IA só preenche o cartão. Depois de gravar há "Desfazer".
+- **Sábado ou domingo pede confirmação:** "Cai num sábado. Gravo assim mesmo?", e o botão diz "Gravar no sábado". Responsável: "A data da
+  atividade, se cair num sábado ou domingo, pedir confirmação. No ao vivo, o professor confirma falando normalmente" e "a confirmação vem
+  também de botões [...]. Clicar em um botão pra confirmar não encerra o ao vivo".
+- **Feriado e dia sem aula do calendário também** (aceito pelo responsável em 01/01/2027): "Nesse dia não tem aula (Tiradentes). Gravo
+  assim mesmo?", e o botão diz "Gravar mesmo assim". Num período, valem o primeiro e o último dia.
+- **São as regras de "Nova atividade":** os pontos que ainda dá para distribuir, dez por trimestre, o prazo, e em todas as turmas pedidas ou
+  em nenhuma. A mesma atividade pedida duas vezes não é criada de novo.
+- **Não cria** prova, simulado nem paralela, que já existem, e não muda nem apaga atividade já gravada: isso é em Notas, no nome da coluna.
+- "Kaedi", na fala, é **CAED**.
+- **Palavra soletrada vale:** "vou soletrar o título, C A E D", "tê, agá, a, í, esse", "T de tatu, H de hora". O E costuma sair "é". Num nome de
+  várias palavras, troca só a que soa como a soletrada.
+- **O professor conversa sobre o título:** pede ideia, não gosta, manda apagar. O robô dá três ou quatro nomes para tocar ou dizer "o segundo", e
+  nenhum entra sem ele escolher. O nome grande em cima do cartão é sempre o que está na caixa.
+
 ## BN-DEC-191 - A ficha do professor, na aba lateral
 
 Pedido do responsável em 31/12/2026: "lá no painel do professor, no centro de administração, eu queria que quando clicasse em um professor,
@@ -4209,3 +4236,19 @@ redefinir senha, a senha da Microsoft, né? E seria bem mais prático e seguiria
   que ficavam em Assistente. A chave de acesso continua também na lista, para liberar muitos de uma vez.
 - **Sessões:** o servidor guarda a última entrada, e não as sessões abertas de cada professor. Guardá-las pede migration e fica para quando o
   responsável quiser.
+
+## BN-DEC-193 - A voz ao vivo
+
+**Responsável, 31/12/2026:** "no clique, quero colocar a opção 'voz ao vivo' [...]. À medida que a pessoa vai falando, deve-se ir lendo e
+respondendo sem precisar ficar mandando áudio. [...] esperar um tempo de silêncio para não ir metade do pedido, limite de silêncio (veja se
+um limite de 2 minutos de silêncio, porque às vezes o professor tá pegando alguma coisa [...]). Deve funcionar tanto no navegador quanto na
+Cloudflare. [...] Tudo deve ser construído com calma e cuidado." E, no dia 01/01/2027: "a confirmação vem também de botões, normalmente,
+não só falando. Clicar em um botão pra confirmar não encerra o ao vivo".
+
+- **Toque abre a conversa contínua; segurar continua como antes.**
+- **Quem diz quando o pedido acabou é o silêncio e o que foi dito:** pedido inteiro, perto de 1 segundo; frase que não pode acabar ali,
+  3; notas em lista, 3,5. Ajusta-se ao ritmo de cada um.
+- **2 minutos sem pedido encerram,** contados do último pedido aceito, e não do último som: o barulho da sala não o mantém aberto.
+- **Nem tudo que se fala na sala é para o robô.** Sem sinal de pedido, ele mostra o que ouviu, não faz nada e não gasta IA.
+- **Navegar, abrir, rolar e fechar é livre por voz. Gravar nota, reserva ou atividade pede a palavra ou o toque:** "sim" solto não grava.
+- **Ele não responde em voz alta:** há alunos na sala, e nota é de cada um. Ligar isso é decisão da escola.
