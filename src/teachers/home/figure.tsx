@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { memo, type CSSProperties, type ReactNode } from 'react';
 import { usePhoto, useShade } from '../photo';
 import type { Student } from '../school';
 import type { Plan } from './plans';
@@ -44,7 +44,7 @@ function lookOf({ id, sex }: Student) {
 
 /** A student sitting at the desk, in the school's uniform, with the photo for a face. The layers
  * move on their own, slowly and out of step with the others. */
-export function Figure({
+export const Figure = memo(function Figure({
   student,
   drawn,
   index,
@@ -72,4 +72,4 @@ export function Figure({
       </span>
     </span>
   );
-}
+});

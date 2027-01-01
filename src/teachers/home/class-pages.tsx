@@ -56,7 +56,7 @@ const Lenses = steady(function Lenses({
 });
 
 /** Beside the sheet while no student is open: the class in numbers and the keys that help. */
-function SheetPanel({
+const SheetPanel = steady(function SheetPanel({
   students,
   term,
   types,
@@ -96,7 +96,7 @@ function SheetPanel({
       ) : null}
     </aside>
   );
-}
+});
 
 type ClassPageProps = Readonly<{
   group: SchoolClass;

@@ -230,7 +230,7 @@ const DrawerFrame = steady(function DrawerFrame({
   onClose,
 }: Readonly<{
   isOpen: boolean;
-  /** Whoever it is open on. */
+  /** Whoever it opened on. */
   student: string | null;
   phone: boolean;
   /** On a phone it is over it, and needs a place to stand. */
@@ -266,11 +266,15 @@ const DrawerFrame = steady(function DrawerFrame({
 /** The open student, over a page that has no place beside it. */
 function StudentDrawer({
   panel,
+  student,
   ...frame
 }: Readonly<{ panel: ReactNode }> & ComponentProps<typeof DrawerFrame>) {
+  /** Whom it opened on: the cards pass inside it, and it stays as it is. */
+  const first = useRef(student);
+  first.current = student && (first.current ?? student);
   return (
     <StudentPanel value={panel}>
-      <DrawerFrame {...frame} />
+      <DrawerFrame student={first.current} {...frame} />
     </StudentPanel>
   );
 }
@@ -336,8 +340,10 @@ export function HomePortal({
   const coming = useRef<string | null>(null);
   const group = classOf(classId);
   const here = termOf(classId);
-  const gone = marks.gone[classId]!.filter(
-    ({ move }) => !isYear && move?.way === 'to' && move.term === here.id,
+  const left = marks.gone[classId]!;
+  const gone = useMemo(
+    () => (isYear ? [] : left.filter(({ move }) => move?.way === 'to' && move.term === here.id)),
+    [left, isYear, here.id],
   );
   const seating = useSeating(group, saved[classId]!);
   const latestSeating = useRef(seating);
@@ -737,7 +743,6 @@ export function HomePortal({
       case 'sala':
         return (
           <ClassroomPage
-            key={here.name}
             {...shared}
             when={whenOf(classId, now)}
             lens={lens}
