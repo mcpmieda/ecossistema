@@ -64,11 +64,11 @@ it('goes to the test year that is open to who the school does not let in, and ba
   const closed = (testWeeks: number | null) =>
     Response.json({ state: 'closed', testWeeks }, { status: 403 });
   await enter(closed(15));
-  await vi.waitFor(() => expect(sessionStorage.getItem('ano-teste')).toBe('15'));
+  await vi.waitFor(() => expect(location.search).toBe('?teste=15'));
   expect(forget).not.toHaveBeenCalled();
   cleanup();
   await enter(closed(null));
-  await vi.waitFor(() => expect(sessionStorage.getItem('ano-teste')).toBeNull());
+  await vi.waitFor(() => expect(location.search).toBe(''));
   cleanup();
   await enter(closed(null));
   await screen.findByText(/ainda não foi liberado/u);
