@@ -155,7 +155,7 @@ function PersonLine({ teacher }: Readonly<{ teacher: TeacherV1 }>) {
   const teaching = teachingOf(panel, teacher);
   return (
     <tr className="table__row desk-line">
-      <td className="table__cell">
+      <td className="table__cell tpanel-who">
         <Button
           variant="ghost"
           size="sm"
@@ -278,12 +278,7 @@ export function PeopleSection() {
           <DeskTableV1
             label="Professores"
             region="Lista de professores"
-            columns={[
-              'Professor',
-              'Matérias e turmas',
-              ['Última entrada', 'desk-extra'],
-              'Acesso',
-            ]}
+            columns={['Professor', 'Matérias e turmas', ['Última entrada', 'desk-extra'], 'Acesso']}
           >
             {people.map((teacher) => (
               <PersonLine key={teacher.oid} teacher={teacher} />

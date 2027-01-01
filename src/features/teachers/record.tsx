@@ -182,6 +182,7 @@ function AccountOf({
 function RecordOf({ teacher, tab }: Readonly<{ teacher: TeacherV1; tab: RecordTab }>) {
   const { panel, busy, change } = usePanel();
   const { account, groups, why } = useAccount(teacher.oid);
+  const [shown, setShown] = useState(tab);
   const [notice, setNotice] = useState<Notice>(null);
   /** What was left of the MFA just redone. */
   const [left, setLeft] = useState<AccountMethodV1[] | null>(null);
@@ -201,7 +202,11 @@ function RecordOf({ teacher, tab }: Readonly<{ teacher: TeacherV1; tab: RecordTa
   return (
     <>
       <header className="pa-record__head">
-        <TeacherAvatar oid={teacher.oid} name={teacher.name} className="pa-record__photo" />
+        <TeacherAvatar
+          oid={teacher.oid}
+          name={teacher.name}
+          className="pa-record__photo rounded-full"
+        />
         <div className="pa-record__who">
           <div className="pa-record__name">
             <Drawer.Heading>{teacher.name}</Drawer.Heading>
@@ -236,8 +241,9 @@ function RecordOf({ teacher, tab }: Readonly<{ teacher: TeacherV1; tab: RecordTa
         <DeskStatV1
           icon={Bot}
           tone={used ? 'accent' : 'neutral'}
-          label="Pedidos ao robô no mês"
+          label="Pedidos ao robô"
           value={used ? manyOf(used) : 0}
+          note="no mês"
         />
       </DeskStatsV1>
       {linked.length ? (
@@ -301,18 +307,22 @@ function RecordOf({ teacher, tab }: Readonly<{ teacher: TeacherV1; tab: RecordTa
           <span>{why}</span>
         </p>
       ) : null}
-      {open && isInTestYearV1 ? (
+      {isInTestYearV1 ? (
         <p className="pa-record__note">
           <Info size={14} aria-hidden="true" />
           <span>A conta da Microsoft é a de verdade, também no ano de teste.</span>
         </p>
       ) : null}
       <NoticeV1 notice={notice} />
-      <Tabs className="pa-record__tabs" defaultSelectedKey={tab}>
+      <Tabs
+        className="pa-record__tabs"
+        selectedKey={shown}
+        onSelectionChange={(key) => setShown(key as RecordTab)}
+      >
         <Tabs.ListContainer>
           <Tabs.List aria-label="Dados do professor">
             {TABS.map(({ id, label, icon: Icon }) => (
-              <Tabs.Tab key={id} id={id} ref={id === tab ? centerInStripV1 : undefined}>
+              <Tabs.Tab key={id} id={id} ref={id === shown ? centerInStripV1 : undefined}>
                 <Icon aria-hidden="true" />
                 {label}
                 <Tabs.Indicator />

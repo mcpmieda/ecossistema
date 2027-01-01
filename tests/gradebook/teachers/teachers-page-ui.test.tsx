@@ -2,6 +2,8 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ACCOUNTS_PATH_V1, type AccountViewV1 } from '../../../shared/platform-accounts-v1';
+import { LOCK_PATH_V1 } from '../../../shared/platform-lock-v1';
 import type { AskedLineV1 } from '../../../shared/teachers/assistant-v1';
 import type {
   MarkHistoryV1,
@@ -9,6 +11,8 @@ import type {
   TeachersPanelV1,
 } from '../../../shared/teachers/panel-v1';
 import { TeachersPage } from '../../../src/features/teachers/teachers-page';
+import { passwordWindowV1 } from '../../support/lock-window-v1';
+import { readQrV1 } from '../../support/read-qr-v1';
 
 const scope = vi.hoisted(() => ({
   now: { year: 2027 as number | null, failure: null as string | null },
@@ -122,6 +126,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 const open = async (section: string, waits: string) => {
@@ -132,6 +137,10 @@ const open = async (section: string, waits: string) => {
 /** Says yes in the window that asks. */
 const say = async (user: ReturnType<typeof userEvent.setup>, name: string) =>
   user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name }));
+const openRecord = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+  await user.click(await screen.findByRole('button', { name: `Abrir ficha de ${name}` }));
+  return screen.findByRole('dialog', { name: 'Ficha do professor' });
+};
 const pick = async (user: ReturnType<typeof userEvent.setup>, label: RegExp, option: string) => {
   await user.click(screen.getByRole('button', { name: label }));
   await user.click(await screen.findByRole('option', { name: option }));
@@ -148,12 +157,15 @@ it('links a teacher of the Smecel only when told to, and undoes the link after a
   panel = { ...panel, smecel: panel.smecel.map((item) => ({ ...item, oid: item.oid ?? CECILIA })) };
   await open('professores', 'Cecília Barros');
   // Helena has the same name on both sides: that link would be made again by itself.
-  const [unlink, another] = screen.getAllByRole('button', { name: /^Desligar de/u });
-  expect(another).toBeUndefined();
-  await user.click(unlink!);
+  const hers = await openRecord(user, 'Helena Duarte');
+  expect(within(hers).queryByRole('button', { name: /^Desligar de/u })).toBeNull();
+  await user.click(within(hers).getByRole('button', { name: 'Fechar ficha' }));
+  const record = await openRecord(user, 'Cecília Barros');
+  const unlink = within(record).getByRole('button', { name: /^Desligar de/u });
+  await user.click(unlink);
   await say(user, 'Voltar');
   expect(sent).toHaveLength(1);
-  await user.click(unlink!);
+  await user.click(unlink);
   await say(user, 'Desligar');
   await waitFor(() => expect(sent.at(-1)).toEqual({ operation: 'link', code: '103', oid: null }));
 });
@@ -426,10 +438,114 @@ it('shows what a teacher asked of the robot, who understood it and for how much'
     [HELENA, null],
     [HELENA, 'nobody'],
   ]);
-  await user.click(screen.getByRole('button', { name: 'Voltar' }));
-  expect(screen.getByText('Quem usou')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Fechar ficha' }));
+  // Who was in the place of a teacher has nothing else to be looked at.
+  await user.click(screen.getByRole('button', { name: /^Administração/u }));
+  const office = await screen.findByRole('dialog', { name: 'Ficha do professor' });
+  expect(within(office).getByRole('heading', { name: 'Administração' })).toBeTruthy();
+  expect(within(office).queryByRole('tab', { name: 'QR code' })).toBeNull();
+  await user.click(within(office).getByRole('button', { name: 'Fechar ficha' }));
   await user.click(screen.getByRole('switch', { name: /^Guardar os pedidos/u }));
   await waitFor(() => expect(sent).toEqual([{ operation: 'assistant', keeps: false }]));
+});
+
+describe('the record of a teacher', () => {
+  /** What is asked of Configurações › Contas, which answers for these accounts. */
+  let asked: { operation: string }[];
+  const account = (locked: AccountViewV1['locked']): AccountViewV1 => ({
+    id: HELENA,
+    name: 'Helena Duarte',
+    email: 'helena.duarte@escola.example',
+    jobTitle: 'professor',
+    department: null,
+    enabled: true,
+    licensed: true,
+    locked,
+    titleGroups: [],
+  });
+  const answering = (accounts: AccountViewV1[] | null) => {
+    asked = [];
+    const school = fetch;
+    vi.stubGlobal('fetch', async (address: string, init?: RequestInit) => {
+      if (address !== ACCOUNTS_PATH_V1 && address !== LOCK_PATH_V1) return school(address, init);
+      const call = JSON.parse(String(init!.body)) as { operation: string };
+      asked.push(call);
+      const answers: Record<string, object> = {
+        list: { connected: true, accounts, jobTitles: [], groups: [] },
+        methods: { methods: [{ kind: 'phone', ending: '88' }] },
+        'sign-in': { authorizeUrl: 'https://login.example/senha' },
+        'reset-password': { account: accounts?.[0], password: 'Exemplo482715', mustChange: false },
+      };
+      return accounts
+        ? Response.json({ state: 'ok', ...call, ...answers[call.operation] })
+        : Response.json({ state: 'unavailable' }, { status: 503 });
+    });
+  };
+  const button = (record: HTMLElement, name: string) =>
+    within(record).getByRole<HTMLButtonElement>('button', { name });
+
+  it('has the address of the portal in a QR, the way into it and the access', async () => {
+    answering([account(null)]);
+    const user = await open('professores', 'Helena Duarte');
+    // The list keeps the switch, to give the access to many at once.
+    expect(screen.getByRole('switch', { name: 'Acesso de Helena Duarte' })).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
+    const record = await openRecord(user, 'Helena Duarte');
+    const qr = within(record).getByRole('img', { name: /^QR: Portal do Professor/u });
+    expect(readQrV1(qr)).toBe('https://pro.escolaieda.com');
+    const portal = within(record).getByRole('link', { name: 'Abrir o portal' });
+    expect(portal.getAttribute('href')).toBe(`/professores?professor=${HELENA}&ano=2027`);
+    expect(within(record).getByText('Liberado')).toBeTruthy();
+    await user.click(button(record, 'Tirar o acesso'));
+    await waitFor(() =>
+      expect(sent).toEqual([{ operation: 'access', oid: HELENA, access: false }]),
+    );
+  });
+
+  it('shows only what this teacher typed', async () => {
+    answering([account(null)]);
+    const user = await open('professores', 'Helena Duarte');
+    const record = await openRecord(user, 'Helena Duarte');
+    const read = vi.spyOn(globalThis, 'fetch');
+    await user.click(within(record).getByRole('tab', { name: 'Notas lançadas' }));
+    expect(await within(record).findByText('Nenhuma nota lançada no portal.')).toBeTruthy();
+    expect(read.mock.calls.map(([address]) => address)).toEqual([
+      `/api/gradebook/teachers-panel?ano=2027&historico=1&professor=${HELENA}`,
+    ]);
+  });
+
+  it('changes the password by the same lock as Contas, typed at Microsoft', async () => {
+    answering([account(null)]);
+    const password = passwordWindowV1();
+    const user = await open('professores', 'Helena Duarte');
+    const record = await openRecord(user, 'Helena Duarte');
+    await waitFor(() => expect(button(record, 'Trocar senha').disabled).toBe(false));
+    await user.click(button(record, 'Trocar senha'));
+    expect(password.open).not.toHaveBeenCalled();
+    await say(user, 'Trocar senha');
+    const given = await screen.findByRole('dialog', { name: 'Senha da conta' });
+    expect(within(given).getByText('Exemplo482715')).toBeTruthy();
+    expect(asked.filter(({ operation }) => operation !== 'list')).toEqual([
+      expect.objectContaining({ operation: 'sign-in', act: `reset-password:${HELENA}` }),
+      expect.objectContaining({ operation: 'reset-password', accountId: HELENA }),
+    ]);
+  });
+
+  it.each([
+    [[account('admin')], /só pode ser mudada no portal da Microsoft/u],
+    [[], /Esta conta não existe mais/u],
+    [null, /./u],
+  ])('changes nothing in an account that is not to be changed here (%#)', async (accounts, why) => {
+    answering(accounts);
+    const user = await open('professores', 'Helena Duarte');
+    const record = await openRecord(user, 'Helena Duarte');
+    await waitFor(() => expect(record.querySelector('.pa-record__note')?.textContent).toMatch(why));
+    expect(button(record, 'Trocar senha').disabled).toBe(true);
+    expect(button(record, 'Encerrar sessões').disabled).toBe(true);
+    await user.click(within(record).getByRole('tab', { name: 'Conta da Microsoft' }));
+    expect(within(record).queryByRole('button', { name: 'Refazer o MFA' })).toBeNull();
+    expect(asked.map(({ operation }) => operation)).toEqual(['list']);
+  });
 });
 
 it('takes only limits the school can have', async () => {

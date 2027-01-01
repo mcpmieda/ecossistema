@@ -939,7 +939,7 @@ describe('the second assessment of every class at once', () => {
       { [portugueseOf]: { mark: 'NF' } },
     ]);
     const history = await database().transaction((tx) =>
-      readMarkHistoryV1(tx, YEAR, { classId: null, subject: null, before: null }),
+      readMarkHistoryV1(tx, YEAR, { classId: null, subject: null, teacher: null, before: null }),
     );
     expect(history).toHaveLength(3);
     expect(history[0]).toMatchObject({ by: OFFICE.name, office: true, part: 'Avaliação 2' });
@@ -1278,7 +1278,13 @@ it('keeps who changed each grade, from the newest, a page at a time', async () =
   await type(BIA, 7.5, null);
   const read = (asked: Partial<Parameters<typeof readMarkHistoryV1>[2]> = {}) =>
     database().transaction((tx) =>
-      readMarkHistoryV1(tx, YEAR, { classId: null, subject: null, before: null, ...asked }),
+      readMarkHistoryV1(tx, YEAR, {
+        classId: null,
+        subject: null,
+        teacher: null,
+        before: null,
+        ...asked,
+      }),
     );
   const all = await read();
   expect(
@@ -1292,6 +1298,8 @@ it('keeps who changed each grade, from the newest, a page at a time', async () =
   expect(all[0]).toMatchObject({ code: '6A', subject: 'PORTUGUÊS', term: 1, part: 'Avaliação 1' });
   expect(await read({ before: all[2]!.id })).toEqual([all[3]]);
   expect(await read({ classId: YEAR, subject: 'MATEMÁTICA' })).toEqual([]);
+  // What the administration did in her place is not hers.
+  expect(await read({ teacher: HELENA.id })).toEqual([all[0], all[1], all[3]]);
 });
 
 it('keeps the teacher’s own notes, which nobody else sees nor changes', async () => {

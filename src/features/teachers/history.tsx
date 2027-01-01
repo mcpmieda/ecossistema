@@ -11,48 +11,39 @@ const mark = (value: WrittenMarkV1) => {
   if (value === 'NF') return 'Não fez';
   return value === 'NC' ? 'Faltou' : written(value);
 };
-/** `isOfOne`: they are all of the same person, whose name is above them. */
-function Lines({
-  pages,
-  isOfOne = false,
-}: Readonly<{ pages: ReturnType<typeof useMarkHistory>; isOfOne?: boolean }>) {
-  const columns = ['Quando', 'Quem', 'Turma', 'Avaliação', 'Aluno', 'Antes', 'Depois'];
+const SAYS = {
+  icon: History,
+  empty: 'Nenhuma nota lançada no portal.',
+  failed: 'Não foi possível ler o histórico.',
+} as const;
+/** Each grade a teacher typed or changed, in columns a phone has room for. */
+export function MarksOf({ oid }: Readonly<{ oid: string }>) {
+  const pages = useMarkHistory({ professor: oid });
   return (
-    <PagedLines
-      pages={pages}
-      icon={History}
-      empty="Nenhuma nota lançada no portal."
-      failed="Não foi possível ler o histórico."
-    >
+    <PagedLines pages={pages} {...SAYS}>
       {(lines) => (
         <DeskTableV1
-          label="Histórico das notas"
-          region="Quem mudou cada nota"
-          columns={isOfOne ? columns.filter((name) => name !== 'Quem') : columns}
+          label="Notas lançadas"
+          region="Cada nota que o professor lançou ou mudou"
+          columns={['Quando', 'Avaliação', 'Aluno', 'Nota']}
         >
-          {lines.map((line) => (
-            <tr key={line.id} className="table__row desk-line">
-              <td className="table__cell">{when(line.at)}</td>
-              {isOfOne ? null : (
-                <td className="table__cell">
-                  {line.by}
-                  {line.office ? (
-                    <small className="tpanel-office"> no lugar do professor</small>
-                  ) : null}
-                </td>
-              )}
+          {lines.map(({ id, at, code, subject, part, term, student, before, after }) => (
+            <tr key={id} className="table__row desk-line">
+              <td className="table__cell">{when(at)}</td>
               <td className="table__cell">
-                {line.code} · {line.subject}
+                {code} · {subject}
+                <small className="tpanel-note">
+                  {part}, {term}º tri
+                </small>
               </td>
+              <td className="table__cell">{student}</td>
               <td className="table__cell">
-                {line.part}, {line.term}º tri
-              </td>
-              <td className="table__cell">{line.student}</td>
-              <td className="table__cell">{mark(line.before)}</td>
-              <td className="table__cell">
-                <DeskValueV1 tone={line.after === null ? 'warning' : 'accent'}>
-                  {mark(line.after)}
+                <DeskValueV1 tone={after === null ? 'warning' : 'accent'}>
+                  {mark(after)}
                 </DeskValueV1>
+                {before === null ? null : (
+                  <small className="tpanel-note">antes: {mark(before)}</small>
+                )}
               </td>
             </tr>
           ))}
@@ -61,10 +52,6 @@ function Lines({
     </PagedLines>
   );
 }
-/** Each grade a teacher typed or changed. */
-export const MarksOf = ({ oid }: Readonly<{ oid: string }>) => (
-  <Lines pages={useMarkHistory({ professor: oid })} isOfOne />
-);
 /** Who typed or changed each grade in the portal, and what it was before. */
 export function MarkHistory() {
   const { panel } = usePanel();
@@ -110,7 +97,40 @@ export function MarkHistory() {
           onChange={setSubject}
         />
       </div>
-      <Lines pages={pages} />
+      <PagedLines pages={pages} {...SAYS}>
+        {(lines) => (
+          <DeskTableV1
+            label="Histórico das notas"
+            region="Quem mudou cada nota"
+            columns={['Quando', 'Quem', 'Turma', 'Avaliação', 'Aluno', 'Antes', 'Depois']}
+          >
+            {lines.map((line) => (
+              <tr key={line.id} className="table__row desk-line">
+                <td className="table__cell">{when(line.at)}</td>
+                <td className="table__cell">
+                  {line.by}
+                  {line.office ? (
+                    <small className="tpanel-note"> no lugar do professor</small>
+                  ) : null}
+                </td>
+                <td className="table__cell">
+                  {line.code} · {line.subject}
+                </td>
+                <td className="table__cell">
+                  {line.part}, {line.term}º tri
+                </td>
+                <td className="table__cell">{line.student}</td>
+                <td className="table__cell">{mark(line.before)}</td>
+                <td className="table__cell">
+                  <DeskValueV1 tone={line.after === null ? 'warning' : 'accent'}>
+                    {mark(line.after)}
+                  </DeskValueV1>
+                </td>
+              </tr>
+            ))}
+          </DeskTableV1>
+        )}
+      </PagedLines>
     </DeskCardV1>
   );
 }

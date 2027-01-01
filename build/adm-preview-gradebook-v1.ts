@@ -342,7 +342,7 @@ const PORTAL_GRADES_SEED = `
     SELECT i.oferta_id,n.aluno_id,1,1,i.id,n.valor::text,c.oid,c.nome,now()-interval '2 days'
     FROM gradebook.nota n JOIN gradebook.instrumento i ON i.id=n.instrumento_id AND i.trimestre=1 AND i.slot=1
     JOIN gradebook.oferta o ON o.id=i.oferta_id AND o.ano=2027 JOIN gradebook.turma t ON t.id=o.turma_id AND t.turno LIKE 'M%'
-    JOIN gradebook.disciplina d ON d.id=o.disciplina_id AND d.nome='LÍNGUA PORTUGUESA'
+    JOIN gradebook.disciplina d ON d.id=o.disciplina_id AND d.nome='PORTUGUÊS'
     JOIN gradebook.professor_conta c ON c.nome='Helena Duarte' WHERE n.valor IS NOT NULL ORDER BY n.aluno_id;
   INSERT INTO gradebook.assistente_pedido(oid,origem,ouvinte,texto,resposta,entendeu,onde,custo_micros,abriu_ms,falou_ms,escreveu_ms,respondeu_ms,em)
     SELECT c.oid,r.* FROM gradebook.professor_conta c CROSS JOIN (VALUES

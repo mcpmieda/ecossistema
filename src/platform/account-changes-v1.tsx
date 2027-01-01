@@ -70,7 +70,9 @@ export function useAccountChangesV1({
         onDone?.(change, account, []);
         return {
           tone: 'success',
-          text: enabled ? `${account.name} pode entrar de novo.` : `${account.name} não entra mais.`,
+          text: enabled
+            ? `${account.name} pode entrar de novo.`
+            : `${account.name} não entra mais.`,
         };
       }
       case 'reset-password': {

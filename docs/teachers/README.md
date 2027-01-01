@@ -20,6 +20,24 @@ O que fica fora do repositório, feito em 29/12/2026:
 3. **Cloudflare › Regras › Redirecionamento:** quando `(http.host eq "professor.escolaieda.com") or (http.host eq "pro.escolaieda.com" and http.request.uri.path eq "/")`, ir para `https://pro.escolaieda.com/professores`, 302.
 4. **Entra › app `Ecossistema Escolar - Web` › Autenticação:** somar o retorno `https://pro.escolaieda.com/auth/callback`. A auditoria do Entra (`scripts/entra/operations-audit.ts`) confere os dois.
 
+## A ficha do professor (BN-DEC-191)
+
+Tocar num professor, em Painel › Professores, ou em alguém de Assistente › "Quem usou" abre a ficha na aba lateral (`record.tsx`), no desenho da do aluno: as mesmas classes de `account-detail-v1.css`, sem estilo próprio.
+
+| Na ficha | De onde vem |
+|---|---|
+| Foto, matérias e turmas, acesso, última entrada, pedidos ao robô no mês | O Painel, na mesma leitura da lista |
+| **Trocar senha**, **Encerrar sessões**, **Refazer o MFA**, cargo, setor e licença | A rota de Configurações › Contas, com a mesma trava ([`CONTAS.md`](../infra/CONTAS.md)). O caminho é um só: `useAccountChangesV1`, em `src/platform/account-changes-v1.tsx` |
+| **Abrir o portal** no lugar do professor | O atalho que ficava na lista; no ano de teste, abre nele |
+| **QR code** | O endereço do portal, ou a página onde a pessoa cadastra o MFA. O professor entra com a conta da Microsoft: o QR não é um login |
+| **Notas lançadas** | O histórico das notas, só o que ele mesmo digitou (`?historico=1&professor=`). O que a Secretaria lançou no lugar dele fica em Lançamento › Histórico das notas |
+| **Pedidos ao robô** | `?pedidos=` |
+
+- O servidor não guarda as sessões abertas dos professores, só a última entrada no portal (`professor_conta.visto_em`, com folga de 5 minutos).
+- As contas são lidas quando a ficha abre. A lida por último aparece na hora na próxima ficha, enquanto é lida de novo.
+- **A conta da Microsoft é a de verdade também no ano de teste:** trocar a senha ali troca a da pessoa. A ficha avisa.
+- Quem usou o robô no lugar de um professor aparece como "Administração", só com os pedidos.
+
 ## Quem vê e lança o quê
 
 - **Turmas e matérias** vêm da grade do Smecel (BN-DEC-149). `professor_smecel` diz qual conta é cada professor; o nome igual liga sozinho, e o resto a Secretaria escolhe. Toda leitura e gravação do portal parte de `MINE_SQL_V1`: só as matérias de quem está na sessão, que `enterPortalV1` resolve na entrada.

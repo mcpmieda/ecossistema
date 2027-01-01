@@ -65,10 +65,7 @@ export type Pages<Line> = {
   next: () => void;
 };
 /** The pages of a list, begun again when what is asked for changes. */
-function usePages<Line extends { id: string }>(
-  asked: Asked,
-  size: number,
-): Pages<Line> {
+function usePages<Line extends { id: string }>(asked: Asked, size: number): Pages<Line> {
   const { year } = usePanel().panel;
   const [found, setFound] = useState<{ lines: Line[]; more: boolean } | null>(null);
   const [failed, setFailed] = useState(false);

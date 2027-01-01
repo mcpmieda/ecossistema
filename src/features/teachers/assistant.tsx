@@ -298,9 +298,7 @@ export function AssistantSection() {
                     <DeskPersonV1
                       photo={<TeacherAvatar oid={one.oid} name={name} />}
                       name={name}
-                      note={
-                        many ? `${asked} · ${share(one.free / many)} grátis` : 'Nada neste mês'
-                      }
+                      note={many ? `${asked} · ${share(one.free / many)} grátis` : 'Nada neste mês'}
                     />
                     <span>{money(one.spent)}</span>
                     <ChevronRight size={16} aria-hidden="true" />

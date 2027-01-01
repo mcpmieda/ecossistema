@@ -131,10 +131,15 @@
   overscroll-behavior: contain;
 }
 
-.tpanel-office {
+.tpanel-note {
   display: block;
   color: var(--muted);
   font-size: 0.72rem;
+}
+
+/* On a phone the classes would leave the name a few letters wide. */
+.tpanel-who {
+  min-width: 9.5rem;
 }
 
 /* What each account teaches: a line for each subject. */
