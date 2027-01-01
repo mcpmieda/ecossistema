@@ -7,7 +7,7 @@
   min-height: 0;
   flex-direction: column;
   container-type: inline-size;
-  gap: 10px;
+  gap: 24px;
 }
 /* The cards are one over the other, all as high as the highest, for nothing to jump as they pass. */
 .sc-deck {
@@ -28,6 +28,7 @@
   --paint: linear-gradient(140deg, var(--wall-light), var(--wall));
   --lit: var(--navy);
 
+  position: relative;
   display: flex;
   overflow: hidden;
   min-height: 0;
@@ -40,6 +41,15 @@
   /* From its foot, as what is held in the hand. */
   transform-origin: 50% 100%;
   will-change: transform;
+}
+/* What goes on under the foot fades into it, and behind another card only the foot is seen. */
+.sc-card::after {
+  position: absolute;
+  height: 28px;
+  background: linear-gradient(rgb(255 255 255 / 0), #fff 35%);
+  content: '';
+  inset: auto 0 0;
+  pointer-events: none;
 }
 .sc-card[data-level='below'] {
   --paint: linear-gradient(140deg, #dc3d4c, #ad1f2d);
@@ -119,7 +129,7 @@
   letter-spacing: -0.065em;
   line-height: 0.82;
 }
-.sc-card > header small {
+.sc-card > header :is(small, li) {
   white-space: nowrap;
 }
 .sc-card > header li {
@@ -156,7 +166,7 @@
   flex: 1;
   flex-direction: column;
   /* Of the card behind only this much is seen. */
-  padding: 14px 16px 22px;
+  padding: 0 16px 22px;
   gap: 12px;
   overflow: hidden auto;
   overscroll-behavior: contain;
@@ -165,6 +175,14 @@
 }
 [inert] > .sc-body {
   overflow: hidden;
+}
+/* Whoever a grade is of stays in sight while the grades slide. */
+.sc-who {
+  position: sticky;
+  z-index: 5;
+  top: 0;
+  padding-top: 14px;
+  background: #fff;
 }
 .sc-who h2 {
   font-size: 23px;
@@ -332,9 +350,9 @@
   width: 100%;
   height: 58px;
   justify-content: space-between;
-  padding: 0 8px;
+  padding: 0 7px;
   border-radius: 20px;
-  gap: 8px;
+  gap: 6px;
 }
 .sc-step.button--primary {
   --button-bg: #fff;
@@ -351,7 +369,7 @@
   overflow: hidden;
   min-width: 0;
   flex: 1;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.15;
@@ -366,8 +384,8 @@
   opacity: 0.8;
 }
 .sc-step .tp-face {
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   flex: none;
 }
 
@@ -390,7 +408,7 @@
     grid-template-columns: 1fr;
   }
   .sc-body {
-    padding: 11px 12px 20px;
+    padding: 0 12px 20px;
     gap: 9px;
   }
   .sc-who h2 {
@@ -444,6 +462,40 @@
   }
 }
 
+/* With a keyboard over half of the phone, what is left is for the grades. */
+@media (hover: none) {
+  .sc:has(.tp-field:read-write:focus) {
+    & .sc-steps {
+      display: none;
+    }
+    & .sc-card > header .tp-face {
+      width: 76px;
+      min-height: 76px;
+    }
+    & .sc-card > header ul {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      padding-right: 52px;
+    }
+    & .sc-card > header strong {
+      font-size: 40px;
+    }
+    & .sc-who {
+      padding-block: 8px 4px;
+    }
+    & .sc-who h2 {
+      overflow: hidden;
+      font-size: 18px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    & .sc-who p {
+      display: none;
+    }
+  }
+}
+
 /* In the drawer there is only the pile, over the page. */
 .sc-backdrop {
   background: rgb(8 11 50 / 0.9);
@@ -459,7 +511,7 @@
   background: rgb(255 255 255 / 0.6);
 }
 .tr-drawer .drawer__close-trigger {
-  z-index: 1;
+  z-index: 3;
   top: 20px;
   right: 20px;
   background: rgb(5 8 40 / 0.3);

@@ -232,7 +232,7 @@ export function StudentCards({
           <small>{label}</small>
           {who ? nameIn(who, students) : null}
         </span>
-        <Arrow size={20} aria-hidden="true" />
+        <Arrow size={18} aria-hidden="true" />
       </Button>
     );
   };

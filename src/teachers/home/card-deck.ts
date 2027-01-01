@@ -1,4 +1,5 @@
 import {
+  startTransition,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -51,7 +52,8 @@ type Hold = {
 export function useCardDeck(order: readonly string[], id: string, onPass: (id: string) => void) {
   const deck = useRef<HTMLDivElement>(null);
   const hold = useRef<Hold | null>(null);
-  const thrown = useRef({ x: 0, speed: 0 });
+  /** Whom the cards went to already, while the page is still of the one before. */
+  const flown = useRef<string | null>(null);
   const last = useRef(id);
   /** The ones on their way out. */
   const [seen, setSeen] = useState<{ id: string; gone: readonly string[] }>({ id, gone: [] });
@@ -96,21 +98,19 @@ export function useCardDeck(order: readonly string[], id: string, onPass: (id: s
     };
   };
 
-  useLayoutEffect(() => {
-    const from = last.current;
-    last.current = id;
-    const { x, speed } = thrown.current;
-    thrown.current = { x: 0, speed: 0 };
-    const way = Math.sign(order.indexOf(id) - order.indexOf(from));
-    if (!way || !order.includes(from)) return;
-    const [going, coming] = [cardOf(from), cardOf(id)!];
-    // What was typed in is out of sight: the keyboard goes, and whoever hears the page stays in it.
-    if (going?.contains(document.activeElement)) deck.current!.focus({ preventScroll: true });
+  /** One goes out to its side and the other comes up to its place. */
+  const fly = (from: string, to: string, x: number, speed: number) => {
+    const [going, coming] = [cardOf(from), cardOf(to)];
+    const way = Math.sign(order.indexOf(to) - order.indexOf(from));
+    if (isStill() || !going || !coming) return;
     const low = coming.style.transform || UNDER;
-    clear();
-    if (isStill() || !going) return;
+    deck.current!.dataset.way = way > 0 ? 'next' : 'before';
     for (const old of coming.getAnimations()) old.cancel();
-    coming.animate([{ transform: low }, {}], { duration: 400, easing: SPRING });
+    coming.animate([{ transform: low }, { transform: 'none' }], {
+      duration: 400,
+      easing: SPRING,
+      fill: 'forwards',
+    });
     const far = -way * FAR * deck.current!.offsetWidth;
     const out = going.animate(
       [
@@ -125,19 +125,47 @@ export function useCardDeck(order: readonly string[], id: string, onPass: (id: s
       },
     );
     out.onfinish = () => {
-      flushSync(() => setSeen((now) => ({ ...now, gone: now.gone.filter((one) => one !== from) })));
-      out.cancel();
+      // On a slow phone the page may come after it: until then it stays out of sight.
+      if (last.current !== from) flushSync(() => leave(from));
     };
+  };
+  const leave = (one: string) => {
+    setSeen((now) => ({ ...now, gone: now.gone.filter((other) => other !== one) }));
+    for (const old of cardOf(one)?.getAnimations() ?? []) old.cancel();
+  };
+
+  useLayoutEffect(() => {
+    const from = last.current;
+    if (from === id) return;
+    last.current = id;
+    const isFlown = flown.current !== null;
+    flown.current = null;
+    // What was typed in is out of sight: the keyboard goes, and whoever hears the page stays in it.
+    if (cardOf(from)?.contains(document.activeElement))
+      deck.current!.focus({ preventScroll: true });
+    if (!isFlown && order.includes(from)) fly(from, id, 0, 0);
+    clear();
+    if (
+      cardOf(from)
+        ?.getAnimations()
+        .every(({ playState }) => playState === 'finished')
+    )
+      leave(from);
   }, [id]);
 
   /** To the next (1) or the one before (-1). A grade that cannot be saved as it is typed keeps the card there, and so
-   * does the end of the class. */
-  const pass = (by: 1 | -1): boolean => {
+   * does the end of the class. The cards go at once, and the page, which takes longer, comes behind them. */
+  const pass = (by: 1 | -1, x = 0, speed = 0): boolean => {
     const wrong = cardOf(id)?.querySelector<HTMLElement>('[aria-invalid="true"]');
-    const to = by > 0 ? next : before;
+    const isOnTheWay = flown.current !== null;
+    const to = order[order.indexOf(flown.current ?? id) + by];
     if (wrong) wrong.focus();
-    else if (to !== undefined) onPass(to);
-    return !wrong && to !== undefined;
+    if (wrong || to === undefined) return false;
+    if (!isOnTheWay) fly(id, to, x, speed);
+    flown.current = to;
+    if (isStill()) onPass(to);
+    else requestAnimationFrame(() => startTransition(() => onPass(to)));
+    return true;
   };
   /** The same without the hand: when it cannot go, the card says so. */
   const step = (by: 1 | -1) => {
@@ -189,7 +217,8 @@ export function useCardDeck(order: readonly string[], id: string, onPass: (id: s
   };
   const onPointerMove = (event: PointerEvent) => {
     const { current } = hold;
-    if (!current || event.pointerId !== current.pointer) return;
+    // The page is still of the one who went.
+    if (!current || event.pointerId !== current.pointer || flown.current) return;
     const across = event.clientX - current.from.x;
     if (!current.isOurs) {
       const down = Math.abs(event.clientY - current.from.y);
@@ -236,10 +265,7 @@ export function useCardDeck(order: readonly string[], id: string, onPass: (id: s
     const speed = isHeld ? 0 : (end.x - first.x) / Math.max(1, end.at - first.at);
     const then = x + speed * AHEAD_MS;
     const isThrown = Math.sign(then) === Math.sign(x) && Math.abs(then) > width / 2;
-    thrown.current = { x, speed: Math.abs(speed) };
-    if (isThrown && pass(x < 0 ? 1 : -1)) return;
-    thrown.current = { x: 0, speed: 0 };
-    back(x);
+    if (!isThrown || !pass(x < 0 ? 1 : -1, x, Math.abs(speed))) back(x);
   };
   const onPointerCancel = () => {
     const { current } = hold;

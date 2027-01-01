@@ -984,7 +984,8 @@ export function useAssistant({
     isYear,
     group,
     inSight,
-    inSheet: page === 'notas',
+    // With a card open, whoever is asked for in that class takes its place.
+    inSheet: page === 'notas' || cardNow() !== undefined,
     now,
     booked,
     partOf: (one) => usualPart(one, grades[one.id]!, termOf(one.id)),
@@ -1639,7 +1640,10 @@ export function useAssistant({
     const card = there ? undefined : cardNow();
     const turn = turnIn(masked, there !== null || card !== undefined);
     if (!turn) return null;
-    const last = there ?? before.find((one) => one?.do === 'student');
+    // Whoever was told before the list is not where it is at.
+    const list = before.findIndex((one) => one?.do === 'students');
+    const since = list < 0 ? before : before.slice(0, list);
+    const last = there ?? since.find((one) => one?.do === 'student');
     const who = inTurn(
       turn,
       listOf(turn, card, before),
