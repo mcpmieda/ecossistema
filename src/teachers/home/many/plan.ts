@@ -153,12 +153,23 @@ function sortedOf(action: GradeAll, known: Known, said: readonly Of[]) {
     told(shut, 'não recebe notas agora', 'não recebem notas agora'),
     told(done, 'já está com tudo lançado', 'já estão com tudo lançado'),
   ].filter(Boolean);
-  return { name, apart, rows: rows.filter(({ values }) => values.size) };
+  return { apart, rows: rows.filter(({ values }) => values.size) };
 }
-/** Everything that is to be known before the yes, in a line: where it goes, to how many, whose grade it changes, and
- * where it does not go. */
+/** The line before the yes: what goes where, to how many, and how many grades it changes. */
+function lineOf({ rest, all }: GradeAll, rows: readonly Row[], held: number): string {
+  const each = rows.map(({ group, values }) => `${nameOf(group)}, ${many(values.size, 'aluno')}`);
+  const told = typeof rest === 'number' ? pointsText(rest) : rest;
+  const { name, term } = rows[0]!.part;
+  const whom = all ? 'todo mundo' : 'quem está sem nota';
+  const line = `${told} em ${name}, ${term}º trimestre, para ${whom}: ${each.join('; ')}.`;
+  if (!held) return line;
+  const changes = held === 1 ? '1 nota que já existe vai' : `${held} notas que já existem vão`;
+  return `${line} ${changes} mudar.`;
+}
+/** Everything that is to be known before the yes: where it goes, to how many, whose grade it changes, and where it does
+ * not go. */
 export function planOf(action: GradeAll, known: Known): Plan | Asked {
-  const { rest, all, part: called, classes = [], except } = action;
+  const { all, part: called, classes = [], except } = action;
   if (except.length)
     throw new Unanswered('Com alguém de fora, lanço uma turma por vez. Abra a turma e diga quem.');
   const said = classesOf(action, known);
@@ -176,20 +187,11 @@ export function planOf(action: GradeAll, known: Known): Plan | Asked {
       `O ${nameOf(twice.group)} tem duas com o nome ${twice.parts[0]!.name}. Lance na tabela, na coluna certa.`,
     );
   if (!classes.length && having.length > 1) return askWhere(action, having);
-  const { name, apart, rows } = sortedOf(action, known, classes.length ? said : having);
+  const { apart, rows } = sortedOf(action, known, classes.length ? said : having);
   if (!rows.length) return { line: apart.join(' '), cards: [] };
   const held = rows.flatMap(({ group, part, values }) =>
     known.grades[group.id]!.filter((one) => values.has(one.id) && markOf(one, part.id) !== null),
   ).length;
-  const each = rows.map(({ group, values }) => `${nameOf(group)}, ${many(values.size, 'aluno')}`);
-  const told = typeof rest === 'number' ? pointsText(rest) : rest;
-  const changes =
-    held === 1 ? '1 nota que já existe vai mudar.' : `${held} notas que já existem vão mudar.`;
-  const line = [
-    `${told} em ${name}, ${having[0]!.term.name}, para ${all ? 'todo mundo' : 'quem está sem nota'}: ${each.join('; ')}.`,
-    ...(held ? [changes] : []),
-    ...apart,
-    'Gravo?',
-  ].join(' ');
+  const line = [lineOf(action, rows, held), ...apart, 'Gravo?'].join(' ');
   return { rows, line, blanks: all && held ? { ...action, all: false } : null };
 }
