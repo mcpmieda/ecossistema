@@ -18,6 +18,8 @@ export type Taken =
   | { do: 'show'; text: string }
   /** "Sim", said in a room full of people, puts no grade in: it takes the word. */
   | { do: 'confirm' }
+  /** And "não", said to a student, throws none away. */
+  | { do: 'keep' }
   | { do: 'hold' | 'end' | 'stop' | 'nothing' };
 type Now = {
   read: (text: string) => LiveRead;
@@ -32,6 +34,8 @@ type Now = {
 };
 const YES_ALONE =
   /^(?:sim|t[áa](?: bom)?|ok|certo|isso(?: mesmo)?|é|pode|confirm\p{L}*|beleza)[\s.!]*$/iu;
+const NO_ALONE =
+  /^(?:n[ãa]o|nada|deixa(?: pra l[áa])?|esque[cç]\p{L}*|cancela\p{L}*|apaga\p{L}*)[\s.!]*$/iu;
 /** What Whisper also writes over a noise. */
 const THANKS_ALONE = /^(?:muito )?obrigad[oa][\s.!]*$/iu;
 /** A question of the robot is of whoever answers it soon, and so is a thank you. */
@@ -46,6 +50,10 @@ function shortOf(said: string, { isAsked, isWaiting, sinceLast }: Now): Taken | 
   if (YES_ALONE.test(said)) {
     if (isAsked && isSoon) return { do: 'ask', text: said };
     return { do: isWaiting ? 'confirm' : 'nothing' };
+  }
+  if (NO_ALONE.test(said)) {
+    if (isAsked && isSoon) return { do: 'ask', text: said };
+    return { do: isWaiting ? 'keep' : 'nothing' };
   }
   return THANKS_ALONE.test(said) && !isSoon ? { do: 'nothing' } : null;
 }
