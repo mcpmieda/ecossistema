@@ -69,7 +69,7 @@ describe('the school’s calendar, as anybody asks of it', () => {
       'As aulas de 2027 terminam em 17 de dezembro, daqui a 282 dias.',
     ],
     ['abre o calendário do ano', ''],
-    ['como eu vejo o ano todo?', ''],
+    ['como eu vejo o calendário?', ''],
   ])('%s', (text, line) => {
     expect(told(text)).toEqual(['calendario', '', line]);
   });
@@ -111,6 +111,8 @@ describe('the school’s calendar, as anybody asks of it', () => {
     'reserva o projetor dia 12',
     'marca prova pro dia 12',
     'ver as notas de abril',
+    // The grades of the year have a button of their own.
+    'mostra o ano todo',
     'o 12 tirou 8',
     'dia 12',
     // After a break, or joined to a weekend: nobody here works that out.

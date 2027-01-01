@@ -551,7 +551,7 @@ function AgendaHead({
         </Button>
         <Button size="sm" onPress={() => go('calendario')}>
           <CalendarRange size={15} aria-hidden="true" />
-          {phone ? 'Ano todo' : 'Calendário do ano'}
+          {phone ? 'Calendário' : 'Calendário do ano'}
         </Button>
       </div>
       <div className="tw-week">

@@ -54,9 +54,7 @@ const GOES = asWords(
 const ASKS_OF_DAY = asWords(
   'o que (?:tem|ha|e|vai ter)|(?:tem|ha|vai ter|tenho|e|eh|sera|vai ser) (?:aulas?|feriado|e?letivo|recesso|alguma coisa)|feriado|e?letivo|recesso',
 );
-const CALENDAR = asWords(
-  'calendario|(?:ver|vejo|veja|mostra|mostrar|abre) (?:o )?ano (?:todo|inteiro)',
-);
+const CALENDAR = asWords('calendario');
 const YEAR_ENDS = asWords(
   'quando (?:que )?(?:e que )?(?:acab|termin|encerr)(?:am?|ou|aram) (?:as aulas|o ano(?: letivo| escolar)?)|(?:qual (?:e )?)?(?:o )?ultimo dia (?:de aulas?|letivo|do ano letivo)|(?:as aulas|o ano(?: letivo)?) (?:acab|termin)(?:am?|ou|aram) (?:quando|que dia)',
 );
