@@ -5,6 +5,7 @@ export const TEACHERS_SECTIONS = [
   { id: 'lancamento', label: 'Lançamento' },
   { id: 'agenda', label: 'Agenda' },
   { id: 'assistente', label: 'Assistente' },
+  { id: 'onedrive', label: 'OneDrive' },
 ] as const;
 export type TeachersSection = (typeof TEACHERS_SECTIONS)[number]['id'];
 export const teachersSectionFromHash = (hash: string): TeachersSection => {

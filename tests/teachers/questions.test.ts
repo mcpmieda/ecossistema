@@ -1050,6 +1050,9 @@ describe('a teacher who thinks out loud', () => {
     // Words that only look like it.
     ['é a Ana, há uma e o Beto não fez', 'é a Ana, há uma e o Beto não fez'],
     ['éeee... hum', '...'],
+    // Drawled, as a microphone may write it; two vowels are of a word.
+    ['mostraaa a nota da Anaaa', 'mostra a nota da Ana'],
+    ['o Isaac tirou seteee e meiooo', 'o Isaac tirou 7 e meio'],
     // As it is typed on a phone. The letter of a class, and the number in the call, stay.
     ['qm n fez o trab 2tri', 'quem não fez o trabalho 2 tri'],
     ['mapa d sala do 7 c', 'mapa de sala do 7 c'],

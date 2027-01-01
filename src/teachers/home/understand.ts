@@ -11,10 +11,11 @@ import {
 } from '../school';
 import { subjectName } from '../subjects';
 import { RESOURCES } from './bookings';
+import type { Draws } from './living/drawn';
 import type { Lens } from './standing';
 import { asWords } from './wordings';
 
-export type Page = 'hoje' | 'sala' | 'mapa' | 'notas' | 'semana' | 'escola';
+export type Page = 'hoje' | 'sala' | 'mapa' | 'notas' | 'semana' | 'nuvem' | 'escola' | 'resposta';
 /** How a request comes: written by the teacher, by whoever heard it, or to be read by somebody else, as the
  * robot took it for what it is not. */
 export type How = 'typed' | 'heard' | 'else';
@@ -74,8 +75,12 @@ export type Reading = {
   } | null;
   /** A new activity, or what changes in the one that waits in its card. */
   work?: ActionV1<'activity'>;
+  /** To answer out loud from now on, or only here. */
+  aloud?: boolean;
   line: string;
   cards: readonly Card[];
+  /** What the answer is drawn from, when it has no page of its own (`living/`). */
+  draws?: Draws;
   /** What was said and is not understood. Then nothing of the request is taken: half of it could be the
    * grade of somebody else. */
   unread: string | null;
@@ -409,7 +414,7 @@ function lentIn(text: string): Reading | null {
 }
 
 /** "O mapa de sala" is the map: it comes before the room. And "as notas de hoje", or "da sala", are the grades. */
-const PAGES = ['mapa', 'notas', 'sala', 'semana', 'escola', 'hoje'] as const;
+const PAGES = ['nuvem', 'mapa', 'notas', 'sala', 'semana', 'escola', 'hoje'] as const;
 /** What else teachers call them. */
 const ALSO: Record<string, Page> = {
   inicio: 'hoje',
@@ -425,6 +430,8 @@ const ALSO: Record<string, Page> = {
   lancar: 'notas',
   agenda: 'semana',
   reservas: 'semana',
+  arquivos: 'nuvem',
+  onedrive: 'nuvem',
   '3d': 'escola',
 };
 /** What is not the page it has in its name. */

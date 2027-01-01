@@ -13,9 +13,15 @@ import { GROUPS_PATH_V1, GROUPS_READ_OPERATIONS_V1 } from '../../shared/platform
 import { LOCK_PATH_V1, LOCK_READ_OPERATIONS_V1 } from '../../shared/platform-lock-v1';
 import { REGISTRATIONS_READ_OPERATIONS_V1 } from '../../shared/gradebook-contracts/registrations/registrations-v1';
 import { SCHOOL_LETTERHEAD_PATH_V1 } from '../../shared/school-letterhead-v1';
+import { ALOUD_PATH_V1 } from '../../shared/teachers/aloud-v1';
 import { SPOKEN_PATH_V1 } from '../../shared/teachers/assistant-v1';
 import { TEST_YEAR_PATH_V1 } from '../../shared/test-year-v1';
 import { TEACHERS_PANEL_PATH_V1 } from '../../shared/teachers/panel-v1';
+import {
+  TEACHERS_CLOUD_FILE_PATH_V1,
+  TEACHERS_CLOUD_PANEL_PATH_V1,
+  TEACHERS_CLOUD_PATH_V1,
+} from '../../shared/teachers/cloud-v1';
 import { PAPER_PATH_V1 } from '../../shared/teachers/paper-v1';
 import { TEACHER_PHOTO_PATH_V1, TEACHERS_PORTAL_PATH_V1 } from '../../shared/teachers/portal-v1';
 import type {
@@ -73,8 +79,13 @@ export const ADMIN_OPERATION_ROUTES_V1: Readonly<Record<string, RouteV1>> = {
   [TEACHER_PHOTO_PATH_V1]: { methods: ['GET'], operation: 'read' },
   // The recording is read, bounded, by its own handler.
   [SPOKEN_PATH_V1]: { methods: ['POST'], operation: 'write' },
+  [ALOUD_PATH_V1]: { methods: ['POST'], operation: 'write', bodyBytes: 256 },
   // So is a paper with grades.
   [PAPER_PATH_V1]: { methods: ['POST'], operation: 'write' },
+  [TEACHERS_CLOUD_PATH_V1]: { methods: ['GET', 'POST'], operation: 'write' },
+  // The parts of a file have a budget of their own: sending a large one never takes that of the grades.
+  [TEACHERS_CLOUD_FILE_PATH_V1]: { methods: ['GET', 'PUT'], operation: 'import' },
+  [TEACHERS_CLOUD_PANEL_PATH_V1]: { methods: ['GET', 'POST'], operation: 'write' },
   '/api/gradebook/performance': { methods: ['POST'], operation: 'read', bodyBytes: 32768 },
   '/api/gradebook/student-records': { methods: ['POST'], operation: 'read', bodyBytes: 1024 },
   '/api/gradebook/report-card-qr': { methods: ['POST'], operation: 'export', bodyBytes: 4096 },

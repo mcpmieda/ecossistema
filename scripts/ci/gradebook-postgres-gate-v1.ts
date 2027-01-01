@@ -68,6 +68,8 @@ const READ_DELETE_ONLY_TABLES_V1 = new Set<string>(['instrumento_historico', 'no
 const APPEND_DELETE_ONLY_TABLES_V1 = new Set<string>([
   'assistente_pedido',
   'nota_mudanca',
+  'nuvem_mudanca',
+  'padrinho',
   'turma_mudanca',
   'student_source_observation_v1',
   'student_reconciliation_decision_v1',

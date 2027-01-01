@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import { ALOUD_PATH_V1 } from '../../../shared/teachers/aloud-v1';
 import { SPOKEN_PATH_V1 } from '../../../shared/teachers/assistant-v1';
 import { PAPER_BYTES_V1, PAPER_PATH_V1 } from '../../../shared/teachers/paper-v1';
 import {
@@ -19,6 +20,7 @@ import {
   readBoundedJson,
 } from '../../http/security';
 import { readAbsencesV1 } from '../application/teachers/absences-v1';
+import { aloudSchemaV1, sayAloudV1 } from '../application/teachers/aloud-v1';
 import { askedSchemaV1, keepAskedV1 } from '../application/teachers/asked-v1';
 import { askAssistantV1, assistantRequestSchemaV1 } from '../application/teachers/assistant-v1';
 import { readClassHistoryV1 } from '../application/teachers/class-history-v1';
@@ -64,7 +66,7 @@ const OF_ALL_V1 = { faltas: readAbsencesV1, finais: readFinalsV1 };
 
 /** A teacher or, in the place of the one asked for (`professor`), an administrator, in the year asked for
  * (`ano`) or in the one the portal opens on. */
-function personOf({ oid, name, roles }: Session, asked: URLSearchParams): PortalPersonV1 {
+export function personOf({ oid, name, roles }: Session, asked: URLSearchParams): PortalPersonV1 {
   const admin = roles.includes('ADMINISTRADOR');
   if (!admin && !roles.includes('PROFESSOR')) throw new AuthorizationError();
   const person = { oid, name, admin, year: Number(asked.get('ano')) };
@@ -158,6 +160,7 @@ const PATHS_V1 = new Set<string>([
   TEACHERS_PORTAL_PATH_V1,
   TEACHER_PHOTO_PATH_V1,
   SPOKEN_PATH_V1,
+  ALOUD_PATH_V1,
   PAPER_PATH_V1,
 ]);
 /** The teachers' portal: what a teacher sees and saves of their own classes. */
@@ -181,6 +184,10 @@ export async function handleTeachersPortalRequestV1(
     if (url.pathname === SPOKEN_PATH_V1) {
       const spoken = await sentV1(request, spokenSchemaV1, SPOKEN_MOST_V1);
       return answer(await writeDownV1(database, env.AI as EarV1 | undefined, person, spoken));
+    }
+    if (url.pathname === ALOUD_PATH_V1) {
+      const phrase = await sentV1(request, aloudSchemaV1);
+      return answer(await sayAloudV1(database, env.GOOGLE_TTS_API_KEY, person, phrase));
     }
     if (url.pathname === PAPER_PATH_V1) {
       const photo = await sentV1(request, paperPhotoSchemaV1, PHOTO_MOST_V1);

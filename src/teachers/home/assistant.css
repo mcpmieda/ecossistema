@@ -192,15 +192,15 @@
   gap: 5px;
   font-variant-numeric: tabular-nums;
 }
-.ta-hearing[data-ending='true'] strong {
-  color: #ff9aa0;
-}
 .ta-hearing i {
   display: inline-block;
   width: 9px;
   height: 9px;
   border-radius: 50%;
   background: rgb(255 255 255 / 0.5);
+}
+.ta-hearing[data-ending='true'] strong {
+  color: #ff9aa0;
 }
 .ta-hearing[data-open='true'] i {
   background: #ff5a62;
@@ -269,8 +269,13 @@
   padding: 0 4px 0 12px;
   border-radius: 6px 18px 18px;
   margin: 0 6px 0 var(--beside);
-  background: rgb(126 141 255 / 0.3);
+  /* The red of the school. What is over it is white or, to be touched, in the shade of the robot's own box. */
+  background: var(--crimson);
   animation: ta-in 0.3s ease both;
+}
+/* While the teacher speaks it is not the robot that does, and the red is of the microphone beside it. */
+.ta-answer > div:has(.ta-hearing) {
+  background: rgb(126 141 255 / 0.3);
 }
 .ta-answer[data-on='true'] > div {
   min-height: 46px;
@@ -280,20 +285,18 @@
 .ta-answer p {
   min-width: 0;
   flex: 1;
-  color: rgb(255 255 255 / 0.78);
+  color: #fff;
   font-size: 13px;
   line-height: 17px;
 }
 .ta-answer p strong {
   display: block;
-  color: #fff;
   font-size: 15px;
   font-weight: 650;
   letter-spacing: -0.015em;
   line-height: 19px;
 }
 .ta-answer p[data-alone='true'] {
-  color: #fff;
   font-size: 14px;
   line-height: 19px;
 }
@@ -302,11 +305,16 @@
   flex: none;
   color: #fff;
 }
+/* It did not go: what it says then is not one more answer. */
+.ta-answer .ta-wrong {
+  flex: none;
+  color: #ffd27a;
+}
 .ta-answer .button--ghost:hover {
-  background: rgb(255 255 255 / 0.14);
+  background: rgb(24 29 98 / 0.22);
 }
 .ta-answer .button--secondary {
-  background: rgb(255 255 255 / 0.18);
+  background: rgb(24 29 98 / 0.32);
 }
 .ta-answer .ta-yes {
   padding-inline: 18px;
@@ -330,7 +338,7 @@
   padding: 2px 6px 2px 0;
 }
 .ta-answer .ta-cards .button {
-  background: rgb(255 255 255 / 0.18);
+  background: rgb(24 29 98 / 0.32);
 }
 .ta-elsewhere {
   order: 1;
@@ -353,7 +361,7 @@
   white-space: normal;
 }
 .ta-answer .ta-cards .button:hover {
-  background: rgb(255 255 255 / 0.3);
+  background: rgb(24 29 98 / 0.48);
 }
 .ta-answer .ta-cards[data-asks='true'] .button:hover {
   background: #e4e8ff;
@@ -397,7 +405,7 @@
 
 /* In the day, under the teacher's own notes, where it covers no class. */
 @media (min-width: 1001px) {
-  .tr[data-page='hoje'] .ta {
+  .tr:is([data-page='hoje'], [data-page='resposta']) .ta {
     --ta-w: clamp(300px, 28 * var(--vw), 380px);
 
     right: 24px;
@@ -417,6 +425,9 @@
   }
   .ta-answer p[data-alone='true'] {
     flex: 1 1 calc(100% - 44px);
+  }
+  .ta-answer .ta-wrong + p[data-alone='true'] {
+    flex-basis: calc(100% - 72px);
   }
   .ta-answer p[data-alone='true'] + .button:not(:last-of-type) {
     order: 1;
@@ -716,7 +727,7 @@
   .tr[data-robot='true'] > main {
     padding-bottom: calc(204px + var(--under));
   }
-  .tr[data-page='hoje'] > main {
+  .tr:is([data-page='hoje'], [data-page='resposta']) > main {
     padding: 0;
   }
   .th-page {

@@ -112,6 +112,8 @@ type School = {
   releases: TeachersPortalV1['releases'];
   /** What the school lets the robot do. */
   assistant: TeachersPortalV1['assistant'];
+  /** There is a Nuvem, with the teacher's files. */
+  cloud: boolean;
   /** What could still be asked of Claude as the portal opened. */
   asks: TeachersPortalV1['asks'];
 };
@@ -255,6 +257,7 @@ const frameOf = ({ today, points, terms, classes, ...rest }: TeachersPortalV1) =
     rest.releases,
     rest.resources,
     rest.assistant,
+    rest.cloud,
   ]);
 let frame = '';
 export const isSameSchool = (portal: TeachersPortalV1) => frameOf(portal) === frame;
@@ -305,6 +308,7 @@ export function openSchool(portal: TeachersPortalV1): void {
     notices: portal.notices,
     releases: portal.releases,
     assistant: portal.assistant,
+    cloud: portal.cloud,
     asks: portal.asks,
   } satisfies Omit<School, 'today'>);
 }

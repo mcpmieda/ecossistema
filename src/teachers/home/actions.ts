@@ -115,12 +115,19 @@ const bookRead = ({ wish, day, class: name, gives }: ActionV1<'book'>, known: Kn
     gives,
   },
 });
+/** The class that was said, as if it were the one in sight: in the sheet it is only when it is that one. */
+const seenIn = (group: SchoolClass, known: Known): Known => ({
+  ...known,
+  group,
+  inSight: true,
+  inSheet: known.inSheet && group.label === known.group.label,
+});
 function toldOf(action: AssistantActionV1, known: Known, named: SchoolClass | null): Told {
   switch (action.do) {
     case 'students':
       return studentsTold(action, known);
     case 'student':
-      return studentTold(action, named ? { ...known, group: named, inSight: true } : known);
+      return studentTold(action, named ? seenIn(named, known) : known);
     case 'classes':
       return classesTold(action, known);
     case 'lessons':
@@ -133,6 +140,8 @@ function toldOf(action: AssistantActionV1, known: Known, named: SchoolClass | nu
       return openRead(action, known);
     case 'activity':
       return { line: '', work: action };
+    case 'aloud':
+      return { line: '', aloud: action.on };
     case 'book':
       return bookRead(action, known);
     case 'ask':

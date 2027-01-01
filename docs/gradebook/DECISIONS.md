@@ -3981,10 +3981,11 @@ sairia"; na sala, "pode ser sim com essa luz" de cima do aluno.
 - **Na sala,** a luz de cima fica em quem responde, com o valor sobre a cabeça. **Na tabela, no cartão do aluno e na agenda,** o robô ergue a
   lanterna, e uma luz roda em volta do que foi pedido. Dura uns 4 segundos; numa lista, passeia por até cinco. Um clique apaga, e a página rola
   e recebe toques o tempo todo.
-- Pergunta de várias turmas continua só em texto. Pergunta de outro trimestre não troca o que está na tela, para nenhuma nota ir ao
+- Pergunta de várias turmas continua só em texto (desde a BN-DEC-194, abre a página viva). Pergunta de outro trimestre não troca o que está na tela, para nenhuma nota ir ao
   trimestre errado.
 - **Substitui**, da BN-DEC-173, ""Quanto a Ana tirou?" só responde": agora também mostra. Pedir para ver continua abrindo o cartão.
 - O que o robô diz fica num balão de outra cor, separado do campo de digitar, para o professor ver onde escreve. O campo diz só "Peça algo aqui".
+  Em 01/01/2027 o responsável pediu o balão "vermelho com letra branca": é o vermelho da escola, e o que não deu certo leva um triângulo amarelo.
 
 ## BN-DEC-176 - A sala é vista da porta, com cadeira para todos e a escola em volta
 
@@ -4237,6 +4238,18 @@ redefinir senha, a senha da Microsoft, né? E seria bem mais prático e seguiria
 - **Sessões:** o servidor guarda a última entrada, e não as sessões abertas de cada professor. Guardá-las pede migration e fica para quando o
   responsável quiser.
 
+## BN-DEC-192 - Virar o ano não muda nada até a escola criar o ano novo
+
+**Responsável, 01/01/2027:** "virar o ano não deve gerar problemas para o sistema, mesmo se a gente não fez 2027 ainda."
+
+- **O ano em curso é o último criado,** e não o da data de hoje. A bateria inteira rodou com o relógio em seis datas, de 01/01/2027 a
+  01/01/2028.
+- **Portal do Professor sem os anos anteriores:** cada professor fica no ano mais novo em que tem turma. Criar 2027 não esconde 2026 de quem
+  ainda não tem turma nele.
+- **Leitura das planilhas:** sem o calendário do ano novo, vale o do ano anterior, em que janeiro não tem aula.
+- **Relatórios da Biblioteca:** em janeiro e fevereiro o período começa no ano anterior.
+- **O aviso do fim do SMS** vale antes e depois de 01/02/2027.
+
 ## BN-DEC-193 - A voz ao vivo
 
 **Responsável, 31/12/2026:** "no clique, quero colocar a opção 'voz ao vivo' [...]. À medida que a pessoa vai falando, deve-se ir lendo e
@@ -4251,7 +4264,49 @@ não só falando. Clicar em um botão pra confirmar não encerra o ao vivo".
 - **2 minutos sem pedido encerram,** contados do último pedido aceito, e não do último som: o barulho da sala não o mantém aberto.
 - **Nem tudo que se fala na sala é para o robô.** Sem sinal de pedido, ele mostra o que ouviu, não faz nada e não gasta IA.
 - **Navegar, abrir, rolar e fechar é livre por voz. Gravar nota, reserva ou atividade pede a palavra ou o toque:** "sim" solto não grava.
-- **Ele não responde em voz alta:** há alunos na sala, e nota é de cada um. Ligar isso é decisão da escola.
+- **"Desligar" é a palavra que encerra** (responsável, 01/01/2027: "coloca 'desligar' ou 'desligar ao vivo' exclusivamente para parar de
+  ouvir a pessoa"). "Pode parar" e parecidos não encerram mais: ele continua ouvindo e diz como desligar.
+- **Ele começa calado:** há alunos na sala, e nota é de cada um. Em voz alta, só a pedido (BN-DEC-198).
+
+## BN-DEC-194 - A página viva: o robô desenha a resposta
+
+Decisão do responsável em 31/12/2026 e 01/01/2027: "seria interessante se ele montasse uma página mostrando de forma bonita os detalhes
+dessa resposta. [...] não só nesse tipo de pergunta, mas várias outras perguntas que não tenham uma tela específica. [...] Tem que ser uma
+coisa dinâmica e funcione para qualquer tipo de pergunta." O desenho foi aprovado em 01/01/2027, com três acréscimos dele:
+
+- **Um aluno só também tem a sua página:** "abriria esse cartão lindo com a foto dele a turma, notas desempenho, faltas". Na tabela da
+  turma, pedir um aluno daquela turma abre "aquele cartão branco de sempre".
+- **"Volta" volta uma tela:** "ele volta uma tela antes do que estava sendo exibido".
+- **Resposta sobre turma mostra a escola com a sala acesa:** "se pedir alguma informação a nível de turma, então mostrar o mapa da escola
+  aqui pequeno, com a sala que pediu acesa".
+
+Pergunta que já tem tela (abrir a tabela, a Sala, a semana) continua abrindo a tela. Resposta de alerta é vermelha a qualquer hora, como na
+página Hoje: suposição avisada ao responsável, que ainda não respondeu. Quem redesenhar o portal redesenha esta página junto.
+
+## BN-DEC-195 - A Nuvem: a pasta de cada professor no portal
+
+Pedido do responsável em 01/01/2027: uma guia no Portal do Professor que abre direto a pasta que cada um tem no OneDrive da Secretaria, "fácil,
+mais fácil que o onedrive. Bonito, limpo e acessível. Dinâmico", com criar, enviar, baixar, renomear, mover e excluir, menu próprio no botão
+direito, Lixeira, "Compartilhados com você", abrir no Word, no Excel e no PowerPoint originais, e o robô lendo e mudando os arquivos. No Centro,
+uma aba só do OneDrive.
+
+- **O professor não entra na Microsoft de novo.** Quem fala com o OneDrive é o servidor, com a permissão que já lê as planilhas.
+- **Essa permissão alcança o OneDrive inteiro da Secretaria; o professor, só a pasta dele.** Quem escolhe a pasta é o servidor, pela conta que
+  entrou. Em cada pedido ele confere, de pasta em pasta, que a origem e o destino estão dentro dela.
+- **A pasta só se liga sozinha quando não há dúvida:** compartilhada com a conta de um único professor, e com o nome dele. Pelo nome só, vira
+  sugestão no Centro, e a Secretaria confirma. Sem pasta, o portal diz isso e não abre nada.
+- **Excluir no portal manda para a lixeira do portal,** de onde o professor restaura. "Apagar de vez" vai para a lixeira da Microsoft, que
+  ainda guarda por um tempo. O robô nunca apaga de vez.
+- **"Compartilhados com você"** mostra o que o OneDrive da Secretaria compartilha com a conta de cada um, conferido com a Microsoft em cada
+  pedido. No portal é só para ver, baixar e copiar; para mudar, a pessoa abre no Word ou no Excel com a própria conta.
+- **Mostrar a todos** é do Centro, só depois de escolhida a pasta dos professores, e nunca uma pasta que tenha as deles ou a lixeira.
+- **Enviar a outro professor** vale só dentro do portal: nenhum compartilhamento do OneDrive muda. Quem recebe vê, baixa e copia.
+- **O robô pede licença para tudo que muda um arquivo,** mostra antes o que vai mudar, e dá para desfazer. O que está escrito num arquivo nunca
+  é ordem para ele.
+- **O que vai à inteligência artificial:** só o texto do arquivo que o professor pediu, sem nome de aluno, CPF, telefone e e-mail. Endereço, nome
+  de responsável e o resto do texto vão como estão. O Centro diz isso ao lado do botão que liga o robô nos arquivos.
+- **Nasce desligada.** A Secretaria escolhe a pasta, confere as ligações e liga, em Painel dos Professores › OneDrive.
+- **No ano de teste** tudo acontece numa pasta própria, "TESTE DO PORTAL": nenhum arquivo de professor é tocado.
 
 ## BN-DEC-196 - O padrinho de turma
 
@@ -4280,3 +4335,19 @@ vem em ordem alfabética na sala 3d. A partir do primeiro reposicionamento, já 
 - **Perguntar qualquer professor da turma pode:** "onde senta a Ana?", "quem senta do lado do Davi?".
 - **Não é pedido de lugar:** "primeiro lugar da turma" e "troca a nota do Davi com a da Ana" são de notas, e "muda de lugar, menino" é
   conversa com o aluno.
+
+## BN-DEC-198 - O robô fala em voz alta, só quando o professor pede
+
+**Responsável, 01/01/2027:** "ativar a voz do Google. Mas só quando o professor pedir 'fale em voz alta'. Também, a ia precisa saber quando
+está falando em voz alta para entender alguns pedidos como ficar calado (fazer silêncio) (novamente, aí para de falar) ou algo do tipo."
+Muda a BN-DEC-193, que dizia que ele não fala.
+
+- **Liga só a pedido:** "fale em voz alta", "responde falando", "lê pra mim". Vale até ele mandar calar, encerrar o ao vivo ou fechar a
+  página.
+- **Cala na hora:** "silêncio", "para de falar", "fica quieto", ou o botão. O ao vivo continua ouvindo. Com a voz desligada, "silêncio!" é o
+  professor falando com a turma.
+- **Fala só o curto, sem nome de aluno e sem nota:** "São oito alunos. Estão na tela." O resto fica na tela.
+- **Ao Google só vão frases de uma lista fechada,** com números, turmas e horas. Cada uma é feita uma vez e fica guardada.
+- **Nunca passa da franquia grátis:** aos 900 mil dos 1 milhão de letras do mês, volta à voz do navegador. É ela que fala também enquanto não
+  houver chave ou se o Google falhar.
+- **Falando, só obedece à ordem de calar e a "desligar",** para não obedecer a si mesmo. Com a voz ligada, "pode parar" também cala.

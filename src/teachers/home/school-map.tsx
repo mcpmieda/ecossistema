@@ -22,6 +22,18 @@ export const prepareSchool = async (here: ClassPlan | null, others: readonly Cla
       if (picture) await fetch(picture).then((it) => it.blob());
 };
 
+/** The school by day and, over it, with the lamp of a room on; where the sign of the room goes in them. */
+export const takeSchool = async (
+  room: number,
+  onto: () => readonly [day: HTMLCanvasElement, lit: HTMLCanvasElement] | null,
+): Promise<Point | null> => {
+  const school = await theSchool(SCHOOL_MODEL);
+  const both = onto();
+  if (!both) return null;
+  school.take(room, false, both[0]);
+  return school.take(room, true, both[1]);
+};
+
 /** On its way into a room from the whole school, out of one to it, or across it from one to another,
  * chosen at that moment (`since`). */
 export type Flying = { phone: boolean } & (

@@ -6,6 +6,7 @@ import { Blob } from 'node:buffer';
 import type { ComponentType } from 'react';
 import { utils, write } from 'xlsx';
 import { RELEASE_MS_V1 } from '../../src/platform/back-closes-overlay-v1';
+import { lendHand } from '../../src/teachers/cloud/robot/hand';
 import { GradesPhone } from '../../src/teachers/grades';
 import { factsOf } from '../../src/teachers/home/facts';
 import { Stage } from '../../src/teachers/home/stage';
@@ -321,24 +322,33 @@ describe('the robot’s field', () => {
       expect(screen.getByLabelText('Peça ao portal')).toBeTruthy();
     }
   });
-  it('answers of every class from the first page, stays there and goes on from it', async () => {
+  /** An answer with no page of its own is drawn on one: what is over it, and what goes with it. */
+  const onPage = async (title: RegExp, line = /./u) => {
+    const heading = await screen.findByRole(
+      'heading',
+      { level: 2, name: title },
+      { timeout: 3000 },
+    );
+    expect(heading.parentElement!.querySelector('p')!.textContent).toMatch(line);
+    expect(location.hash).toMatch(/^#resposta-/u);
+  };
+  it('answers of every class on a page of its own, and goes on from it', async () => {
     asked.length = 0;
     open('hoje');
     await ask('quais alunos tiveram a maior nota?');
-    expect(
-      await screen.findByText(
-        /^Maior soma no 1º trimestre, nas suas 3 turmas: .*\(6A\).*com 11,0/u,
-      ),
-    ).toBeTruthy();
-    expect(location.hash).toBe('#hoje');
+    await onPage(/^Os 5 com mais pontos no 1º trimestre$/u, /^81 alunos, 3 turmas$/u);
+    expect(document.querySelector('.la-card')!.textContent).toMatch(/6A.*11,0/u);
+    // The trimester at the top is of the answer: with no grade in another, it stays as it was asked.
+    fireEvent.click(screen.getByRole('radio', { name: /^2º/u }));
+    expect(await screen.findByText('Ainda não há nota no 2º trimestre.')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: /^1º/u, checked: true })).toBeTruthy();
     await ask('e no 8A?');
+    // In one class they are lit in its room, which takes the place of the answer.
     expect(await screen.findByText(/^Maior soma no 1º trimestre, no 8A: /u)).toBeTruthy();
+    expect(location.hash).toBe('#sala');
     await ask('quem mais faltou nas minhas turmas?');
-    expect(
-      await screen.findByText(
-        'Mais faltas no mês, nas suas 3 turmas: Elisa Barreto (6A), 6 faltas.',
-      ),
-    ).toBeTruthy();
+    await onPage(/^O aluno com mais faltas no mês$/u);
+    expect(document.querySelector('.la-card')!.textContent).toMatch(/Elisa.*6A.*6faltas/u);
     expect(asked).toHaveLength(0);
   });
   /** The final recovery is over, and nobody read how the year ended yet. */
@@ -353,20 +363,18 @@ describe('the robot’s field', () => {
     await endYear();
     open('hoje');
     await ask('quem tirou a maior nota?');
-    expect(await screen.findByText(/^Maior soma no 1º trimestre/u)).toBeTruthy();
+    await onPage(/^Os 5 com mais pontos no 1º trimestre$/u);
     expect(finals).not.toHaveBeenCalled();
     await ask('quantos alunos ficaram de recuperação em 2027');
-    expect(
-      await screen.findByText(
-        /^De recuperação final, nas suas 3 turmas: 2 de 81 alunos \(2%\), 1 aprovado e 1 reprovado\. No fim do ano: Alana/u,
-      ),
-    ).toBeTruthy();
+    await onPage(
+      /^2 alunos de recuperação final$/u,
+      /^2 de 81 alunos \(2%\), 1 aprovado e 1 reprovado, nas suas 3 turmas\./u,
+    );
     await ask('desses alunos aí quem foi aprovado');
-    expect(
-      await screen.findByText(
-        /^De recuperação final e aprovados na matéria, .*: 1 de 2 que ficaram nela \(50%\)\./u,
-      ),
-    ).toBeTruthy();
+    await onPage(
+      /^1 aluno de recuperação final e aprovado na matéria$/u,
+      /^1 de 2 que ficaram nela \(50%\)/u,
+    );
     expect(finals).toHaveBeenCalledOnce();
     expect(asked).toHaveLength(0);
     await go('notas');
@@ -395,9 +403,7 @@ describe('the robot’s field', () => {
     await ask('quem reprovou?');
     await vi.waitFor(() => expect(finals).toHaveBeenCalled(), 3000);
     await act(async () => arrive(ENDED));
-    expect(
-      await screen.findByText(/^Reprovados na matéria, nas suas 3 turmas: 1 de/u),
-    ).toBeTruthy();
+    await onPage(/^1 aluno reprovado na matéria$/u, /^1 de 81/u);
     expect(finals).toHaveBeenCalledOnce();
     expect(box.value).toBe('');
   });
@@ -455,7 +461,7 @@ describe('the robot’s field', () => {
       await endYear();
       let arrive = (_: object) => {};
       finals.mockImplementationOnce(() => new Promise((done) => (arrive = done)));
-      open('hoje');
+      open('sala');
       await ask('quem passou?');
       await vi.waitFor(() => expect(finals).toHaveBeenCalled(), 3000);
       leave(true);
@@ -568,6 +574,29 @@ describe('the robot’s field', () => {
       text: 'Quem não fez a prova no norma água?',
       refused: 'Você quis dizer? 9A',
     });
+  });
+  it('changes a file only with a yes that was heard first, and not with what it may have been', async () => {
+    const yes = vi.fn(async () => ({ line: 'Na lixeira.', by: 'page' as const, cost: 0 }));
+    const question = vi.fn(async () => ({
+      line: 'Mandar Prova.docx para a lixeira. Posso?',
+      ways: [
+        { label: 'Sim, excluir', act: yes },
+        { label: 'Não', act: async () => ({ line: 'Nada mudou.', by: 'page' as const, cost: 0 }) },
+      ],
+      by: 'page' as const,
+      cost: 0,
+    }));
+    lendHand({ ask: question, isOfFiles: () => true, mayBeOfFiles: () => true, drop: vi.fn() });
+    onTestFinished(() => lendHand(null));
+    open('hoje');
+    await speak('exclui a prova');
+    await screen.findByText(/Posso\?$/u, {}, { timeout: 3000 });
+    await speak('não exclui', 'sim', 'excluir');
+    await vi.waitFor(() => expect(question).toHaveBeenCalledTimes(2), 3000);
+    expect(yes).not.toHaveBeenCalled();
+    await speak('Sim.');
+    await vi.waitFor(() => expect(yes).toHaveBeenCalledTimes(1), 3000);
+    expect(await screen.findByText('Na lixeira.')).toBeTruthy();
   });
   it('keeps the class it opened when the teacher says that it was no other', async () => {
     asked.length = 0;
@@ -866,7 +895,7 @@ describe('the robot’s field', () => {
       expect(screen.queryByRole('button', { name: 'Gravar' })).toBeNull();
       expect(document.querySelector('.ta-answer')?.textContent).toBe('');
     });
-    it('goes on saying its answer on the page it opened', async () => {
+    it('has the one that was touched on a page of their own', async () => {
       open('hoje');
       await ask('abre a ficha da Alana Prado do 6A');
       const line = await screen.findByText(/^De quem você fala\?/u, {}, { timeout: 3000 });
@@ -874,13 +903,9 @@ describe('the robot’s field', () => {
       await act(async () => {
         fireEvent.click(screen.getAllByRole('button', { name: /^Alana .*\(6A\)/u })[0]!);
       });
-      await vi.waitFor(
-        () =>
-          expect(document.querySelector('.tr-side')?.textContent).toMatch(/Alana.*6A, número 1/u),
-        3000,
-      );
-      expect(location.hash).toBe('#sala');
-      expect(screen.getByText(/^Alana Barreto \(6A\): /u)).toBeTruthy();
+      await onPage(/^Alana Barreto/u, /^6A, número 1\./u);
+      // The page says it all.
+      expect(document.querySelector('.ta-answer')?.textContent ?? '').toBe('');
       expect(asked).toHaveLength(0);
     });
     it('takes the second of those it asks about by its order, and not for a trimester', async () => {
@@ -888,7 +913,7 @@ describe('the robot’s field', () => {
       await ask('como está a Alana Prado do 6A?');
       await screen.findByText(/^De quem você fala\?/u);
       await ask('a segunda');
-      expect(await screen.findByText(/^Alana Moura \(6A\): /u)).toBeTruthy();
+      await onPage(/^Alana de Moura Prado$/u, /^6A, número 9\./u);
       expect(asked).toHaveLength(0);
       // The school keeps what was said, and what it was understood as.
       expect(told.at(-1)).toMatchObject({

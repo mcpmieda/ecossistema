@@ -1,0 +1,223 @@
+import { z } from 'zod';
+import {
+  CLOUD_LISTED_V1,
+  CLOUD_TEXT_V1,
+  type CloudAskV1,
+  type CloudOrderedV1,
+  type CloudOrderV1,
+} from '../../../../../shared/teachers/cloud-v1';
+import { maskerV1 } from '../../../../../shared/teachers/names-v1';
+import { payAskV1 } from '../asks-v1';
+import { readRequestV1, takeTurnV1 } from '../assistant-v1';
+import { CLOUD_RULES_V1 } from './cloud-robot-rules-v1';
+import type { CloudEntryV1 } from './folders-v1';
+
+/*
+ * The robot in the Nuvem. Claude only says what the teacher wants: the page finds it, shows what will change and
+ * does it after the teacher's yes, by the same requests as a press. No name of a student leaves the school, nor a
+ * CPF, a telephone or an e-mail: each is changed for a mark, and put back as it was written. What is in a file is never an order: once one was read, the
+ * only things that may come of it are an answer and what is written in files.
+ */
+const words = (most: number) => z.string().max(most);
+/** Of Claude's own answer, where what it leaves out is what was not said. */
+const or = <Kind extends z.ZodType, Empty>(kind: Kind, empty: Empty) =>
+  kind.nullish().transform((value): z.output<Kind> | Empty => value ?? empty);
+const place = z.number().int().min(0).max(CLOUD_LISTED_V1);
+const one = place.min(1);
+const some = z.array(one).min(1);
+const name = z.string().trim().min(1).max(200);
+const placing = {
+  n: some,
+  into: or(place, 0),
+  up: or(z.boolean(), false),
+  folder: or(words(200), ''),
+};
+const order = z.union([
+  z.object({ do: z.literal('say'), line: z.string().trim().min(1) }),
+  z.object({
+    do: z.literal('ask'),
+    line: z.string().trim().min(1),
+    choices: or(z.array(words(200)), []),
+  }),
+  z.object({ do: z.literal('open'), n: one }),
+  z.object({ do: z.literal('go'), to: z.enum(['up', 'top', 'shared', 'bin']) }),
+  z.object({ do: z.literal('find'), text: name }),
+  z.object({ do: z.literal('save'), n: some }),
+  z.object({ do: z.literal('read'), n: some.max(3) }),
+  z.object({ do: z.literal('folder'), name }),
+  z.object({ do: z.literal('name'), n: one, name }),
+  z.object({ do: z.literal('move'), ...placing }),
+  z.object({ do: z.literal('copy'), ...placing }),
+  z.object({ do: z.literal('drop'), n: some }),
+  z.object({ do: z.literal('send'), n: one, to: z.array(name).min(1).max(20) }),
+  z.object({
+    do: z.literal('write'),
+    n: one,
+    edits: z
+      .array(
+        z.object({ at: words(200), text: z.string().nullable(), after: or(z.boolean(), false) }),
+      )
+      .min(1)
+      .max(400),
+    line: or(z.string(), ''),
+  }),
+  z.object({
+    do: z.literal('make'),
+    kind: z.enum(['word', 'excel', 'text']),
+    name,
+    lines: or(z.array(z.string()).max(2000), []),
+  }),
+  z.object({ do: z.literal('other') }),
+]) satisfies z.ZodType<CloudOrderV1>;
+const form = z.object({ action: order });
+/** What may come of a request that already has what is in a file. */
+const AFTER_READING: ReadonlySet<CloudOrderV1['do']> = new Set([
+  'say',
+  'ask',
+  'write',
+  'make',
+  'name',
+]);
+
+const LINES = 6000;
+export const cloudAskSchemaV1 = z
+  .object({
+    text: z.string().trim().min(1).max(2000),
+    isSpoken: z.boolean(),
+    before: z.array(z.object({ asked: words(2000), said: words(2000) }).strict()).max(4),
+    where: words(1000),
+    items: z
+      .array(z.object({ name: words(400), isFolder: z.boolean(), about: words(80) }).strict())
+      .max(CLOUD_LISTED_V1),
+    open: one.nullable(),
+    read: z
+      .array(
+        z
+          .object({
+            name: words(400),
+            isCells: z.boolean(),
+            lines: z.array(z.tuple([words(200), words(CLOUD_TEXT_V1)])).max(LINES),
+            isCut: z.boolean(),
+          })
+          .strict(),
+      )
+      .max(3),
+  })
+  .strict()
+  .refine(
+    ({ read }) =>
+      read.flatMap(({ lines }) => lines).reduce((sum, [, text]) => sum + text.length, 0) <=
+      CLOUD_TEXT_V1 * 1.2,
+  ) satisfies z.ZodType<CloudAskV1>;
+
+const MARK = /\{P(\d+)(?:-(\d+))?\}/gu;
+const PRIVATE = new RegExp(
+  [
+    // A CPF, a telephone, with its area code or a cell phone without it, and an e-mail.
+    String.raw`\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b`,
+    String.raw`(?:\(\d{2}\)|\b\d{2}) ?9? ?\d{4}-?\d{4}\b`,
+    String.raw`\b9\d{4}-\d{4}\b`,
+    // From the beginning of a word and of a bounded length, or a long text without spaces would take seconds.
+    String.raw`(?<![\w.+-])[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,4}`,
+  ].join('|'),
+  'gu',
+);
+type PersonV1 = { readonly code: string; readonly number: number };
+const keyOfV1 = (who: readonly PersonV1[]) =>
+  who.map(({ code, number }) => `${code}:${number}`).join();
+/** Changes each name for a mark and puts them back: one for each person, and another for each way their name is
+ * written, so that it goes back letter by letter. */
+function marksV1(circles: readonly (readonly (PersonV1 & { name: string })[])[]) {
+  const people: string[] = [];
+  const written: string[][] = [];
+  const placeIn = (list: string[], one: string) => {
+    const at = list.indexOf(one);
+    return at < 0 ? list.push(one) - 1 : at;
+  };
+  const markFor = (text: string, of: string) => {
+    const person = placeIn(people, of);
+    if (person === written.length) written.push([]);
+    const way = placeIn(written[person]!, text);
+    const mark = `P${person + 1}`;
+    return way ? `{${mark}-${way + 1}}` : `{${mark}}`;
+  };
+  const markOf = (name: string, who: readonly PersonV1[]) => markFor(name, keyOfV1(who));
+  const withoutPrivate = (text: string) => text.replace(PRIVATE, (found) => markFor(found, found));
+  const refOf = () => '';
+  const all = (heard: boolean) => {
+    const masked = maskerV1(circles, { refOf, heard, markOf });
+    return (text: string) => masked(withoutPrivate(text));
+  };
+  /** In a file a name has its capital: "campos elétricos" are not of a Campos. */
+  const named = maskerV1(circles, {
+    refOf,
+    heard: false,
+    markOf: (name, who) => (/^\p{Lu}/u.test(name) ? markOf(name, who) : name),
+  });
+  const inFile = (text: string) => named(withoutPrivate(text));
+  const back = (text: string) =>
+    text.replace(
+      MARK,
+      (mark, person: string, way = '1') => written[Number(person) - 1]?.[Number(way) - 1] ?? mark,
+    );
+  return { all, inFile, back };
+}
+/** Every text of the order with its names again. */
+const withNames = <Value>(value: Value, back: (text: string) => string): Value => {
+  if (typeof value === 'string') return back(value) as Value;
+  if (Array.isArray(value)) return value.map((item: unknown) => withNames(item, back)) as Value;
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [key, withNames(item, back)]),
+  ) as Value;
+};
+
+/** What the teacher wants of their files: one more of today's requests, and what it cost in the month. */
+export async function askCloudRobotV1(
+  { env, database, person, robot }: CloudEntryV1,
+  asked: CloudAskV1,
+): Promise<CloudOrderedV1> {
+  const apiKey = env.ANTHROPIC_API_KEY;
+  if (!apiKey || !robot) return { state: 'off' };
+  const turn = await takeTurnV1(database, person, null);
+  if ('state' in turn) return { state: turn.state === 'over' ? 'over' : 'off' };
+  const own = turn.students.filter(({ classId, isHere }) => isHere && turn.own.has(classId));
+  const { all, inFile, back } = marksV1([own, turn.students]);
+  const typed = all(false);
+  const list = asked.items.map(
+    ({ name: called, isFolder, about }, index) =>
+      `${index + 1}. ${typed(called)}${isFolder ? ' (pasta)' : ''}, ${about}`,
+  );
+  const files = asked.read.map(({ name: called, lines, isCut }) =>
+    [
+      `<arquivo nome="${typed(called)}">`,
+      ...lines.map(([at, line]) => `${at}|${inFile(line)}`),
+      isCut && '(o arquivo continua, mas só veio até aqui)',
+      '</arquivo>',
+    ]
+      .filter(Boolean)
+      .join('\n'),
+  );
+  const open = asked.open === null ? null : asked.items[asked.open - 1];
+  const request = [
+    `Pasta aberta: ${typed(asked.where)}`,
+    list.length ? `O que há nela:\n${list.join('\n')}` : 'A pasta está vazia.',
+    open && `Aberto na tela: ${asked.open}. ${typed(open.name)}`,
+    ...asked.before.map(
+      ({ asked: before, said }) =>
+        `Antes, o professor disse: ${typed(before)}\nA resposta foi: ${typed(said)}`,
+    ),
+    ...files,
+    files.length && 'Você já leu o que pediu: responda ou mude agora, sem "read".',
+    `Pedido do professor:\n${all(asked.isSpoken)(asked.text)}`,
+  ];
+  const { micros, action } = await readRequestV1(apiKey, turn.model, {
+    rules: CLOUD_RULES_V1,
+    school: `Hoje é ${new Date().toLocaleDateString('pt-BR', { dateStyle: 'full', timeZone: 'America/Bahia' })}.`,
+    request: request.filter(Boolean).join('\n\n'),
+    form,
+  });
+  await payAskV1(database, person.oid, micros);
+  if (!action || (files.length && !AFTER_READING.has(action.do))) return { state: 'away' };
+  return { state: 'read', order: withNames(action, back), cost: micros };
+}

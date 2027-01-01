@@ -88,6 +88,12 @@ function activityBack(
   };
 }
 
+/** Only a godparent of the class puts the students back where they were. */
+const seatsBack = (
+  { before }: Extract<ClassChangeV1, { kind: 'seats' }>,
+  group: SchoolClass,
+): Undo | null => (arranges(group) ? { kind: 'seats', seats: before ?? [] } : null);
+
 /** How to go back on a change; null when there is no going back on it. */
 export function undoOf(change: ClassChangeV1, here: Here, history: ClassHistoryV1): Undo | null {
   const { group, term } = here;
@@ -124,9 +130,7 @@ export function undoOf(change: ClassChangeV1, here: Here, history: ClassHistoryV
         : null;
     }
     case 'seats':
-      return arranges(group) && isNewest(({ kind }) => kind === 'seats')
-        ? { kind: 'seats', seats: change.before ?? [] }
-        : null;
+      return isNewest(({ kind }) => kind === 'seats') ? seatsBack(change, group) : null;
     // Those are the office's.
     case 'release':
     case 'room':

@@ -144,6 +144,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
+// Each one is some 100 MB, kept until the file ends.
+afterEach(() => school.close());
 
 describe('a request that Claude reads', () => {
   it('takes no name of a student out of the school, however it was written', async () => {

@@ -16,15 +16,14 @@ BEGIN
   END IF;
   FOREACH esquema IN ARRAY ARRAY['gradebook', 'teste_gradebook'] LOOP
     CONTINUE WHEN to_regnamespace(esquema) IS NULL;
-    EXECUTE format('CREATE TABLE %1$I.padrinho (
-      turma_id integer NOT NULL REFERENCES %1$I.turma(id) ON DELETE CASCADE,
-      vaga smallint NOT NULL CHECK (vaga BETWEEN 1 AND 3),
-      oid uuid NOT NULL REFERENCES %1$I.professor_conta(oid) ON DELETE CASCADE,
-      por uuid NOT NULL,
-      em timestamptz NOT NULL DEFAULT now(),
-      PRIMARY KEY (turma_id, vaga),
-      UNIQUE (turma_id, oid)
-    )', esquema);
+    EXECUTE format('CREATE TABLE %1$I.padrinho ('
+      'turma_id integer NOT NULL REFERENCES %1$I.turma(id) ON DELETE CASCADE, '
+      'vaga smallint NOT NULL CHECK (vaga BETWEEN 1 AND 3), '
+      'oid uuid NOT NULL REFERENCES %1$I.professor_conta(oid) ON DELETE CASCADE, '
+      'por uuid NOT NULL, '
+      'em timestamptz NOT NULL DEFAULT now(), '
+      'PRIMARY KEY (turma_id, vaga), '
+      'UNIQUE (turma_id, oid))', esquema);
     EXECUTE format('CREATE INDEX padrinho_oid_idx ON %I.padrinho (oid)', esquema);
     EXECUTE format('ALTER TABLE %I.padrinho ENABLE ROW LEVEL SECURITY', esquema);
     EXECUTE format('CREATE POLICY gradebook_app_backend_v1 ON %I.padrinho FOR ALL TO gradebook_app USING (true) WITH CHECK (true)', esquema);

@@ -223,7 +223,7 @@ export function ClassPanel({
 }
 
 /** What the student still needs, in one sentence. */
-function outlook({ sum, missing, left }: Standing, term: ClassTerm): string {
+export function outlook({ sum, missing, left }: Standing, term: ClassTerm): string {
   if (sum === null) return 'Ainda sem nota neste trimestre.';
   if (missing === 0) return `Já tem os ${pointsText(term.min)} pontos.`;
   if (left === 0) return `Fechou com ${pointsText(sum)} de ${pointsText(term.max)}.`;

@@ -325,3 +325,86 @@
   color: var(--muted);
   font-size: 0.75rem;
 }
+
+/* OneDrive: the folder of a teacher, the one that has them all and the way to choose one. */
+.tcloud-folder,
+.tcloud-open {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.tcloud-folder .tpanel-pick {
+  width: 12rem;
+  min-width: 7.5rem;
+}
+
+.tcloud-root {
+  display: flex;
+  min-height: 2.5rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.35rem 0.3rem 0.75rem;
+  border-radius: var(--radius-xl);
+  background: var(--surface-secondary);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.tcloud-root > svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.tcloud-root > span {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.tcloud-root[data-missing='true'] {
+  box-shadow: inset 0 0 0 1.5px var(--warning);
+}
+
+.tcloud-way {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: 0.82rem;
+}
+
+.tcloud-way button,
+.tcloud-folders button {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.35rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+
+.tcloud-way button:hover,
+.tcloud-folders button:hover {
+  background: var(--surface-secondary);
+}
+
+.tcloud-folders {
+  overflow-y: auto;
+  height: 16rem;
+}
+
+.tcloud-folders button {
+  width: 100%;
+  min-height: 2.6rem;
+  gap: 0.6rem;
+  font-size: 0.88rem;
+  text-align: start;
+}
+
+.tcloud-folders button > span {
+  flex: 1;
+}

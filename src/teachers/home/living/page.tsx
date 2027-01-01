@@ -1,0 +1,145 @@
+import { Button } from '@heroui/react';
+import { Armchair, Table2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { lightAt } from '../../entrance';
+import type { Light } from '../../school-picture';
+import { classOf, SCHOOL, type Term } from '../../school';
+import { readFinals } from '../../server';
+import { classesTold, studentsTold, studentTold, Unanswered, Unread, type Known } from '../answers';
+import { withNames } from '../asked';
+import { termsOf, type Period } from '../measures';
+import type { Tab } from '../pages';
+import type { Mood } from '../robot/moods';
+import { drawn, type Draws } from './drawn';
+import { Living, type Act } from './living';
+import { actOfMany } from './many';
+import { subjectsOf } from './one';
+import { actOfOne } from './one-page';
+import { askAnew, useAnswer } from './steps';
+
+/** Opens the class of an answer, on the student it is about. */
+type OnOpen = (
+  group: string,
+  page: 'notas' | 'sala',
+  student: string | null,
+  /** The trimester it is of. */
+  term: number | null,
+) => void;
+/** From an answer to the pages it is of. */
+const Ways = ({ onOpen }: Readonly<{ onOpen: (page: 'notas' | 'sala') => void }>) => (
+  <div className="la-ways">
+    <Button variant="secondary" size="sm" onPress={() => onOpen('notas')}>
+      <Table2 size={15} aria-hidden="true" />
+      Abrir nas Notas
+    </Button>
+    <Button variant="secondary" size="sm" onPress={() => onOpen('sala')}>
+      <Armchair size={15} aria-hidden="true" />
+      Ver na Sala
+    </Button>
+  </div>
+);
+
+type Action = Draws['action'];
+/** The school in the trimester an answer is of. The portal stays on its own, for no grade to go to another one. */
+function within({ when }: Action, known: Known): Known {
+  const of = Number(when) ? (when as Period) : null;
+  const termOf = of ? (id: string) => termsOf(classOf(id), of)[0]! : known.termOf;
+  return { ...known, termOf, isDrawn: true };
+}
+/** What a request is drawn from, counted now; `gone` when it can no longer be. How the year ended may have to be read
+ * first. */
+function countedNow(action: Action, known: Known): Draws | 'gone' | 'unread' {
+  const now = within(action, known);
+  const draws = () => {
+    if (action.do === 'students') return studentsTold(action, now).draws;
+    return action.do === 'classes'
+      ? classesTold(action, now).draws
+      : studentTold(action, now).draws;
+  };
+  try {
+    return draws() ?? 'gone';
+  } catch (cause) {
+    if (cause instanceof Unanswered) return 'gone';
+    if (cause instanceof Unread) return 'unread';
+    throw cause;
+  }
+}
+/** Whether it is the same question in any trimester. */
+export const isOfTerm = ({ do: what, when }: Action) => what === 'student' || Number(when) > 0;
+/** The answer in sight in another trimester; false when there is nothing in it. */
+export function askIn(action: Action, term: number, known: Known): boolean {
+  const other = { ...action, when: String(term) as '1' | '2' | '3' };
+  const isThere = countedNow(other, known) !== 'gone';
+  if (isThere) askAnew(other);
+  return isThere;
+}
+type TermsOf = { term: Term; pickTerm: (next: Term | undefined) => void };
+/** The trimester at the top: of the answer in sight, when it is of one, and of the portal in any other page. */
+export function useTermAsked(
+  tab: Tab,
+  portal: TermsOf,
+  { known, note }: { known: Known; note: (line: string, mood: Mood) => void },
+): TermsOf {
+  const { action } = useAnswer();
+  if (tab !== 'resposta' || !action || !isOfTerm(action)) return portal;
+  return {
+    term: SCHOOL.terms.find(({ id }) => String(id) === action.when) ?? portal.term,
+    pickTerm: (next) => {
+      if (next && !askIn(action, next.id, known))
+        note(`Ainda não há nota no ${next.name}.`, 'sorry');
+    },
+  };
+}
+function actOf(draws: Draws, id: string, known: Known, light: Light, onOpen: OnOpen): Act {
+  const term = Number(draws.action.when) || null;
+  if (draws.kind !== 'student') {
+    const answer = drawn(draws);
+    const groups = (draws.kind === 'classes' ? draws.rows : draws.counted.seen).map(
+      ({ group }) => group,
+    );
+    // A class with two subjects of the teacher is one class.
+    const isOne = new Set(groups.map(({ label }) => label)).size === 1;
+    return actOfMany(
+      { ...answer, line: withNames(answer.line, known.grades) },
+      id,
+      light,
+      isOne ? <Ways onOpen={(page) => onOpen(groups[0]!.id, page, null, term)} /> : null,
+    );
+  }
+  const { group, student } = draws;
+  const ways = <Ways onOpen={(page) => onOpen(group.id, page, student.id, term)} />;
+  return actOfOne(subjectsOf(group, student, known), id, ways);
+}
+
+/** The answer in the address. It is counted again at each time it is seen: whoever comes back to it has the grades as
+ * they are, and not as they were. */
+export function LivingPage({ known, onOpen }: Readonly<{ known: Known; onOpen: OnOpen }>) {
+  const { step, action } = useAnswer();
+  const light = lightAt(known.now);
+  const { grades, termOf } = known;
+  /** How the year ended, with the grades as they were when it was read. */
+  const [ended, setEnded] = useState<Pick<Known, 'grades' | 'finals'>>();
+  const finals = ended?.grades === grades ? ended.finals : undefined;
+  const found = useMemo(() => {
+    // On its way to another page.
+    if (!action) return null;
+    const now = { ...known, finals };
+    const draws = countedNow(action, now);
+    if (typeof draws === 'string') return draws;
+    return actOf(draws, `resposta ${step}`, within(action, now), light, onOpen);
+  }, [action, step, grades, termOf, finals, light]);
+  useEffect(() => {
+    // In its place, for back not to come here again.
+    if (found === 'gone') location.replace('#hoje');
+    if (found !== 'unread') return;
+    let isHere = true;
+    void readFinals().then((read) => isHere && setEnded({ grades, finals: read }));
+    return () => {
+      isHere = false;
+    };
+  }, [found, grades]);
+  /** What was there stays until there is something else to show. */
+  const last = useRef<Act>(null);
+  if (found && typeof found !== 'string') last.current = found;
+  return last.current ? <Living act={last.current} light={light} /> : null;
+}

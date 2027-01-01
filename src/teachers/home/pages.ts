@@ -1,5 +1,7 @@
-import { Armchair, CalendarDays, House, LayoutGrid, Table2 } from 'lucide-react';
+import { Armchair, CalendarDays, Cloud, House, LayoutGrid, Table2 } from 'lucide-react';
 import { goToHashV1 } from '../../platform/back-closes-overlay-v1';
+import { SCHOOL } from '../school';
+import { isOnAnswer } from './living/steps';
 
 /** The pages of the portal, each at an address of its own (`#sala`), as the bar has them. */
 export const TABS = [
@@ -8,14 +10,20 @@ export const TABS = [
   ['mapa', 'Mapa de Sala', LayoutGrid],
   ['notas', 'Notas', Table2],
   ['semana', 'Semana', CalendarDays],
+  ['nuvem', 'Nuvem', Cloud],
 ] as const;
-/** The school seen from above is a page too, so the phone's own back leaves it, but none of the bar's. */
-export type Tab = (typeof TABS)[number][0] | 'escola';
+/** The ones there are: the Nuvem, only once the school turned it on. */
+export const tabsHere = () => TABS.filter(([id]) => id !== 'nuvem' || SCHOOL.cloud);
+/** The school seen from above and the answers that are drawn (`living/`) are pages too, so the phone's own back
+ * leaves them, but none of the bar's. */
+export type Tab = (typeof TABS)[number][0] | 'escola' | 'resposta';
 /** The page in the address; an unknown one, or none, is the first. */
 export const tabNow = (): Tab => {
-  const hash = location.hash.slice(1);
+  // The Nuvem goes on with the way down to the folder that is open (`#nuvem/…`).
+  const hash = location.hash.slice(1).split('/')[0];
   if (hash === 'escola') return hash;
-  return TABS.find(([id]) => id === hash)?.[0] ?? 'hoje';
+  if (isOnAnswer()) return 'resposta';
+  return tabsHere().find(([id]) => id === hash)?.[0] ?? 'hoje';
 };
 export const go = (tab: Tab) => {
   if (tab !== tabNow()) goToHashV1(`#${tab}`);

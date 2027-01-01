@@ -1017,7 +1017,7 @@
   .tr > main {
     padding-bottom: calc(84px + var(--under));
   }
-  .tr:is([data-page='hoje'], [data-typing='true']) > main {
+  .tr:is([data-page='hoje'], [data-page='resposta'], [data-typing='true']) > main {
     padding: 0;
   }
   .tr-marks :is(.tp-field, em) {
