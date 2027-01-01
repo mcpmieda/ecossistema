@@ -66,6 +66,7 @@ import type { Draft } from './new-work/draft';
 import { SCHOOL_ROOMS, type Floor } from './school-rooms';
 import { forAll, hasStarted, meanOf, round, standingOf, sumOf, total } from './standing';
 import { classIn, partCalled, type Card, type Reading } from './understand';
+import { setOf } from './wordings';
 import type { OnScreen } from './on-screen';
 import type { Arrangement } from './seating';
 
@@ -1332,14 +1333,18 @@ function weekTold({ only, at, rooms, where, usual }: Asked, { now }: Known): Tol
     ...(rooms ? inSchool(told) : next && inWeek(next.day, next.lesson.id)),
   };
 }
-const OF_DAY =
-  /\b(?:dou|tenho|vou dar|atendo|ensino)\b.*\b(?:hoje|amanha)\b|\b(?:hoje|amanha)\b.*\b(?:dou|tenho)\b/u;
-/** "Quantos alunos eu dou aula hoje?": everybody in the classes of that day, each class once; null when it is asked of
- * something else. */
+/** "Quantos alunos eu dou aula hoje?", "quantos alunos eu tenho amanhã?". Who came or missed it is another question. */
+const OF_DAY = setOf(
+  `e robo me diz fala ver quantos alunos que eu dou tenho vou dar ter ver atendo atender ensino ensinar aula aulas para pra
+  no dia de so hoje amanha ao todo total mesmo ne`,
+);
+/** Everybody in the classes of that day, each class once; null when it is asked of something else. */
 export function studentsInDay(said: string, { grades }: Known): string | null {
-  const plain = plainV1(said);
-  if (!/\bquantos alunos\b/u.test(plain) || !OF_DAY.test(plain) || !/\baulas?\b/u.test(plain))
-    return null;
+  const plain = plainV1(said)
+    .replace(/[^a-z\d]+/gu, ' ')
+    .trim();
+  const isOfDay = /\bquantos alunos\b/u.test(plain) && /\b(?:hoje|amanha)\b/u.test(plain);
+  if (!isOfDay || !plain.split(' ').every((word) => OF_DAY.has(word))) return null;
   const isNext = /\bamanha\b/u.test(plain);
   const { date } = SCHOOL.today;
   const that = new Date(date.getFullYear(), date.getMonth(), date.getDate() + Number(isNext));
@@ -1347,8 +1352,12 @@ export function studentsInDay(said: string, { grades }: Known): string | null {
     hasSchool(isoOf(that)) ? lessonsOn(isoOf(that)).map(({ group }) => group) : [],
   );
   const day = isNext ? 'amanhã' : 'hoje';
-  if (!groups.length) return `Você não tem aula ${day}.`;
   const manyIn = ({ id }: SchoolClass) => grades[id]!.length;
+  if (!groups.length) {
+    const all = roomsOf(SCHOOL.classes);
+    const ofAll = all.reduce((sum, one) => sum + manyIn(one), 0);
+    return `Você não tem aula ${day}. Ao todo são ${many(ofAll, 'aluno')}, em ${many(all.length, 'turma')}.`;
+  }
   const everyone = groups.reduce((sum, one) => sum + manyIn(one), 0);
   const each = together.format(groups.map((one) => `${one.label} (${manyIn(one)})`));
   return `${capital(day)}, ${many(everyone, 'aluno')}, em ${many(groups.length, 'turma')}: ${each}.`;
