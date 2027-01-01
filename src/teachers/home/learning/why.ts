@@ -24,7 +24,13 @@ import { plainly, setOf } from '../wordings';
  */
 type Talk = { last: AssistantActionV1 | null; isGoingOn: boolean; isNobody: boolean };
 /** How the page was when the request was made. */
-export type Then = { known: Known; page: string; talk: Talk };
+export type Then = {
+  known: Known;
+  page: string;
+  talk: Talk;
+  /** What the things of the folder that was open are called: a word of theirs is no word to be learnt. */
+  names?: readonly string[];
+};
 export type Why = NonNullable<MomentV1['read']>;
 
 const bare = (text: string) =>
@@ -156,7 +162,8 @@ export async function whyNot(text: string, then: Then, signal: AbortSignal): Pro
   );
   const rest = () => Promise.race([idle(), stopped]);
   await rest();
-  const unknown = unknownIn(text, then.known);
+  const ofFiles = new Set(bare((then.names ?? []).join(' ')).split(' '));
+  const unknown = unknownIn(text, then.known).filter((word) => !ofFiles.has(bare(word)));
   const { said } = listener(then.known, false).listen(text);
   const why: Why = { as: null, extra: null, unknown, several: said.isOfSeveral };
   const words = text.trim().split(/\s+/u);

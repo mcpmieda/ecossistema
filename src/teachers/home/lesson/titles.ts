@@ -77,8 +77,12 @@ const WAYS = [
   [/\bdiagnostic[ao]\b/u, 'DIAGNÓSTICA'],
   [/\bavaliativ[ao]\b/u, 'AVALIATIVA'],
 ] as const;
-const NAMED =
-  /(?:com o t[ií]tulo(?: de)?|t[ií]tulo[: ]+(?:[eé] )?|chamad[ao]|intitulad[ao])\s+["“]?([^"”,;]+)/iu;
+/** Where a name that is said ends, and what else is asked begins. */
+const ENDS = String.raw` (?:com|de) (?:\d+|\p{L}+) (?:quest|pergunt|exerc)| (?:sobre|valendo) | (?:pra|para) [oa]s? (?:\d|turma|sext|s[eé]tim|oitav|non)`;
+const NAMED = new RegExp(
+  String.raw`(?:com o t[ií]tulo(?: de)?|t[ií]tulo[: ]+(?:[eé] )?|chamad[ao]|intitulad[ao])\s+["“]?([^"”,;]+?)(?=["”,;]|${ENDS}|$)`,
+  'iu',
+);
 
 /** Whether what is asked is a test or an activity: a plan and a text have the title that Claude gives them. */
 export function gradedIn(text: string): Graded | null {

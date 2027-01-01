@@ -3,6 +3,7 @@ import {
   type MomentV1,
   type WAITS_V1,
 } from '../../../../shared/teachers/moment-v1';
+import type { FilesHand } from '../../cloud/robot/hand';
 import { subjectName } from '../../subjects';
 import type { Known } from '../answers';
 import { FINGER } from '../device';
@@ -68,12 +69,14 @@ export type Now = {
   page: string;
   /** Who is open, by their id. */
   student: string | null;
+  /** The folder of the Nuvem that is open. */
+  folder?: ReturnType<FilesHand['folder']>;
   /** What waits for a yes: the first of them is the one that is asked about. */
   waits: readonly (readonly [what: Wait, isThere: boolean])[];
 };
 /** Of what was said out loud; `quiet` only of the live voice. */
 type Said = { others: readonly string[]; dropped?: readonly string[]; quiet?: number };
-export function momentNow({ known, page, student, waits }: Now, said?: Said): MomentV1 {
+export function momentNow({ known, page, student, folder, waits }: Now, said?: Said): MomentV1 {
   const { group, inSight, isYear, termOf, grades } = known;
   const one = grades[group.id]!.find(({ id }) => id === student);
   const some = (texts: readonly string[] = []) =>
@@ -91,6 +94,7 @@ export function momentNow({ known, page, student, waits }: Now, said?: Said): Mo
       term: isYear ? 'year' : termOf(group.id).id,
       student: one ? `${group.label}:${one.number}` : null,
       ...windowNow(),
+      ...(folder && { folder: { deep: folder.trail.ids.length, many: folder.names.length } }),
       waits: waits.find(([, isThere]) => isThere)?.[0] ?? null,
     },
     read: null,

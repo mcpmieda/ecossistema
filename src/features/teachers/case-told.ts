@@ -76,6 +76,7 @@ const PAGES: Readonly<Record<string, readonly [the: 'a' | 'o' | 'as', name: stri
   calendario: ['o', 'calendário do ano'],
   nuvem: ['a', 'Nuvem'],
   escola: ['a', 'escola em 3D'],
+  folha: ['a', 'folha da aula'],
   resposta: ['a', 'resposta do robô'],
 };
 /** "Notas do 6A", and "as Notas do 6A" or "nas Notas do 6A" with what goes before it. */
@@ -84,6 +85,15 @@ function placeOf(page: string, label: string | null, before: '' | 'the' | 'in' =
   const article = { '': '', the, in: `n${the}` }[before];
   return joined([article, name, label && `do ${label}`], ' ');
 }
+/** "Pasta principal, 12 itens", "2 pastas abaixo, 1 item". */
+const folderOf = ({ deep, many }: NonNullable<MomentV1['at']['folder']>) =>
+  joined(
+    [
+      deep > 0 ? `${count(deep, 'pasta', 'pastas')} abaixo` : 'pasta principal',
+      count(many, 'item', 'itens'),
+    ],
+    ', ',
+  );
 const screenOf = (where: string, at: MomentV1['at'] | undefined) =>
   joined([
     at ? capital(placeOf(at.page, at.class)) : where,
@@ -91,6 +101,7 @@ const screenOf = (where: string, at: MomentV1['at'] | undefined) =>
     at && (at.term === 'year' ? 'ano todo' : `${at.term}º trimestre`),
     at?.student && `aluno ${at.student} aberto`,
     at?.window && joined([WINDOWS[at.window], at.file && `(.${at.file})`], ' '),
+    at?.folder && folderOf(at.folder),
     at?.waits && WAITS[at.waits],
   ]);
 const readOf = (read: MomentV1['read'], { unknown, extra }: CaseWordsV1) =>

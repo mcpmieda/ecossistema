@@ -2,6 +2,7 @@ import type { CloudItemV1, CloudTrailV1 } from '../../../../shared/teachers/clou
 import { LESSON_KEY_V1, type LessonSheetV1 } from '../../../../shared/teachers/lesson-sheet-v1';
 import { change, CloudError, sendFile, under, whyOf, writeOver } from '../../cloud/cloud-server';
 import { NEW_FILES } from '../../cloud/new-files';
+import { tellFiles } from '../../cloud/past';
 import { must } from '../../cloud/use-doing';
 import { SCHOOL } from '../../school';
 import { readLetterhead } from '../../server';
@@ -22,6 +23,10 @@ export type Sheet = {
   year: number;
   term: number;
   look: Look;
+  /** The class it was asked for, when it was only one. */
+  room: string | null;
+  /** The teacher's folder that was open in the Nuvem when it was asked: it is kept there, and not in the trimester's. */
+  into: { at: CloudTrailV1; place: string } | null;
 };
 type Paper = { name: string; body: Blob };
 /** A file of the sheet, what it was to be called and what was last written in it. */
@@ -36,7 +41,7 @@ export type Filed = {
 /** The school's letterhead does not change while the portal is open; one that did not come is asked for again. */
 let letterhead: ReturnType<typeof readLetterhead> | null = null;
 /** The Word documents of a sheet: what the student gets and, when it has them, the answers. */
-export async function papersOf({ sheet, about, look }: Sheet): Promise<Paper[]> {
+export async function papersOf({ sheet, about, look, room }: Sheet): Promise<Paper[]> {
   letterhead ??= readLetterhead();
   const [blank, head] = await Promise.all([
     fetch(NEW_FILES[0]!.blank).then((response) => response.arrayBuffer()),
@@ -45,7 +50,7 @@ export async function papersOf({ sheet, about, look }: Sheet): Promise<Paper[]> 
   if (!head) letterhead = null;
   const group = SCHOOL.classes.find(({ id }) => id === about);
   const subject = group ? subjectName(group.subject) : null;
-  const whose = { teacher: SCHOOL.teacher.name, subject, letterhead: head };
+  const whose = { teacher: SCHOOL.teacher.name, subject, room, letterhead: head };
   return documentsOf(blank, sheet, whose, look);
 }
 async function markOf(body: Blob): Promise<string> {
@@ -79,18 +84,19 @@ export async function file(
   onFiled: (filed: Filed) => void,
 ): Promise<void> {
   const title = sheet.sheet.find(({ piece }) => piece.is === 'title')?.piece.text ?? '';
-  const place = placeOf(sheet.year, termIn(title) ?? sheet.term);
+  const ofTerm = placeOf(sheet.year, termIn(title) ?? sheet.term);
+  const { at: folder, place } = sheet.into ?? { at: null, place: ofTerm.join(' › ') };
   const papers = await papersOf(sheet);
-  let filed = before ?? { at: await wayTo(place), place: place.join(' › '), papers: [] };
+  let filed = before ?? { at: folder ?? (await wayTo(ofTerm)), place, papers: [] };
   const keep = (next: Partial<Filed>) => {
     filed = { ...filed, ...next };
     onFiled(filed);
   };
   // The title is of another trimester now.
-  if (filed.place !== place.join(' › ')) {
-    const into = await wayTo(place);
+  if (filed.place !== place) {
+    const into = await wayTo(ofTerm);
     must(await change({ operation: 'move', items: trailsOf(filed), into, robot: true }));
-    keep({ at: into, place: place.join(' › ') });
+    keep({ at: into, place });
   }
   for (const [index, paper] of papers.entries()) {
     const [test] = filed.papers;
@@ -100,13 +106,14 @@ export async function file(
     keep({ papers: [...filed.papers.slice(0, index), done, ...filed.papers.slice(index + 1)] });
   }
   const over = filed.papers.slice(papers.length);
-  if (!over.length) return;
+  if (!over.length) return tellFiles();
   await takeOut({ ...filed, papers: over });
   keep({ papers: filed.papers.slice(0, papers.length) });
 }
 /** To the bin of the Nuvem, from where they come back. */
 export async function takeOut(filed: Filed): Promise<void> {
   must(await change({ operation: 'drop', items: trailsOf(filed), robot: true }));
+  tellFiles();
 }
 
 const LOST: Readonly<Record<string, string>> = {

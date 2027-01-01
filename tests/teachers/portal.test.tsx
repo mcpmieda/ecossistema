@@ -951,6 +951,7 @@ describe('the robot’s field', () => {
       hasOpen: () => false,
       notice: () => null,
       review: () => null,
+      folder: () => null,
       drop: vi.fn(),
     });
     onTestFinished(() => lendHand(null));
