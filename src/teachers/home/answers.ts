@@ -842,8 +842,9 @@ export function studentTold(action: ActionV1<'student'>, known: Known): Told {
   const isDrawn = people.length === 1 && (known.isDrawn || !(isOnPage || isBeside));
   const { group, student } = first!;
   const isOnly = people.length === 1 && !isOfAbsences && everywhere(first!).length === 1;
+  const ofAll = part ? period : when || 'year';
   return {
-    says: isOnly ? saidOf(first!, part, part ? period : when || 'year', known) : undefined,
+    says: isOnly ? saidOf(first!, part, ofAll, known) : undefined,
     ...(isDrawn && {
       draws: {
         kind: 'student' as const,
