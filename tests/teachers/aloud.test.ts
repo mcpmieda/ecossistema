@@ -168,7 +168,7 @@ describe('what is said of an answer', () => {
     expect([of({}), of({ name: '' }), of({ from: '2027-03-13' }), of({ isTyped: true })]).toEqual([
       'O cartão está na tela. Quer que eu faça?',
       'Falta completar o cartão.',
-      'É fim de semana. Quer que eu faça mesmo assim?',
+      'É fim de semana. Quer que eu faça?',
       null,
     ]);
   });

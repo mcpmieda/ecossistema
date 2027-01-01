@@ -155,7 +155,7 @@ const WAYS: readonly (readonly [read: string, ...said: string[]])[] = [
   ],
   [
     'vai reprovar',
-    '(?:(?:esta|ta|estao|tao|com|em|tem) )*(?:correndo )?(?:o )?risco(?: de (?:reprovar|reprovacao|nao passar|repetir|perder o ano|ser reprovad[oa]))?|(?:pode|podem|periga|perigam) (?:de )?(?:reprovar|repetir (?:de|o) ano)|va(?:i|o) (?:perder o|repetir(?: de| o)?) ano',
+    '(?:(?:esta|ta|estao|tao|com|em|tem) )*(?:corre(?:m|ndo)? )?(?:o )?risco(?: de (?:reprovar|reprovacao|nao passar|repetir|perder o ano|ser reprovad[oa]))?|(?:pode|podem|periga|perigam) (?:de )?(?:reprovar|repetir (?:de|o) ano)|va(?:i|o) (?:perder o|repetir(?: de| o)?) ano',
   ],
   [
     'na media',

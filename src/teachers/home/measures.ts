@@ -12,7 +12,7 @@ import {
   type Student,
 } from '../school';
 import { subjectName } from '../subjects';
-import { hasStarted, levelIn, passingShare, standingOf } from './standing';
+import { hasStarted, levelIn, passingShare, round, standingOf, sumOf, total } from './standing';
 import { partCalled } from './understand';
 
 /*
@@ -20,8 +20,6 @@ import { partCalled } from './understand';
  * student is written "{6A:4}" until the line is shown, so that no name is in what is remembered.
  */
 export const together = new Intl.ListFormat('pt-BR');
-export const total = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0);
-export const round = (value: number) => Math.round(value * 100) / 100;
 export const many = (value: number, one: string) => `${value} ${one}${value === 1 ? '' : 's'}`;
 /** "96%" and, of next to none or of nearly all, "0,3%". */
 export function percentOf(some: number, all: number): string {
@@ -61,27 +59,6 @@ export const termsOf = ({ parts }: SchoolClass, period: Period, of?: MeasureV1['
     .filter(({ id }) => period === 'year' || isOf(id))
     .map((term) => classTerm(term, parts));
 };
-
-/** What a student has in the trimesters of a period; null while nothing is graded. Whoever is `below` is
- * so for what was graded until now, and `missing` is always to the least of the whole of it: of the year,
- * also of its trimesters to come. */
-export function sumOf(student: Student, terms: readonly ClassTerm[], period: Period) {
-  const graded = terms
-    .map((term) => ({ term, standing: standingOf(student, term) }))
-    .filter(({ standing }) => standing.sum !== null);
-  if (!graded.length) return null;
-  const sum = round(total(graded.map(({ standing }) => standing.sum!)));
-  const worth = total(graded.map(({ term, standing }) => term.max - standing.left));
-  const [min, max] = [total(terms.map((term) => term.min)), total(terms.map((term) => term.max))];
-  const least = period === 'year' ? SCHOOL.points.minimumApprovalMilli / 1000 : min;
-  const share = worth ? Math.min(100, (sum / worth) * 100) : 100;
-  return {
-    sum,
-    share,
-    missing: Math.max(0, round(least - sum)),
-    below: share < passingShare({ min, max }) ? 1 : 0,
-  };
-}
 
 export type Somebody = {
   group: SchoolClass;
@@ -251,7 +228,7 @@ const END_WORDS: Readonly<Record<End, string>> = {
   'to-come': 'está de recuperação final, e falta nota',
   regiment: 'não passou, pelo regimento, sem recuperação final',
 };
-function recoveryTold(mark: RecoveryMarkV1): string {
+export function recoveryTold(mark: RecoveryMarkV1): string {
   if (mark === null) return 'sem nota';
   return mark === 'NC' ? 'N/C' : pointsText(mark);
 }

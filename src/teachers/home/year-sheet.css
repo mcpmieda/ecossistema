@@ -1,0 +1,134 @@
+/* The class in the whole year: the sheet of the final recoveries, with a trimester in each column to be opened. */
+.ts-year .ts-grades {
+  --line: 44px;
+}
+.ts-year > output {
+  display: block;
+  padding: 2px 4px 8px;
+  color: var(--below);
+  font-size: 13px;
+}
+.ts-year .ts-grades thead th {
+  position: sticky;
+  z-index: 3;
+  top: var(--bars);
+  width: 84px;
+}
+.ts-year .ts-grades thead th:first-child {
+  width: 64px;
+}
+.ts-year .ts-grades thead th:nth-child(2) {
+  width: auto;
+}
+.ts-year .ts-grades thead th:nth-last-child(-n + 3) {
+  width: 72px;
+}
+.ts-year .ts-grades thead th:last-child {
+  width: 128px;
+}
+.ts-year tbody small {
+  display: block;
+  margin: 0 -6px;
+  white-space: nowrap;
+  color: var(--quiet);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.ts-year td:first-child button {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  gap: 5px;
+}
+.ts-year td:first-child small {
+  width: 20px;
+  flex: none;
+  text-align: center;
+}
+/* A trimester opens as soon as it is touched. */
+.ts-year td > button[data-label] {
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  transition: background-color 0.15s;
+}
+.ts-year td > button[data-label]:is(:hover, :focus-visible) {
+  background: #dfe4f7;
+}
+/* What comes after the rest, in the place it already has. */
+.ts-year td > i {
+  display: inline-block;
+  width: 22px;
+  height: 12px;
+  border-radius: 4px;
+  animation: ts-rec-wait 1.2s ease-in-out infinite alternate;
+  background: #e3e6f3;
+}
+.ts-year em:not([data-tone]) {
+  background: none;
+  color: var(--quiet);
+}
+@media (max-width: 759px) {
+  /* Each student in two lines: who and how they are, and the numbers, each under its name. */
+  .ts-year .ts-grades,
+  .ts-year tbody {
+    display: block;
+  }
+  .ts-year .ts-grades thead {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+  .ts-year tbody tr {
+    display: grid;
+    align-items: center;
+    padding: 4px 0;
+    border-bottom: 1px solid #eceef6;
+    grid-template-columns: repeat(6, minmax(44px, 1fr));
+  }
+  .ts-year tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .ts-year tbody :is(td, th) {
+    height: auto;
+    border-bottom: 0;
+  }
+  .ts-year tbody tr[data-tone] :is(td:first-child, th) {
+    border-radius: 0;
+    background: none;
+  }
+  .ts-year tbody td:first-child {
+    height: 40px;
+  }
+  .ts-year tbody th {
+    height: 40px;
+    grid-column: 2 / 5;
+  }
+  .ts-year tbody td:last-child {
+    grid-column: 5 / 7;
+    grid-row: 1;
+    text-align: right;
+  }
+  .ts-year tbody td:not(:first-child, :last-child) {
+    align-self: start;
+  }
+  .ts-year td > button[data-label] {
+    display: grid;
+    min-height: 48px;
+    align-content: start;
+    justify-items: center;
+  }
+  .ts-year tbody [data-label]::before {
+    display: block;
+    color: var(--quiet);
+    content: attr(data-label);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+  }
+}
