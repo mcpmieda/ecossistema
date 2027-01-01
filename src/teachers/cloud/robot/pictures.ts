@@ -12,19 +12,19 @@ export type Side = 'left' | 'center' | 'right';
 /** Of a figure: under its paragraphs, over them or beside the words of one of them. */
 export type Spot = { readonly to: 'before' | 'after' | 'beside'; readonly side?: Side };
 
-const FIGURES = ['drawing', 'pict', 'object'];
+const FIGURES = new Set(['drawing', 'pict', 'object']);
 /** A box of text alone is not one, and neither is what is written again for older programs. */
 const isFigure = (node: Element) =>
   !around(node, 'Fallback') &&
   (!all(node, 'txbxContent').length || ['pic', 'imagedata'].some((name) => all(node, name).length));
 /** All of them, in their order. */
 export const figuresIn = (place: Document | Element): Element[] =>
-  all(place, '*').filter((node) => FIGURES.includes(node.localName) && isFigure(node));
+  all(place, '*').filter((node) => FIGURES.has(node.localName) && isFigure(node));
 /** The figure and, in a box of text, the same one as it is written again. */
 function alikes(figure: Element): Element[] {
   const [own, other] = bothOf(around(figure, 'p')!);
   const nth = figuresIn(own!).indexOf(figure);
-  const again = other && all(other, '*').filter((node) => FIGURES.includes(node.localName))[nth];
+  const again = other && all(other, '*').filter((node) => FIGURES.has(node.localName))[nth];
   return again ? [figure, again] : [figure];
 }
 
@@ -56,6 +56,26 @@ function scale(node: Element, names: readonly [string, string], by: number): voi
   for (const name of names)
     node.setAttribute(name, String(Math.round(Number(node.getAttribute(name)) * by)));
 }
+/** As it is drawn since 2010. */
+function scaleShapes(whole: Element, times: number): void {
+  const sizes = all(whole, 'graphicData').flatMap(
+    (data) => inside(all(data, 'xfrm')[0], 'ext') ?? [],
+  );
+  for (const size of [...all(whole, 'extent'), ...sizes]) scale(size, ['cx', 'cy'], times);
+  // A share of the page would be stronger than these.
+  for (const share of [...all(whole, 'sizeRelH'), ...all(whole, 'sizeRelV')]) share.remove();
+}
+/** As it was drawn before: in a group, only the size of all of it is of the page. */
+function scaleStyles(whole: Element, times: number): void {
+  const shapes = ['shape', 'group', 'rect'].flatMap((name) => all(whole, name));
+  for (const shape of shapes.filter((one) => around(one, 'group') === null)) {
+    const style = shape.getAttribute('style')?.replace(SIZES, (_, before, name, size) => {
+      const next = (Number(size) * times).toFixed(2);
+      return `${before}${name}:${next}pt`;
+    });
+    if (style) shape.setAttribute('style', style);
+  }
+}
 /** Larger or smaller, so many times, as wide as the words at most; its shape stays. False when nothing tells its size. */
 export function resize(figure: Element, by: number, section: Element | undefined): boolean {
   const { wide } = sizeOf(figure);
@@ -64,31 +84,11 @@ export function resize(figure: Element, by: number, section: Element | undefined
   const times = Math.min(Math.max(by, LEAST / wide), Math.max(most / wide, 1));
   for (const one of alikes(figure)) {
     const whole = around(one, 'AlternateContent') ?? one;
-    for (const extent of all(whole, 'extent')) scale(extent, ['cx', 'cy'], times);
-    for (const data of all(whole, 'graphicData')) {
-      const shape = all(data, 'xfrm')[0];
-      const size = inside(shape, 'ext');
-      if (size) scale(size, ['cx', 'cy'], times);
-    }
-    // A share of the page would be stronger than these.
-    for (const name of ['sizeRelH', 'sizeRelV'])
-      all(whole, name).forEach((share) => share.remove());
-    for (const shape of [...all(whole, 'shape'), ...all(whole, 'group'), ...all(whole, 'rect')]) {
-      const style = shape.getAttribute('style');
-      if (style && around(shape, 'group') === null)
-        shape.setAttribute(
-          'style',
-          style.replace(
-            SIZES,
-            (_, before: string, name: string, size: string) =>
-              `${before}${name}:${(Number(size) * times).toFixed(2)}pt`,
-          ),
-        );
-    }
+    scaleShapes(whole, times);
+    scaleStyles(whole, times);
   }
   return true;
 }
-
 /** No wider than the words of its page, or of its column. */
 export function fitFigure(figure: Element, section: Element | undefined): void {
   const by = mostIn(section) / sizeOf(figure).wide;
@@ -131,7 +131,7 @@ function changeFrame(
   const next = made(frame, name);
   for (const [key, value] of Object.entries(values)) next.setAttribute(key, value);
   const shared = SHARED.flatMap((one) => inside(frame, one) ?? []);
-  const sizes = shared.filter(({ localName }) => /xtent$/u.test(localName));
+  const sizes = shared.filter(({ localName }) => localName.endsWith('xtent'));
   const wrap = name === 'anchor' ? [made(frame, 'wrapSquare')] : [];
   wrap.forEach((one) => one.setAttribute('wrapText', 'bothSides'));
   putIn(next, [...where, ...sizes, ...wrap, ...shared.filter((one) => !sizes.includes(one))]);

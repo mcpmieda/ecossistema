@@ -129,16 +129,28 @@ const keepSpaces = (letters: Element) =>
 
 const ON = {};
 const OFF = { val: '0' };
+type Values = Readonly<Record<string, string>>;
+/** What is told of some words, each by its name; nothing of what was not asked. */
+function toldOf({ bold, italic, underline, color, size, larger }: Looks, was: number) {
+  const isOn = (one: boolean | undefined) =>
+    one === undefined ? undefined : { ...(one ? ON : OFF) };
+  const next = size ?? (larger === undefined ? undefined : Math.max(was + larger, 1));
+  const half = next === undefined ? undefined : { val: String(Math.round(next * 2)) };
+  return {
+    b: isOn(bold),
+    bCs: isOn(bold),
+    i: isOn(italic),
+    iCs: isOn(italic),
+    u: underline === undefined ? undefined : { val: underline ? 'single' : 'none' },
+    color: color === undefined ? undefined : { val: color ?? 'auto' },
+    sz: half,
+    szCs: half,
+  } satisfies Record<string, Values | undefined>;
+}
 /** Tells how some words look. */
 function write(looks: Element, asked: Looks, size: number): void {
-  const { bold, italic, underline, color, larger } = asked;
-  if (bold !== undefined) for (const name of ['b', 'bCs']) tell(looks, name, bold ? ON : OFF);
-  if (italic !== undefined) for (const name of ['i', 'iCs']) tell(looks, name, italic ? ON : OFF);
-  if (underline !== undefined) tell(looks, 'u', { val: underline ? 'single' : 'none' });
-  if (color !== undefined) tell(looks, 'color', { val: color ?? 'auto' });
-  const next = asked.size ?? (larger === undefined ? undefined : Math.max(size + larger, 1));
-  if (next !== undefined)
-    for (const name of ['sz', 'szCs']) tell(looks, name, { val: String(Math.round(next * 2)) });
+  for (const [name, values] of Object.entries(toldOf(asked, size)))
+    if (values) tell(looks, name, values);
 }
 const isOfWords = ({ bold, italic, underline, size, larger, color }: Looks) =>
   [bold, italic, underline, size, larger, color].some((one) => one !== undefined);
@@ -167,7 +179,7 @@ function writeLine(paragraph: Element, { align, over, under, tall, isOnNewPage }
 function dropBreak(paragraph: Element): void {
   const isPage = (one: Element | undefined) => own(one, 'type') === 'page';
   const over = paragraph.previousElementSibling;
-  const last = over ? all(over, 'br').filter(isPage).at(-1) : undefined;
+  const last = over ? all(over, 'br').reverse().find(isPage) : undefined;
   const isBare = over && !textOf(over).trim();
   if (last) {
     last.remove();
@@ -194,6 +206,22 @@ function placesOf(text: string, words: string): (readonly [start: number, stop: 
     places.push([at, at + wanted.length]);
   return places;
 }
+/** Has the words of a line look like this, from some letters to others. */
+function dressWords(
+  paragraph: Element,
+  asked: Looks,
+  places: readonly (readonly [start: number, stop: number])[],
+  sizes: Sizes,
+): void {
+  for (const [start, stop] of places)
+    for (const run of runsAt(paragraph, start, stop)) write(looksOf(run), asked, sizes(run));
+}
+/** The number that Word draws looks as the end of its line. */
+function dressMark(paragraph: Element, asked: Looks, sizes: Sizes): void {
+  const line = looksOf(paragraph);
+  if (!inside(line, 'rPr')) tell(line, 'rPr', {});
+  write(inside(line, 'rPr')!, asked, sizes(paragraph));
+}
 /** Has some lines look like this or, with `words`, only these ones in them; whether there was something to change. */
 export function dress(
   lines: readonly Element[],
@@ -201,24 +229,18 @@ export function dress(
   words: string | undefined,
   sizes: Sizes,
 ): boolean {
-  let isDone = false;
-  for (const paragraph of lines.flatMap(bothOf)) {
+  const places = lines.flatMap(bothOf).flatMap((paragraph) => {
     const text = textOf(paragraph);
-    const places = words === undefined ? [[0, text.length] as const] : placesOf(text, words);
-    if (!places.length) continue;
-    isDone = true;
+    const some = words === undefined ? [[0, text.length] as const] : placesOf(text, words);
+    return some.length ? [{ paragraph, some }] : [];
+  });
+  for (const { paragraph, some } of places) {
     if (isOfLine(asked)) writeLine(paragraph, asked);
     if (!isOfWords(asked)) continue;
-    for (const [start, stop] of places)
-      for (const run of runsAt(paragraph, start, stop)) write(looksOf(run), asked, sizes(run));
-    // The number that Word draws looks as the end of its line.
-    if (words === undefined) {
-      const mark = looksOf(paragraph);
-      if (!inside(mark, 'rPr')) tell(mark, 'rPr', {});
-      write(inside(mark, 'rPr')!, asked, sizes(paragraph));
-    }
+    dressWords(paragraph, asked, some, sizes);
+    if (words === undefined) dressMark(paragraph, asked, sizes);
   }
-  return isDone;
+  return places.length > 0;
 }
 
 /** The ways a list is marked, by the names Word gives them. */
@@ -229,7 +251,7 @@ const LISTS = {
 } as const;
 export type ListKind = keyof typeof LISTS;
 /** What was written by hand to mark them: with what Word draws, they would be marked twice. */
-const MARK = /^\s*(?:[-–—•*·]|\(?\s*(?:\d{1,2}|[a-z])\s*[.)])\s+/iu;
+const MARK = /^\s{0,9}(?:[-–—•*·]|\(?(?:\d{1,2}|[a-z])\s?[.)])\s{1,9}/iu;
 /** Makes some lines a list that Word marks, or takes them out of theirs. */
 export function enlist(
   lines: readonly Element[],
@@ -238,19 +260,27 @@ export function enlist(
 ): boolean {
   if (kind && !numbering) return false;
   const list = kind && newList(numbering!, kind);
-  for (const paragraph of lines.flatMap(bothOf)) {
-    const looks = looksOf(paragraph);
-    const number = list
-      ? [made(looks, 'ilvl', { val: '0' }), made(looks, 'numId', { val: list })]
-      : [];
-    const isByStyle = inside(looks, 'pStyle') !== undefined;
-    const none = isByStyle ? [made(looks, 'numId', { val: '0' })] : [];
-    tell(looks, 'numPr', list || isByStyle ? {} : null, list ? number : none);
-    tell(looks, 'ind', list ? { left: '720', hanging: '360' } : null);
-    const mark = MARK.exec(textOf(paragraph))?.[0];
-    if (list && mark) replace(paragraph, { start: 0, stop: mark.length, put: '' });
-  }
+  for (const paragraph of lines.flatMap(bothOf))
+    if (list) putInList(paragraph, list);
+    else takeFromList(paragraph);
   return true;
+}
+function putInList(paragraph: Element, list: string): void {
+  const looks = looksOf(paragraph);
+  tell(looks, 'numPr', {}, [
+    made(looks, 'ilvl', { val: '0' }),
+    made(looks, 'numId', { val: list }),
+  ]);
+  tell(looks, 'ind', { left: '720', hanging: '360' });
+  const mark = MARK.exec(textOf(paragraph))?.[0];
+  if (mark) replace(paragraph, { start: 0, stop: mark.length, put: '' });
+}
+function takeFromList(paragraph: Element): void {
+  const looks = looksOf(paragraph);
+  // A style may have a list of its own, which only stops when it is said to.
+  const isByStyle = inside(looks, 'pStyle') !== undefined;
+  tell(looks, 'numPr', isByStyle ? {} : null, [made(looks, 'numId', { val: '0' })]);
+  tell(looks, 'ind', null);
 }
 /** A list that begins by itself, whatever others there are. */
 function newList(numbering: Document, kind: ListKind): string {

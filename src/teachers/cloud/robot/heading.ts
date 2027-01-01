@@ -33,7 +33,7 @@ const ENDS = new RegExp(
   'iu',
 );
 /** A day, or the blank for one, which has wide spaces in it. */
-const DAY = /^[\d_]*\s*\/\s*[\d_]*(?:\s*\/\s*[\d_]*)?/u;
+const DAY = /^[\d_]*\s{0,9}\/\s{0,9}[\d_]*(?:\s{0,9}\/\s{0,9}[\d_]*)?/u;
 
 export type HeadField = {
   readonly name: HeadName;

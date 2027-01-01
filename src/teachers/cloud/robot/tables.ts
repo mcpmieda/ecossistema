@@ -15,8 +15,8 @@ function blankOf(cell: Element): Element {
   const blank = cell.cloneNode(true) as Element;
   const [first, ...others] = [...blank.children].filter(({ localName }) => localName !== 'tcPr');
   others.forEach((one) => one.remove());
-  if (first?.localName === 'p')
-    for (const one of [...first.children]) if (one.localName !== 'pPr') one.remove();
+  const words = first?.localName === 'p' ? [...first.children] : [];
+  words.filter(({ localName }) => localName !== 'pPr').forEach((one) => one.remove());
   withoutIds(blank);
   return blank;
 }
@@ -42,7 +42,7 @@ function addRow(row: Element, isAfter: boolean): void {
   const next = isAfter ? row.nextElementSibling : row;
   const fresh = row.cloneNode(false) as Element;
   withoutIds(fresh);
-  for (const one of [...row.children]) {
+  for (const one of row.children) {
     if (one.localName !== 'tc') {
       if (one.localName === 'trPr') fresh.appendChild(one.cloneNode(true));
       continue;
@@ -95,29 +95,28 @@ function widen(cell: Element, by: number): void {
   const span = inside(looks, 'gridSpan');
   if (span) setValue(span, String(spanOf(cell) + by));
 }
-function changeColumn(cell: Element, to: 'before' | 'after' | 'out'): void {
+type To = 'before' | 'after' | 'out';
+const putBeside = (place: Element, fresh: Element, to: To) =>
+  (to === 'after' ? putAfter : putBefore)(place, [fresh]);
+/** What a row has in a column: one that is over more than it is only wider, or less wide. */
+function changeCell(cell: Element, column: number, to: To): void {
+  const [from, span] = [columnOf(cell), spanOf(cell)];
+  const isInside = to === 'before' ? from < column : column < from + span - 1;
+  if (span > 1 && (to === 'out' || isInside)) return widen(cell, to === 'out' ? -1 : 1);
+  if (to === 'out') return cell.remove();
+  const blank = blankOf(cell);
+  inside(inside(blank, 'tcPr'), 'gridSpan')?.remove();
+  putBeside(cell, blank, to);
+}
+function changeColumn(cell: Element, to: To): void {
   const table = around(cell, 'tbl')!;
   const column = columnOf(cell) + (to === 'after' ? spanOf(cell) - 1 : 0);
-  const grid = columnsOf(table);
   const was = wideOf(table);
-  for (const row of rowsOf(table)) {
-    const one = cellAt(row, column);
-    if (!one) continue;
-    const from = columnOf(one);
-    const isInside =
-      spanOf(one) > 1 &&
-      (to === 'out' || (to === 'before' ? from < column : column < from + spanOf(one) - 1));
-    if (isInside) widen(one, to === 'out' ? -1 : 1);
-    else if (to === 'out') one.remove();
-    else {
-      const blank = blankOf(one);
-      if (spanOf(one) > 1) inside(inside(blank, 'tcPr'), 'gridSpan')?.remove();
-      (to === 'after' ? putAfter : putBefore)(one, [blank]);
-    }
-  }
-  const place = grid[column];
+  const place = columnsOf(table)[column];
+  for (const one of rowsOf(table).flatMap((row) => cellAt(row, column) ?? []))
+    changeCell(one, column, to);
   if (to === 'out') place?.remove();
-  else if (place) (to === 'after' ? putAfter : putBefore)(place, [place.cloneNode(true)]);
+  else if (place) putBeside(place, place.cloneNode(true) as Element, to);
   const empty = rowsOf(table).filter((row) => !cellsOf(row).length);
   if (empty.length) lift(empty);
   share(table, was);
@@ -131,11 +130,7 @@ export function fitTable(table: Element, most: number): void {
   if (whole && own(whole, 'type') === 'dxa') setWidth(whole, most);
 }
 /** One more row, or column, over, under or beside the one of this line, or that one out; false when it is in no table. */
-export function changeTable(
-  line: Element,
-  what: 'row' | 'column',
-  to: 'before' | 'after' | 'out',
-): boolean {
+export function changeTable(line: Element, what: 'row' | 'column', to: To): boolean {
   const cell = around(line, 'tc');
   if (!cell) return false;
   const row = cell.parentElement!;

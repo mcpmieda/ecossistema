@@ -21,7 +21,7 @@ export function cleanWords(pages: readonly Document[], over: readonly Element[])
 export const ABOUT =
   /^(?:\[Content_Types\]\.xml|_rels\/\.rels|docProps\/(?:core|app)\.xml|word\/settings\.xml|word\/_rels\/settings\.xml\.rels)$/u;
 /** Word takes the title from the first line, and the titles of its parts from the title. */
-const TOLD = ['title', 'subject', 'description', 'keywords', 'category', 'Manager'];
+const TOLD = new Set(['title', 'subject', 'description', 'keywords', 'category', 'Manager']);
 /** Takes out the list, the picture of the first page and what was said of the file; gives the parts that go with them. */
 export function cleanAbout(abouts: readonly Page[]): string[] {
   const these = (part: string, name: string) =>
@@ -48,7 +48,7 @@ export function cleanAbout(abouts: readonly Page[]): string[] {
     if (gone.includes(own(one, 'PartName')?.slice(1) ?? '')) one.remove();
   for (const one of [...these('docProps/core.xml', '*'), ...these('docProps/app.xml', '*')]) {
     const isTitle = one.localName === 'lpstr' && around(one, 'TitlesOfParts') !== null;
-    if (isTitle || TOLD.includes(one.localName)) one.textContent = '';
+    if (isTitle || TOLD.has(one.localName)) one.textContent = '';
   }
   return gone;
 }
