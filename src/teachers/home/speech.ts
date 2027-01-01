@@ -26,7 +26,7 @@ const SOUNDS = [
 ];
 const THINKING = new RegExp(String.raw`(?<![\p{L}\d])(?:${SOUNDS.join('|')})(?![\p{L}\d])`, 'giu');
 const NUMBER = /^(?:um|meio)$/u;
-/** What is typed in a hurry, and a word that the microphone writes as two. */
+/** What is typed in a hurry, and a word that the microphone writes as two, or as it sounds. */
 const SHORT: Readonly<Record<string, string>> = {
   q: 'que',
   oq: 'o que',
@@ -68,6 +68,15 @@ const SHORT: Readonly<Record<string, string>> = {
   trim: 'trimestre',
   prox: 'próxima',
   'tri mestre': 'trimestre',
+  // The assessment of the state, as it is said and as the microphone writes it.
+  kaedi: 'CAED',
+  kaédi: 'CAED',
+  kaed: 'CAED',
+  'ka edi': 'CAED',
+  caedi: 'CAED',
+  caédi: 'CAED',
+  caed: 'CAED',
+  'ca edi': 'CAED',
 };
 const IN_SHORT = new RegExp(
   String.raw`(?<![\p{L}\d])(?:${Object.keys(SHORT).join('|')})(?![\p{L}\d])`,

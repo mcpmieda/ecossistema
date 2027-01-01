@@ -273,6 +273,7 @@ export function HomePortal({
       else go(to.page);
     },
     onSave: setMarks,
+    onParts: setParts,
     onUndo: undo,
     onBook: ({ wish, weekday, gives }, group) => {
       const about = ({ resource, ...place }: (typeof bookings.mine)[number]) =>

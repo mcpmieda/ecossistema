@@ -49,6 +49,8 @@ const flag = or(z.boolean(), false);
 const list = <Kind extends z.ZodType>(kind: Kind) => or(z.array(kind), []);
 const when = or(z.coerce.string().pipe(z.enum(['', '1', '2', '3', 'year'])), '' as const);
 const first = or(z.enum(['most', 'least']), 'most' as const);
+/** One that is not in the calendar is asked for, as if it had not been said. */
+const day = z.union([z.iso.date(), z.literal('')]).catch('');
 const measure = { of: z.enum(MEASURES_V1), part: words };
 export const actionSchemaV1 = z.union([
   z.object({
@@ -95,6 +97,16 @@ export const actionSchemaV1 = z.union([
     all: flag,
     except: list(z.string()),
     doubt: words,
+  }),
+  z.object({
+    do: z.literal('activity'),
+    classes: list(z.string()),
+    when,
+    name: words,
+    ideas: list(z.string()),
+    max: whole,
+    from: day,
+    to: day,
   }),
   z.object({ do: z.literal('book'), wish: words, day: whole, class: words, gives: flag }),
   z.object({

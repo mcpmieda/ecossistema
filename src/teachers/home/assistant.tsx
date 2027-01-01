@@ -48,6 +48,10 @@ import { browserDictation } from './dictation';
 import { expectedWords } from './expected';
 import { aimAt, hear, type Aim, type Hearing } from './hearing';
 import { capital, nameOf, refOf, together } from './measures';
+import { NewWorkCard } from './new-work/card';
+import { ideasOf, isReady, lineOf } from './new-work/draft';
+import { replyIn, WHAT, workIn } from './new-work/reading';
+import { useNewWork } from './new-work/use-new-work';
 import type { SetMark } from './panels';
 import { Clip } from './papers/clip';
 import { NotRead } from './papers/file-kind';
@@ -235,6 +239,10 @@ const NO = [
   /^(nao( grav\w*| salv\w*)?|esquec\w*|deixa( pra la)?)$/u,
   /^(nao |pode )?(descart|cancel|apag)\w*( tudo)?$/u,
 ];
+/** The button that goes back on what was just done. */
+const UNDO = 'Desfazer';
+const WORK_FIRST = 'Antes, grave ou cancele a atividade nova.';
+const NO_GRADES = 'A escola desligou o lançamento de notas por aqui.';
 const BACK = [/^(desfa\w*|volta atras)( tudo| isso)?$/u];
 const SHUT = [/^(?:pode )?(?:fech(?:a|ar|e)|tira)(?: (?:isso|a resposta|daqui|da tela))?$/u];
 /** Good manners, answered at once: they ask for nothing. */
@@ -447,7 +455,7 @@ const shutLine = ({ open }: Reading) =>
 /** Why the grades of a request cannot go in: with one that cannot, none does. */
 function refusalOf(given: Given, { target, term, part, students }: Aim): string | null {
   if (!given.length) return null;
-  if (!SCHOOL.assistant.grades) return 'A escola desligou o lançamento de notas por aqui.';
+  if (!SCHOOL.assistant.grades) return NO_GRADES;
   if (!takesGrades(term, target))
     return `O ${term.name} do ${target.label} não recebe notas agora.`;
   const nobody = given.filter((one) => !one.students.length).map(({ number }) => `${number}`);
@@ -536,6 +544,7 @@ export function useAssistant({
   onSave,
   onUndo,
   onBook,
+  onParts,
 }: {
   grades: Grades;
   group: SchoolClass;
@@ -565,6 +574,8 @@ export function useAssistant({
     booking: Omit<NonNullable<Reading['booking']>, 'class'>,
     group: SchoolClass | null,
   ) => Booked & { ways?: readonly { label: string; book: () => Booked }[] };
+  /** What some classes have a grade in now, once the school made a new activity. */
+  onParts: Parameters<typeof useNewWork>[0];
 }) {
   const [shown, setShown] = useState(shownBefore);
   const [answer, setAnswer] = useState<Answer>(REST);
@@ -575,6 +586,7 @@ export function useAssistant({
     keepShown(next);
     setShown(next);
   };
+  const work = useNewWork(onParts);
   const call = useRef<AbortController | null>(null);
   /** What was just talked about: the next question may be of it. */
   const talk = useRef<AssistantRequestV1['before']>([]);
@@ -654,10 +666,12 @@ export function useAssistant({
     const { current } = latest;
     if (current?.marks.size && says(YES, wanted)) save();
     else if (waits(current) && says(NO, wanted)) drop();
-    else if (says(BACK, wanted)) undo();
+    else if (says(BACK, wanted) && work.isOpen()) fail(WORK_FIRST);
+    // What is in sight is undone first: it may not be a grade.
+    else if (says(BACK, wanted)) (answer.action?.label === UNDO ? answer.action.act : undo)();
     else if (says(SHUT, wanted)) close();
     else if (says(THANKS, wanted)) setAnswer({ kind: 'said', line: 'De nada!', mood: 'cheer' });
-    else return moves(wanted);
+    else return !work.isOpen() && moves(wanted);
     return true;
   };
   /** The assessment of a request that does not say it: of the grades that wait, the one on the page or,
@@ -679,6 +693,7 @@ export function useAssistant({
     now,
     booked,
     partOf: (one) => usualPart(one, grades[one.id]!, termOf(one.id)),
+    work: work.draft,
   };
   const remember = (asked: string, did: AssistantActionV1 | null, said: string) => {
     const now = { asked: asked.slice(0, LONGEST), did, said: said.slice(0, LONGEST) };
@@ -748,6 +763,7 @@ export function useAssistant({
     const { reading, did, asked } = read;
     // Only the class to open was said.
     if (!reading && !asked && said.named) {
+      if (work.isOpen()) return fail(WORK_FIRST, read, true);
       const line = `Abri o ${nameOf(target)}.`;
       onOpen({ group: target.id, page: pageOf(target) });
       remember(text, null, line);
@@ -759,6 +775,8 @@ export function useAssistant({
     if (lost !== null && did) remember(text, did, lost);
     if (lost !== null) return fail(lost, read);
     const its = reading as Reading;
+    const ofWork = workOf(text, its, read);
+    if (ofWork) return ofWork;
     const isElsewhere = its.rooms !== undefined && page !== 'escola';
     if (did && isElsewhere && waits(latest.current)) return askFirst(text, did, its, read);
     const told = tellHeld(its, aim, heard.clean);
@@ -770,6 +788,31 @@ export function useAssistant({
     if ('why' in done) return fail(done.why, read, true);
     remember(text, did, done.said);
     return cameOf(done.said, read, true);
+  };
+  /** While a new activity waits in its card, over the page, nothing else is changed nor opened: what was only asked is
+   * answered. */
+  const besideWork = (text: string, its: Reading, read: Read): Came => {
+    const { line, cards, marks, doubts, booking } = its;
+    if (!line || booking || marks.length + doubts.length > 0) return fail(WORK_FIRST, read, true);
+    setAnswer({
+      kind: 'said',
+      line: withNames(line, grades),
+      cards: cards.map((card) => ({ ...card, label: withNames(card.label, grades) })),
+      read: true,
+    });
+    remember(text, read.did, line);
+    return cameOf(line, read, true);
+  };
+  /** What came of a request while a new activity is asked for, or waits; null when it is of none. */
+  const workOf = (text: string, its: Reading, read: Read): Came | null => {
+    if (!its.work) return work.isOpen() ? besideWork(text, its, read) : null;
+    const done = SCHOOL.assistant.grades ? work.write(its.work, known) : { why: NO_GRADES };
+    if ('why' in done) return fail(done.why, read, true);
+    const ideas = ideasOf(its.work, known);
+    const line = ideas.length ? 'Que tal um destes nomes?' : done.said;
+    setAnswer(ideas.length ? { kind: 'said', line, mood: 'ask', read: true, cards: ideas } : REST);
+    remember(text, read.did, line);
+    return cameOf(line, read, true);
   };
   /** Says what somebody has, when that is what was asked, or what was told is there already. */
   const tellHeld = (reading: Reading, aim: Aim, text: string): string | null => {
@@ -864,7 +907,7 @@ export function useAssistant({
       setAnswer((now) => ({
         ...now,
         line: `${saved}. ${now.line}`,
-        action: { label: 'Desfazer', act: () => latestUndo.current() },
+        action: { label: UNDO, act: () => latestUndo.current() },
       }));
     return came;
   };
@@ -1002,13 +1045,50 @@ export function useAssistant({
     rest();
     return cameOf('', UNREAD, true);
   };
+  /** Saves the new activity that waits, when it is finished, and says what came of it. */
+  const saveWork = async (): Promise<Came> => {
+    rest();
+    const made = await work.save();
+    if (!made) return cameOf('', UNREAD, true);
+    const { line, parts, undo: back } = made;
+    const [column] = (page === 'notas' && parts[group.id]) || [];
+    const say = (said: string) => setAnswer({ kind: 'said', line: said, mood: 'back', read: true });
+    const act = () => {
+      say('Desfazendo…');
+      void back!().then(say);
+    };
+    setAnswer({
+      kind: 'said',
+      line,
+      mood: 'cheer',
+      read: true,
+      action: back && { label: UNDO, act },
+      at: column && [`.ts [data-part="${column.id}"]`],
+    });
+    return cameOf('', UNREAD, true);
+  };
+  /** A yes or a no to the new activity that waits, and nothing else. */
+  const workSaid = (text: string) => {
+    const reply = work.draft && replyIn(text, known, work.draft);
+    if (!reply) return null;
+    if (reply === 'save') return saveWork();
+    if (reply === 'drop') work.drop();
+    setAnswer(reply === 'drop' ? REST : { kind: 'said', line: WHAT, mood: 'ask', read: true });
+    return cameOf('', UNREAD, true);
+  };
   /** What came of a request that only answers what the robot asks; null when it is another one. */
   const replied = (text: string, { action, isCard, spoken }: Made) => {
     if (action || isCard) return null;
     const texts = [text, ...(spoken?.others ?? [])];
-    return isTold
-      ? cardSaid(texts, spoken !== undefined)
-      : studentSaid(texts, spoken !== undefined);
+    const isSpoken = spoken !== undefined;
+    const said = isTold ? cardSaid(texts, isSpoken) : null;
+    return said ?? workSaid(text) ?? (isTold ? null : studentSaid(texts, isSpoken));
+  };
+  /** A request for a new activity, or of the one that waits, that the page understands alone. */
+  const withWork = (text: string, made: Made): Made => {
+    if (made.action) return made;
+    const action = workIn([text, ...(made.spoken?.others ?? [])], known, work.draft);
+    return action ? { ...made, action, how: 'typed' } : made;
   };
   /** What came of a request goes to the school, to train the robot with, and so does the paper it was about. */
   const report = (text: string, came: Came, from: number, made: Made = {}) => {
@@ -1042,7 +1122,9 @@ export function useAssistant({
   /** Whether it was understood: the grades of a request, an answer or what it asks for. */
   const ask = async (text: string, made: Made = {}): Promise<boolean> => {
     const from = performance.now();
-    const came = await (made.act?.() ?? replied(text, made) ?? takeAfter(text, made));
+    const came = await (made.act?.() ??
+      replied(text, made) ??
+      takeAfter(text, withWork(text, made)));
     if (came) report(text, came, from, made);
     return came?.isDone ?? false;
   };
@@ -1221,8 +1303,11 @@ export function useAssistant({
     known,
     attach,
     shown,
-    /** Grades wait: the class may not change under them. */
-    isWaiting: waits(shown),
+    /** Grades or a new activity wait: the class may not change under them. */
+    isWaiting: waits(shown) || work.draft !== null,
+    /** The new activity that waits in its card, when there is a `draft`. */
+    work,
+    saveWork,
     isInSheet: page === 'notas',
     seeIn,
     answer,
@@ -1429,11 +1514,17 @@ export function gestureOf({ lens, found, page, open, cards, line }: Reading): Mo
   return page || open ? 'lead' : undefined;
 }
 
+/** How the robot takes what waits for the teacher, when something does. */
+function waitingMood({ shown, work: { draft } }: Assistant): [Mood, string?] | null {
+  if (draft) return [isReady(draft) ? 'check' : 'ask', '?'];
+  if (shown?.doubts.length) return ['ask', '?'];
+  const many = shown?.marks.size || shown?.wrong.size;
+  return many ? ['check', String(many)] : null;
+}
 /** How the robot takes what is going on, and the word on its chest. */
-function moodOf({ shown, answer }: Assistant, open: boolean, listening: boolean): [Mood, string?] {
+function moodOf(assistant: Assistant, open: boolean, listening: boolean): [Mood, string?] {
+  const { shown, answer } = assistant;
   if (listening) return ['hear'];
-  const waiting = shown?.marks.size ?? 0;
-  const wrong = shown?.wrong.size ?? 0;
   if (answer.kind === 'reading') return [answer.of ? 'read' : 'think'];
   if (answer.kind === 'failed') return ['sorry', '?'];
   if (answer.kind === 'said') {
@@ -1441,9 +1532,7 @@ function moodOf({ shown, answer }: Assistant, open: boolean, listening: boolean)
     return [answer.mood ?? 'show', found ? String(found) : undefined];
   }
   if (answer.kind === 'saved') return [answer.mood ?? 'cheer', 'OK'];
-  if (shown?.doubts.length) return ['ask', '?'];
-  if (waiting + wrong) return ['check', String(waiting || wrong)];
-  return [open ? 'listen' : 'rest'];
+  return waitingMood(assistant) ?? [open ? 'listen' : 'rest'];
 }
 
 type Row = ReactNode;
@@ -1582,6 +1671,8 @@ function rowOf(assistant: Assistant, grades: Grades): Row {
   if (answer.kind === 'reading') return readingRow(assistant);
   if (answer.kind === 'saved') return savedRow(assistant);
   if (answer.kind !== 'rest') return saidRow(assistant);
+  const { draft, busy } = assistant.work;
+  if (draft) return <p data-alone="true">{busy ? 'Gravando…' : lineOf(draft)}</p>;
   const [doubt] = shown?.doubts ?? [];
   if (doubt) return doubtRow(assistant, grades[shown!.group]!, doubt);
   return shown && assistant.isWaiting
@@ -1710,7 +1801,7 @@ export function AssistantBar({
   /** What the robot has to tell, only when it is touched. */
   tips: readonly Tip[];
 }>) {
-  const { shown, answer } = assistant;
+  const { shown, answer, work } = assistant;
   const [text, setText] = useState('');
   /** The suggestions only come when the field is touched: at rest they would be over the students. */
   const [open, setOpen] = useState(false);
@@ -1801,7 +1892,7 @@ export function AssistantBar({
     submit();
   };
 
-  const busy = shown !== null || (answer.kind !== 'rest' && !answer.tip);
+  const busy = shown !== null || work.draft !== null || (answer.kind !== 'rest' && !answer.tip);
   const lit = usePointing(answer.at);
   const [mood, word] = lit.length
     ? (['light'] as const)
@@ -1814,71 +1905,74 @@ export function AssistantBar({
   if (reading) step = 'lendo';
 
   return (
-    <section
-      className="ta"
-      aria-label="Pedir ao portal"
-      data-reading={reading}
-      data-row={row !== null}
-      data-front={isInFront(lit[0])}
-      onBlur={(event) => event.currentTarget.contains(event.relatedTarget) || setOpen(false)}
-    >
-      {open && !row && !text ? (
-        <Suggestions examples={examples} ending={leftLine(assistant.left)} onShow={show} />
-      ) : null}
-      <div className="ta-box">
-        {reading ? (
-          <svg className="ta-running" aria-hidden="true">
-            <rect width="100%" height="100%" pathLength="100" />
-          </svg>
+    <>
+      <NewWorkCard work={work} onSave={() => void assistant.saveWork()} />
+      <section
+        className="ta"
+        aria-label="Pedir ao portal"
+        data-reading={reading}
+        data-row={row !== null}
+        data-front={isInFront(lit[0])}
+        onBlur={(event) => event.currentTarget.contains(event.relatedTarget) || setOpen(false)}
+      >
+        {open && !row && !text ? (
+          <Suggestions examples={examples} ending={leftLine(assistant.left)} onShow={show} />
         ) : null}
-        <div className="ta-answer" data-on={row !== null} aria-live="polite" aria-atomic="true">
-          <div key={step}>{row}</div>
-        </div>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            submit();
-          }}
-        >
-          <textarea
-            id="pedido"
-            ref={field}
-            rows={1}
-            maxLength={LONGEST}
-            value={text}
-            readOnly={reading || voice.listening}
-            aria-label="Peça ao portal"
-            placeholder={placeholderOf(voice)}
-            onFocus={() => {
-              setOpen(true);
+        <div className="ta-box">
+          {reading ? (
+            <svg className="ta-running" aria-hidden="true">
+              <rect width="100%" height="100%" pathLength="100" />
+            </svg>
+          ) : null}
+          <div className="ta-answer" data-on={row !== null} aria-live="polite" aria-atomic="true">
+            <div key={step}>{row}</div>
+          </div>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              submit();
+            }}
+          >
+            <textarea
+              id="pedido"
+              ref={field}
+              rows={1}
+              maxLength={LONGEST}
+              value={text}
+              readOnly={reading || voice.listening}
+              aria-label="Peça ao portal"
+              placeholder={placeholderOf(voice)}
+              onFocus={() => {
+                setOpen(true);
+                voice.warm();
+              }}
+              onChange={(event) => {
+                setText(event.target.value);
+                // Who writes is not going to speak.
+                voice.rest();
+              }}
+              onKeyDown={onKey}
+            />
+            <FieldEnd
+              voice={voice}
+              isEmpty={!text.trim()}
+              isReading={reading}
+              onFile={(file) => void assistant.attach(file)}
+            />
+          </form>
+          <Robot
+            mood={mood}
+            word={word}
+            label="Robô da turma: toque para ele contar algo"
+            onTouch={() => {
               voice.warm();
+              if (!busy) tellNext();
             }}
-            onChange={(event) => {
-              setText(event.target.value);
-              // Who writes is not going to speak.
-              voice.rest();
-            }}
-            onKeyDown={onKey}
           />
-          <FieldEnd
-            voice={voice}
-            isEmpty={!text.trim()}
-            isReading={reading}
-            onFile={(file) => void assistant.attach(file)}
-          />
-        </form>
-        <Robot
-          mood={mood}
-          word={word}
-          label="Robô da turma: toque para ele contar algo"
-          onTouch={() => {
-            voice.warm();
-            if (!busy) tellNext();
-          }}
-        />
-      </div>
-      <Pointing places={lit} />
-    </section>
+        </div>
+        <Pointing places={lit} />
+      </section>
+    </>
   );
 }
 
