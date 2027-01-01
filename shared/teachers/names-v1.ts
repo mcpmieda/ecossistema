@@ -147,8 +147,8 @@ export function maskerV1<Named extends NamedV1>(
   }: {
     refOf: (student: Named) => string;
     heard: boolean;
-    /** Only of whoever is called by more than one of their names. */
-    isWhole?: boolean;
+    /** Only of whoever is called by more than one of their names: everybody, or whom it says. */
+    isWhole?: boolean | ((who: readonly Named[]) => boolean);
     /** What goes in the place of a name, for who has to put it back as it was written. */
     markOf?: (written: string, who: readonly Named[]) => string;
   },
@@ -186,7 +186,9 @@ export function maskerV1<Named extends NamedV1>(
     for (const [at, { index }] of words.entries()) {
       // Still in the name before.
       const name = index < done ? null : nameAt(words, at);
-      if (!name || (isWhole && name.last === at)) continue;
+      if (!name) continue;
+      const isAlone = name.last === at;
+      if (isAlone && (typeof isWhole === 'function' ? isWhole(name.who) : isWhole)) continue;
       const { end } = words[name.last]!;
       const mark = markOf?.(text.slice(index, end), name.who) ?? name.who.map(refOf).join('|');
       result += text.slice(done, index) + mark;

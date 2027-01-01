@@ -1,4 +1,8 @@
-import { ALOUD_PATH_V1, type AloudAnswerV1, type AloudV1 } from '../../shared/teachers/aloud-v1';
+import {
+  ALOUD_PATH_V1,
+  type AloudAnswerV1,
+  type AloudAskedV1,
+} from '../../shared/teachers/aloud-v1';
 import {
   SPOKEN_PATH_V1,
   type AskedV1,
@@ -208,7 +212,7 @@ export async function writeDown(spoken: SpokenV1): Promise<WrittenV1 | { state: 
 }
 
 /** A phrase of the robot as sound, by the school's own voice. Whoever is without it has the browser's. */
-export async function sayAloud(phrase: AloudV1): Promise<AloudAnswerV1> {
+export async function sayAloud(phrase: AloudAskedV1): Promise<AloudAnswerV1> {
   try {
     const response = await fetch(address({}, ALOUD_PATH_V1), {
       method: 'POST',

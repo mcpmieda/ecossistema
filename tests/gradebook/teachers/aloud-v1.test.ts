@@ -1,9 +1,17 @@
 // @vitest-environment node
 import type { PGlite } from '@electric-sql/pglite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { handleTeachersPanelRequestV1 } from '../../../server/gradebook/http/teachers-panel-routes-v1';
 import { handleTeachersPortalRequestV1 } from '../../../server/gradebook/http/teachers-portal-routes-v1';
 import { testYearSqlV1 } from '../../../server/platform/test-year-v1';
-import { ALOUD_PATH_V1, type AloudAnswerV1 } from '../../../shared/teachers/aloud-v1';
+import {
+  ALOUD_COMMON_V1,
+  ALOUD_PATH_V1,
+  type AloudAnswerV1,
+  type AloudReadyV1,
+  type AloudSampleV1,
+} from '../../../shared/teachers/aloud-v1';
+import { TEACHERS_PANEL_PATH_V1, type TeachersPanelV1 } from '../../../shared/teachers/panel-v1';
 import { adminSessionCookieV1, testEnv } from '../../fixtures';
 import {
   gradebookDatabaseV1,
@@ -18,9 +26,12 @@ const SOUND = Buffer.from(
 );
 const AUDIO = SOUND.toString('base64');
 
+const YEAR = Number(schoolDayV1(-1).slice(0, 4));
+
 let school: PGlite;
 /** What went out of the school, and what comes back. */
-const out: { address: string; key: string | null; text: string }[] = [];
+const out: { address: string; key: string | null; text: string; voice: string; rate: number }[] =
+  [];
 let back: () => Response;
 async function say(phrase: unknown, key: string | null = 'chave-inventada') {
   const cookie = await adminSessionCookieV1({
@@ -42,20 +53,45 @@ async function say(phrase: unknown, key: string | null = 'chave-inventada') {
   );
   return { status: response!.status, answer: (await response!.json()) as AloudAnswerV1 };
 }
+/** What the Centro asks of the voice, in a year. */
+async function centro<Answer>(query: string, body?: unknown, key = 'chave-inventada') {
+  const cookie = await adminSessionCookieV1({
+    oid: HELENA,
+    name: 'Helena Duarte',
+    roles: ['ADMINISTRADOR'],
+  });
+  const response = await handleTeachersPanelRequestV1(
+    new Request(`${testEnv.OFFICIAL_ORIGIN}${TEACHERS_PANEL_PATH_V1}?ano=${YEAR}${query}`, {
+      headers: { cookie, Origin: testEnv.OFFICIAL_ORIGIN, 'Content-Type': 'application/json' },
+      ...(body !== undefined && { method: 'POST', body: JSON.stringify(body) }),
+    }),
+    {
+      ...testEnv,
+      GROUP_PROFESSOR_ID: '',
+      GOOGLE_TTS_API_KEY: key,
+      GRADEBOOK_DATABASE: gradebookDatabaseV1(school),
+    } as never,
+  );
+  return { status: response!.status, answer: (await response!.json()) as Answer };
+}
 const SAID = { status: 200, answer: { state: 'said', audio: AUDIO } };
 const AWAY = { status: 200, answer: { state: 'away' } };
 
 beforeEach(async () => {
   school = await schoolDatabaseV1();
-  await seedSchoolYearV1(school, Number(schoolDayV1(-1).slice(0, 4)), schoolDayV1(-30));
+  await seedSchoolYearV1(school, YEAR, schoolDayV1(-30));
   await school.exec(`INSERT INTO gradebook.professor_conta(oid,nome,acesso) VALUES ('${HELENA}','Helena Duarte',true);
     UPDATE gradebook.painel_professores SET portal_aberto=true,assistente=true`);
   out.length = 0;
   back = () => Response.json({ audioContent: AUDIO });
   vi.stubGlobal('fetch', async (address: string, options: RequestInit) => {
-    const { input } = JSON.parse(String(options.body)) as { input: { text: string } };
+    const { input, voice, audioConfig } = JSON.parse(String(options.body)) as {
+      input: { text: string };
+      voice: { name: string };
+      audioConfig: { speakingRate: number };
+    };
     const key = new Headers(options.headers).get('X-Goog-Api-Key');
-    out.push({ address, key, text: input.text });
+    out.push({ address, key, text: input.text, voice: voice.name, rate: audioConfig.speakingRate });
     return back();
   });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -75,6 +111,8 @@ describe('a phrase of the robot', () => {
         address: 'https://texttospeech.googleapis.com/v1/text:synthesize',
         key: 'chave-inventada',
         text: 'São oito alunos. Estão na tela.',
+        voice: 'pt-BR-Chirp3-HD-Puck',
+        rate: 1,
       },
     ]);
     expect(await say(phrase)).toEqual(SAID);
@@ -90,6 +128,7 @@ describe('a phrase of the robot', () => {
       { say: 'students', many: 7.5 },
       { say: 'lesson', class: 'Davi', day: 'hoje', at: 555 },
       { say: 'lesson', class: '7B', day: 'Davi', at: 555 },
+      { say: 'done', pace: 300 },
     ])
       expect((await say(sent)).status, JSON.stringify(sent)).toBe(400);
     expect(out).toEqual([]);
@@ -130,11 +169,16 @@ describe('a phrase of the robot', () => {
     await say({ say: 'done' });
     expect(await letters()).toEqual(['Pronto.'.length]);
   });
-  it('is said and not kept when there are too many', async () => {
-    await school.exec(`INSERT INTO robo_voz.frase(voz,texto,audio)
-      SELECT 'outra',n::text,'\\x00' FROM generate_series(1,1500) n`);
+  it('is said and not kept when there are too many of that voice', async () => {
+    const fill = (voice: string) =>
+      school.exec(`INSERT INTO robo_voz.frase(voz,texto,audio)
+      SELECT 'pt-BR-Chirp3-HD-${voice}',n::text,'\\x00' FROM generate_series(1,1500) n`);
+    await fill('Leda');
+    expect([await say({ say: 'none' }), await say({ say: 'none' })]).toEqual([SAID, SAID]);
+    expect(out).toHaveLength(1);
+    await fill('Puck');
     expect([await say({ say: 'done' }), await say({ say: 'done' })]).toEqual([SAID, SAID]);
-    expect(out).toHaveLength(2);
+    expect(out).toHaveLength(3);
   });
   it('is heard also when it cannot be kept', async () => {
     const large = Buffer.alloc(262_145).toString('base64');
@@ -163,8 +207,83 @@ describe('a phrase of the robot', () => {
     expect([
       await may('gradebook_app', 'SELECT,INSERT', 'frase'),
       await may('gradebook_app', 'UPDATE', 'mes'),
+      await may('gradebook_app', 'SELECT,UPDATE', 'ajuste'),
       await may('gradebook_app', 'DELETE', 'frase'),
+      await may('gradebook_app', 'INSERT', 'ajuste'),
       await may('student_portal_app', 'SELECT', 'frase'),
-    ]).toEqual([true, true, false, false]);
+      await may('student_portal_app', 'SELECT', 'ajuste'),
+    ]).toEqual([true, true, true, false, false, false, false]);
+  });
+});
+
+describe('the voice the school chooses', () => {
+  const made = () => out.map(({ text, voice, rate }) => [text, voice.slice(16), rate]);
+  const use = (voice: object) => centro<TeachersPanelV1>('', { operation: 'assistant', ...voice });
+
+  it('is the one every phrase is said with from then on, and each is made once in each voice', async () => {
+    const { assistant } = (await use({ speaker: 'Leda', pace: 120, brief: true })).answer;
+    expect(assistant).toMatchObject({
+      speaker: 'Leda',
+      pace: 120,
+      brief: true,
+      sounds: true,
+      letters: 0,
+    });
+    await say({ say: 'students', many: 8 });
+    await say({ say: 'students', many: 8 });
+    await use({ speaker: 'Puck' });
+    await say({ say: 'students', many: 8 });
+    // A teacher told it to slow down.
+    await say({ say: 'students', many: 8, pace: 85 });
+    await use({ speaker: 'Leda', brief: false });
+    await say({ say: 'students', many: 8 });
+    expect(made()).toEqual([
+      ['Oito alunos.', 'Leda', 1.2],
+      ['Oito alunos.', 'Puck', 1.2],
+      ['Oito alunos.', 'Puck', 0.85],
+      ['São oito alunos. Estão na tela.', 'Leda', 1.2],
+    ]);
+    const letters = out.reduce((sum, { text }) => sum + text.length, 0);
+    expect((await centro<TeachersPanelV1>('')).answer.assistant.letters).toBe(letters);
+  });
+  it('is one of those there are, and only the Centro chooses it', async () => {
+    for (const voice of [{ speaker: 'Davi' }, { pace: 99 }, { brief: 1 }])
+      expect((await use(voice)).status, JSON.stringify(voice)).toBe(400);
+    for (const query of ['&ouvir=Davi&ritmo=100', '&ouvir=Leda&ritmo=7', '&ouvir=Leda'])
+      expect((await centro(query)).status, query).toBe(400);
+    expect(out).toEqual([]);
+  });
+  it('is heard before it is chosen, and paid for once', async () => {
+    const hear = async () => (await centro<AloudSampleV1>('&ouvir=Kore&ritmo=85&curta=1')).answer;
+    const text = 'Oito alunos. Quer que eu mude essa nota?';
+    const heard = { ...SAID.answer, letters: text.length };
+    expect([await hear(), await hear()]).toEqual([heard, heard]);
+    expect(made()).toEqual([[text, 'Kore', 0.85]]);
+    expect((await centro<TeachersPanelV1>('')).answer.assistant.speaker).toBe('Puck');
+  });
+  it('has the phrases it says the most made, some at a time, and none of them twice', async () => {
+    await say({ say: 'done' });
+    const ready = async () => (await centro<AloudReadyV1>('&frases=1', {})).answer;
+    const first = await ready();
+    expect(first.isAway).toBe(false);
+    expect(out).toHaveLength(7);
+    let { left } = first;
+    expect(left).toBe(ALOUD_COMMON_V1.length - 7);
+    while (left) ({ left } = await ready());
+    expect(out).toHaveLength(ALOUD_COMMON_V1.length);
+    expect(new Set(out.map(({ text }) => text)).size).toBe(ALOUD_COMMON_V1.length);
+    const letters = out.reduce((sum, { text }) => sum + text.length, 0);
+    expect(await ready()).toEqual({ left: 0, isAway: false, letters });
+  });
+  it('says that they cannot be made now, instead of asking for ever', async () => {
+    back = () => new Response('no', { status: 429 });
+    expect((await centro<AloudReadyV1>('&frases=1', {})).answer).toMatchObject({
+      left: ALOUD_COMMON_V1.length,
+      isAway: true,
+    });
+  });
+  it('is the browser’s without the key, and the panel says so', async () => {
+    const { answer } = await centro<TeachersPanelV1>('', undefined, '');
+    expect(answer.assistant.sounds).toBe(false);
   });
 });
