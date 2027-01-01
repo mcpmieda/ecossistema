@@ -14,12 +14,14 @@ import {
   type DeskToneV1,
 } from '../../shared/ui/desk-v1';
 import { inThisYearV1 } from '../../shared/test-year/test-year-v1';
-import { useAsked, usePanel } from './panel-data';
-import { nameOf, PagedLines, when } from './parts';
+import { firstNames, useAsked, usePanel } from './panel-data';
+import { PagedLines, when } from './parts';
 
-/** Whoever is none of the teachers was in the place of one. */
-export const askerOf = (teachers: Parameters<typeof nameOf>[0], oid: string) =>
-  teachers.some((one) => one.oid === oid) ? nameOf(teachers, oid) : 'Administração';
+/** Whoever asked: also a teacher who left. Anybody else was in the place of one. */
+export const askerOf = ({ teachers, assistant }: TeachersPanelV1, oid: string) => {
+  const one = [...teachers, ...assistant.used].find((some) => some.oid === oid);
+  return one?.name ? firstNames(one.name) : 'Administração';
+};
 
 /** How many requests somebody made this month. */
 export const manyOf = ({ free, claude, nobody }: TeachersPanelV1['assistant']['used'][number]) =>

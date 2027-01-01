@@ -495,3 +495,15 @@
     width: 100vw;
   }
 }
+
+/* A finger takes more room than a mouse. */
+@media (pointer: coarse) {
+  :is(.pa-record__actions, .pa-account-notice) > :is(.button, .pa-record__wait-action),
+  .pa-record__tabs > .tabs__list-container .tabs__tab {
+    height: 2.75rem;
+  }
+
+  .pa-record__wait-tabs {
+    height: 3.25rem;
+  }
+}

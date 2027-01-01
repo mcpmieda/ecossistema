@@ -203,7 +203,8 @@ export function zipEntryNamesV1(pkg: ZipPackageV1): string[] {
 
 let crcTableV1: Uint32Array | null = null;
 
-export function crc32V1(bytes: Uint8Array): number {
+/** Of these bytes or, with the one of those `before` them, of all of them. */
+export function crc32V1(bytes: Uint8Array, before = 0): number {
   if (!crcTableV1) {
     crcTableV1 = new Uint32Array(256);
     for (let n = 0; n < 256; n++) {
@@ -212,7 +213,7 @@ export function crc32V1(bytes: Uint8Array): number {
       crcTableV1[n] = c >>> 0;
     }
   }
-  let crc = 0xffffffff;
+  let crc = before ^ 0xffffffff;
   for (const byte of bytes) crc = crcTableV1[(crc ^ byte) & 0xff]! ^ (crc >>> 8);
   return (crc ^ 0xffffffff) >>> 0;
 }

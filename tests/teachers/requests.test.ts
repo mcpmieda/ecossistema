@@ -295,7 +295,7 @@ describe('what is not of grades', () => {
     expect(said('mostra a régua, por favor').lens).toBe('regua');
     // With a word that nobody knows it may be anything else.
     expect(said('a escola vai abrir amanhã?').isNone).toBe(true);
-    expect(said('vai ter aula hoje?').isNone).toBe(true);
+    expect(said('vai ter reunião hoje?').isNone).toBe(true);
     expect(said('não precisa reservar o projetor').isNone).toBe(true);
   });
   it('is not understood without guessing', () => {
@@ -343,6 +343,26 @@ describe('where to go', () => {
   it('is not a question about the trimester, nor grades in it', () => {
     expect(said('quem passou no 2º trimestre').open ?? null).toBeNull();
     expect(said('no 1 tri o 3 tirou 8').open ?? null).toBeNull();
+  });
+});
+
+describe('the calendar of the school', () => {
+  it('is read with the rest of a request, and not of what is to be done with a grade', () => {
+    const saturdays = SCHOOL.saturdays as Set<string>;
+    saturdays.add('2027-03-13');
+    try {
+      expect(said('qual é o próximo sábado letivo?', true)).toMatchObject({
+        page: 'calendario',
+        line: 'O próximo é 13 de março.',
+      });
+      expect(said('mostra a semana que vem')).toMatchObject({
+        page: 'semana',
+        lessons: { day: '2027-03-15' },
+      });
+      expect(said('na prova do dia 12 o 3 tirou 8').page ?? null).toBeNull();
+    } finally {
+      saturdays.clear();
+    }
   });
 });
 

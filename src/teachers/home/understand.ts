@@ -11,12 +11,14 @@ import {
 } from '../school';
 import { subjectName } from '../subjects';
 import { RESOURCES } from './bookings';
+import { calendarIn } from './calendar-said';
 import type { Draws } from './living/drawn';
 import type { Seating } from './seating';
 import type { Lens } from './standing';
 import { asWords } from './wordings';
 
-export type Page = 'hoje' | 'sala' | 'mapa' | 'notas' | 'semana' | 'nuvem' | 'escola' | 'resposta';
+export type Page =
+  'hoje' | 'sala' | 'mapa' | 'notas' | 'semana' | 'calendario' | 'nuvem' | 'escola' | 'resposta';
 /** How a request comes: written by the teacher, by whoever heard it, or to be read by somebody else, as the
  * robot took it for what it is not. */
 export type How = 'typed' | 'heard' | 'else';
@@ -58,6 +60,8 @@ export type Reading = {
   marks: { number: number; value: Mark }[];
   /** The names that are of more than one student, and the grade waiting for one of them. */
   doubts: { numbers: number[]; value: Mark }[];
+  /** Who waits for a grade no more, each by the numbers the name may be of. */
+  outs?: readonly (readonly number[])[];
   found: { number: number; text: string }[];
   /** Where in the grades of whoever answers that is: an assessment, by its id, `total` or `absences`. Nothing
    * when it is of another trimester than the one in sight. */
@@ -869,6 +873,8 @@ export function understand(
   // "Pra prova" is of a day that nobody here knows.
   const lent = said ? null : lentIn(words);
   if (lent) return { reading: lent, part };
+  const calendar = said ? null : calendarIn(words);
+  if (calendar) return { reading: { ...NOTHING, ...calendar }, part };
   const way = wayIn(words);
   // "A recuperação paralela" is not the final one, and "ver o caderno hoje" is no page.
   const isOfPart = said && (RECOVERY_SAID.test(words) || way?.page === 'hoje');

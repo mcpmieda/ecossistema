@@ -475,7 +475,9 @@ export function hear(texts: readonly string[], how: How, known: Known, talk: Tal
           kind !== 'student' || (far <= STILL && elsewhere === undefined),
       )
     : all;
-  const isSure = ({ mix }: Meant) => !isLost && !isElsewhere && mix.every(({ far }) => far <= 1);
+  // With somebody of that very name elsewhere, only whom the teacher said they meant by it.
+  const isSure = ({ mix }: Meant) =>
+    !isLost && mix.every(({ far }) => far <= (isElsewhere ? 0 : 1));
   const meant = meantOf(first, swaps, read, isSure);
   // The teacher said already that it is none of these.
   const refused = new Set(
