@@ -395,8 +395,9 @@
 .ts-grades tr[data-tone] th {
   background: linear-gradient(90deg, rgb(var(--tone) / 0.16), rgb(var(--tone) / 0));
 }
+/* Solid: the photo and the total stay over the grades that go under them. */
 .ts-grades tbody tr:hover :is(td, th) {
-  background-color: rgb(69 83 214 / 0.07);
+  background-color: #f2f3fc;
 }
 .ts-grades td:first-child {
   color: var(--quiet);
