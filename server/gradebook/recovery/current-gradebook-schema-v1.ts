@@ -162,12 +162,13 @@ export const GRADEBOOK_RECONCILIATION_TABLES_V1 = [
   'student_source_link_v1',
 ] as const;
 
-/** Every sequence after the candidate package, with the history of the grades and the classes (0039) and what
- * was asked of the robot (0043). */
+/** Every sequence after the candidate package, with the history of the grades and the classes (0039), what was
+ * asked of the robot (0043) and what changed in the Nuvem (0048). */
 export const GRADEBOOK_CANDIDATE_SEQUENCE_NAMES_V1 = [
   ...GRADEBOOK_CURRENT_SEQUENCE_NAMES_V1,
   'assistente_pedido_id_seq',
   'nota_mudanca_id_seq',
+  'nuvem_mudanca_id_seq',
   'turma_mudanca_id_seq',
 ];
 

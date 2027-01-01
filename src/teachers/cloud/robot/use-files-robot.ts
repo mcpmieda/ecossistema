@@ -5,7 +5,6 @@ import {
   isCloudNameV1,
   splitNameV1,
   type CloudChangeV1,
-  type CloudEditV1,
   type CloudItemV1,
   type CloudOrderV1,
   type CloudOutcomeV1,
@@ -195,13 +194,13 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
       const was = new Map(read.find(({ name }) => name === item.name)?.lines);
       // What was read is what is changed: another one may have been saved meanwhile.
       const made = await editWords(item, await readContent(at, 'file'), edits);
-      const change = ({ at: place, text, after }: CloudEditV1, id: number) => ({
+      const lines = edits.slice(0, SHOWN).map(({ at: place, text, after }, id) => ({
         id,
         ...(place.includes('!') && { at: place.split('!').at(-1)! }),
         before: after ? null : (was.get(place) ?? ''),
         after: text,
-      });
-      setProposal({ title: item.name, lines: edits.slice(0, SHOWN).map(change) });
+      }));
+      setProposal({ title: item.name, lines });
       const count = edits.length === 1 ? 'uma linha' : `${edits.length} linhas`;
       const told = line || `Muda ${count} de ${item.name}.`;
       return before(`${told} Posso salvar?`, 'Sim, salvar', cost, async () => {

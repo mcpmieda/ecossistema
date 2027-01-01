@@ -84,6 +84,7 @@ BEGIN
       EXECUTE format('GRANT SELECT, INSERT, %sDELETE ON %I.%I TO gradebook_app',
         CASE t WHEN 'nuvem_mudanca' THEN '' ELSE 'UPDATE, ' END, escola, t);
     END LOOP;
+    EXECUTE format('GRANT USAGE, SELECT ON SEQUENCE %I.nuvem_mudanca_id_seq TO gradebook_app', escola);
   END LOOP;
 END
 $$;
