@@ -402,19 +402,28 @@ describe('changing the panel', () => {
       on: true,
       voice: true,
       model: 'haiku',
-      lessons: 'AV1 é a Prova.\nAV2 é o Simulado.',
       perDay: 50_000,
     });
     expect(assistant).toMatchObject({
       on: true,
       model: 'haiku',
-      lessons: 'AV1 é a Prova.\nAV2 é o Simulado.',
       voice: true,
       grades: true,
       perDay: 50_000,
       monthLimit: 100,
     });
   });
+});
+
+it('takes what the robot is taught only from who saw the rules there are', async () => {
+  const teach = async (before: string, lessons: string) =>
+    (await change({ operation: 'lessons', before, lessons })).assistant.lessons;
+  const [one, two] = ['AV1 é a Prova.', 'AV1 é a Prova.\nAV2 é o Simulado.'];
+  expect(await teach('', one)).toBe(one);
+  expect(await teach(one, two)).toBe(two);
+  // The answer was lost on the way, and it is asked again.
+  expect(await teach(one, two)).toBe(two);
+  await expect(teach(one, 'Outra regra.')).rejects.toMatchObject({ status: 409 });
 });
 
 it('refuses points that do not add up, and gives a new year the ones of before', async () => {

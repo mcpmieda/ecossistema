@@ -419,8 +419,9 @@ export async function readTeachersPortalV1(
       classes,
       lessons: lessonsV1(grids, classes),
       bells: school?.bells == null ? null : schoolBellsDaysV1.parse(JSON.parse(school.bells)),
-      daysOff: schoolDaysOffOfV1(calendar).map(({ date, note }) => ({
+      daysOff: schoolDaysOffOfV1(calendar).map(({ date, kind, note }) => ({
         day: date,
+        kind,
         text: note ?? null,
       })),
       saturdays: schoolSaturdaysOfV1(calendar),

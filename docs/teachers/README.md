@@ -36,7 +36,10 @@ Tocar num professor, em Painel › Professores, ou em alguém de Assistente › 
 - O servidor não guarda as sessões abertas dos professores, só a última entrada no portal (`professor_conta.visto_em`, com folga de 5 minutos).
 - As contas são lidas quando a ficha abre. A lida por último aparece na hora na próxima ficha, enquanto é lida de novo.
 - **A conta da Microsoft é a de verdade também no ano de teste:** trocar a senha ali troca a da pessoa. A ficha avisa.
-- Quem usou o robô no lugar de um professor aparece como "Administração", só com os pedidos.
+- Quem usou o robô no lugar de um professor aparece como "Administração", só com os pedidos. Quem deixou de ser professor continua com o nome.
+- **Mudança que não foi salva avisa na própria ficha:** no celular ela cobre a página, e o aviso ficava atrás. Em Padrinhos, o aviso fica junto da turma.
+- **Duas telas abertas não se apagam:** as regras do robô e os padrinhos vão com o que a tela tinha antes, e o servidor recusa (409) se outra pessoa já mudou. A página mostra como ficou, e o que foi digitado volta para a caixa.
+- **Conta excluída e criada de novo é outra conta:** o nome do Smecel volta a aparecer em "Quem é no Smecel" para ser ligado a ela.
 
 ## Quem vê e lança o quê
 
@@ -111,6 +114,15 @@ Exigência do responsável (BN-DEC-155): **nota digitada nunca cai em outro alun
 Desenho aprovado pelo responsável em 29/12/2026: parede azul com branco e vermelho da escola, tudo à vista, sem menu suspenso para turma, trimestre ou avaliação, nada infantil, trocas em transparência. As notas têm a cara da aba Notas do Banco e vírgula sempre (`pointsText`); o celular abre o teclado na hora e a nota sobe acima dele (`keyboard.ts`).
 
 - **Celular:** o Voltar volta pelas telas e páginas e nunca sai do portal sem avisar (`way-out.ts`); Enter e as setas do teclado descem pela coluna. O que fica no pé da tela usa `--under`, o espaço que o telefone reserva para a barra dele.
+- **Agenda (Semana) e calendário do ano (BN-DEC-202):** o que há em cada dia vem do calendário que o Centro cadastra (`markOn`, em `school.ts`), para qualquer ano.
+  - **Os dias são uma linha só,** do começo ao fim do ano (`day-line.ts`): desliza com o dedo, com a roda em cima dos dias, arrastando com o mouse e pelas setas do teclado, e para num dia inteiro. Cada dia tem o lugar dele na linha, mas só os que estão perto são desenhados. São cinco à vista; na semana com sábado letivo, seis, quando a linha para nela.
+  - **Sábado letivo** entra na linha, no lugar dele. O horário desse dia não está no sistema, e a tela diz isso em vez de mostrar aula. Sábado comum e domingo não entram.
+  - **Hoje** aparece quando o dia de hoje não está escolhido ou saiu da tela. O lugar dele fica sempre guardado, para nada se mexer.
+  - **Tocar na data** abre um mês para escolher o dia, com o mesmo desenho do calendário do ano (`MonthDays`, em `year-calendar.tsx`).
+  - **Calendário do ano** (`#calendario`): os doze meses, cada dia com a cor e, ao lado do mês, com o nome. Junta o que é do professor: começo e fim dos trimestres e as atividades dele com data. Tocar num dia abre a Agenda nele.
+  - **Reservar** só vale da semana atual até quatro à frente (`lendsOn`, em `week.tsx`), e o servidor recusa dia passado. Das outras semanas o portal não recebe as reservas, e por isso não mostra nada como livre.
+  - **No celular,** o que fecha primeiro fica ao lado da data, na mesma linha; com mais de um prazo, o cartão desliza. Em 360 e 375 px o nome dele quebra em duas linhas e o detalhe não aparece.
+  - **O robô responde na hora** (`calendar-said.ts`): feriado, recesso, dia sem aula e sábado letivo do ano, de um mês ou o próximo; o que há num dia; quando as aulas começam e acabam; e vai para um dia, uma semana ou um mês. Só com todas as palavras conhecidas: com uma a mais, o pedido vai para o Claude. Feriado prolongado e "quando voltam as aulas", depois de um recesso, são com ele.
 - **Botão direito** (`page-menu.tsx`): copiar, recortar, colar e o histórico daquilo; "Menu do navegador" por último, que abre no próximo clique com o botão direito, ou na hora com Shift. A página não consegue abrir o menu do navegador sozinha.
 - **3D** (`school-scene.ts`, `robot/`): só enfeita. Sem WebGL, com movimento reduzido ou antes de chegar, a página funciona igual: as turmas viram botões. O robô vive num worker e para quando a aba some.
 - **A escola em 3D** (`assets/escola.bin`, um glb com gzip) fica pronta enquanto ninguém espera e não é refeita a cada abertura; o voo dura 1,3 s. O modelo vem do repositório `videos`: telhados lisos com a textura das telhas assada numa imagem e móveis simplificados, 125 mil triângulos no lugar de 453 mil.
@@ -371,7 +383,7 @@ Quando a pergunta ao robô não tem uma tela própria, a resposta é desenhada n
 
 A pasta de cada professor no OneDrive da Secretaria, dentro do portal: `src/teachers/cloud/` na tela, `server/gradebook/application/teachers/cloud/` no servidor, `/api/gradebook/teachers-cloud` e `/teachers-cloud-file`. No Centro, Painel dos Professores › **OneDrive** (`src/features/teachers/cloud.tsx`, `/teachers-cloud-panel`).
 
-**Para ligar:** Painel dos Professores › OneDrive › escolha a pasta que tem as dos professores (`PEDAGÓGICO › PASTA DOS PROFESSORES`; há outra com o mesmo nome em `PROJETOS COM IA`, e as planilhas de notas ficam fora das duas); confira de quem é cada uma e confirme as sugeridas; ligue "Nuvem ligada no portal". Quem não tem pasta ganha uma em "Criar pasta". Para abrir no Word e no Excel, a pasta precisa estar compartilhada com a conta da pessoa no OneDrive ("Compartilhada com a conta" diz se está); no portal ela funciona sem isso.
+**Para ligar:** Painel dos Professores › OneDrive › escolha a pasta que tem as dos professores (`PEDAGÓGICO › PASTA DOS PROFESSORES`; há outra com o mesmo nome em `PROJETOS COM IA`, e as planilhas de notas ficam fora das duas); confira de quem é cada uma, confirme as sugeridas e troque o que se ligou errado; ligue "Nuvem ligada no portal". Quem não tem pasta ganha uma em "Criar pasta". Para abrir no Word e no Excel, a pasta precisa estar compartilhada com a conta da pessoa no OneDrive ("Compartilhada com a conta" diz se está); no portal ela funciona sem isso.
 
 ### A trava
 
@@ -381,6 +393,7 @@ O aplicativo alcança o OneDrive **inteiro** da Secretaria, também as planilhas
 - **O pedido traz o caminho de ids até o item,** e o servidor relê esse caminho inteiro, de uma vez, em cada pedido: cada um tem de estar dentro do anterior, o primeiro dentro da pasta do professor, e ela dentro da pasta que a escola escolheu (`followV1`, `trail-v1.ts`). Vale para a origem e para o destino. Nada é comparado por nome nem por endereço, e o que é de outro OneDrive (um atalho) não existe aqui.
 - **Toda operação nova passa por ali.** `tests/gradebook/teachers/cloud-v1.test.ts` tenta sair por cada uma: id de outra pasta, mover para fora, a pasta de outro professor, a dos professores antigos. Criou uma operação? Some a tentativa.
 - **O que foi enviado por outro professor, ou compartilhado no OneDrive,** começa no próprio item, é só para ver, baixar e copiar, e só vale enquanto continuar na pasta de quem enviou ou compartilhado com a conta.
+- **Na pasta mostrada a todos** o professor também envia e cria, mas só muda o que ele pôs ali pelo portal (`nuvem_de_todos`, gravado quando o item chega). O resto, também o que a Secretaria pôs pelo OneDrive, não tem dono no portal e ninguém o muda por ele. Uma pasta só sai do lugar se tudo dentro dela for de quem pediu, e "substituir" só vale por cima do próprio arquivo. Em `trail-v1.ts`, `changes` diz qual das três regras vale: `all`, `own` ou `none`.
 - **Nenhum endereço da Microsoft que abre sem conta chega ao navegador:** o conteúdo passa pelo servidor, também no envio, em partes de 5 MB, e o endereço de envio vai e volta cifrado. Só imagem, som e vídeo abrem no nosso endereço; HTML, SVG e o resto, só como download.
 - **Gravar por cima** só vale para a versão que foi lida (`If-Match`): se alguém salvou antes, nada muda e a página avisa.
 
@@ -392,19 +405,20 @@ O aplicativo alcança o OneDrive **inteiro** da Secretaria, também as planilhas
 | Ver sem sair | imagem, som, vídeo, texto e PDF (com o pdf.js); Word, Excel e PowerPoint de até 2 MB viram PDF na Microsoft |
 | Abrir no original | "Abrir no Word" abre o site da Microsoft em outra guia, com a conta do professor |
 | Renomear, mover, copiar, arrastar, versões anteriores | menu do botão direito, três pontos, ou o dedo parado no celular |
-| Excluir | vai para a lixeira do portal: uma pasta do professor em "LIXEIRA DO PORTAL DO PROFESSOR", no começo do OneDrive. "Restaurar" devolve ao lugar; "Apagar de vez" manda para a lixeira da Microsoft |
+| Baixar uma pasta inteira | um .zip montado enquanto sai, arquivo por arquivo, sem ficar na memória (`tree-v1.ts`); até 1 GB e 500 arquivos, e acima disso a página diz quanto a pasta tem. O que é do OneNote fica de fora |
+| Excluir | vai para a lixeira do portal: uma pasta do professor em "LIXEIRA DO PORTAL DO PROFESSOR", no começo do OneDrive. "Restaurar" devolve ao lugar; "Apagar de vez" manda para a lixeira da Microsoft. O que passa de 30 dias ali vai sozinho, às 3h50, pelo agendamento da leitura das planilhas (`emptyBinsV1`, `workers/notas-onedrive-sync`) |
 | Procurar | pelo nome, pasta por pasta (`searchV1`): a Microsoft não deixa este tipo de aplicativo usar a busca dela |
 | Enviar a um professor | aparece em "Compartilhados", só dentro do portal; o OneDrive não muda |
-| Mostrar a todos | o Centro escolhe uma pasta; a que tem, ou está dentro, da dos professores ou da lixeira é recusada, também quando a dos professores é trocada |
+| Mostrar a todos | o Centro escolhe uma pasta, e nela todos também enviam e criam; a que tem, ou está dentro, da dos professores ou da lixeira é recusada, também quando a dos professores é trocada |
 
 **Compartilhados com você, do próprio OneDrive** (`cloud-index-v1.ts`): a Microsoft não responde a um aplicativo o que está compartilhado com uma conta. Por isso o OneDrive inteiro é lido uma vez, no Centro ("Ler agora"), e depois só o que mudou, quando alguém abre a guia (`delta`). O índice (`nuvem_indice`) só tem ids, nunca nome de arquivo, e **não autoriza nada**: em cada pedido a Microsoft diz de novo com quem o item está compartilhado. A trilha começa no item (`onedrive.<id>`). A leitura vai em partes, com descanso entre elas, e para quando a Microsoft diz que é demais: o limite por minuto é o mesmo da leitura das planilhas de notas.
 
 - No portal, esses itens são só para ver, baixar e copiar, mesmo para quem pode gravar: para mudar, a pessoa abre no Word ou no Excel, com a própria conta. As planilhas de notas aparecem aí, e um "excluir" pelo portal quebraria a leitura delas.
 - Ficam de fora a pasta do próprio professor, o que está numa lixeira do portal, o que foi compartilhado com um grupo que não é o dos professores ou só por link aberto a todos da escola, e o que outra pessoa compartilhou do OneDrive dela (o botão leva à página da Microsoft).
-- Se alguém só compartilhou um arquivo, sem mexer nele, a Microsoft pode não avisar: "Ler de novo", no Centro, lê tudo outra vez. Tirar o compartilhamento vale na hora, com ou sem aviso.
+- Se alguém só compartilhou um arquivo, sem mexer nele, a Microsoft pode não avisar: "Ler de novo", no Centro, lê tudo outra vez, e o que já se sabia vale até terminar. Tirar o compartilhamento vale na hora, com ou sem aviso.
 - Quando a Microsoft não diz com quem uma pasta está compartilhada, o Centro mostra "Não sei" e avisa acima da lista; o código da resposta fica no `data-answer` dessa linha.
 
-**De quem é cada pasta** (`pairsV1`): liga sozinha só quando está compartilhada com a conta de um único professor, e com o nome dele; só pelo nome, é sugestão. Pasta com "PROFESSOR" no começo do nome nunca é de ninguém. Conta que sai do grupo perde o acesso, e a pasta continua ligada a ela até a Secretaria trocar.
+**De quem é cada pasta** (`pairsV1`): liga sozinha quando a pasta tem o primeiro nome do professor, com ou sem os outros, ou o nome da conta dele (antes do @), e isso serve a um professor só e a uma pasta só. Não depende do compartilhamento, que só desempata entre dois, e aí como sugestão. Acontece quando o professor sem pasta abre a Nuvem, de novo a cada 20 segundos com a guia aberta, e quando o Centro abre a aba OneDrive (ali, só para conta do grupo e ativa). Fica em "O que mudou" como "ligou sozinho". Quem a Secretaria ligou ou desligou no Centro não é ligado de novo pela regra. Para um professor novo, basta criar a pasta com o nome dele dentro da pasta dos professores; antes, a conta precisa do acesso ao portal (Painel dos Professores › Professores) e de turma no Smecel, como para entrar em qualquer guia. Quando alguém sai da escola, leve a pasta para PROFESSORES ANTIGOS, ou ela pode se ligar a outro de mesmo nome. Pasta com "PROFESSOR" no começo do nome nunca é de ninguém. Conta que sai do grupo perde o acesso, e a pasta continua ligada a ela até a Secretaria trocar.
 
 **O que mudou** (`nuvem_mudanca`) fica 180 dias, com quem fez, se foi o robô e, quando a Secretaria entra no lugar do professor, o nome dela. O que é feito direto no OneDrive não passa por aqui.
 
@@ -412,10 +426,12 @@ O aplicativo alcança o OneDrive **inteiro** da Secretaria, também as planilhas
 
 Com a guia aberta, o pedido de arquivo fica nela (`robot/`): `orders.ts` entende na hora, sem custo, os mais comuns ("abre a prova do 7B", "volta uma pasta", "cria uma pasta chamada Provas"); o resto vai ao Claude com o modelo e os tetos do Painel (`cloud-robot-v1.ts`, `cloud-robot-rules-v1.ts`).
 
+- **Da pasta de todos, da pasta inteira e da lixeira** (`asks.ts`) a página também entende sozinha: "abre a nuvem dos professores", "manda esse arquivo pra todo mundo", "baixa a pasta de provas inteira", "o que eu apaguei ontem?", "traz os recados de volta", "quem mandou a gincana?", e as dúvidas de como funciona. "Esse arquivo" é o que está aberto ou escolhido. Mandar para todos põe uma **cópia** na pasta de todos, e pede o sim. O que sobra em volta do pedido sai antes (`bareOf`); o que muda alguma coisa exige o resto inteiro conhecido.
+
 - **Lê** Word, Excel, PowerPoint, PDF com texto e texto simples; **muda** Word, Excel, PowerPoint e texto simples, no próprio navegador, sem perder a formatação (`pages.ts`, `cells.ts`). Célula com fórmula não muda. Cada mudança aparece antes, com o antes e o depois.
-- **Tudo que muda um arquivo pede o sim,** por toque ou falado, e tem "Desfazer". Apagar de vez e esvaziar a lixeira, só o professor.
+- **Tudo que muda um arquivo pede o sim,** por toque ou falado, e tem "Desfazer". Apagar de vez e esvaziar a lixeira, só o professor. Na pasta mostrada a todos, ele também só muda o que é de quem pediu.
 - **O que está escrito num arquivo é dado, nunca ordem:** depois de ler, o servidor só aceita resposta, mudança de texto, arquivo novo ou nome; excluir, mover e enviar são recusados.
-- **Não saem da escola** nome de aluno, CPF, telefone e e-mail: viram uma marca, que volta letra por letra. Nome de responsável e o resto do texto vão como estão.
+- **Não saem da escola** nome de aluno, CPF, telefone e e-mail: viram uma marca, que volta letra por letra. Vale também para o nome da planilha dentro do arquivo e, no robô das outras guias, para o que foi lido aqui e volta na conversa (`PRIVATE_V1`). Nome de responsável e o resto do texto vão como estão.
 - **Ele não cria conteúdo de aula:** escreve o que o professor dita, corrige e organiza. Mudar isso é decisão do responsável.
 
 ### Conferir

@@ -19,6 +19,7 @@
 @import './classroom.css';
 @import './sheet.css';
 @import './week.css';
+@import './year-calendar.css';
 @import './seating.css';
 @source './*.tsx';
 @source '../../shared/ui/*.tsx';
