@@ -62,12 +62,13 @@ function partsIn(file: ArrayBuffer): Part[] {
 
 const nameOf = ({ name }: Part) => new TextDecoder().decode(name);
 
-/** How to go back on a change: the parts of the file that it changed, packed as they were, and how it left them. */
-export type Back = readonly { readonly was: Part; readonly now: number }[];
+/** How to go back on a change: the parts of the file that it changed, packed as they were, and how it left them: null
+ * when it took them out. */
+export type Back = readonly { readonly was: Part; readonly now: number | null }[];
 export function backOf(before: ArrayBuffer, after: ArrayBuffer): Back {
   const now = new Map(partsIn(after).map((part) => [nameOf(part), part.check]));
   return partsIn(before).flatMap((was) => {
-    const check = now.get(nameOf(was))!;
+    const check = now.get(nameOf(was)) ?? null;
     // By themselves, for the whole file not to be kept with them.
     return check === was.check
       ? []
@@ -77,19 +78,25 @@ export function backOf(before: ArrayBuffer, after: ArrayBuffer): Back {
 /** The file without that change, byte by byte; null when something else changed the same parts after it. */
 export async function goBack(file: ArrayBuffer, back: Back): Promise<Blob | null> {
   const now = new Map(partsIn(file).map((part) => [nameOf(part), part.check]));
-  if (back.some((one) => now.get(nameOf(one.was)) !== one.now)) return null;
+  if (back.some((one) => (now.get(nameOf(one.was)) ?? null) !== one.now)) return null;
   return withParts(file, new Map(back.map(({ was }) => [nameOf(was), was])));
 }
 
-/** The same file with these contents in the place of theirs, by their names inside it. */
+/** The same file with these contents in the place of theirs, by their names inside it, and without the ones that are
+ * null. A part that is not there is put in it. */
 export async function withParts(
   file: ArrayBuffer,
-  changed: ReadonlyMap<string, string | Part>,
+  changed: ReadonlyMap<string, string | Part | null>,
 ): Promise<Blob> {
+  const before = partsIn(file).filter((part) => changed.get(nameOf(part)) !== null);
+  const names = new Set(before.map(nameOf));
+  const fresh = [...changed].flatMap(([name, part]) =>
+    part && typeof part !== 'string' && !names.has(name) ? [part] : [],
+  );
   const parts = await Promise.all(
-    partsIn(file).map(async (part) => {
+    [...before, ...fresh].map(async (part) => {
       const text = changed.get(nameOf(part));
-      if (text === undefined) return part;
+      if (text === undefined || text === null) return part;
       if (typeof text !== 'string') return text;
       const bytes = new TextEncoder().encode(text);
       const body = await packed(bytes);

@@ -17,17 +17,19 @@ const DECLARED = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 const ASIDE = new Set(['del', 'moveFrom', 'Fallback']);
 const SLIDE = /^ppt\/slides\/slide(\d+)\.xml$/u;
 const WORD = /^word\/document\d*\.xml$/u;
+/** What is drawn at the top, or at the foot, of every page of a document. */
+export const HEADS = /^word\/(header|footer)(\d*)\.xml$/u;
 
 const openedIn = async (one: { text: () => Promise<string> }) =>
   new DOMParser().parseFromString(await one.text(), 'application/xml');
 /** In their order, without what was taken away. */
 export const paragraphsOf = (xml: Document) =>
   all(xml, 'p').filter((paragraph) => !around(paragraph, ...ASIDE));
-export async function pagesOf(file: ArrayBuffer): Promise<Page[]> {
+export async function pagesOf(file: ArrayBuffer, way?: RegExp): Promise<Page[]> {
   const parts = filesIn(file);
   const number = (name: string) => Number(SLIDE.exec(name)?.[1] ?? 0);
   const wanted = parts
-    .filter(({ name }) => WORD.test(name) || SLIDE.test(name))
+    .filter(({ name }) => way?.test(name) ?? (WORD.test(name) || SLIDE.test(name)))
     .sort((a, b) => number(a.name) - number(b.name));
   return Promise.all(
     wanted.map(async (one) => {
@@ -47,7 +49,7 @@ type Piece = { node: Element; text: string; isFixed: boolean };
 const FIXED: Readonly<Record<string, string>> = { tab: '\t', br: ' ', cr: ' ' };
 /** What has none of them: a box of text inside it has paragraphs of its own, and the rest tells how it looks. */
 const WORDLESS = new Set([...ASIDE, 'p', 'pPr', 'rPr']);
-function piecesOf(place: Element, pieces: Piece[] = []): Piece[] {
+export function piecesOf(place: Element, pieces: Piece[] = []): Piece[] {
   for (let node = place.firstElementChild; node; node = node.nextElementSibling) {
     const { localName } = node;
     const text = place.localName === 'r' ? FIXED[localName] : undefined;
@@ -64,9 +66,13 @@ export const textOf = (paragraph: Element) =>
   piecesOf(paragraph)
     .map(({ text }) => text)
     .join('');
-/** '12' in a document, '3.2' in a slide. */
-const placeOf = (pages: readonly Page[], page: number, paragraph: number) =>
-  SLIDE.test(pages[page]!.name) ? `${page + 1}.${paragraph + 1}` : String(paragraph + 1);
+/** '12' in a document, 'header1.2' at the top of its pages, '3.2' in a slide. */
+const placeOf = (pages: readonly Page[], page: number, paragraph: number) => {
+  const { name } = pages[page]!;
+  const [, where, number] = HEADS.exec(name) ?? [];
+  if (where) return `${where}${number}.${paragraph + 1}`;
+  return SLIDE.test(name) ? `${page + 1}.${paragraph + 1}` : String(paragraph + 1);
+};
 
 /** What is written in some paragraphs, with the numbers Word draws before them. */
 export const linesIn = (
@@ -86,6 +92,14 @@ export async function linesOfPages(file: ArrayBuffer): Promise<Line[]> {
     linesIn(paragraphs, lists ? marksOf(paragraphs, lists) : [], (index) =>
       placeOf(pages, page, index),
     ),
+  );
+}
+
+/** What is written at the top and at the foot of every page, which is not among the lines of the document. */
+export async function linesOfHeads(file: ArrayBuffer): Promise<Line[]> {
+  const pages = await pagesOf(file, HEADS);
+  return pages.flatMap(({ paragraphs }, page) =>
+    linesIn(paragraphs, [], (index) => placeOf(pages, page, index)),
   );
 }
 
@@ -252,7 +266,8 @@ export async function editPages(
   file: ArrayBuffer,
   edits: readonly CloudEditV1[],
 ): Promise<Blob | PageProblem> {
-  const pages = await pagesOf(file);
+  const isOfHead = edits.some(({ at }) => /^(?:head|foot)er/u.test(at));
+  const pages = [...(await pagesOf(file)), ...(isOfHead ? await pagesOf(file, HEADS) : [])];
   const places = new Map(
     pages.flatMap(({ paragraphs }, page) =>
       paragraphs.map(
@@ -284,16 +299,17 @@ export async function editPages(
     [...touched].map((page) => pages[page]!),
   );
 }
-/** The file with these of its pages as they are now. */
+/** The file with these of its pages as they are now, and without some of its parts. */
 export function withPages(
   file: ArrayBuffer,
   pages: readonly Pick<Page, 'name' | 'xml'>[],
+  gone: readonly string[] = [],
 ): Promise<Blob> {
   const changed = pages.map(({ name, xml }) => {
     const text = new XMLSerializer().serializeToString(xml);
     return [name, text.startsWith('<?xml') ? text : DECLARED + text] as const;
   });
-  return withParts(file, new Map(changed));
+  return withParts(file, new Map([...changed, ...gone.map((name) => [name, null] as const)]));
 }
 
 /** A new document with these lines: "# " begins a title, and "- " an item of a list. */

@@ -28,7 +28,7 @@ export function look(
 
 /** What was done to them. */
 export type Done = {
-  /** The parts of the exam, with the questions in the order they are in now. */
+  /** The parts of the exam, with the questions in the order they are in now: the same ones, where nothing is another. */
   readonly parts: readonly (readonly Question[])[];
   /** What may be of no question by now. */
   readonly left: readonly Element[];
@@ -120,7 +120,12 @@ export type Told = {
 export function settle(open: Open, { parts, left }: Done): Told {
   const { xml, exam } = open;
   const now = new Map(
-    parts.flatMap((part, nth) => part.map((one, at) => [one, exam[nth]![0]!.number + at] as const)),
+    parts.flatMap((part, nth) =>
+      part.map((one, at) => {
+        const number = part === exam[nth] ? one.number : exam[nth]![0]!.number + at;
+        return [one, number] as const;
+      }),
+    ),
   );
   // With two of the same number, what is said is of the first.
   const maps = exam.map(
