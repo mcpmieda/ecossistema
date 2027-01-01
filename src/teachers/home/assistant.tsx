@@ -725,8 +725,7 @@ export function useAssistant({
         choose([]);
         rest();
       }
-    }
-    else if (says(BACK, wanted) && work.isOpen()) fail(WORK_FIRST);
+    } else if (says(BACK, wanted) && work.isOpen()) fail(WORK_FIRST);
     // What is in sight is undone first: it may not be a grade.
     else if (says(BACK, wanted)) (answer.action?.label === UNDO ? answer.action.act : undo)();
     else if (says(SHUT, wanted)) close();
