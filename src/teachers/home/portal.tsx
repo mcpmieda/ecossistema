@@ -839,6 +839,7 @@ export function HomePortal({
               <MainBar
                 tab={tab}
                 phone={phone}
+                notices={SCHOOL.notices}
                 onComeIn={marks.comeIn}
                 onYear={async (year) => (await marks.finish()) && openYear(year)}
                 onLeave={async () => (await marks.finish()) && onLeave()}

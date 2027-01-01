@@ -37,6 +37,7 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **Papel do PostgreSQL é do servidor inteiro, não do banco:** nas suítes do Portal, ele nasce em `tests/student-portal/admin/server-roles-v1.ts`, e não em cada teste.
 - **Medir tempo na prévia: alterne as versões** (antes, depois, antes, depois), cada uma numa porta. A mesma versão deu 130 e 430 ms em minutos diferentes, só por causa da máquina.
 - **A prévia engana:** nomes curtos, turmas pequenas, banco rápido. Antes de dar uma tela por pronta, use nome comprido, sete avaliações, 33 alunos, três com o mesmo nome e semana sem aula.
+- **Medir o que se redesenha à toa:** antes de o React carregar, ponha na página um `__REACT_DEVTOOLS_GLOBAL_HOOK__` de mentira e, em cada `onCommitFiberRoot`, conte os componentes com `flags & 1`. O nome de quem redesenhou e o de quem o contém apontam a causa. Conte também na versão de produção (`vite build` com `professores-preview.html` de entrada): a contagem é a mesma, e o tempo é o que a pessoa sente. `tests/teachers/redraws.test.tsx` segura o resultado.
 - **Gravar um gesto liso na prévia:** `Animation.setPlaybackRate` a 1/6, o dedo seis vezes mais devagar, com o `timestamp` no tempo de verdade, e o vídeo acelerado depois. Duas páginas no mesmo navegador não recebem toque ao mesmo tempo: um navegador para cada.
 - **Confira no site depois de publicar,** no ano de teste, no computador e com a largura de um celular.
 

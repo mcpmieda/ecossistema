@@ -129,6 +129,7 @@ const Me = steady(function Me({ onLeave }: Readonly<{ onLeave: () => void }>) {
 export const MainBar = steady(function MainBar({
   tab,
   phone,
+  notices,
   children,
   onComeIn,
   onYear,
@@ -136,6 +137,7 @@ export const MainBar = steady(function MainBar({
 }: Readonly<{
   tab: Tab;
   phone: boolean;
+  notices: School['notices'];
   /** Not on a phone. */
   children?: ReactNode;
   onComeIn: () => void;
@@ -167,7 +169,7 @@ export const MainBar = steady(function MainBar({
         </WithAnswers>
       )}
       <Years onYear={onYear} />
-      <Notices notices={SCHOOL.notices} />
+      <Notices notices={notices} />
       <Me onLeave={onLeave} />
     </div>
   );
