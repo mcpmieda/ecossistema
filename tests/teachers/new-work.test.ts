@@ -13,6 +13,10 @@ beforeAll(() => {
   openSchool(
     invented({
       classes: CODES.map((code, at) => ({ ...first!, id: String(at + 1), classId: code, code })),
+      daysOff: [
+        { day: '2027-04-21', text: 'Tiradentes' },
+        { day: '2027-04-23', text: null },
+      ],
     }),
   );
   const termOf = (id: string) =>
@@ -377,6 +381,38 @@ describe('what changes in the one that waits', () => {
     );
     all('save', ['é dia 24 de abril mesmo', 'pode gravar no sábado sim'], weekend);
     all(null, ['não, é domingo', 'não é sábado', 'é sexta', 'sábado que vem'], weekend);
+    const holiday = draft({ from: '2027-04-21' });
+    expect([read('é dia 22', holiday), read('não, é dia 5', holiday)]).toEqual([
+      '||04-22',
+      '||04-05',
+    ]);
+    all(
+      'save',
+      [
+        'no feriado mesmo',
+        'pode gravar no feriado',
+        'sim, é feriado',
+        'mesmo sendo feriado',
+        'é dia 21 mesmo',
+        'vai ter aula sim',
+        'grava assim mesmo',
+      ],
+      holiday,
+    );
+    all(
+      null,
+      [
+        'é feriado?',
+        'sim, no feriado?',
+        'no feriado',
+        'é feriado mesmo',
+        'não, no feriado não',
+        'tem aula?',
+        'no dia depois do feriado',
+      ],
+      holiday,
+    );
+    all(null, ['no feriado mesmo', 'sim, é feriado'], draft({ from: '2027-04-22' }));
   });
 });
 
@@ -400,6 +436,16 @@ describe('the one that waits', () => {
     expect(lineOf(ready('2027-03-13', '2027-03-14'))).toContain(
       'Cai num sábado e num domingo. Gravo assim mesmo?',
     );
+  });
+  it('asks before it goes on a day without lessons', () => {
+    expect(lineOf(ready('2027-04-21'))).toBe(
+      '“CAED”, 5 pontos, quarta, 21 de abril, para o 7A. Nesse dia não tem aula (Tiradentes). Gravo assim mesmo?',
+    );
+    expect(lineOf(ready('2027-04-23', '2027-04-24'))).toContain(
+      'Cai num sábado. Dia 23 de abril não tem aula. Gravo assim mesmo?',
+    );
+    // Only the days it begins and ends on: the ones between are of who is at home with it.
+    expect(lineOf(ready('2027-04-20', '2027-04-22'))).toContain('Posso gravar?');
   });
   it('keeps what was there', () => {
     const one = drafted(workIn(['cria uma atividade'], known, null) as never, known, null);

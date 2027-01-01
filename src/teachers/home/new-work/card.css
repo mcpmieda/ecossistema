@@ -115,7 +115,7 @@
 @media (max-width: 759px) {
   /* The bar of the pages is under the robot's field. A keyboard takes the place of both. */
   .nw {
-    --field: max(calc(226px + var(--under)), calc(var(--keyboard, 0px) + 8px));
+    --field: max(calc(246px + var(--under)), calc(var(--keyboard, 0px) + 8px));
 
     padding: calc(env(safe-area-inset-top) / 0.9 + 10px) 8px var(--field);
   }
