@@ -196,6 +196,7 @@ O robô começa calado. "Fale em voz alta" ou o menu do clipe liga a voz; "silê
 - **Frase nova** entra em `ALOUD_LINES_V1`. O teste "has no piece that the robot would obey" quebra a frase em todos os pedaços e recusa a que tiver um que ele obedeceria se ouvisse a si mesmo. Por isso ele diz "O cartão está na tela", e não "Posso gravar?", e "Repita, por favor", e não "Não entendi".
 - **"Pode falar" e "lê pra mim"** também se dizem a aluno: no ao vivo, só ligam com "robô" junto ou até 15 segundos depois de um pedido.
 - **Medido em 01/01/2027:** em 26.691 textos guardados, nenhum liga a voz no ao vivo. Com ela ligada, 11 a calam, todos pedidos de silêncio ("fica quieto", "preciso de silêncio"): se foi para um aluno, ele se cala também. De 20 falas ensaiadas num Sonnet com o texto das regras, fora do site, só uma ficou pela metade ("me fala em voz alta quantas aulas eu tenho"), e a página passou a resolvê-la.
+- **Velocidade, "repete" e "muda a sua voz"** (BN-DEC-207): 29 jeitos de pedir entendidos sem IA. Em 27.375 textos guardados, só os nove "repete" e "fala de novo" passam por ordem, e só com a voz ligada. "Repita" fica de fora: é palavra dele.
 - **Só o celular de verdade prova:** se o microfone ouve "silêncio" por cima da voz dele; se o Android abaixa o som enquanto ouve; se o iPhone deixa falar e ouvir ao mesmo tempo.
 
 ### A fala escrita na Cloudflare (BN-DEC-170)
