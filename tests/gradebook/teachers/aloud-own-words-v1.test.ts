@@ -25,7 +25,7 @@ describe('what Claude wrote, out loud', () => {
     const lines = {
       'O {7B:4} do 7B tirou 6,5 na Prova e faltou 3 vezes este mês.':
         'O Davi do sétimo bê tirou 6,5 na Prova e faltou 3 vezes este mês.',
-      'A {7B:1} melhorou 8% no 2º trimestre.': 'O número um melhorou 8% no 2º trimestre.',
+      'A {7B:1} melhorou 8% no 2º trimestre.': 'O número um melhorou 8 por cento no 2º trimestre.',
       'Dá para recuperar: faltam 4 pontos. A turma vai bem.':
         'Dá pra recuperar: faltam 4 pontos. A turma vai bem.',
       'O 7º B está melhor que o 7A.': 'O sétimo bê está melhor que o sétimo á.',
@@ -48,6 +48,32 @@ describe('what Claude wrote, out loud', () => {
     const long = `${'A turma vai bem e melhorou bastante '.repeat(5)}.`;
     expect(words(`O 7B vai bem. ${long}`)).toBe('O sétimo bê vai bem.');
     expect(words(long)).toBeNull();
+  });
+  it('goes up to the sentence that may not, and never from after it', () => {
+    expect(words('O 7B vai bem. O {7B:4} mora longe. Faltam 2 notas.')).toBe(
+      'O sétimo bê vai bem.',
+    );
+    expect(words('O {7B:4} mora longe. O 7B vai bem.')).toBeNull();
+  });
+  it('says in words the days, the parts of a grade, the hours and how many in a hundred', () => {
+    const lines = {
+      'As notas vão até 15/12.': 'As notas vão até 15 de dezembro.',
+      'A prova é dia 05/03/2027, às 7h30.': 'A prova é dia 5 de março, às 7 e 30.',
+      'De 20/10 a 22/10 não há aula.': 'De 20 de outubro a 22 de outubro não há aula.',
+      'O {7B:4} fez 7/10 na Prova e tem 59%.': 'O Davi fez 7 de 10 na Prova e tem 59 por cento.',
+      'A aula é às 13h.': 'A aula é às 13 horas.',
+      'O sétimo B está bem.': 'O sétimo bê está bem.',
+    };
+    for (const [line, said] of Object.entries(lines)) expect(words(line)).toBe(said);
+  });
+  it('goes with what Claude says of a plan for the class', () => {
+    const lines = [
+      'Lance as vinte e uma notas que faltam e retome o conteúdo com os oito que estão abaixo.',
+      'O trimestre aceita nota até quinze de dezembro, então dá tempo de planejar uma retomada.',
+      'Combine um horário de estudo e acompanhe as presenças toda semana.',
+      'Isso eu não tenho aqui: vejo só as notas e as faltas do mês.',
+    ];
+    expect(lines.map(words)).toEqual(lines);
   });
   it('does not go when there may be something else of a student in it', () => {
     const never = [
@@ -88,6 +114,17 @@ describe('what Claude wrote, out loud', () => {
       'O {7B:4} é filho de dona marta.',
       'O {7B:4} é muito religioso.',
       'Marta disse que ele faltou.',
+      // The words of a plan do not open the way to any of these.
+      'O {7B:4} faltou pra ajudar em casa.',
+      'O {7B:4} tem falta de atenção.',
+      'O {7B:4} não tem foco.',
+      'O {7B:4} não tem jeito.',
+      'O {7B:4} é difícil.',
+      'O {7B:4} tem problema.',
+      'O {7B:4} é acompanhado toda semana.',
+      'O {7B:4} trabalha de manhã.',
+      'O {7B:4} faltou porque teve prova.',
+      'O {7B:4} foi pra secretaria.',
       // Of a file.
       'O arquivo diz: “O aluno precisa de apoio”.',
       '',

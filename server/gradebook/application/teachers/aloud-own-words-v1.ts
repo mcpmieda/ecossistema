@@ -26,7 +26,8 @@ const LONGEST = 140;
 const setOf = (words: string) => new Set(words.trim().split(/\s+/u));
 /** Every word there may be: of grades, classes, lessons and absences, and the ones that tie them. Whatever else somebody
  * may say of a student (how they are, who they live with, why they were absent) has a word that is not here. Reasons have
- * no way in: there is no "porque", no "por causa", no "devido". */
+ * no way in: there is no "porque", no "por causa", no "devido". Nor has what is harmless only of a class: "difícil", "foco",
+ * "atenção", "jeito" and "problema" are of a test in one sentence, and of a child in the next. */
 const KNOWN = setOf(`
   a o as os um uma uns umas ao aos da das de do dos na nas no nos num numa em e ou com sem por pra pro pras pros para pela pelas
   pelo pelos ate desde entre sobre que quem qual quais quanto quanta quantos quantas quando onde como se mas nem ja ainda so
@@ -36,7 +37,8 @@ const KNOWN = setOf(`
   estas isso isto desse dessa desses dessas deste desta nesse nessa neste nesta aquele aquela voce voces seu sua seus suas eu me meu minha
   nao sim aqui ai la agora hoje ontem amanha antes depois logo sempre nunca entao assim primeiro primeira segundo segunda terceiro
   terceira quarto quarta quinta sexta sabado domingo feira ultimo ultima ultimos ultimas proximo proxima proximos proximas
-  zero dois duas tres quatro cinco seis sete oito nove dez onze doze meio meia metade dobro
+  zero dois duas tres quatro cinco seis sete oito nove dez onze doze treze catorze quatorze quinze dezesseis dezessete dezoito
+  dezenove vinte trinta quarenta cinquenta sessenta setenta oitenta noventa cem meio meia metade dobro
   esta estao estava estavam foi foram fica ficam ficou ficaram ficar tem tenho tinha tinham ter teve tiveram ha houve ser sao era eram
   tirou tiraram tirar fez fizeram fazer feito precisa precisam precisar falta faltam faltar faltou faltaram faltas passa passam passou passaram
   passar sobe subiu subiram subir cai caiu cairam cair melhorou melhoraram melhorar piorou pioraram vai vao ir vem empatou empataram
@@ -54,11 +56,23 @@ const KNOWN = setOf(`
   janeiro fevereiro marco abril maio junho julho agosto setembro outubro novembro dezembro
   portugues matematica ciencias historia geografia arte artes ingles educacao fisica lingua portuguesa inglesa
   smecel caed prl nf nc mudou mudaram mudar
+  mim vou vamos temos vejo imagino for seja sejam faz fazem faca dar mande mostra mostram mostre diz deixe lembre confira conferir
+  tanto tanta tantos tantas enquanto porem portanto somente mundo maioria cima lado atras contra parcial inteiro inteira inteiros
+  inteiras cedo tempo limite ritmo nivel caminho passo quadro data datas aberto aberta abertos abertas aceita aceitam entra entram
+  serve servem depende sobra sobram garante garantir manter mantenha alcanca alcancar chegar chegando comecando faltando indo valer
+  errar errou erraram perde presenca presencas avancar avancou evolucao urgente prioridade priorizar priorize foque focar
+  estudo estudar estude retomar retome retomada retomando revisar revise revisem revisao rever reveja reforco reforcando planejar planeje
+  plano acompanhar acompanhe acompanhando combinar combine junte juntar separe separar divida dividir grupos dupla duplas trabalhe
+  aplicar aplique lancando comparar compare comparacao decisao exercicio exercicios questoes texto textos duvida duvidas pergunta
+  perguntas pergunte correcao corrigir curto curta curtos curtas seminario seminarios redacao ajuda chance chances ideia ideias forma
+  formas aprovar reprovar toque digite digitar escreva voltar clipe foto fotos campo botao relogio aviso avisos agenda reserva reservas
+  reservar projetor dados base escreve feita feitas avaliar avaliado avaliada assunto somando pedir mudancas bastante usar usaria
+  vejam use historico sexto setimo oitavo nono
 `);
 /** What is written with a capital in the middle of a sentence, and is of nobody. */
 const CAPITALS = setOf(`
   prova simulado paralela caderno atividade trabalho teste recuperacao conselho smecel caed prl nf nc portugues matematica ciencias
-  historia geografia arte artes ingles educacao fisica lingua portuguesa inglesa
+  historia geografia arte artes ingles educacao fisica lingua portuguesa inglesa seminario redacao
 `);
 /** A word with a capital that is not the first one of a sentence. */
 const INSIDE = /(?<=[\p{L}\d,;:)] )\p{Lu}[\p{L}'’-]*/gu;
@@ -67,22 +81,47 @@ const CLASS = /\b([6-9])[ºª°]?\s?([A-H])\b/gu;
 /** One student, and not "one of these". */
 const ONE = /(?:(?<!\p{L})([oaà]|[dn][oa]|pel[oa]) )?\{(\w+):(\d+)\}/giu;
 
-/** The first sentences that fit in one breath. */
-function breathOf(line: string): string {
+const MONTHS =
+  'janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro'.split(
+    ' ',
+  );
+const YEARS = ['sexto', 'sétimo', 'oitavo', 'nono'];
+/** What is written in signs, as it is said, and "sétimo D" as the class it is: "15/12", "7/10" (of a grade), "59%", "13h30". */
+const withoutSigns = (line: string) =>
+  line
+    .replace(
+      /((?:\b(?:dia|em|até|desde|antes de|depois de) )?)(?<![\d/,])(\d{1,2})\/(\d{1,2})(?:\/\d{2,4})?(?![\d/]|,\d)/giu,
+      (_, before: string, day: string, month: string) => {
+        const isDate = before || Number(day) > Number(month);
+        const name = isDate && MONTHS[Number(month) - 1];
+        return `${before}${Number(day)} de ${name || Number(month)}`;
+      },
+    )
+    .replace(
+      /\b([Ss]exto|[Ss]étimo|[Oo]itavo|[Nn]ono) ([A-H])\b/gu,
+      (_, year: string, letter: string) => `${6 + YEARS.indexOf(year.toLowerCase())}${letter}`,
+    )
+    .replace(/(\d) ?%/gu, '$1 por cento')
+    .replace(/\b(\d{1,2})(?:h|:)(\d\d)\b/gu, '$1 e $2')
+    .replace(/\b(\d{1,2})h\b/gu, '$1 horas');
+/** The first sentences that may be said, in one breath; null when not even the first one may. */
+export function ownWordsV1(line: string, known: KnownV1): string | null {
   let breath = '';
-  for (const sentence of line.trim().split(/(?<=[.!?…])\s+/u)) {
-    const longer = `${breath} ${sentence}`.trim();
-    if (longer.length > LONGEST) break;
+  for (const sentence of withoutSigns(line.normalize('NFC'))
+    .trim()
+    .split(/(?<=[.!?…])\s+/u)) {
+    const said = sentenceOf(sentence, known);
+    const longer = `${breath} ${said}`.trim();
+    if (said === null || longer.length > LONGEST) break;
     breath = longer;
   }
-  return breath;
+  return breath || null;
 }
-/** The line as it is said, or null when it is not surely free of what may not go. */
-export function ownWordsV1(line: string, { students, own, mask }: KnownV1): string | null {
-  const breath = breathOf(line.normalize('NFC'));
-  const words = breath.replace(/\{\w+:\d+\}/gu, '');
+/** A sentence as it is said, or null when it is not surely free of what may not go. */
+function sentenceOf(sentence: string, { students, own, mask }: KnownV1): string | null {
+  const words = sentence.replace(/\{\w+:\d+\}/gu, '');
   const isOdd =
-    !breath ||
+    !sentence ||
     // A name of more than one, of who only studied here before, or something quoted: of a file, or of an assessment.
     /[{}|“”"«»<>@/\\#*_]|https?:/u.test(words) ||
     /\d{4,}/u.test(words) ||
@@ -94,19 +133,24 @@ export function ownWordsV1(line: string, { students, own, mask }: KnownV1): stri
     mask(words) !== words;
   if (isOdd) return null;
   let isLost = false;
-  const said = breath.replace(ONE, (_, word: string | undefined, code: string, number: string) => {
-    const group = students.filter((one) => one.code === code && own.has(one.classId));
-    const student = group.find((one) => one.number === Number(number));
-    if (!student) {
-      isLost = true;
-      return '';
-    }
-    const { name, sex } = aloudCalledV1({ ...student, sex: null }, group);
-    // "A número quatro" is nobody: it is "o número", whoever it is of.
-    const before = sex ? word?.replace(/a$/u, 'o').replace(/A$/u, 'O').replace(/^à$/u, 'ao') : word;
-    return before ? `${before} ${name}` : name;
-  });
-  if (isLost || said.length > LONGEST) return null;
+  const said = sentence.replace(
+    ONE,
+    (_, word: string | undefined, code: string, number: string) => {
+      const group = students.filter((one) => one.code === code && own.has(one.classId));
+      const student = group.find((one) => one.number === Number(number));
+      if (!student) {
+        isLost = true;
+        return '';
+      }
+      const { name, sex } = aloudCalledV1({ ...student, sex: null }, group);
+      // "A número quatro" is nobody: it is "o número", whoever it is of.
+      const before = sex
+        ? word?.replace(/a$/u, 'o').replace(/A$/u, 'O').replace(/^à$/u, 'ao')
+        : word;
+      return before ? `${before} ${name}` : name;
+    },
+  );
+  if (isLost) return null;
   return (
     said
       .replace(CLASS, (code, year: string, letter: string) =>

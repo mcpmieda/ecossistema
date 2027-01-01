@@ -155,7 +155,7 @@ export const actionSchemaV1 = z.union([
   z.object({ do: z.literal('aloud'), on: flag }),
   z.object({ do: z.literal('study'), classes: list(z.string()), who: list(z.string()), when }),
   z.object({ do: z.literal('ask'), line: z.string(), choices: list(z.string()) }),
-  z.object({ do: z.literal('say'), line: z.string() }),
+  z.object({ do: z.literal('say'), line: z.string(), aloud: or(z.string(), undefined) }),
 ]) satisfies z.ZodType<AssistantActionV1>;
 const answerSchema = z.object({ action: actionSchemaV1 });
 
@@ -522,7 +522,12 @@ export async function askAssistantV1(
   const earlier = request.before.map(({ asked }) => mask(asked));
   const isTheirs = action.do !== 'grade' || isOfWhoWasSaidV1(action, said, code, earlier);
   const line = action.do === 'say' || action.do === 'ask' ? action.line : '';
-  const text = secret && line && ownWordsV1(line, { ...turn, mask });
+  // The sentence made for the voice and, when it may not be said, the beginning of what is read.
+  const text =
+    secret &&
+    [(action.do === 'say' && action.aloud) || '', line]
+      .map((words) => ownWordsV1(words, { ...turn, mask }))
+      .find(Boolean);
   return {
     state: 'read',
     ...(text && { aloud: await sealWordsV1(text, person, secret) }),
