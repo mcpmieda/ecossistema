@@ -4210,6 +4210,8 @@ IA tem que consertar".
 - **Sábado ou domingo pede confirmação:** "Cai num sábado. Gravo assim mesmo?", e o botão diz "Gravar no sábado". Responsável: "A data da
   atividade, se cair num sábado ou domingo, pedir confirmação. No ao vivo, o professor confirma falando normalmente" e "a confirmação vem
   também de botões [...]. Clicar em um botão pra confirmar não encerra o ao vivo".
+- **Feriado e dia sem aula do calendário também** (aceito pelo responsável em 01/01/2027): "Nesse dia não tem aula (Tiradentes). Gravo
+  assim mesmo?", e o botão diz "Gravar mesmo assim". Num período, valem o primeiro e o último dia.
 - **São as regras de "Nova atividade":** os pontos que ainda dá para distribuir, dez por trimestre, o prazo, e em todas as turmas pedidas ou
   em nenhuma. A mesma atividade pedida duas vezes não é criada de novo.
 - **Não cria** prova, simulado nem paralela, que já existem, e não muda nem apaga atividade já gravada: isso é em Notas, no nome da coluna.

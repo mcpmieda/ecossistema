@@ -323,6 +323,9 @@ export function hasSchool(day: string): boolean {
   if (first!.state === 'ahead' && (from === null || day < from)) return false;
   return day <= (to ?? `${SCHOOL.year}-12-31`);
 }
+/** What the calendar says of a day without lessons, '' when it says nothing; null when there are lessons. */
+export const whyOff = (day: string): string | null =>
+  hasSchool(day) ? null : (SCHOOL.daysOff.get(day) ?? '');
 export type Coming = {
   lesson: Lesson;
   day: string;
