@@ -201,7 +201,7 @@ const StudentDrawer = steady(function StudentDrawer({
   onClose,
 }: Readonly<{
   isOpen: boolean;
-  /** Whoever it is open on. */
+  /** Whoever it opened on. */
   student: string | null;
   phone: boolean;
   /** On a phone it is over it, and needs a place to stand. */
@@ -294,8 +294,10 @@ export function HomePortal({
   const coming = useRef<string | null>(null);
   const group = classOf(classId);
   const here = termOf(classId);
-  const gone = marks.gone[classId]!.filter(
-    ({ move }) => !isYear && move?.way === 'to' && move.term === here.id,
+  const left = marks.gone[classId]!;
+  const gone = useMemo(
+    () => left.filter(({ move }) => !isYear && move?.way === 'to' && move.term === here.id),
+    [left, isYear, here.id],
   );
   const seating = useSeating(group, saved[classId]!);
   const latestSeating = useRef(seating);
@@ -542,6 +544,9 @@ export function HomePortal({
     onAway: () => answer.rooms && assistant.close(),
   });
   const openId = flight.still(studentId);
+  /** Whom the drawer opened on: the cards pass inside it, and it stays as it is. */
+  const openedOn = useRef(openId);
+  openedOn.current = openId && (openedOn.current ?? openId);
   const shownHere = flight.still(asked?.group === classId ? asked : null);
   const listed = [students, gone].find((list) => list.some(({ id }) => id === openId));
   const student = listed?.find(({ id }) => id === openId);
@@ -684,7 +689,6 @@ export function HomePortal({
       case 'sala':
         return (
           <ClassroomPage
-            key={here.name}
             {...shared}
             when={whenOf(classId, now)}
             lens={lens}
@@ -913,7 +917,7 @@ export function HomePortal({
         <StudentPanel value={studentPanel}>
           <StudentDrawer
             isOpen={!besideRoom && !typing && studentPanel !== null}
-            student={openId}
+            student={openedOn.current}
             phone={phone}
             hasRobot={hasRobot}
             onClose={() => setStudentId(null)}
