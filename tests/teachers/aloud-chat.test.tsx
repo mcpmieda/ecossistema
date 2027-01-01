@@ -8,7 +8,7 @@ import type {
   AssistantAnswerV1,
   AssistantRequestV1,
 } from '../../shared/teachers/assistant-v1';
-import { openSchool } from '../../src/teachers/school';
+import { openSchool, SCHOOL } from '../../src/teachers/school';
 
 // The robot is not drawn here: there is no 3D in the page of a test.
 vi.mock('../../src/teachers/home/robot/scene', () => ({
@@ -27,7 +27,7 @@ const said: string[] = [];
 vi.stubGlobal('speechSynthesis', {
   speak: ({ text }: { text: string }) => void said.push(text),
   cancel: () => undefined,
-  getVoices: () => [],
+  getVoices: () => [{ name: 'Luciana', lang: 'pt-BR', localService: true }],
 });
 vi.stubGlobal(
   'SpeechSynthesisUtterance',
@@ -101,7 +101,7 @@ const say = async (text: string) => {
 const spoken = () => said.splice(0);
 const button = () => screen.queryByRole('button', { name: 'Calar o robô' });
 
-it('answers only on the page until it is told to speak, and never a name or a grade', async () => {
+it('answers only on the page until it is told to speak, and then in its own words', async () => {
   await say('quem está abaixo?');
   expect([spoken(), button()]).toEqual([[], null]);
   await say('fale em voz alta');
@@ -111,9 +111,23 @@ it('answers only on the page until it is told to speak, and never a name or a gr
   ]);
   await say('quem está abaixo?');
   const [line, ...more] = spoken();
-  expect(line).toMatch(/^São [a-z ]+ alunos\. Estão na tela\.$/u);
+  expect(line).toMatch(/^(?:No sexto á, dez estão|Dez) abaixo da média(?: no sexto á)?\.$/u);
   expect(more).toEqual([]);
   expect(balloon()).toMatch(/^Abaixo de 60%/u);
+});
+it('asks before a grade with whose it is and both of them, and tells what it opens', async () => {
+  await say('fale em voz alta');
+  spoken();
+  const students = SCHOOL.classes[0]!.students;
+  const davi = students.find(({ number }) => number === 4)!;
+  await say('abre o 8A');
+  expect(spoken()).toEqual([expect.stringMatching(/^(?:Abri|Pronto,) o oitavo á\.$/u)]);
+  await say('abre o 6A');
+  spoken();
+  await say(`o ${davi.number} tirou 6,5`);
+  expect(spoken()).toEqual([
+    expect.stringMatching(/^Quer que eu troque o [a-z ]+ do número quatro por seis e meio\?$/u),
+  ]);
 });
 it('is quiet when it is told to, and when its button is touched', async () => {
   await say('fale em voz alta');
@@ -129,7 +143,7 @@ it('is quiet when it is told to, and when its button is touched', async () => {
 });
 it('says at once what is asked to be said', async () => {
   await say('me fala em voz alta quem está abaixo');
-  expect(spoken()).toEqual([expect.stringMatching(/alunos\. Estão na tela\.$/u)]);
+  expect(spoken()).toEqual([expect.stringContaining('ez ')]);
   expect(button()).not.toBeNull();
 });
 it('does as Claude understood, who knows when it speaks', async () => {

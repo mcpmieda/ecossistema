@@ -278,6 +278,15 @@ export function partOfV1(row: Row, { names, points }: PortalYearV1): PartV1 {
 }
 const markOf = (value: unknown) => (value === null ? 'NF' : Number(value) / 1000);
 const SEXES: Readonly<Record<string, 'F' | 'M'>> = { F: 'F', M: 'M' };
+/** As the school's register says it, which may not; of a `sex` read with `SEX_SQL_V1`. */
+export const sexOfV1 = (sex: unknown) => SEXES[String(sex)] ?? null;
+/** SQL: the sex of a student (`a`), and where it is. */
+export const SEX_SQL_V1 = {
+  column: `upper(left(f.profile_json->>'sex',1)) AS sex`,
+  from: `LEFT JOIN gradebook.student_report_profile_v1 p ON p.academic_year=a.ano AND p.student_uid=a.student_uid
+    LEFT JOIN gradebook.student_source_observation_v1 o ON o.id=p.observation_id
+    LEFT JOIN attendance.student_report_profile_v2 f ON f.academic_year=a.ano AND f.enrollment_hash=o.enrollment_hash`,
+} as const;
 
 async function classesV1(
   tx: TxV1,
@@ -303,12 +312,10 @@ async function classesV1(
     mine,
   );
   const students = await tx.query<Row>(
-    `SELECT v.turma_id,v.numero,a.id,a.nome,upper(left(f.profile_json->>'sex',1)) AS sex
+    `SELECT v.turma_id,v.numero,a.id,a.nome,${SEX_SQL_V1.column}
     FROM (SELECT DISTINCT turma_id FROM (${MINE_SQL_V1}) m) c
     JOIN gradebook.vinculo v ON v.turma_id=c.turma_id AND ${IN_CLASSROOM_SQL_V1} JOIN gradebook.aluno a ON a.id=v.aluno_id
-    LEFT JOIN gradebook.student_report_profile_v1 p ON p.academic_year=a.ano AND p.student_uid=a.student_uid
-    LEFT JOIN gradebook.student_source_observation_v1 o ON o.id=p.observation_id
-    LEFT JOIN attendance.student_report_profile_v2 f ON f.academic_year=a.ano AND f.enrollment_hash=o.enrollment_hash
+    ${SEX_SQL_V1.from}
     ORDER BY v.numero`,
     mine,
   );
@@ -331,7 +338,7 @@ async function classesV1(
       id: String(row.id),
       number: Number(row.numero),
       name: String(row.nome),
-      sex: SEXES[String(row.sex)] ?? null,
+      sex: sexOfV1(row.sex),
       marks: typed.get(key) ?? {},
       ...(move && { move }),
       ...(other && { elsewhere: other }),
