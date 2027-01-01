@@ -353,7 +353,7 @@ describe('the card of a student', () => {
   it('has what was typed in it when it comes back', async () => {
     await openCard(0);
     const typed = () => card()!.querySelector<HTMLInputElement>('.tp-field')!;
-    fireEvent.focus(typed());
+    act(() => typed().focus());
     fireEvent.change(typed(), { target: { value: '5' } });
     await press(/^Próximo aluno: /u);
     await press(/^Aluno anterior: /u);

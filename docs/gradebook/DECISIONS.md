@@ -4577,3 +4577,15 @@ porão. [...] Eu quis saber se a professora tinha salas ou turmas no porão, se 
 - **As palavras que só se dizem assim nesta escola** ficam numa lista no guia dos professores, para as próximas que ele trouxer.
 - **O número da chamada na página viva**, pedido dele no mesmo dia ("coloque pequeno o número do aluno, para a gente falar o número caso não
   dê para falar o nome"): "o 30 do 6D" abre o aluno que está na tela.
+
+## BN-DEC-212 - O cartão do aluno desliza
+
+**Responsável, 01/01/2027,** com o print da folha do aluno no celular: "Melhorar esses cartões, deixar mais bonitos, botões de avançar maiores.
+Além disso, quero fazer eles tipo aquele deslizar do tinder, pra ir para o próximo aluno, ou anterior."
+
+- **Para a esquerda vem o próximo, para a direita, o anterior.** O cartão segue o dedo e sai; o outro já está atrás. Solto antes do meio, volta;
+  um empurrão rápido basta.
+- **A turma tem começo e fim:** no primeiro e no último o cartão resiste. Antes, do último se voltava ao primeiro.
+- **O visual é o da página viva:** foto grande, a nota do período em destaque, na cor da situação, e cada nota num quadro.
+- **O mesmo efeito** nos botões, nas setas do teclado, com o mouse e pelo robô ("próximo", "passa", "volta um").
+- **Nota que não pode ser gravada como está** segura o cartão, para não se perder ao passar.
