@@ -397,8 +397,8 @@ function AccountListV1({
       </ToggleButtonGroup>
       {situation === 'so-sms' ? (
         <p className="text-sm text-muted">
-          A Microsoft desliga o SMS a partir de {SMS_ENDS_V1}. Até lá, cada pessoa precisa cadastrar
-          a chave de acesso, que abre a conta com a digital.
+          A partir de {SMS_ENDS_V1} a Microsoft não aceita mais o código por SMS. Para continuar
+          entrando, cada pessoa precisa da chave de acesso, que abre a conta com a digital.
         </p>
       ) : null}
       {situation === 'excluidas' ? (

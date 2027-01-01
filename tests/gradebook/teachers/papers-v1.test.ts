@@ -191,3 +191,5 @@ describe('a paper sent to the robot', () => {
     expect(stored.size).toBe(0);
   });
 });
+// Each one is some 100 MB, kept until the file ends.
+afterEach(() => school.close());
