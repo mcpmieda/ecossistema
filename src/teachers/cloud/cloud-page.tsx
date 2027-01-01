@@ -52,6 +52,7 @@ import { useLanding, type Landing } from './use-landing';
 import { useSearch, type Search } from './use-search';
 import { SureWindow } from './dialogs';
 import { lastLeft } from './editor/left';
+import { keepViewed, lastViewed, type Viewed } from './viewed';
 import { usePaper, type Paper } from './editor/paper';
 import { Viewer } from './viewer';
 import './cloud.css';
@@ -82,10 +83,7 @@ type Held = {
   readonly from: CloudTrailV1;
   readonly items: readonly CloudItemV1[];
 };
-type Opened = { readonly trail: CloudTrailV1; readonly item: CloudItemV1 };
 type Leaving = { readonly go: () => void; readonly answer: (isGoing: boolean) => void };
-/** What was open over the page: it is there again when the teacher comes back from another one. */
-let lastViewed: Opened | null = null;
 const isSame = (one: CloudTrailV1 | null, other: CloudTrailV1 | null) =>
   one !== null && other !== null && keyOf(one) === keyOf(other);
 const isTyping = (target: EventTarget | null) =>
@@ -438,9 +436,9 @@ export function CloudPage({
   const search = useSearch(trail);
   const doing = useDoing({ trail, folder: state, onTell });
   const [asking, setAsking] = useState<Asking | null>(null);
-  const [viewed, setViewed] = useState<Opened | null>(() => lastViewed ?? lastLeft());
+  const [viewed, setViewed] = useState<Viewed | null>(() => lastViewed() ?? lastLeft());
   useEffect(() => {
-    lastViewed = viewed;
+    keepViewed(viewed);
   }, [viewed]);
   const paper = usePaper(viewed, (item) => {
     setViewed((was) => (was?.item.id === item.id ? { ...was, item } : was));

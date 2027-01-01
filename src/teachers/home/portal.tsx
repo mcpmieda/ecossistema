@@ -547,6 +547,8 @@ export function HomePortal({
   const listed = [students, gone].find((list) => list.some(({ id }) => id === openId));
   const student = listed?.find(({ id }) => id === openId);
   /** On a phone it is over the whole page, the robot's box too. */
+  /** What was written for a lesson is a document too: the robot is small over it. */
+  const isOverSheet = tab === 'folha' && lesson.sheet.length > 0;
   const isOverCard = phone && !typing && student !== undefined && !past.length && changing === null;
   const studentPanel = student ? (
     <StudentCards
@@ -888,11 +890,11 @@ export function HomePortal({
             grades={grades}
             examples={examples}
             tips={tips}
-            isInCorner={isOverFile || isOverCard}
+            isInCorner={isOverFile || isOverCard || isOverSheet}
             isOverCard={isOverCard}
           />
         ) : null}
-        {phone && !typing && !isOverFile ? (
+        {phone && !typing && !isOverFile && !isOverSheet ? (
           <nav className="tp-bar" aria-label="Páginas">
             <Tabs tab={tab} short />
           </nav>

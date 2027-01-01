@@ -1,6 +1,7 @@
 import { plainV1 } from '../../../../shared/teachers/names-v1';
-import type { SchoolClass } from '../../school';
+import { SCHOOL, type SchoolClass } from '../../school';
 import { subjectName } from '../../subjects';
+import { together } from '../measures';
 
 /*
  * The title of what a student gets, as the teachers of the school write it (BN-DEC-200): "AVALIAÇÃO DE ARTE DO III
@@ -18,8 +19,9 @@ function numberOf(said: string): number {
 }
 
 export type Graded = 'test' | 'activity';
-/** What a title is made of: the class it is for, and the trimester it is in. */
-export type Of = { group: SchoolClass; term: number };
+/** What a title is made of: the class it is for, the trimester it is in and, when it is not for all the classes of the
+ * year, which of them. */
+export type Of = { group: SchoolClass; term: number; rooms?: string };
 type Made = { kind: Graded; way?: string; number?: number; term?: number; year?: string };
 
 /** In the sheet it has a dash, and in the name of the file a hyphen. */
@@ -27,12 +29,36 @@ export function titleOf({ kind, way, number, term, year }: Made, of: Of): string
   const what = kind === 'test' ? 'AVALIAÇÃO' : 'ATIVIDADE';
   const subject = subjectName(of.group.subject).toLocaleUpperCase('pt-BR');
   const begins = [number && roman(number), what, way].filter(Boolean).join(' ');
-  return `${begins} DE ${subject} DO ${roman(term ?? of.term)} TRIMESTRE – ${year ?? of.group.label[0]}º ANO`;
+  const own = of.group.label[0];
+  const rooms = of.rooms && (!year || year === own) ? ` ${of.rooms}` : '';
+  return `${begins} DE ${subject} DO ${roman(term ?? of.term)} TRIMESTRE – ${year ?? own}º ANO${rooms}`;
 }
+const ofYear = ({ subject, label }: SchoolClass) =>
+  SCHOOL.classes.filter((one) => one.subject === subject && one.label[0] === label[0]);
+/** "C e D", of the classes that were said, when the teacher has others of that year. */
+export function roomsOf(labels: readonly string[], group: SchoolClass): string {
+  const own = ofYear(group);
+  const said = own.filter(({ label }) => labels.includes(label));
+  return said.length === own.length ? '' : together.format(said.map(({ label }) => label.slice(1)));
+}
+/** The classes that a title is for, by their labels: all of the year or the ones it says. */
+export function classesIn(title: string, group: SchoolClass): string[] {
+  const said = /º ANO ([A-Z](?:(?:, | e )[A-Z])*)$/u.exec(title)?.[1]?.split(/, | e /u);
+  return ofYear(group)
+    .map(({ label }) => label)
+    .filter((label) => !said || said.includes(label.slice(1)));
+}
+/** What the column of its grade is called: "II Atividade". */
+export const columnOf = (title: string): string =>
+  [/^([IVX]+) ATIVIDADE\b/u.exec(title)?.[1], 'Atividade'].filter(Boolean).join(' ');
+/** As long as the OneDrive takes, with what goes around it. */
+const LONGEST = 150;
 export const fileNameOf = (title: string) =>
   title
     .replaceAll('–', '-')
     .replace(/[\\/:*?"<>|\s]+/gu, ' ')
+    .trim()
+    .slice(0, LONGEST)
     .trim();
 
 const TERM = new RegExp(String.raw`\b(${ORDINAL}) (?:trimestre|tri)\b`, 'u');
@@ -41,6 +67,11 @@ const ACTIVITY = new RegExp(
   String.raw`\b(${ORDINAL}) atividade\b|\batividade (?:numero )?(\d{1,2}|[ivx]+)\b(?! ?(?:questoes|pontos))`,
   'u',
 );
+/** The trimester that is in a title; null when it has none. */
+export const termIn = (title: string): number | null => {
+  const said = TERM.exec(plainV1(title))?.[1];
+  return (said && numberOf(said)) || null;
+};
 const WAYS = [
   [/\bparalel[ao]\b/u, 'PARALELA'],
   [/\bdiagnostic[ao]\b/u, 'DIAGNÓSTICA'],

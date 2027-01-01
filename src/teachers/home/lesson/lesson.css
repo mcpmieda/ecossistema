@@ -25,6 +25,16 @@
   font-weight: 600;
   opacity: 0.85;
 }
+.ls-filed {
+  display: block;
+  margin-top: 3px;
+  font-size: 14px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+.ls-filed:empty {
+  display: none;
+}
 .ls-tools {
   display: flex;
   flex-wrap: wrap;
@@ -214,6 +224,14 @@
   }
   .ls-top {
     padding-inline: 6px;
+  }
+  /* All of them in one row: this one says what it does by its eye. */
+  .ls-eye {
+    width: 36px;
+    padding: 0;
+  }
+  .ls-eye > span {
+    display: none;
   }
   .ls-paper {
     padding: 26px 16px 36px;

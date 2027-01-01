@@ -4408,9 +4408,14 @@ caixa de perguntas, fechou o que faltava:
 - **O que ele escreve:** atividade, prova, plano de aula e texto de leitura, com o gabarito só para o professor. Vem numa folha no meio da
   tela, que o professor confere e muda. Nada vai a um aluno.
 - **Já fica salvo na Nuvem,** sem perguntar, com "Desfazer" (decisão dele no mesmo dia, para tudo o que o robô faz na Nuvem: só pergunta
-  quando não tem volta ou quando não dá para saber qual é o arquivo).
+  quando não tem volta ou quando não dá para saber qual é o arquivo). Fica em `ATIVIDADES <ano>/<romano> TRIMESTRE`, "dentro do trimestre
+  indicado", e a pasta que faltar é criada. Nunca por cima de outro arquivo, nem do que outra pessoa mudou nele. Plano e texto vão para a
+  mesma pasta: escolha da conversa que fez, à espera do uso.
+- **"Cria uma atividade"** com valor, data ou turma é a coluna da nota; com assunto e sem valor é a folha; sem dar para saber, o robô
+  pergunta. Depois de salvar uma atividade, ele oferece criar a coluna.
 - **Gabarito sempre em arquivo separado, sem perguntar** (15h30 do mesmo dia, no lugar de "Perguntar toda vez"): "se a professora imprimir e
-  esquecer, pode ir na prova". Folha branca, sem timbre, com o nome `GABARITO - <nome da prova>`. A prova nunca leva resposta nenhuma.
+  esquecer, pode ir na prova". Folha branca, sem timbre, com o nome `GABARITO - <nome da prova>`. A prova nunca leva resposta nenhuma. Ele vai junto quando a prova muda, muda de nome ou muda
+  de lugar.
 - **O título é o do padrão dos arquivos da escola:** `AVALIAÇÃO DE ARTE DO III TRIMESTRE - 6º ANO`, `I ATIVIDADE DE PORTUGUÊS DO I TRIMESTRE -
   6º ANO`. Não foi dito? O robô pergunta "Qual é o título?". Outro título fica "do jeito que o professor falar mesmo". Plano e texto não
   perguntam.

@@ -1,4 +1,8 @@
-import type { LessonPieceV1, LessonSheetV1 } from '../../../../shared/teachers/lesson-sheet-v1';
+import {
+  LESSON_KEY_V1,
+  type LessonPieceV1,
+  type LessonSheetV1,
+} from '../../../../shared/teachers/lesson-sheet-v1';
 import { schoolLetterheadFitsV1 } from '../../../../shared/school-letterhead-v1';
 import { probePhotoSourceV1 } from '../../../../shared/student-photos/source-probe-v1';
 import { withParts, type Bytes } from '../../cloud/robot/zip-write';
@@ -322,5 +326,8 @@ export async function documentsOf(
     : forTeacher(blank, sheet, title, about));
   const made = [{ name: `${name}.docx`, body }];
   if (!hasAnswers(sheet)) return made;
-  return [...made, { name: `GABARITO - ${name}.docx`, body: await answersOf(blank, sheet, title) }];
+  return [
+    ...made,
+    { name: `${LESSON_KEY_V1}${name}.docx`, body: await answersOf(blank, sheet, title) },
+  ];
 }

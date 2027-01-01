@@ -2,10 +2,12 @@ import { Button, Dropdown, Label } from '@heroui/react';
 import {
   ArrowDown,
   ArrowUp,
+  CloudUpload,
   Download,
   EllipsisVertical,
   Eye,
   EyeOff,
+  FileText,
   Gauge,
   Leaf,
   RefreshCw,
@@ -18,10 +20,10 @@ import { useEffect, useState } from 'react';
 import type { LessonKindV1, LessonPieceV1 } from '../../../../shared/teachers/lesson-sheet-v1';
 import { SCHOOL } from '../../school';
 import { subjectName } from '../../subjects';
-import { NEW_FILES } from '../../cloud/new-files';
+import { goToFile } from '../../cloud/viewed';
 import { bringInSight } from '../moves';
-import { readLetterhead } from '../../server';
-import { documentsOf, hasAnswers } from './document';
+import { hasAnswers } from './document';
+import { papersOf } from './filing';
 import './lesson.css';
 import type { Lesson } from './use-lesson';
 
@@ -194,15 +196,8 @@ function classOfIt(about: string | null): string | null {
 }
 /** One at a time: a browser does not take two at once. */
 const NEXT_MS = 600;
-async function download({ sheet, about, look }: Lesson) {
-  const blank = await (await fetch(NEW_FILES[0]!.blank)).arrayBuffer();
-  const group = SCHOOL.classes.find(({ id }) => id === about);
-  const whose = {
-    teacher: SCHOOL.teacher.name,
-    subject: group ? subjectName(group.subject) : null,
-    letterhead: await readLetterhead(),
-  };
-  for (const [at, { name, body }] of (await documentsOf(blank, sheet, whose, look)).entries()) {
+async function download(lesson: Lesson) {
+  for (const [at, { name, body }] of (await papersOf(lesson)).entries()) {
     if (at) await new Promise((next) => setTimeout(next, NEXT_MS));
     const link = document.createElement('a');
     link.href = URL.createObjectURL(body);
@@ -210,6 +205,38 @@ async function download({ sheet, about, look }: Lesson) {
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
   }
+}
+/** Where it is in the Nuvem, and why it is not there as it is here. */
+function filingLine({ filing: { state, why }, filed }: Lesson): string | null {
+  if (state === 'going') return 'Salvando na Nuvem';
+  if (why) return `Não salvei na Nuvem. ${why}`;
+  return filed && `Na Nuvem, em ${filed.place}`;
+}
+/** To open it there or, while it is not, to put it there. */
+function Main({ lesson }: Readonly<{ lesson: Lesson }>) {
+  const { filing, filed, isWriting, sheet } = lesson;
+  const [test] = filed?.papers ?? [];
+  if (filed && test && !filing.why)
+    return (
+      <Button
+        variant="primary"
+        isDisabled={isWriting || filing.state === 'going'}
+        onPress={() => goToFile(filed.at, test.item)}
+      >
+        <FileText size={17} aria-hidden="true" />
+        Abrir na Nuvem
+      </Button>
+    );
+  return (
+    <Button
+      variant="primary"
+      isDisabled={isWriting || filing.state === 'going' || !sheet.length}
+      onPress={() => void lesson.save()}
+    >
+      <CloudUpload size={17} aria-hidden="true" />
+      Salvar na Nuvem
+    </Button>
+  );
 }
 
 /** What the robot writes for a lesson, as it comes, on a sheet of paper that the teacher writes on too. */
@@ -238,12 +265,18 @@ export function LessonPage({
         <div>
           <h2>{kind}</h2>
           <p>{classOfIt(about)}</p>
+          <output className="ls-filed">{filingLine(lesson)}</output>
         </div>
         <div className="ls-tools">
           {withKey ? (
-            <Button variant="secondary" onPress={() => lesson.showKey(!hasKey)}>
+            <Button
+              variant="secondary"
+              className="ls-eye"
+              aria-label={hasKey ? 'Esconder gabarito' : 'Mostrar gabarito'}
+              onPress={() => lesson.showKey(!hasKey)}
+            >
               {hasKey ? <EyeOff size={17} /> : <Eye size={17} />}
-              {hasKey ? 'Esconder gabarito' : 'Mostrar gabarito'}
+              <span>{hasKey ? 'Esconder gabarito' : 'Mostrar gabarito'}</span>
             </Button>
           ) : null}
           <Button
@@ -251,18 +284,21 @@ export function LessonPage({
             variant="secondary"
             aria-label="Desfazer a última mudança da folha"
             isDisabled={!lesson.canUndo}
-            onPress={lesson.undo}
+            onPress={() => void lesson.undo()}
           >
             <Undo2 size={18} />
           </Button>
           <Button
-            variant="primary"
+            isIconOnly={SCHOOL.cloud}
+            variant={SCHOOL.cloud ? 'secondary' : 'primary'}
+            aria-label="Baixar em Word"
             isDisabled={isWriting || !sheet.length}
             onPress={() => void download(lesson)}
           >
             <Download size={17} aria-hidden="true" />
-            Baixar
+            {SCHOOL.cloud ? null : 'Baixar'}
           </Button>
+          {SCHOOL.cloud ? <Main lesson={lesson} /> : null}
           <Button isIconOnly variant="secondary" aria-label="Fechar a folha" onPress={onClose}>
             <X size={18} />
           </Button>

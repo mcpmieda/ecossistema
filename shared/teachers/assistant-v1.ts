@@ -164,8 +164,9 @@ export type AssistantActionV1 =
   | { do: 'move'; to: 'down' | 'up' | 'start' | 'end' | 'back' | 'close'; little: boolean }
   /** A button that only opens or shows something, by its name. */
   | { do: 'press'; button: 'historico' | 'sorteio' | 'umporum' | 'avisos' }
-  /** What was asked is to be written for a lesson, of this kind; without one, it changes the sheet that is there. */
-  | { do: 'lesson'; of: '' | LessonKindV1 }
+  /** What was asked is to be written for a lesson, of this kind; without one, it changes the sheet that is there. The
+   * `doubt` is whether it is that or the column of a grade: the page asks. */
+  | { do: 'lesson'; of: '' | LessonKindV1 | 'doubt' }
   /** The yes to what waits for it on the page. */
   | { do: 'save' }
   /** To answer out loud from now on, or only on the page. */

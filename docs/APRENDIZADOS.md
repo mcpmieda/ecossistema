@@ -70,4 +70,7 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **Uma cópia que a Microsoft faz não devolve o id na resposta:** ele vem depois, no endereço de `Location`. Quem precisa saber de quem é a cópia tem de esperar por ele.
 - **Uma tela redimensionada fica preta até acabar o desenho:** o pdf.js desenha num `canvas` opaco. Desenhe num que ninguém vê e copie pronto, e a folha não pisca ao ser atualizada.
 - **Ver e mudar na mesma tela usam os mesmos elementos:** trocar de componente ao entrar na edição redesenhava a folha inteira e custava um segundo na primeira mudança.
+- **O LibreOffice ignora a altura exata de linha do Word** (`w:lineRule="exact"`): a linha de resposta saía com 0,47 cm no lugar de 0,75. Espaço antes do parágrafo vale nos dois. Meça no papel, com `pdftotext -bbox`, e não no arquivo.
+- **Um menu é desenhado por um instante embaixo do ponteiro,** antes de ter lugar, e o fim do mesmo clique escolhia o primeiro item. `.dropdown__popover:not([data-placement])` não recebe toque.
+- **Erro de montagem não é erro de rede:** `whyOf` chama de "O OneDrive não respondeu" tudo o que não conhece. Quem monta o arquivo antes de mandar separa os dois, ou um defeito nosso vira culpa da Microsoft.
 - **Com a voz ao vivo, o que se desfaz pode ser feito antes do silêncio inteiro** (`isFree`): cai de 1 s para 0,4 s. Exige saber voltar atrás quando a pessoa continua a frase (`isInstead`).

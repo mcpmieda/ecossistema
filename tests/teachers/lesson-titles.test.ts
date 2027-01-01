@@ -1,9 +1,13 @@
 import './invented-school';
 import { describe, expect, it } from 'vitest';
 import {
+  classesIn,
+  columnOf,
   fileNameOf,
   gradedIn,
   nextActivity,
+  roomsOf,
+  termIn,
   titleIn,
   titleOf,
   titleSaid,
@@ -74,5 +78,37 @@ describe('the title of the school', () => {
     ];
     expect(nextActivity(names, of)).toBe(4);
     expect(nextActivity([], of)).toBe(1);
+  });
+  it('says the classes it is for only when it is not for all of the year', () => {
+    const { classes } = SCHOOL;
+    const own = { ...group, label: '6C' };
+    const labels = ['6A', '6C', '6D'];
+    const others = [
+      { ...group, label: '7C' },
+      { ...group, label: '6B', subject: 'historia' },
+    ];
+    Object.assign(SCHOOL, {
+      classes: [...labels.map((label) => ({ ...group, label })), ...others],
+    });
+    expect(roomsOf([], own)).toBe('');
+    expect(roomsOf(labels, own)).toBe('');
+    expect(roomsOf(['6C', '6D', '7C'], own)).toBe('C e D');
+    const its = { group: own, term: 1, rooms: 'C e D' };
+    const title = titleOf({ kind: 'test' }, its);
+    expect(title).toBe('AVALIAÇÃO DE ARTE DO I TRIMESTRE – 6º ANO C e D');
+    expect(classesIn(title, own)).toEqual(['6C', '6D']);
+    expect(classesIn('Cores do Brasil', own)).toEqual(labels);
+    // Of another year, the classes of this one are not said.
+    expect(titleOf({ kind: 'test', year: '9' }, its)).toMatch(/– 9º ANO$/u);
+    Object.assign(SCHOOL, { classes });
+  });
+  it('tells its trimester and what the column of its grade is called', () => {
+    expect(termIn('II ATIVIDADE DE ARTE DO III TRIMESTRE – 6º ANO')).toBe(3);
+    expect(termIn('Cores do Brasil')).toBeNull();
+    expect(columnOf('II ATIVIDADE DE ARTE DO III TRIMESTRE – 6º ANO')).toBe('II Atividade');
+    expect(columnOf('Cores do Brasil')).toBe('Atividade');
+  });
+  it('makes a name that the OneDrive takes', () => {
+    expect(fileNameOf(`Prova: ${'muito '.repeat(60)}`).length).toBeLessThanOrEqual(150);
   });
 });

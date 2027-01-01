@@ -15,11 +15,16 @@ import { readWords } from '../../src/teachers/cloud/robot/words';
 import { documentsOf } from '../../src/teachers/home/lesson/document';
 import { LessonPage } from '../../src/teachers/home/lesson/lesson-page';
 import { laidOut, passesOne, USUAL } from '../../src/teachers/home/lesson/paper';
-import { isLesson, keyIn, lookIn } from '../../src/teachers/home/lesson/said';
+import { keyIn, lessonIn, lookIn } from '../../src/teachers/home/lesson/said';
 import { useLesson } from '../../src/teachers/home/lesson/use-lesson';
 import { filesIn } from '../../src/teachers/home/papers/zip';
 import { SCHOOL } from '../../src/teachers/school';
 import { jpeg } from '../support/jpeg-v1';
+import { NUVEM } from '../support/nuvem-v1';
+
+vi.mock('../../src/teachers/cloud/cloud-server', async (original) =>
+  (await import('../support/nuvem-v1')).NUVEM.instead(original as never),
+);
 
 // The one of the test's page does not open what is packed, as a browser's does.
 vi.stubGlobal('Blob', NodeBlob);
@@ -60,7 +65,7 @@ describe('what is asked to be written', () => {
     'monta a avaliação do trimestre',
     'faz a primeira atividade de arte do sexto ano',
     'cria a 2ª atividade',
-  ])('%s', (text) => expect(isLesson(text)).toBe(true));
+  ])('%s', (text) => expect(lessonIn(text)).toBe('sheet'));
   it.each([
     'cria uma atividade chamada Maquete valendo 5 pontos',
     'cria uma atividade de leitura valendo 3',
@@ -71,7 +76,21 @@ describe('what is asked to be written', () => {
     'cria uma prova',
     'cria a primeira atividade valendo 5 pontos',
     'faz a soma das notas da segunda atividade',
-  ])('and not %s', (text) => expect(isLesson(text)).toBe(false));
+  ])('and not %s', (text) => expect(lessonIn(text)).toBeNull());
+  it.each([
+    ['faz uma atividade sobre fração', 'sheet'],
+    ['escreve uma atividade de arte', 'sheet'],
+    ['faz uma atividade de crase, quatro questões', 'sheet'],
+    ['cria uma atividade diagnóstica de arte com gabarito', 'sheet'],
+    ['cria uma atividade sobre fração valendo 5', null],
+    ['cria uma atividade de arte pra sexta', null],
+    ['cria uma atividade de leitura pro 7A', null],
+    ['cria uma atividade pro 7A', null],
+    ['cria uma atividade de arte', 'doubt'],
+    ['faz uma atividade sobre fração pra sexta', 'doubt'],
+  ])('tells the sheet from the column of a grade: %s', (text, what) =>
+    expect(lessonIn(text)).toBe(what),
+  );
   it('shows and hides the answers', () => {
     expect(keyIn('esconde o gabarito')).toBe('hide');
     expect(keyIn('mostra as respostas aí')).toBe('show');
@@ -87,13 +106,22 @@ describe('what is asked to be written', () => {
   ])('on paper: %s', (text, look) => expect(lookIn(text)).toEqual(look));
 });
 
+const hasCloud = (cloud: boolean) => void Object.assign(SCHOOL, { cloud });
+const blankBytes = new Uint8Array(readFileSync('src/teachers/cloud/assets/novo.docx'));
 /** What went to the school, and a hand on what comes of it. */
 let asked: LessonAskV1[] = [];
 let tell: (...events: (LessonEventV1 | 'close' | 'fail')[]) => Promise<void>;
 beforeEach(() => {
   localStorage.clear();
   asked = [];
-  vi.stubGlobal('fetch', async (_: string, { body, signal }: RequestInit) => {
+  NUVEM.clear();
+  // Only what is of the Nuvem goes there.
+  hasCloud(false);
+  vi.stubGlobal('fetch', async (address: string, { body, signal }: RequestInit = {}) => {
+    if (!address.includes('folha=1'))
+      return address.includes('novo')
+        ? new Response(blankBytes)
+        : new Response(null, { status: 404 });
     asked.push(JSON.parse(String(body)) as LessonAskV1);
     let control!: ReadableStreamDefaultController<Uint8Array>;
     const stream = new ReadableStream<Uint8Array>({ start: (own) => void (control = own) });
@@ -118,7 +146,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const [group] = SCHOOL.classes as [(typeof SCHOOL.classes)[number]];
-const NEW = { isSpoken: false, about: group.id, isNew: true };
+const NEW = { isSpoken: false, about: group.id, term: 1, isNew: true };
 const CHANGE = { ...NEW, isNew: false };
 const textsOf = (sheet: LessonSheetV1) => sheet.map(({ piece }) => piece.text);
 function open() {
@@ -150,7 +178,7 @@ describe('the sheet', () => {
     expect(textsOf(lesson().sheet)).toEqual(['Frações']);
     expect(lesson().isWriting).toBe(true);
     await tell(put(2, question('Um?')), { do: 'say', line: 'Confira a 1.' }, end(), 'close');
-    expect(await came).toEqual({ line: 'Confira a 1.', isDone: true, cost: 8000 });
+    expect(await came).toMatchObject({ line: 'Confira a 1.', isDone: true, cost: 8000 });
     expect(lesson().isWriting).toBe(false);
     unmount();
     const again = open();
@@ -166,6 +194,58 @@ describe('the sheet', () => {
     expect(textsOf(lesson().sheet)).toEqual(['Frações', 'Dois, fácil?']);
     act(() => void lesson().undo());
     expect(textsOf(lesson().sheet)).toEqual(['Frações', 'Um?', 'Dois?']);
+  });
+  it('goes to the Nuvem with what is changed by hand, and with what was when the page closed', async () => {
+    hasCloud(true);
+    const { lesson, unmount } = await written();
+    const isThere = () => expect(lesson().filing.state).toBe('there');
+    await vi.waitFor(isThere);
+    NUVEM.asked.length = 0;
+    act(() => lesson().write(2, question('Um, outro?')));
+    act(() => lesson().write(3, question('Dois, outro?')));
+    // All of it goes at once, a while after the last.
+    await vi.waitFor(() => expect(NUVEM.asked).toHaveLength(1), 4000);
+    expect(NUVEM.asked).toEqual(['write Frações.docx']);
+    await vi.waitFor(isThere);
+    act(() => lesson().write(2, question('Um?')));
+    unmount();
+    const again = open();
+    await vi.waitFor(() => expect(NUVEM.asked).toHaveLength(2), 4000);
+    await vi.waitFor(() => expect(again.lesson().filing.state).toBe('there'));
+    expect(NUVEM.all()).toHaveLength(2);
+  }, 12_000);
+  it('takes its files with it when it is undone, and not the ones of the sheet of before', async () => {
+    hasCloud(true);
+    const { lesson, ask } = await written();
+    await vi.waitFor(() => expect(lesson().filing.state).toBe('there'));
+    const came = ask('outra prova', NEW);
+    await tell(put(1, { is: 'title', text: 'Porcentagem', of: 'test' }), end(), 'close');
+    await came;
+    await vi.waitFor(() => expect(NUVEM.all()).toHaveLength(3));
+    await vi.waitFor(() => expect(lesson().filing.state).toBe('there'));
+    await act(async () => void (await lesson().undo()));
+    expect(textsOf(lesson().sheet)[0]).toBe('Frações');
+    expect(lesson().filing.state).toBe('there');
+    expect(NUVEM.all().map((way) => way.split('/').at(-1))).toEqual([
+      'Frações.docx',
+      'GABARITO - Frações.docx',
+    ]);
+  });
+  it('goes with its last change when another is asked at once, and the other only when it is whole', async () => {
+    hasCloud(true);
+    const { lesson, ask } = await written();
+    await vi.waitFor(() => expect(lesson().filing.state).toBe('there'));
+    NUVEM.asked.length = 0;
+    act(() => lesson().write(2, question('Um, outro?')));
+    const came = ask('outra prova', NEW);
+    await tell(put(1, { is: 'title', text: 'Porcentagem', of: 'test' }));
+    await vi.waitFor(() => expect(NUVEM.asked).toEqual(['write Frações.docx']));
+    expect(NUVEM.all()).toHaveLength(2);
+    await tell(put(2, question('Quanto é 10%?')), end(), 'close');
+    await came;
+    await vi.waitFor(() => expect(NUVEM.all()).toHaveLength(4));
+    await vi.waitFor(() => expect(lesson().filing.state).toBe('there'));
+    expect(NUVEM.asked).toEqual(['write Frações.docx', 'send', 'send']);
   });
   it('is changed by hand, a question with the other and not with what is between them', async () => {
     const { lesson } = await written();

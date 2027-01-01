@@ -6,6 +6,8 @@ import type { AsksLeftV1 } from './assistant-v1';
  */
 export const LESSON_KINDS_V1 = ['activity', 'test', 'plan', 'text'] as const;
 export type LessonKindV1 = (typeof LESSON_KINDS_V1)[number];
+/** What the file with the answers is called: this, and the name of the file they are of, which it goes with. */
+export const LESSON_KEY_V1 = 'GABARITO - ';
 /** How many pieces there are at the most, and how many letters in one. */
 export const LESSON_PIECES_V1 = 200;
 export const LESSON_TEXT_V1 = 6000;
