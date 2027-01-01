@@ -5,9 +5,9 @@ import type {
   WhenV1,
 } from '../../../shared/teachers/assistant-v1';
 import { plainV1 } from '../../../shared/teachers/names-v1';
-import { SCHOOL } from '../school';
+import { DAY_NAMES, longDay, SCHOOL } from '../school';
 import { ALL, termsTold } from './answers';
-import { tookIt } from './measures';
+import { capital, tookIt } from './measures';
 import {
   AGAIN,
   AROUND,
@@ -418,6 +418,8 @@ const WHERE_IS = inWays(`onde (?:que )?${STAYS}(?: (?:a )?(?:${ROOM}|turma))?|${
 const TAUGHT_IN = inWays(
   `(?:em )?${WHICH_ROOM} (?:e que |que )?(?:eu )?(?:dou|tenho|vou dar) aulas?`,
 );
+/** "O 6D é a sala 1": whether it is or not, where it is tells. */
+const IS_ROOM = inWays(String.raw`(?:e mesmo )?${STAYS} (?:n?a )?${ROOM} (?:numero )?\d{1,2}`);
 const LESSON_IN = inWays(
   `(?:em )?${WHICH_ROOM} tem aulas?|(?:qual )?(?:e )?(?:a )?${ROOM} da aula`,
 );
@@ -433,7 +435,7 @@ const SAME_ROOM = inWays(
   `(?:${STAYS} )?(?:n?a )?mesm[ao] ${ROOM}`,
   `(?:as? )?${ROOM} ${STAYS} (?:as? )?mesmas?`,
 );
-const OF_A_CLASS = [ROOM_OF, WHERE_IS, TAUGHT_IN, LESSON_IN, GOES_TO, SAME_ROOM];
+const OF_A_CLASS = [ROOM_OF, WHERE_IS, IS_ROOM, TAUGHT_IN, LESSON_IN, GOES_TO, SAME_ROOM];
 const ROOM_OR_WHERE = asWords(`${ROOM}|onde`);
 const THIS_ONE = /\bes[st]a\b(?! turma)/u;
 const THE_CLASSES = /(?<!todas )\bas turmas\b/u;
@@ -532,7 +534,8 @@ export function roomsIn(said: string, at: At): AssistantActionV1 | null {
   // "A sala dos nonos", or "do 7A e do 7B", is of each of them, and no page to open.
   const isWhole = places.length > 1 || (places.length > 0 && places[0] !== at.named);
   if (!isTold && !text.has(ROOM_OR_WHERE)) return roomsAgain(text, asked, at);
-  if (!isTold && !isWhole && !text.has(ASKS_ROOM)) return null;
+  const isOfRoom = text.has(ASKS_ROOM) || (places.length > 0 && text.is(IS_ROOM));
+  if (!isTold && !isWhole && !isOfRoom) return null;
   const isAsked = text.is(ROOM_OF) || ((isTold || isWhole) && text.is(ROOM_TOLD));
   const roomsOf = isHere || places.length > 0 ? theirRooms : ownRooms;
   return roomsOf(asked, isAsked, said, at);
@@ -541,6 +544,38 @@ export function roomsIn(said: string, at: At): AssistantActionV1 | null {
 const ROOM_AND_MORE = asWords('qua(?:l|is) (?:e )?(?:a |o numero da )?sala d[aeo]s?');
 export const isOfRoomToo = (said: string, { named }: At): boolean =>
   named !== '' && ROOM_AND_MORE.test(plainV1(said)) && !/\baulas?\b/iu.test(said);
+
+const A_DAY = '(hoje|amanha|ontem)';
+const WHICH_DAY = '(?:o |a )?(?:dia|data)(?: (?:da semana|do mes))?';
+const THE_DATE = inWays(
+  `(?:qua(?:l|is)|que) (?:e )?${WHICH_DAY} (?:e |foi |vai ser )?${A_DAY}`,
+  `${A_DAY} (?:e|foi|vai ser) (?:que|qual) ${WHICH_DAY}`,
+);
+const FROM_TODAY: Record<string, readonly [away: number, is: string]> = {
+  ontem: [-1, 'foi'],
+  hoje: [0, 'é'],
+  amanha: [1, 'é'],
+};
+/** "Que dia é hoje?". */
+function dateIn(said: string): string | null {
+  const [, first, last] = THE_DATE.exec(pieces(said).whole()) ?? [];
+  const day = first ?? last;
+  if (!day) return null;
+  const [away, is] = FROM_TODAY[day]!;
+  const { date } = SCHOOL.today;
+  const that = new Date(date.getFullYear(), date.getMonth(), date.getDate() + away);
+  const name = day === 'amanha' ? 'Amanhã' : capital(day);
+  return `${name} ${is} ${DAY_NAMES[that.getDay()]}, ${longDay(that)} de ${that.getFullYear()}.`;
+}
+const LEARNS = /\bvoce (?:[a-z]+ ){0,2}aprend(?:e|er|eu|endo)\b|\bte ensin(?:o|ei|ar)\b/u;
+const TAUGHT_BY =
+  'Aprendo o que a Secretaria me ensina no Painel, e vale na hora. Da nossa conversa guardo só como você fala os nomes dos alunos.';
+/** What is of no class: the date, and the robot itself. */
+export function plainIn(said: string, { named }: At): AssistantActionV1 | null {
+  if (named) return null;
+  const line = LEARNS.test(plainV1(said)) ? TAUGHT_BY : dateIn(said);
+  return line && { do: 'say', line };
+}
 
 export const workIn = (said: string, at: At): AssistantActionV1 | null =>
   sizesIn(said, at) ?? lessonsIn(said, at) ?? blanksIn(said, at) ?? termsIn(said, at);

@@ -211,14 +211,9 @@ describe('what is heard right', () => {
     // There are ten of them.
     expect(made('como está o número 14?')).toMatchObject({ did: null, isRead: false });
   });
-  it('is asked when it may be a question, and is a grade when it is told', () => {
-    const { is, choices, says } = made('O Davi tirou 8?');
-    expect({ is, choices, says }).toEqual({
-      is: 'doubt',
-      choices: ['O Davi tirou 8'],
-      says: ['O Davi tirou 8'],
-    });
-    expect(made(says[0]!).marks).toEqual(['4=8']);
+  it('is the same grade asked and told: the page says what there is, or takes it', () => {
+    for (const said of ['O Davi tirou 8?', 'O Davi tirou 8'])
+      expect(made(said)).toMatchObject({ is: 'sure', marks: ['4=8'] });
     expect(made('O Davi não fez a prova?').did).toMatchObject({ do: 'student', part: 'Prova' });
     expect(made('O Davi não fez a prova').marks).toEqual(['4=NF']);
   });

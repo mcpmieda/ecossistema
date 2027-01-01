@@ -56,6 +56,7 @@ import type { Choices, Sheet, Unsure } from './papers/paper';
 import type { Picture } from './papers/photo';
 import type { Place } from './papers/where';
 import { isInFront, Pointing, usePointing } from './pointing';
+import { asAsked } from './question-mark';
 import { recordedDictation } from './recording';
 import { agreedIn, chosenIn } from './replies';
 import type { Mood } from './robot/moods';
@@ -404,6 +405,18 @@ const classFor = ({ target, booking, open }: Reading): SchoolClass | undefined =
   const chosen = booking?.class ?? open?.class;
   return target ?? SCHOOL.classes.find(({ id }) => id === chosen);
 };
+/** What only answers, and changes nothing. */
+const TELLS: ReadonlySet<AssistantActionV1['do'] | undefined> = new Set([
+  'students',
+  'student',
+  'classes',
+  'lessons',
+  'rooms',
+  'study',
+  'say',
+]);
+/** As many as are told by their faces. Of more the grades are seen in the sheet, each beside the others. */
+const FACES = 5;
 /** As many lines of the grades as the light goes round at once. */
 const LIT_LINES = 12;
 /** Where on the page an answer is, as the page marks it: in the week, in the card of whoever it opens or in the
@@ -449,6 +462,39 @@ function refusalOf(given: Given, { target, term, part, students }: Aim): string 
   }
   if (!part) return `O ${term.name} do ${target.label} ainda não tem avaliação.`;
   return part.max === null ? `Diga antes, na tabela, quanto vale ${part.name}.` : null;
+}
+/** "A Ana tirou 8?", and "a Ana tirou 8" of who has it already: what there is, and nothing goes in. To put in what
+ * was asked about is a touch away. Nothing when it is another grade that is told. */
+function heldLine(
+  given: Given,
+  { part, students }: Aim,
+  isAsked: boolean,
+): { line: string; label: string | null } | null {
+  const own = given.map(({ students: [id], value }) => {
+    const student = students.find((one) => one.id === id)!;
+    return { who: firstName(student), value, held: markOf(student, part!.id) };
+  });
+  const others = own.filter(({ value, held }) => held !== value);
+  if (others.length && !isAsked) return null;
+  const [first] = own;
+  const { who, value, held } = first!;
+  const there = `em ${part!.name}`;
+  if (!others.length) {
+    if (own.length > 1)
+      return { line: `${isAsked ? 'Sim, e' : 'E'}ssas notas já estão lançadas.`, label: null };
+    const has = value === 'NF' ? `está como não fez ${there}` : `tem ${written(value)} ${there}`;
+    return { line: `${isAsked ? 'Sim, ' : ''}${who} ${isAsked ? '' : 'já '}${has}.`, label: null };
+  }
+  if (own.length > 1) {
+    const each = others.slice(0, FACES).map((one) => `${one.who} ${written(one.held)}`);
+    const more = others.length - each.length;
+    const list = together.format(more ? [...each, `mais ${more}`] : each);
+    return { line: `Não. Está diferente ${there}: ${list}.`, label: 'Lançar essas notas' };
+  }
+  const label = `${held === null ? 'Lançar' : 'Mudar para'} ${written(value)}`;
+  if (held === null) return { line: `${who} ainda não tem nota ${there}.`, label };
+  const has = held === 'NF' ? 'está como não fez' : `tem ${written(held)}`;
+  return { line: `Não, ${who} ${has} ${there}.`, label };
 }
 /** The grades that wait in another class or assessment come first. */
 function firstLine(before: Shown | null, given: Given, isLit: boolean, aim: Aim) {
@@ -711,10 +757,38 @@ export function useAssistant({
     const its = reading as Reading;
     const isElsewhere = its.rooms !== undefined && page !== 'escola';
     if (did && isElsewhere && waits(latest.current)) return askFirst(text, did, its, read);
+    const told = tellHeld(its, aim, heard.clean);
+    if (told !== null) {
+      remember(text, did, told);
+      return cameOf(told, read, true);
+    }
     const done = put(its, aim, said.named !== null);
     if ('why' in done) return fail(done.why, read, true);
     remember(text, did, done.said);
     return cameOf(done.said, read, true);
+  };
+  /** Says what somebody has, when that is what was asked, or what was told is there already. */
+  const tellHeld = (reading: Reading, aim: Aim, text: string): string | null => {
+    const other = classFor(reading);
+    const at = other && other !== aim.target ? aimAt(other, known) : aim;
+    const there = reading.part ? { ...at, part: reading.part } : at;
+    const given = givenIn(reading, there.students);
+    const isClear = given.length > 0 && given.every(({ students }) => students.length === 1);
+    // While grades wait, what is told is of them.
+    if (!isClear || !there.part || waits(latest.current)) return null;
+    const held = heldLine(given, there, text.includes('?'));
+    if (!held) return null;
+    const { line, label } = held;
+    const says = text.replaceAll('?', '').trim();
+    const isOpen = label && refusalOf(given, there) === null;
+    setAnswer({
+      kind: 'said',
+      line,
+      mood: label ? 'ask' : 'show',
+      read: true,
+      cards: isOpen ? [{ label, says: capital(says), action: null, how: 'heard' }] : [],
+    });
+    return line;
   };
   /** Reads a request and does it: what came of it, or nothing when it was given up on. */
   const take = async (
@@ -938,7 +1012,9 @@ export function useAssistant({
     const { opened = null, spoken = null, written = null, ears = null } = made.spoken ?? {};
     const isTouched = made.isCard ?? made.action !== undefined;
     const way = made.spoken ? 'voice' : (isTouched && 'card') || 'typed';
-    const name = file?.name ?? text;
+    // What was said out loud and answered was a question.
+    const isAnswered = made.spoken !== undefined && came.isDone && TELLS.has(came.did?.do);
+    const name = file?.name ?? (isAnswered ? asAsked(text, true) : text);
     // Of what may be private, only what kind of file it was.
     const asked = isForeign ? `Arquivo ${/\.\w+$/u.exec(name)?.[0] ?? ''}` : name;
     tellAsked(
@@ -1047,7 +1123,7 @@ export function useAssistant({
         from: list.length ? start.marks.size : 0,
       });
     else show(before && { ...before, found: EMPTY.found });
-    const goes = pageFor(reading, inPlace);
+    const goes = pageFor(reading, inPlace, given.length);
     if (inPlace || goes || reading.open || reading.lens)
       onOpen({
         group: target.id,
@@ -1062,12 +1138,24 @@ export function useAssistant({
     rest();
     return { said: `${count(given.length)} de ${at!.name} do ${nameOf(target)} para gravar.` };
   };
-  /** The page asked for or, without one, where it is seen: grades in the room or in the sheet, and a
-   * class, or a student beside it, in the room when no page of a class is open. */
-  const pageFor = ({ page: asked, lens, open }: Reading, inPlace: boolean): Page | undefined => {
+  /** The page asked for or, without one, where it is seen: a class, or a student beside it, in the room when no
+   * page of a class is open; and grades, as `many` as they are, in whichever of the room and the sheet is there
+   * or, with neither, a few of them by their faces and the others in the sheet. */
+  const pageFor = (
+    { page: asked, lens, open }: Reading,
+    inPlace: boolean,
+    many = 0,
+  ): Page | undefined => {
+    if (asked) return asked;
     const opens = (open?.class ?? open?.student ?? null) !== null;
-    const isInRoom = lens !== null || (opens && !inSight) || (inPlace && page !== 'notas');
-    return asked ?? (isInRoom ? 'sala' : undefined);
+    if (lens !== null || (opens && !inSight)) return 'sala';
+    if (!inPlace || page === 'notas') return undefined;
+    return many > FACES && page !== 'sala' ? 'notas' : 'sala';
+  };
+  /** The grades that wait, where they are not now: in the sheet or in the room. */
+  const seeIn = (where: 'notas' | 'sala') => {
+    const { group: at, part: of } = latest.current!;
+    onOpen({ group: at, part: of, page: where });
   };
   /** Says what was found, or that the page or the lens asked for is there. */
   const tellFound = (
@@ -1130,6 +1218,8 @@ export function useAssistant({
     shown,
     /** Grades wait: the class may not change under them. */
     isWaiting: waits(shown),
+    isInSheet: page === 'notas',
+    seeIn,
     answer,
     ask,
     save,
@@ -1405,7 +1495,21 @@ const savedRow = ({ shown, answer, undo, rest }: Assistant): Row => {
     </>
   );
 };
-const waitingRow = ({ drop, save }: Assistant, { group, part, marks, wrong }: Shown): Row => {
+/** What goes in, in a few words: as many as they are, or whose the only one is and what it was before. */
+function goingIn({ group, part, marks }: Shown, students: readonly Student[]): string {
+  const [[id, mark] = ['', null]] = marks;
+  const before = students.find((one) => one.id === id)!;
+  const old = marks.size === 1 ? markOf(before, part) : null;
+  return old === null || mark === null
+    ? `${count(marks.size)} do ${nameOf(classOf(group))}`
+    : `Mudar ${firstName(before)} de ${written(old)} para ${written(mark)}?`;
+}
+const waitingRow = (
+  { drop, save, isInSheet, seeIn }: Assistant,
+  shown: Shown,
+  students: readonly Student[],
+): Row => {
+  const { group, part, marks, wrong } = shown;
   const { name, term } = partOf(group, part)!;
   let next = `${name}, ${term}º tri`;
   if (wrong.size)
@@ -1414,9 +1518,7 @@ const waitingRow = ({ drop, save }: Assistant, { group, part, marks, wrong }: Sh
     <>
       <p>
         <strong>
-          {marks.size
-            ? `${count(marks.size)} do ${nameOf(classOf(group))}`
-            : `${count(wrong.size)} para corrigir`}
+          {marks.size ? goingIn(shown, students) : `${count(wrong.size)} para corrigir`}
         </strong>{' '}
         {next}
       </p>
@@ -1428,6 +1530,11 @@ const waitingRow = ({ drop, save }: Assistant, { group, part, marks, wrong }: Sh
           Gravar
         </Button>
       ) : null}
+      <div className="ta-cards">
+        <Button onPress={() => seeIn(isInSheet ? 'sala' : 'notas')}>
+          {isInSheet ? 'Ver na sala' : 'Ver na tabela'}
+        </Button>
+      </div>
     </>
   );
 };
@@ -1472,7 +1579,7 @@ function rowOf(assistant: Assistant, grades: Grades): Row {
   if (answer.kind !== 'rest') return saidRow(assistant);
   const [doubt] = shown?.doubts ?? [];
   if (doubt) return doubtRow(assistant, grades[shown!.group]!, doubt);
-  return shown && assistant.isWaiting ? waitingRow(assistant, shown) : null;
+  return shown && assistant.isWaiting ? waitingRow(assistant, shown, grades[shown.group]!) : null;
 }
 
 const UNHEARD: Record<Unheard, string> = {
@@ -1638,7 +1745,11 @@ export function AssistantBar({
   }, [answer]);
   const voice = useVoice(DICTATION, {
     write: setText,
-    send: (said, spoken) => void send(said, { spoken }),
+    send: (said, { others, ...spoken }) => {
+      const asked = asAsked(said);
+      setText(asked);
+      void send(asked, { spoken: { ...spoken, others: others.map((one) => asAsked(one)) } });
+    },
     words: () => expectedWords(assistant.known),
     unheard: (why) => assistant.note(UNHEARD[why], UNHEARD_MOODS[why], TO_READ.has(why)),
   });
