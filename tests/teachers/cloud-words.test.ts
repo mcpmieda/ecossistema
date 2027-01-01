@@ -269,6 +269,47 @@ describe('what the page understands by itself', () => {
     expect(from(8, 'próximo arquivo')).toMatchObject({ do: 'say' });
     expect(orderIn('próxima', LIST)).toBeNull();
   });
+  it('finds them by what their names tell, as the school writes them', () => {
+    const SCHOOL = [
+      'AVALIAÇÃO DE HISTÓRIA DO I TRIMESTRE - 6º ANO',
+      'AVALIAÇÃO DE HISTÓRIA DO I TRIMESTRE - 9º ANO prova 1',
+      'AVALIAÇÃO DE HISTÓRIA DO I TRIMESTRE - 9º ANO prova 2',
+      'AVALIAÇÃO PARALELA DE HISTÓRIA DO I TRIMESTRE - 9º ANO',
+      'I ATIVIDADE DE HISTÓRIA DO I TRIMESTRE – 7º ANO A',
+      'I ATIVIDADE DE HISTÓRIA DO I TRIMESTRE – 7º ANO C (ADAPTADA)',
+      'II ATIVIDADE DE HISTÓRIA DO I TRIMESTRE – 7º ANO A',
+      'II ATIVIDADE DE HISTÓRIA DO I TRIMESTRE – 8º ANO',
+    ].map((name) => item(`${name}.docx`));
+    const found = (text: string, picked: number[] = []) => {
+      const order = orderIn(text, SCHOOL, { picked, everybody: [] });
+      if (order?.do === 'ask')
+        return order.choices.map((one) => SCHOOL.findIndex(({ name }) => one.endsWith(name)) + 1);
+      return order && 'n' in order ? order.n : order;
+    };
+    expect(found('abre a prova do sexto')).toBe(1);
+    // Of two it asks, and the paralela is none of them.
+    expect(found('abre a avaliação do 9º')).toEqual([2, 3]);
+    expect(found('abre a paralela do nono')).toBe(4);
+    expect(found('abre a segunda atividade do oitavo')).toBe(8);
+    expect(found('apaga a II atividade do 7o')).toEqual([7]);
+    expect(found('abre a primeira atividade do 7C')).toBe(6);
+    // The one with nothing else in its name opens, and to delete one it asks.
+    expect(found('abre a I atividade do 7º')).toBe(5);
+    expect(found('apaga a I atividade do 7º')).toEqual([5, 6]);
+    for (const said of [
+      'abre a I atividade do 8º',
+      'abre a prova do 6º do 2º tri',
+      'abre a recuperação do 9º',
+    ])
+      expect([said, found(said)]).toEqual([said, null]);
+    // Only what it is, with a folder of them there.
+    const all = [item('ATIVIDADES 2027', 'folder'), ...SCHOOL];
+    expect(orderIn('abre a pasta atividades', all)).toEqual({ do: 'open', n: 1 });
+    // The one after it of the same year, and the same one of another.
+    expect(found('próxima', [5])).toBe(7);
+    expect(found('agora a do oitavo', [7])).toBe(8);
+    expect(found('agora a do sexto', [7])).toBeNull();
+  });
   it('asks which one, among a few', () => {
     expect(orderIn('abre a semana', LIST)).toEqual({
       do: 'ask',

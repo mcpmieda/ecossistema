@@ -2,7 +2,7 @@ import type { CloudItemV1, CloudOrderV1 } from '../../../../shared/teachers/clou
 import { plainV1 } from '../../../../shared/teachers/names-v1';
 import { fluent } from '../../home/speech';
 import { askedIn, bareOf, nameIn } from './asks';
-import { amongThese, calledIn } from './names';
+import { amongThese, besideIn, calledIn, plainestIn } from './names';
 import { any, asWords, whole } from './ways';
 
 /*
@@ -33,8 +33,9 @@ const FOLDER = new RegExp(
   'u',
 );
 /** "Cria a pasta Poetas e põe os dois dentro" is of two things. */
-const TWO_THINGS =
-  /\b(?:e|depois|dai) (?:ja )?(?:po[er]|bot|coloc|jog|lev|mov|mand|guard|pass|tir|apag|abr|imprim|renome|copi)[a-z]*\b/u;
+const DOES =
+  '(?:cri|faz|abr|po[er]|bot|coloc|jog|lev|mov|mand|guard|pass|tir|apag|exclu|imprim|renome|copi|baix)[a-z]*';
+const TWO_THINGS = new RegExp(String.raw`\b${DOES} .*\b(?:e|depois|dai) (?:ja )?${DOES}\b`, 'u');
 const BIN = whole(`${GOES('a|para|pra|na|minha')}(?:minha )?lixeira`);
 const SHARED = whole(
   `${GOES('os|o|para|pra|nos')}(?:arquivos )?compartilhados(?: comigo)?`,
@@ -179,7 +180,10 @@ function ofOne(
   if (!way) return undefined;
   const words = way.exec(wanted)![1]!;
   const place = inPlace(words, items);
-  const found = place ? [place] : which(words);
+  const all = place ? [place] : which(words);
+  // To open one is not to lose the others: what is done to them is asked about.
+  const plain = way === OPENS && all.length > 1 ? plainestIn(items, all, words) : null;
+  const found = plain ? [plain] : all;
   if (found.length === 1) return orderOf!(found[0]!);
   if (!found.length) return null;
   // With many, the page shows all that have it in the name.
@@ -231,14 +235,25 @@ function ofWords(said: string, text: string): CloudOrderV1 | null {
 const BESIDE = whole(
   '(?:(?:ok|pronto|passa|vai|abre|ir|mostra|agora|volta) )*(?:(?:para|pra|pro|[ao]) )*(?:(proxim[oa]|seguinte|outr[oa] de baixo)|(anterior|de antes|de cima))(?: (?:arquivo|documento|prova|atividade|da pasta|dessa pasta))*',
 );
+/** "Agora a do oitavo", "a mesma do 7º B": the one that is the same as this one, of another class. */
+const SAME_OF = whole(
+  '(?:(?:ok|pronto|abre|proxim[oa]|passa|vai|mostra|da|entao) )*(?:(?:para|pra) )?(?:[ao] )?(?:mesm[ao] )?(?:prova |atividade |sequencia )?d[ao] (sexto|setimo|oitavo|nono|[6-9])(?: ano)? ?([a-h])?',
+);
+const YEARS: Readonly<Record<string, string>> = { sexto: '6', setimo: '7', oitavo: '8', nono: '9' };
 function besideIt(
   said: string,
   items: readonly CloudItemV1[],
   { picked }: AtHand,
 ): CloudOrderV1 | null {
-  const [found, next] = BESIDE.exec(said) ?? [];
   const [at, ...others] = picked;
-  if (!found || !at || others.length || items[at - 1]!.kind !== 'file') return null;
+  if (!at || others.length || items[at - 1]!.kind !== 'file') return null;
+  const [, year, letters = ''] = SAME_OF.exec(said) ?? [];
+  const same = year && besideIn(items, at, { year: YEARS[year] ?? year, letters });
+  if (same) return { do: 'open', n: same };
+  const [found, next] = BESIDE.exec(said) ?? [];
+  if (!found) return null;
+  const counted = besideIn(items, at, { step: next ? 1 : -1 });
+  if (counted) return { do: 'open', n: counted };
   const files = items.flatMap(({ kind }, index) => (kind === 'file' ? [index + 1] : []));
   const n = files[files.indexOf(at) + (next ? 1 : -1)];
   if (n) return { do: 'open', n };

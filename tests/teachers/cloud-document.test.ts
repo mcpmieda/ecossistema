@@ -82,7 +82,14 @@ describe('what the page understands of the document that is open', () => {
       line: expect.not.stringContaining('raposa') as string,
     });
     // With nowhere to answer, where it ends nobody here knows.
-    expect(ask('tira a 7', WITH_TEXTS)).toBeNull();
+    const open: Line[] = [
+      ['1', '1. Leia o texto.'],
+      ['2', 'Um dia de chuva'],
+      ['3', 'Choveu a tarde inteira.'],
+      ['4', '2. Quem chegou molhado?'],
+    ];
+    expect(ask('tira a 1', open)).toBeNull();
+    expect(edits('tira a 2', open)).toEqual([['4', null]]);
   });
   it('asks which one it is, when it is not there or is there twice', () => {
     expect(ask('tira a questão 9')).toEqual({
@@ -106,10 +113,10 @@ describe('what the page understands of the document that is open', () => {
     ]);
   });
   it('takes out the only question that has a word in it, and asks when there are two', () => {
-    expect(edits('tira a questão do provérbio', WITH_TEXTS)).toMatchObject([
+    expect(edits('tira a questão do provérbio', WITH_TEXTS)).toEqual([
       ['14', null],
       ['15', null],
-      ['16'],
+      ['16', '6. Escreva um final novo.'],
     ]);
     expect(ask('tira a do lead', WITH_TEXTS)).toMatchObject({
       do: 'ask',

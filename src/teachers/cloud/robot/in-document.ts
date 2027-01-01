@@ -640,7 +640,7 @@ const REASON =
 /** With a number, something else to do or a limit in it, it is no reason. */
 const IS_MORE = asWords(
   String.raw`\d+|so|somente|apenas|menos|mas|nao|sem|exceto|se|quando|antes|depois|tambem`,
-  '(?:tir|apag|remov|exclu|delet|coloc|bot|po[er]|mud|troc|alter|deix|faz|cri|junt|pass[ae]|mov|acert|arrum|renumer|salv|escrev|acrescent|aument|diminu)[a-z]*',
+  '(?:tir|apag|remov|exclu|delet|coloc|bot|mud|troc|alter|deix|faz|cri|junt|pass[ae]|mov|acert|arrum|renumer|salv|escrev|acrescent|aument|diminu)[a-z]*|poe|por|ponha',
 );
 function withoutReason({ raw, plain }: Said): Said | null {
   const at = REASON.exec(plain)?.index;
