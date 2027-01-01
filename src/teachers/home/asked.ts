@@ -35,7 +35,7 @@ function schoolLines(): string[] {
     .filter(([day]) => day >= isoOf(SCHOOL.today.date))
     .sort(([one], [other]) => one.localeCompare(other))
     .slice(0, 6)
-    .map(([day, text]) => [shortDay(day), text].filter(Boolean).join(' '));
+    .map(([day, { text }]) => [shortDay(day), text].filter(Boolean).join(' '));
   return [
     `Ano de ${SCHOOL.year}: vale ${pointsText(annualMaximumMilli / 1000)} pontos, e o mínimo para passar é ${pointsText(minimumApprovalMilli / 1000)}.`,
     ...SCHOOL.terms.map(({ name, max, min, state, closesOn }) => {
@@ -50,6 +50,7 @@ function schoolLines(): string[] {
 const PAGES: Readonly<Record<string, string>> = {
   hoje: 'a página inicial',
   semana: 'a agenda da semana',
+  calendario: 'o calendário do ano',
   escola: 'a escola em 3D',
   sala: 'a sala',
   mapa: 'o mapa de lugares',

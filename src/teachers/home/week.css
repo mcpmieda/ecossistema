@@ -40,6 +40,14 @@
   font-weight: 400;
   opacity: 0.8;
 }
+.tw-head .tw-year {
+  margin-top: 2px;
+  background: var(--glass);
+  color: #fff;
+}
+.tw-head .tw-year:hover {
+  background: var(--glass-lit);
+}
 .tw-head ul {
   display: flex;
   gap: 6px;
@@ -94,7 +102,7 @@
 .tw-row {
   display: grid;
   gap: 6px;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--days), minmax(0, 1fr));
 }
 .tw-days {
   min-width: 0;
@@ -122,11 +130,56 @@
   letter-spacing: -0.03em;
 }
 .tw-days small {
+  overflow: hidden;
+  min-width: 0;
   color: var(--quiet);
   font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.tw-days button[data-off='true'] {
-  opacity: 0.55;
+.tw-days button:is([data-kind='feriado'], [data-kind='recesso'], [data-kind='evento']) small {
+  color: #a3232f;
+}
+.tw-days button[data-kind='sabado'] {
+  background: #ffe6a6;
+  color: #4a3300;
+}
+.tw-days button[data-kind='sabado'] small {
+  color: inherit;
+}
+/* Where the day has no room for its reason, it goes under the days. */
+.tw-why {
+  display: none;
+  padding: 6px 6px 2px;
+  color: #a3232f;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+/* In the place of the lessons the timetable does not have. */
+.tw-saturday {
+  display: grid;
+  align-content: center;
+  border-radius: 12px;
+  background: #fff3d3;
+  color: #4a3300;
+  font-size: 12.5px;
+  justify-items: center;
+  line-height: 1.35;
+  text-align: center;
+}
+.tw-saturday strong {
+  font-size: 14px;
+}
+.tw-shifts {
+  position: relative;
+}
+.tw-shifts .tw-saturday {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 3px;
+  width: calc((100% - 60px) / 6);
+  padding: 8px;
 }
 .tw-days button[data-today='true'] b {
   padding: 0 6px;
@@ -567,11 +620,14 @@
   }
 }
 @media (min-width: 760px) and (max-width: 1100px) {
-  .tw-head ul,
+  .tw-head ul:not(.ty-legend),
   .tw-days small,
   .tw-lesson time,
   .tw-lesson img {
     display: none;
+  }
+  .tw-why {
+    display: block;
   }
   .tw-lesson {
     padding-right: 8px;
@@ -591,7 +647,18 @@
     padding-bottom: 6px;
     font-size: 56px;
   }
+  /* Beside the title; the week has a line of its own, as long as it may be. */
+  .tw-head .tw-year {
+    align-self: center;
+    margin: 0 0 0 auto;
+  }
+  .tw-week {
+    width: 100%;
+    justify-content: space-between;
+    order: 1;
+  }
   .tw-head ul {
+    order: 2;
     overflow-x: auto;
     width: calc(100 * var(--vw));
     flex: none;
@@ -623,6 +690,17 @@
   }
   .tw-days b {
     font-size: 19px;
+  }
+  .tw-why {
+    display: block;
+  }
+  .tw-sheet > .tw-saturday {
+    padding: 26px 16px;
+    margin-top: 8px;
+    font-size: 14.5px;
+  }
+  .tw-saturday strong {
+    font-size: 17px;
   }
   .tw-list {
     display: grid;

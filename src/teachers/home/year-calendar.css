@@ -1,0 +1,228 @@
+/* The calendar of the year, straight on the wall: the days of each month and, beside them, what they have. */
+.ty [data-kind] {
+  --kind: rgb(255 255 255 / 0.7);
+}
+.ty [data-kind='sabado'] {
+  --kind: #ffd469;
+}
+.ty [data-kind='feriado'] {
+  --kind: #ff6b78;
+}
+.ty [data-kind='recesso'] {
+  --kind: #7fd0ff;
+  --fill: rgb(127 208 255 / 0.36);
+}
+.ty [data-kind='evento'] {
+  --fill: none;
+}
+.ty [data-kind='atividade'] {
+  --kind: #7df0b5;
+}
+.ty-none {
+  align-self: center;
+  font-size: 15px;
+  font-weight: 600;
+}
+.tw-head .ty-legend {
+  align-self: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 16px;
+}
+.tw-head .ty-legend li {
+  gap: 6px;
+  padding: 0;
+  background: none;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.ty-legend li::before {
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--kind);
+  border-radius: 4px;
+  background: var(--fill, var(--kind));
+  content: '';
+}
+.ty-legend li[data-kind='atividade']::before {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.ty-months {
+  display: grid;
+  gap: 14px 28px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  animation: tr-appear 0.45s ease both;
+}
+.ty-months section {
+  display: grid;
+  align-content: start;
+  gap: 4px 14px;
+  grid-template-columns: 182px minmax(0, 1fr);
+  padding-top: 8px;
+  border-top: 1px solid rgb(255 255 255 / 0.2);
+}
+.ty-months h2 {
+  font-size: 16px;
+  font-weight: 700;
+  grid-column: 1 / -1;
+  letter-spacing: -0.02em;
+}
+.ty-days {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  grid-auto-rows: 26px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  text-align: center;
+}
+.ty-days i {
+  align-self: center;
+  font-size: 10.5px;
+  font-style: normal;
+  opacity: 0.6;
+  text-transform: uppercase;
+}
+.ty-days > :is(button, span) {
+  position: relative;
+  display: grid;
+  border-radius: 8px;
+  color: #fff;
+  place-items: center;
+}
+.ty-days > span {
+  color: rgb(255 255 255 / 0.5);
+}
+.ty-days button {
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+.ty-days button:hover {
+  background: rgb(255 255 255 / 0.2);
+}
+.ty-days button:is([data-kind='sabado'], [data-kind='feriado']) {
+  background: var(--kind);
+  color: #2a1400;
+  font-weight: 700;
+}
+.ty-days button[data-kind='recesso'] {
+  background: var(--fill);
+}
+.ty-days button[data-kind='evento'] {
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.55);
+}
+.ty-days button[data-kind]:hover {
+  filter: brightness(1.15);
+}
+.ty-days > [data-today='true'] {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+  font-weight: 800;
+}
+/* A trimester begins on the left of its day, and ends on the right. */
+.ty-days > [data-term]::before {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: -2px;
+  width: 3px;
+  border-radius: 2px;
+  background: #fff;
+  content: '';
+}
+.ty-days > [data-term='Termina']::before {
+  right: -2px;
+  left: auto;
+}
+.ty-days > [data-work='true']::after {
+  position: absolute;
+  bottom: 2px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #7df0b5;
+  box-shadow: 0 0 0 1px var(--navy);
+  content: '';
+}
+.ty-months ul {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  padding: 0;
+  font-size: 12.5px;
+  line-height: 1.25;
+  list-style: none;
+}
+.ty-months li {
+  display: grid;
+  align-items: baseline;
+  gap: 6px;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.ty-months li b {
+  color: var(--kind);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ty-months li[data-kind='trimestre'] span {
+  font-weight: 650;
+}
+.ty-months li small {
+  font-size: 11.5px;
+  opacity: 0.7;
+}
+
+@media (min-width: 760px) and (max-width: 1239px) {
+  .ty-months {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 760px) and (max-width: 999px) {
+  .ty-months {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 759px) {
+  .tw-head .ty-legend {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .ty-months {
+    gap: 22px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ty-months section {
+    gap: 8px;
+    padding-top: 12px;
+    grid-template-columns: minmax(0, 1fr);
+    scroll-margin-top: calc(var(--bars) - 40px);
+  }
+  .ty-months h2 {
+    font-size: 21px;
+  }
+  .ty-days {
+    gap: 3px;
+    font-size: 16px;
+    grid-auto-rows: 44px;
+  }
+  .ty-days i {
+    font-size: 12px;
+  }
+  .ty-days > :is(button, span) {
+    border-radius: 12px;
+  }
+  .ty-days > [data-work='true']::after {
+    bottom: 5px;
+  }
+  .ty-months ul {
+    gap: 5px;
+    font-size: 15px;
+  }
+  .ty-months li small {
+    font-size: 13.5px;
+  }
+}

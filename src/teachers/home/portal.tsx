@@ -73,7 +73,7 @@ import { Today } from './today';
 import { MainBar, Tabs, useBarsHeight } from './top-bar';
 import { UNSENT, useGrades, type Tell } from './use-grades';
 import { useWayOut } from './way-out';
-import { lessonIn, nextLesson, Week, type Deadline } from './week';
+import { lessonIn, nextLesson, Week } from './week';
 import './home.css';
 
 /** Brought when somebody goes there. */
@@ -108,36 +108,6 @@ const whenOf = (group: string, now: number) => {
     now: false,
   };
 };
-/** As many classes as are named one by one. */
-const FEW_CLASSES = 4;
-/** What closes next: the teacher's activities, each with its classes, and the trimester. */
-function deadlinesOf(parts: Readonly<Record<string, readonly Part[]>>): Deadline[] {
-  const today = isoOf(SCHOOL.today.date);
-  const found = new Map<string, Deadline & { labels: string[] }>();
-  for (const { id, label } of SCHOOL.classes)
-    for (const { name, kind, to } of parts[id]!) {
-      if (kind !== 'atividade' || !to || to < today) continue;
-      const key = `${to} ${name}`;
-      const same = found.get(key);
-      const labels = [...(same?.labels ?? []), label];
-      const detail = labels.length > FEW_CLASSES ? `${labels.length} turmas` : labels.join(', ');
-      found.set(key, { id: key, day: to, title: name, detail, labels });
-    }
-  const closing = SCHOOL.terms.flatMap(({ id, name, state, closesOn }) =>
-    state === 'open' && closesOn
-      ? [
-          {
-            id: `trimestre ${id}`,
-            day: closesOn,
-            title: `Fecha o ${name}`,
-            detail: 'Último dia para notas',
-          },
-        ]
-      : [],
-  );
-  return [...found.values(), ...closing].sort((a, b) => a.day.localeCompare(b.day)).slice(0, 3);
-}
-
 /** The pages where the students sit as their godparent put them, and the school the camera goes in from. */
 const WITH_SEATS = new Set<Tab>(['escola', 'sala', 'mapa']);
 /** Reads the school again for who comes back to the portal, or opens one of the pages above, and gives a
@@ -410,7 +380,7 @@ export function HomePortal({
   const hasRobot = !typing && SCHOOL.assistant.on;
   const besideRoom = !phone && ['sala', 'notas'].includes(tab);
   /** The day and the week are of every class. */
-  const isOfClass = !['hoje', 'semana', 'nuvem', 'escola', 'resposta'].includes(tab);
+  const isOfClass = !['hoje', 'semana', 'calendario', 'nuvem', 'escola', 'resposta'].includes(tab);
 
   /** The page is of another class: from its room, the camera goes over the school to the other. */
   const showClass = (id: string, page: Tab = tab) => {
@@ -666,13 +636,15 @@ export function HomePortal({
           />
         );
       case 'semana':
+      case 'calendario':
         return (
           <Week
+            isYear={tab === 'calendario'}
             now={now}
             phone={phone}
             picked={lesson}
             bookings={bookings}
-            deadlines={deadlinesOf(parts)}
+            parts={parts}
             onPick={setLesson}
             onClassroom={openClassroom}
           />

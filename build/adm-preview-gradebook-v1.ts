@@ -316,9 +316,28 @@ const PORTAL_YEAR_SEED = `
 /** The 1º trimestre of 2027 already going: two activities, the 1ª avaliação typed in part of the
  * classes and nothing of the 2ª. The portal is open to who has access. */
 const PORTAL_GRADES_SEED = `
+  WITH marked(de,ate,kind,note) AS (VALUES
+    ('2027-03-13'::date,'2027-03-13'::date,'sabado-letivo',NULL),('2027-04-10','2027-04-10','sabado-letivo',NULL),
+    ('2027-08-14','2027-08-14','sabado-letivo',NULL),('2027-09-18','2027-09-18','sabado-letivo',NULL),
+    ('2027-10-23','2027-10-23','sabado-letivo',NULL),('2027-11-20','2027-11-20','sabado-letivo',NULL),
+    ('2027-02-11','2027-02-12','evento','Jornada pedagógica'),('2027-03-26','2027-03-26','feriado','Paixão de Cristo'),
+    ('2027-04-21','2027-04-21','feriado','Tiradentes'),('2027-04-22','2027-04-23','evento',NULL),
+    ('2027-05-27','2027-05-27','feriado','Corpus Christi'),('2027-05-28','2027-05-28','recesso','Ponto facultativo'),
+    ('2027-06-21','2027-07-09','recesso','Recesso junino'),('2027-09-07','2027-09-07','feriado','Independência do Brasil'),
+    ('2027-10-11','2027-10-11','recesso','Ponto facultativo'),('2027-10-12','2027-10-12','feriado','Nossa Senhora Aparecida'),
+    ('2027-10-15','2027-10-15','feriado','Dia do Professor'),('2027-11-01','2027-11-01','recesso',NULL),
+    ('2027-11-02','2027-11-02','feriado','Finados'),('2027-11-15','2027-11-15','feriado','Proclamação da República'),
+    ('2027-12-08','2027-12-08','feriado','Padroeira da cidade'),('2027-12-20','2027-12-22','evento','Estudos e avaliações de recuperação'))
   INSERT INTO student_portal.school_calendar_v1(academic_year,days_json,version,updated_by,starts_on)
-    VALUES (2027,'[]',1,'${ACTOR}',current_date-60)
-    ON CONFLICT (academic_year) DO UPDATE SET starts_on=EXCLUDED.starts_on;
+    SELECT 2027,json_agg(json_strip_nulls(json_build_object('date',day::date,'kind',coalesce(kind,'letivo'),'note',note)))::text::jsonb,
+      1,'${ACTOR}',current_date-60
+    FROM generate_series('2027-02-08'::date,'2027-12-22','1 day') day LEFT JOIN marked ON day BETWEEN de AND ate
+    WHERE extract(isodow FROM day)<6 AND (kind IS NOT NULL OR day BETWEEN '2027-02-15' AND '2027-12-17') OR kind='sabado-letivo'
+    ON CONFLICT (academic_year) DO UPDATE SET days_json=EXCLUDED.days_json,starts_on=EXCLUDED.starts_on;
+  UPDATE student_portal.setting SET value_json=value_json||'{"yearStartsAt":"2027-02-15T03:00:00Z",
+      "t1EndsAt":"2027-05-15T03:00:00Z","t2StartsAt":"2027-05-17T03:00:00Z","t2EndsAt":"2027-09-04T03:00:00Z",
+      "t3StartsAt":"2027-09-08T03:00:00Z","t3EndsAt":"2027-12-18T03:00:00Z"}'
+    WHERE scope_key='school:2027' AND field_key='calendar';
   INSERT INTO gradebook.prazo_lancamento VALUES (2027,1,'2027-05-14') ON CONFLICT DO NOTHING;
   UPDATE gradebook.painel_professores SET portal_aberto=true,assistente=true,assistente_voz=true;
   UPDATE gradebook.ano_letivo SET portal_desde='2026-12-01',nomes_avaliacoes='{"1:1":"1ª avaliação","1:2":"Simulado",

@@ -1289,7 +1289,7 @@ function lessonDayTold(day: number, { at, rooms, where, lessonsOf, usual }: Aske
   const seen = rooms ? inSchool(groups) : null;
   if (hasSchool(isoOf(that)))
     return { line: `${when}, ${has}.${lost}`, ...(seen ?? (first && inWeek(isoOf(that)))) };
-  const reason = SCHOOL.daysOff.get(isoOf(that));
+  const reason = SCHOOL.daysOff.get(isoOf(that))?.text;
   const why = reason ? ` (${reason})` : '';
   return { line: `${when}, não há aula${why}. No horário normal, ${has}.${lost}`, ...seen };
 }

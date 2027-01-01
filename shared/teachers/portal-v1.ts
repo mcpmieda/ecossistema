@@ -1,6 +1,7 @@
 import type { AsksLeftV1, AssistantEarsV1 } from './assistant-v1';
 import type { YearPointsV1 } from '../gradebook-contracts/settings/year-points-v1';
 import type { SchoolBellsDaysV1 } from '../student-portal-contracts/school-bells-v1';
+import type { SchoolDayOffV1 } from '../student-portal-contracts/school-calendar-v1';
 import type {
   BookingV1,
   NoticeV1,
@@ -161,7 +162,7 @@ export type TeachersPortalV1 = {
   lessons: readonly PortalLessonV1[];
   bells: SchoolBellsDaysV1 | null;
   /** The weekdays without lessons in the school's calendar, each with its reason when it has one. */
-  daysOff: readonly { day: string; text: string | null }[];
+  daysOff: readonly { day: string; kind: SchoolDayOffV1['kind']; text: string | null }[];
   /** The Saturdays it has lessons on. */
   saturdays: readonly string[];
   /** The classes of the teacher open again after a trimester closed. */

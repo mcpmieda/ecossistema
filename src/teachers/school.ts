@@ -85,6 +85,7 @@ export type Lesson = {
   end: number;
   group: SchoolClass;
 };
+type DayOff = Pick<TeachersPortalV1['daysOff'][number], 'kind' | 'text'>;
 type School = {
   year: number;
   /** The ones the teacher may look at, the newest first, and the one the portal opens on. */
@@ -102,7 +103,7 @@ type School = {
   recovery: TeachersPortalV1['recovery'];
   classes: SchoolClass[];
   lessons: Lesson[];
-  daysOff: ReadonlyMap<string, string | null>;
+  daysOff: ReadonlyMap<string, DayOff>;
   /** The Saturdays with lessons. */
   saturdays: ReadonlySet<string>;
   /** The first and the last day of lessons of the year, when the calendar says them. */
@@ -304,7 +305,7 @@ export function openSchool(portal: TeachersPortalV1): void {
       .sort((a, b) => a.weekday - b.weekday || a.start - b.start),
     span: { from: portal.terms[0]!.from, to: portal.terms.at(-1)!.to },
     reminders: portal.reminders,
-    daysOff: new Map(portal.daysOff.map(({ day, text }) => [day, text])),
+    daysOff: new Map(portal.daysOff.map(({ day, ...off }) => [day, off])),
     saturdays: new Set(portal.saturdays),
     resources: portal.resources.filter(({ active }) => active),
     bookings: portal.bookings,
@@ -337,8 +338,21 @@ export function hasSchool(day: string): boolean {
 /** " (Tiradentes)", what the calendar says of a day without lessons, to go after them; null when there are lessons. */
 export function whyOff(day: string): string | null {
   if (hasSchool(day)) return null;
-  const why = SCHOOL.daysOff.get(day);
+  const why = SCHOOL.daysOff.get(day)?.text;
   return why ? ` (${why})` : '';
+}
+const DAY_MARKS = {
+  sabado: 'Sábado letivo',
+  feriado: 'Feriado',
+  recesso: 'Recesso',
+  evento: 'Sem aula',
+} as const;
+export type DayMark = { kind: keyof typeof DAY_MARKS; name: string; text: string | null };
+/** What the school's calendar has on a day, with its reason; null on a plain one. */
+export function markOn(day: string): DayMark | null {
+  const off = SCHOOL.daysOff.get(day);
+  const kind = SCHOOL.saturdays.has(day) ? 'sabado' : off?.kind;
+  return kind ? { kind, name: DAY_MARKS[kind], text: off?.text ?? null } : null;
 }
 export type Coming = {
   lesson: Lesson;
