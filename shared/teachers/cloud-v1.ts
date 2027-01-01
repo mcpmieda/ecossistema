@@ -216,6 +216,8 @@ export type CloudPanelV1 = {
   readonly teachers: readonly CloudTeacherV1[];
   /** The ones of nobody. */
   readonly loose: readonly CloudFolderOfV1[];
+  /** What Microsoft answered when it did not say with whom a folder is shared; null when it said it of all. */
+  readonly unread: number | null;
   /** What the school gives to every teacher. */
   readonly school: readonly CloudSentV1[];
   readonly changes: readonly CloudChangeLineV1[];

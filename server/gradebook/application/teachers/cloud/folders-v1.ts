@@ -5,7 +5,7 @@ import { HttpError } from '../../../../http/security';
 import type { GradebookPostgresTransactionalPortV1 } from '../../../persistence/postgres/postgres-database-v1';
 import { textOrNullV1, yesV1 } from '../agenda-v1';
 import { mustBeOpenV1, type PortalPersonV1 } from '../portal-v1';
-import { graphDriveV1, type DriveItemV1, type TeachersDriveV1 } from './drive-v1';
+import { graphDriveV1, type DriveItemV1, type SharingV1, type TeachersDriveV1 } from './drive-v1';
 import type { CloudBaseV1 } from './trail-v1';
 
 /*
@@ -113,22 +113,24 @@ export async function accountsV1(
     folder: textOrNullV1(row.pasta),
   }));
 }
+type PairsV1 = ReturnType<typeof pairsV1> & {
+  /** Of the folders of nobody, as Microsoft told it. */
+  readonly shared: ReadonlyMap<string, SharingV1>;
+};
 /** The pairs there are to make among these folders. */
 export async function pairsOfV1(
   drive: TeachersDriveV1,
   folders: readonly DriveItemV1[],
   accounts: readonly (AccountV1 & { folder: string | null })[],
-): Promise<ReturnType<typeof pairsV1>> {
+): Promise<PairsV1> {
   const taken = new Set(accounts.map(({ folder }) => folder));
   const loose = folders.filter(({ id, kind }) => kind === 'folder' && !taken.has(id));
   const waiting = accounts.filter(({ folder }) => folder === null);
-  if (!loose.length || !waiting.length) return { sure: [], likely: [] };
-  const shared = await drive.sharedWith(loose.map(({ id }) => id));
-  return pairsV1(
-    loose,
-    waiting,
-    new Map(loose.map(({ id }, index) => [id, shared[index] ?? null])),
-  );
+  if (!loose.length || !waiting.length) return { sure: [], likely: [], shared: new Map() };
+  const told = await drive.sharedWith(loose.map(({ id }) => id));
+  const shared = new Map(loose.map(({ id }, index) => [id, told[index]!]));
+  const people = new Map([...shared].map(([id, one]) => [id, one.people]));
+  return { ...pairsV1(loose, waiting, people), shared };
 }
 /** Links what is not linked: a teacher whose folder the Secretaria took away stays without one, and a folder that
  * is of somebody stays theirs. */

@@ -66,7 +66,7 @@ export async function openCloudPanelV1(
 ): Promise<CloudPanelV1> {
   const { drive, root: rootId } = await placeV1(env, database);
   const { root, folders } = await rootFoldersV1({ drive, root: rootId });
-  const { sure, likely } = await pairsOfV1(drive, folders, await accountsV1(database));
+  const { sure, likely, shared } = await pairsOfV1(drive, folders, await accountsV1(database));
   await linkPairsV1(database, sure, null);
   const [[settings], rows, school, changes] = await Promise.all([
     database.query<Row>(
@@ -94,13 +94,16 @@ export async function openCloudPanelV1(
   ]);
   const there = new Map(folders.map((folder) => [folder.id, folder]));
   const linked = rows.flatMap(({ folder }) => (there.has(String(folder)) ? [String(folder)] : []));
-  const sharers = await drive.sharedWith(linked);
-  const sharedBy = new Map(linked.map((id, index) => [id, sharers[index] ?? null]));
+  const told = await drive.sharedWith(linked.filter((id) => !shared.has(id)));
+  const sharing = new Map([
+    ...shared,
+    ...linked.filter((id) => !shared.has(id)).map((id, index) => [id, told[index]!] as const),
+  ]);
   const teachers = rows.map((row): CloudTeacherV1 => {
     const oid = String(row.oid);
     const folder = there.get(String(row.folder));
-    const people = folder && sharedBy.get(folder.id);
     const suggested = likely.find((pair) => pair.oid === oid)?.folder;
+    const people = sharing.get(folder?.id ?? suggested ?? '')?.people;
     return {
       oid,
       folder: folder ? folderOfV1(folder) : null,
@@ -126,6 +129,7 @@ export async function openCloudPanelV1(
       .filter(({ id, name }) => !taken.has(id) && isPersonsV1(name))
       .map(folderOfV1)
       .sort(byName),
+    unread: [...sharing.values()].find(({ people }) => people === null)?.status ?? null,
     school: school.map(sentOfV1),
     changes: changes.map((row): CloudChangeLineV1 => ({
       id: String(row.id),

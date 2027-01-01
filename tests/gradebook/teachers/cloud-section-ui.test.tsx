@@ -57,6 +57,7 @@ beforeEach(() => {
       { ...none, oid: 'paula' },
     ],
     loose: [folder('p-paulo', 'PAULO'), folder('p-ana', 'ANA')],
+    unread: 403,
     school: [],
     changes: [
       {
@@ -97,6 +98,11 @@ it('has the folder of each teacher, whether the account opens it, and what was d
   const row = await rowOf('Helena Duarte');
   expect(row.textContent).toContain('Falta');
   expect(within(row).getByText('3')).toBeTruthy();
+  // Of a folder that may be of somebody it is said too, and why Microsoft does not say it.
+  expect((await rowOf('Paulo Nunes')).textContent).toContain('Não sei');
+  expect((await rowOf('Paula Reis')).textContent).not.toContain('Não sei');
+  const why = screen.getByText(/não deixa ver com quem/u);
+  expect([why.dataset.answer, why.textContent!.includes('403')]).toEqual(['403', false]);
   const changes = screen.getByRole('region', { name: 'O que mudou' });
   expect(changes.textContent).toContain('Secretaria Inventada, na pasta de Helena Duarte');
   expect(changes.textContent).toContain('mudou o nome de Prva.docx para Prova.docx');

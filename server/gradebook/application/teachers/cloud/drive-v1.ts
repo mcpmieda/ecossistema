@@ -61,9 +61,12 @@ export interface TeachersDriveV1 {
   /** A picture of each of these, by its id, this large at most; nothing for what has none. */
   pictures(ids: readonly string[], size: 'small' | 'large'): Promise<Map<string, PicturedV1>>;
   versions(id: string): Promise<CloudVersionV1[]>;
-  /** The accounts each of these is shared with, by their ids and e-mails; null when Microsoft does not say. */
-  sharedWith(ids: readonly string[]): Promise<(readonly string[] | null)[]>;
+  /** Who each of these is shared with. */
+  sharedWith(ids: readonly string[]): Promise<SharingV1[]>;
 }
+/** The accounts something is shared with, by their ids and e-mails; null when Microsoft does not say, and what it
+ * answered. */
+export type SharingV1 = { readonly people: readonly string[] | null; readonly status: number };
 type Bytes = Uint8Array<ArrayBuffer>;
 
 /** As many as Microsoft takes in one trip. */
@@ -178,6 +181,18 @@ async function atAddressV1(address: string, init: RequestInit, wait: number): Pr
   }
 }
 
+/** The content at one of those addresses, or the part of it that is asked for. */
+async function contentV1(address: string, range: string | null): Promise<Response> {
+  const response = await atAddressV1(
+    address,
+    { headers: range ? { Range: range } : {} },
+    OPENING_MS,
+  );
+  if (response.ok || response.status === 416) return response;
+  await dropBody(response);
+  throw new GraphError(response.status, crypto.randomUUID());
+}
+
 /** Which drive the site has does not change. */
 const drives = new Map<string, string>();
 
@@ -258,7 +273,7 @@ export function graphDriveV1(env: RuntimeEnv, siteId: string): TeachersDriveV1 {
     url: `${await atV1(id)}/children?$select=${FIELDS}&$top=1000`,
   });
   /** What a request of Graph answers with an address to: the content itself. */
-  async function throughV1(path: string): Promise<Response> {
+  async function throughV1(path: string, range: string | null = null): Promise<Response> {
     const token = await getGraphToken(env);
     const first = await fetch(graphUrlV1(path), {
       headers: { Authorization: `Bearer ${token}` },
@@ -268,10 +283,7 @@ export function graphDriveV1(env: RuntimeEnv, siteId: string): TeachersDriveV1 {
     await dropBody(first);
     const address = first.headers.get('Location');
     if (first.status !== 302 || !address) throw new GraphError(first.status, crypto.randomUUID());
-    const response = await atAddressV1(address, {}, OPENING_MS);
-    if (response.ok) return response;
-    await dropBody(response);
-    throw new GraphError(response.status, crypto.randomUUID());
+    return contentV1(address, range);
   }
   async function uploadAnswerV1(response: Response): Promise<DriveResultV1 | null> {
     if (response.status === 202) {
@@ -415,15 +427,9 @@ export function graphDriveV1(env: RuntimeEnv, siteId: string): TeachersDriveV1 {
       );
     },
     async open(item, range) {
-      if (!item.content) return throughV1(`${await atV1(item.id)}/content`);
-      const response = await atAddressV1(
-        item.content,
-        { headers: range ? { Range: range } : {} },
-        OPENING_MS,
-      );
-      if (response.ok || response.status === 416) return response;
-      await dropBody(response);
-      throw new GraphError(response.status, crypto.randomUUID());
+      return item.content
+        ? contentV1(item.content, range)
+        : throughV1(`${await atV1(item.id)}/content`, range);
     },
     asPdf: async (id) => throughV1(`${await atV1(id)}/content?format=pdf`),
     async pictures(ids, size) {
@@ -472,20 +478,16 @@ export function graphDriveV1(env: RuntimeEnv, siteId: string): TeachersDriveV1 {
       const told = await ask<{
         value?: { roles?: string[]; grantedToV2?: Shared; grantedToIdentitiesV2?: Shared[] }[];
       }>(ids.map((id) => ({ url: `${items}/${encodeURIComponent(id)}/permissions` })));
-      const refused = told.find(({ status }) => status !== 200);
-      // Whether Microsoft lets the app read this is only known there.
-      if (refused)
-        console.error(JSON.stringify({ event: 'teachers_cloud_sharing', status: refused.status }));
       return told.map(({ status, body }) => {
-        if (status !== 200 || !body?.value) return null;
+        // The Secretaria is in every one of them, because the drive is theirs: with nobody at all in the answer, who
+        // asked may not see it.
+        if (status !== 200 || !body?.value?.length) return { people: null, status };
         const people = body.value
-          // The Secretaria is in every one of them: the drive is theirs.
           .filter(({ roles }) => !roles?.includes('owner'))
           .flatMap((one) => [one.grantedToV2, ...(one.grantedToIdentitiesV2 ?? [])])
           .flatMap((one) => [one?.user?.id, one?.user?.email])
           .flatMap((one) => one?.toLowerCase() ?? []);
-        // Who is not the owner is told only of what is theirs: nothing is not "nobody".
-        return people.length ? people : null;
+        return { people, status };
       });
     },
   };
