@@ -12,6 +12,8 @@
     color-mix(in srgb, var(--wall) 90%, transparent),
     color-mix(in srgb, var(--navy) 97%, transparent)
   );
+  /* No taller than what is left: then its fields slide, and the button stays. */
+  grid-template-rows: minmax(0, 1fr);
   inset: 0;
   place-items: center;
   animation: ta-in 0.2s ease both;
@@ -106,7 +108,7 @@
 @media (max-width: 759px) {
   /* The bar of the pages is under the robot's field. A keyboard takes the place of both. */
   .nw {
-    --field: max(calc(208px + var(--under)), calc(var(--keyboard, 0px) + 8px));
+    --field: max(calc(226px + var(--under)), calc(var(--keyboard, 0px) + 8px));
 
     padding: calc(env(safe-area-inset-top) / 0.9 + 10px) 8px var(--field);
   }

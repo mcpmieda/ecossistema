@@ -4184,3 +4184,24 @@ demora da resposta, "precisa ser instantâneo". Autorizou a lista com "pode faze
 - **Notas a gravar:** mais de cinco na tabela, até cinco na sala; quem já está numa das duas continua nela, e um botão leva à outra.
 - **"Desce", "sobe", "vai pro fim", "vai pro começo", "volta" e "fecha"** movem a página, sem IA. "Volta" nunca sai do portal.
 - **A resposta que a própria página dá sai na hora.** Parada, a página quase não gasta: o que ninguém vê não se anima.
+
+## BN-DEC-190 - O robô cria atividade, e o professor confirma no cartão
+
+**Responsável, 31/12/2026 e 01/01/2027:** "seria interessantíssimo se ele pudesse criar uma atividade"; "se ele pedir só cria uma atividade,
+ele vai perguntar a data, perguntar o nome da atividade [...]. Se o professor já falar o texto ou a data, ele vai só confirmar na tela. O
+professor vai clicar em gravar [...]. Vai mostrar um quadrinho assim no meio, vai pedir para confirmar o nome, aí o professor pode mudar o
+nome, pode mudar a data"; "sempre que o professor estiver lá olhando para essa tela e ele mandar um áudio pedindo para consertar algo, aí a
+IA tem que consertar".
+
+- Um pedido falado ou escrito abre o cartão no meio da tela com o que foi dito: nome, valor, dia ou período e turmas. O que falta, o robô
+  pergunta. Tudo se muda ali, à mão.
+- **Com o cartão aberto, o próximo pedido é dele:** "muda pra 3 pontos", "não, é dia 15", "também no 7B". Pergunta de outra coisa é
+  respondida, e o que mudaria a página ou lançaria nota espera: "Antes, grave ou cancele a atividade nova".
+- **Quem grava é o professor,** no botão ou dizendo "grava", "sim", "pode". A IA só preenche o cartão. Depois de gravar há "Desfazer".
+- **Sábado ou domingo pede confirmação:** "Cai num sábado. Gravo assim mesmo?", e o botão diz "Gravar no sábado". Responsável: "A data da
+  atividade, se cair num sábado ou domingo, pedir confirmação. No ao vivo, o professor confirma falando normalmente" e "a confirmação vem
+  também de botões [...]. Clicar em um botão pra confirmar não encerra o ao vivo".
+- **São as regras de "Nova atividade":** os pontos que ainda dá para distribuir, dez por trimestre, o prazo, e em todas as turmas pedidas ou
+  em nenhuma. A mesma atividade pedida duas vezes não é criada de novo.
+- **Não cria** prova, simulado nem paralela, que já existem, e não muda nem apaga atividade já gravada: isso é em Notas, no nome da coluna.
+- "Kaedi", na fala, é **CAED**.

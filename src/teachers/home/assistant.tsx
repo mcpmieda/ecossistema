@@ -1035,20 +1035,23 @@ export function useAssistant({
   };
   /** Saves the new activity that waits, when it is finished, and says what came of it. */
   const saveWork = async (): Promise<Came> => {
-    const made = await work.save();
     rest();
+    const made = await work.save();
     if (!made) return cameOf('', UNREAD, true);
     const { line, parts, undo: back } = made;
     const [column] = (page === 'notas' && parts[group.id]) || [];
-    const act = () =>
-      void back!().then((said) => setAnswer({ kind: 'said', line: said, mood: 'back' }));
+    const say = (said: string) => setAnswer({ kind: 'said', line: said, mood: 'back', read: true });
+    const act = () => {
+      say('Desfazendo…');
+      void back!().then(say);
+    };
     setAnswer({
       kind: 'said',
       line,
       mood: 'cheer',
       read: true,
       action: back && { label: UNDO, act },
-      at: column && [`.ts-grades [data-part="${column.id}"]`],
+      at: column && [`.ts [data-part="${column.id}"]`],
     });
     return cameOf('', UNREAD, true);
   };
@@ -1663,8 +1666,8 @@ function rowOf(assistant: Assistant, grades: Grades): Row {
   if (answer.kind === 'reading') return readingRow(assistant);
   if (answer.kind === 'saved') return savedRow(assistant);
   if (answer.kind !== 'rest') return saidRow(assistant);
-  const { draft } = assistant.work;
-  if (draft) return <p data-alone="true">{lineOf(draft)}</p>;
+  const { draft, busy } = assistant.work;
+  if (draft) return <p data-alone="true">{busy ? 'Gravando…' : lineOf(draft)}</p>;
   const [doubt] = shown?.doubts ?? [];
   if (doubt) return doubtRow(assistant, grades[shown!.group]!, doubt);
   return shown && assistant.isWaiting
