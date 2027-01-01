@@ -181,6 +181,18 @@ async function atAddressV1(address: string, init: RequestInit, wait: number): Pr
   }
 }
 
+/** The content at one of those addresses, or the part of it that is asked for. */
+async function contentV1(address: string, range: string | null): Promise<Response> {
+  const response = await atAddressV1(
+    address,
+    { headers: range ? { Range: range } : {} },
+    OPENING_MS,
+  );
+  if (response.ok || response.status === 416) return response;
+  await dropBody(response);
+  throw new GraphError(response.status, crypto.randomUUID());
+}
+
 /** Which drive the site has does not change. */
 const drives = new Map<string, string>();
 
@@ -272,17 +284,6 @@ export function graphDriveV1(env: RuntimeEnv, siteId: string): TeachersDriveV1 {
     const address = first.headers.get('Location');
     if (first.status !== 302 || !address) throw new GraphError(first.status, crypto.randomUUID());
     return contentV1(address, range);
-  }
-  /** The content at one of those addresses, or the part of it that is asked for. */
-  async function contentV1(address: string, range: string | null): Promise<Response> {
-    const response = await atAddressV1(
-      address,
-      { headers: range ? { Range: range } : {} },
-      OPENING_MS,
-    );
-    if (response.ok || response.status === 416) return response;
-    await dropBody(response);
-    throw new GraphError(response.status, crypto.randomUUID());
   }
   async function uploadAnswerV1(response: Response): Promise<DriveResultV1 | null> {
     if (response.status === 202) {
