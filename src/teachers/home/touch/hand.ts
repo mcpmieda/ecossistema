@@ -55,7 +55,9 @@ export const settled = (): Promise<void> =>
     };
     let quiet = window.setTimeout(end, QUIET_MS);
     const most = window.setTimeout(end, LONGEST_MS);
-    const observer = new MutationObserver(() => {
+    const observer = new MutationObserver((changes) => {
+      // What the robot itself says is not the page.
+      if (changes.every(({ target }) => (target as Element).closest?.('.ta'))) return;
       clearTimeout(quiet);
       quiet = window.setTimeout(end, QUIET_MS);
     });
