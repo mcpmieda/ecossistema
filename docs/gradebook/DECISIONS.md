@@ -4251,6 +4251,8 @@ não só falando. Clicar em um botão pra confirmar não encerra o ao vivo".
 - **2 minutos sem pedido encerram,** contados do último pedido aceito, e não do último som: o barulho da sala não o mantém aberto.
 - **Nem tudo que se fala na sala é para o robô.** Sem sinal de pedido, ele mostra o que ouviu, não faz nada e não gasta IA.
 - **Navegar, abrir, rolar e fechar é livre por voz. Gravar nota, reserva ou atividade pede a palavra ou o toque:** "sim" solto não grava.
+- **"Desligar" é a palavra que encerra** (responsável, 01/01/2027: "coloca 'desligar' ou 'desligar ao vivo' exclusivamente para parar de
+  ouvir a pessoa"). "Pode parar" e parecidos não encerram mais: ele continua ouvindo e diz como desligar.
 - **Ele não responde em voz alta:** há alunos na sala, e nota é de cada um. Ligar isso é decisão da escola.
 
 ## BN-DEC-194 - A página viva: o robô desenha a resposta

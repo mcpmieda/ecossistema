@@ -1961,6 +1961,9 @@ export function AssistantBar({
           live.stop();
           note('Parei de ouvir. Até logo!', 'greet');
           return true;
+        case 'stop':
+          note('Continuo ouvindo. Para eu parar, diga “desligar”.', 'hear');
+          return false;
         case 'hold':
           note('Sem pressa: continuo aqui.', 'hear');
           return true;

@@ -184,22 +184,42 @@ describe('whom something said in the classroom is for', () => {
   );
 
   it.each([
-    'pode parar',
-    'encerra',
-    'tchau robô',
-    'é só isso, obrigado',
+    'desligar',
+    'Desliga.',
+    'desligar ao vivo',
+    'pode desligar o ao vivo',
+    'robô, desliga',
     'desliga o microfone',
+    'encerra a voz ao vivo',
     'para de ouvir agora',
   ])('ends the conversation: %s', (text) => {
     expect(meant(text, ASKED)).toBe('end');
   });
 
-  it.each(['para, menino', 'tchau', 'já terminei', 'acabou', 'para de correr'])(
-    'is no order to end it: %s',
-    (text) => {
-      expect(meant(text)).not.toBe('end');
-    },
-  );
+  it.each([
+    'pode parar',
+    'encerra',
+    'tchau robô',
+    'robô, para',
+    'é só isso, obrigado',
+    'desliga a voz',
+    'não desliga',
+    'desliga não',
+  ])('goes on, and says how to end it: %s', (text) => {
+    expect(meant(text, ASKED)).toBe('stop');
+  });
+
+  it.each([
+    'para, menino',
+    'tchau',
+    'já terminei',
+    'para de correr',
+    'desliga o celular',
+    'desliga isso',
+    'desliga o projetor pra mim',
+  ])('is no order to the live voice: %s', (text) => {
+    expect(['end', 'stop']).not.toContain(meant(text));
+  });
 
   it.each([
     '',
