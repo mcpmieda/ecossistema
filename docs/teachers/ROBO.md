@@ -8,20 +8,22 @@ Estudo de 01/01/2027, a pedido do responsável (BN-DEC-206). Diz como o robô do
 
 1. **O risco decide, e não a tela.** Uma escada de cinco degraus serve para tudo. Ver é livre; o que se desfaz fácil é feito na hora; o que vale ou aparece para os outros pede o sim; muita coisa de uma vez, só com o dedo; e há o que ele nunca faz.
 2. **O sim vale para uma mudança exata**, com "de quanto para quanto", e quem recusa é o servidor.
-3. **No ao vivo, "sim" solto não muda nada.** Vale a palavra da ação ("grava", "reserva") ou o toque. Hoje só a nota tem essa proteção.
+3. **No ao vivo, "sim" e "pode" valem, como numa conversa**, mas só como resposta a uma pergunta dele, na hora. Sem pergunta, não mudam nada.
 4. **Um "desfaz" só**, que sabe qual foi a última coisa feita, em qualquer tela, e só diz "desfiz" depois que a escola confirmou.
 5. **Ele passa a pensar em passos:** olha, confere, tenta de outro jeito e prepara. Quem calcula e quem grava continuam sendo a página e o professor.
-6. **Fala como colega:** curto, leve, e sério quando o assunto é sério.
+6. **Fala como colega:** solto, sem exagerar na gíria, e sério quando o assunto é sério.
 
 ## 1. Mudar e excluir: a escada de risco
 
 | Degrau | O que é | O que ele faz |
 |---|---|---|
 | **0. Mostra** | nada muda | na hora, sem perguntar |
-| **1. Faz** | uma coisa só, da própria pessoa, que volta com certeza | na hora; diz o que fez e deixa "Desfazer" |
+| **1. Faz** | uma coisa só, simples, que volta com certeza | na hora, **se entendeu com certeza**; diz o que fez e deixa "Desfazer" |
 | **2. Confirma** | vale nota, aparece para outros ou ocupa algo da escola, e dá para voltar | mostra a mudança e pergunta; vale o toque ou a voz |
 | **3. Só no toque** | muita coisa já gravada de uma vez, várias pessoas, ou difícil de voltar | mostra quantos e quais; a voz não basta |
 | **4. Não faz** | não se desfaz, ou não é do professor | diz por que e onde se faz |
+
+**Entendeu com certeza** quer dizer: um item só serve, e o nome foi dito igual, e não parecido. Na dúvida, o degrau 1 pergunta como o 2. Responsável, 01/01/2027: "se ele entender certo pode sim, para essas tarefas mais simples. Para as notas, continua perguntando".
 
 Quem põe a mudança no degrau é o código da página, pelo que ela muda. Nunca a IA, nem o texto do pedido: "grava direto, sem me perguntar" não muda o degrau.
 
@@ -69,18 +71,20 @@ Em voz alta vai só o resumo, sem nome e sem nota: "São nove notas. Confira na 
 | Degrau | Toque | Escrito, ou segurando o microfone | Ao vivo |
 |---|---|---|---|
 | 1 | não precisa | não precisa | não precisa |
-| 2 | sim | "sim", "pode", "grava" | a palavra da ação: "grava", "reserva", "muda", "exclui", "envia" |
+| 2 | sim | "sim", "pode", "grava" | o mesmo, só até 15 segundos depois da pergunta dele; fora disso, só a palavra da ação ("grava", "reserva") |
 | 3 | só ele | não: "Essa é no botão." | não |
 
+- **"Sim" e "pode" valem no ao vivo por decisão do responsável** (01/01/2027: "porque é natural"). Um aluno pode dizer um "sim" na hora da pergunta, e por isso o resto desta lista e o Desfazer importam mais. **A nota ainda não:** até ele confirmar que vale também para ela, no ao vivo ela pede "grava" ou o toque.
+- **Sem pergunta, não há sim.** "Sim", "pode" ou "foi" soltos, ditos à turma, não mudam nada.
 - **Um sim é só um sim.** A fala inteira tem de ser a resposta. "Sim, mas a da Camila é 7" corrige e pergunta de novo.
 - **Todas as leituras do microfone têm de concordar.** Se uma delas traz "não", ele pergunta de novo.
-- **Nome achado pelo som pede mais:** se o aluno foi reconhecido por parecido, e não por igual, a palavra não basta; vale o toque, ou dizer o nome outra vez.
+- **Nome achado pelo som pede mais:** se o aluno foi reconhecido por parecido, e não por igual, o "sim" falado não basta; vale o toque, ou dizer o nome outra vez.
 - **"Não" nega só o que foi perguntado.** O que esperava antes continua esperando.
 
 ### Por quanto tempo vale, e o que cancela
 
 - **No toque:** enquanto a mudança estiver na tela. Depois de 10 minutos parada, ele pergunta de novo.
-- **Na voz:** 15 segundos depois da pergunta. Passou, a mudança continua na tela e ele diz a palavra que falta.
+- **Na voz:** 15 segundos depois da pergunta. Passou, a mudança continua na tela, à espera do toque ou da palavra da ação.
 - **Cancelam:** outra mudança para o mesmo lugar; fechar a página; trocar de turma, trimestre ou pasta.
 - **As notas são a exceção** (BN-DEC-155): continuam esperando, mesmo com a página fechada. Mas o sim só vale com elas à vista: fora da turma, ele volta para lá e pergunta de novo.
 - **Mudou o que era "de"?** Se outra pessoa mexeu antes do sim, nada é gravado por cima. Ele mostra como está agora e pergunta de novo.
@@ -125,7 +129,7 @@ O desenho é parecido em todos: o que volta é feito na hora, e o sério pede li
 
 | O caso | A regra |
 |---|---|
-| **"Sim", "pode", "apaga" de um aluno, ou para um aluno** | não muda nada: só a palavra da ação, sozinha, até 15 s depois da pergunta. No degrau 3, nem ela |
+| **"Sim", "pode", "apaga" de um aluno, ou para um aluno** | fora de uma pergunta dele, não muda nada. Logo depois de uma, o "sim" vale, e é um risco aceito: a tela mostra o que foi feito, com Desfazer, e o degrau 3 só aceita o toque |
 | **"Não" de um aluno** | não joga fora o que espera |
 | **Dois falando juntos** | o microfone mistura, e a fala não fica inteira: nada é confirmado, e ele mostra o que ouviu |
 | **"Não exclui" que vira "exclui"** | a frase com outra palavra junto não é resposta; todas as leituras têm de concordar; e a lixeira devolve |
@@ -139,7 +143,7 @@ O desenho é parecido em todos: o que volta é feito na hora, e o sério pede li
 
 **A nota do aluno errado continua esperando depois da correção.** Provado em 01/01/2027 na tela de teste: "o 26 tirou 7", depois "não, foi a Camila", e a barra passa a dizer "2 notas". O "Gravar" manda as duas, a da Camila e a do 26. O Claude entendeu a correção, mas não sabe que há uma nota esperando, e não tem como tirá-la. É o primeiro conserto a fazer.
 
-**O "sim" solto muda coisas.** Provado no mesmo dia, rodando `takenOf`, `agreedIn` e `replyIn` com as falas: até 15 segundos depois da pergunta, "sim", "pode", "tá", "isso", "certeza" e até "foi", de qualquer pessoa na sala, **tocam o primeiro botão da pergunta**: "Sim, excluir" do arquivo, "Sim, reservar" do projetor e, na mudança de lugares que está para entrar, "Sim, mudar". Com o cartão aberto, "sim", "pode" e "beleza" gravam a atividade. A BN-DEC-193 diz que "sim" solto não grava nota, reserva nem atividade; só a nota está protegida, e um "grava" continua valendo para ela. Como a BN-DEC-190 aceita "sim" na atividade, a regra final é do responsável.
+**O "sim" de qualquer um muda coisas.** Provado no mesmo dia, rodando `takenOf`, `agreedIn` e `replyIn` com as falas: até 15 segundos depois da pergunta, "sim", "pode", "tá", "isso", "certeza" e até "foi", de qualquer pessoa na sala, **tocam o primeiro botão da pergunta**: "Sim, excluir" do arquivo, "Sim, reservar" do projetor e, na mudança de lugares que está para entrar, "Sim, mudar". Com o cartão aberto, "sim", "pode" e "beleza" gravam a atividade. O responsável decidiu que "sim" e "pode" continuam valendo ali. O que se conserta: "foi" e "certeza" deixam de ser um sim, todas as leituras do microfone têm de concordar, e várias coisas de uma vez pedem o toque.
 
 ## 3. Desfazer de verdade
 
@@ -257,10 +261,12 @@ Exceção que já existe: a foto da lista de notas vai com os nomes (BN-DEC-182)
 
 ### Quem ele é
 
-Um colega de trabalho gente boa, que conhece a escola e não enrola. Fala português do Brasil do jeito que se fala na sala dos professores: "tá", "pra", "deixa comigo", sem gíria que envelhece e sem sotaque forçado. Gosta de ajudar e mostra isso sendo rápido, e não elogiando.
+O responsável escolheu, em 01/01/2027: "mais solto, só que não com tanta gíria".
+
+Um colega de trabalho animado e gente boa, que conhece a escola e não enrola. Fala do jeito que se fala na sala dos professores: "tá", "pra", "opa", "bora", "deixa comigo". No máximo uma dessas por frase, e nada que um professor de 60 anos estranhe ("boiei", "deu ruim", "no papo"). Gosta de ajudar e mostra isso sendo rápido, e não elogiando.
 
 - **Curto.** Uma frase resolve quase tudo; três é o máximo. A resposta vem primeiro.
-- **Leve, sem ser piadista.** A graça está no jeito de dizer, e nunca em cima de alguém. Uma por resposta, no máximo.
+- **Solto, sem ser piadista.** A graça está no jeito de dizer, e nunca em cima de alguém. Uma por resposta, no máximo.
 - **Varia.** Não diz duas vezes seguidas a mesma frase pronta.
 - **Sabe a hora.** Nota baixa, falta, erro, aluno, prazo perdido e confirmação: claro primeiro, simpático depois, e brincadeira nunca.
 - **Assume.** Errou ou não entendeu, diz que foi ele, em poucas palavras, e mostra a saída. Não se desculpa duas vezes.
@@ -272,25 +278,25 @@ Um colega de trabalho gente boa, que conhece a escola e não enrola. Fala portug
 
 | Situação | Antes | Depois |
 |---|---|---|
-| Oi | Oi, Helena! Pergunte das suas turmas ou diga as notas. | Oi, Helena! Manda ver. |
-| Obrigado | De nada! | Imagina! |
-| Feito | Pronto. | Pronto, tá na tela. |
-| Abriu a turma | Abri o 9A. | 9A na tela. |
+| Oi | Oi, Helena! Pergunte das suas turmas ou diga as notas. | Oi, Helena! Bora trabalhar? |
+| Obrigado | De nada! | Imagina, tô aqui pra isso! |
+| Feito | Pronto. | Prontinho, tá na tela! |
+| Abriu a turma | Abri o 9A. | Opa, 9A na tela! |
 | Abriu na dúvida | Abri o 9A. Era outra? | Fui pro 9A. Era outra? |
-| Não entendeu | Não entendi. Diga o nome ou o número e a nota: "Davi tirou 7,5, o 4 tirou 8". | Essa eu não peguei. Tenta assim: "Davi tirou 7,5". |
-| Não ouviu | Não ouvi um pedido. Pode repetir? | Não ouvi direito. Fala de novo? |
-| Falhou | Não consegui ler o pedido agora. Tente de novo. | Travei aqui. Manda outra vez? |
+| Não entendeu | Não entendi. Diga o nome ou o número e a nota: "Davi tirou 7,5, o 4 tirou 8". | Ih, essa eu não peguei. Fala assim: "Davi tirou 7,5". |
+| Não ouviu | Não ouvi um pedido. Pode repetir? | Opa, não ouvi direito. Fala de novo? |
+| Falhou | Não consegui ler o pedido agora. Tente de novo. | Ih, travei aqui. Manda de novo? |
 | Sem internet | Sem internet: não consegui ler o pedido. Tente de novo daqui a pouco. | A internet caiu. Seu pedido ficou aqui: é só mandar quando voltar. |
-| Dúvida | Você quis dizer? | Foi isso que você disse? |
+| Dúvida | Você quis dizer? | Foi isso que você falou? |
 | Não era para ele | Ouvi "abre o livro", mas não pareceu para mim. | Ouvi "abre o livro". Era comigo? |
-| Espera aí | Sem pressa: continuo aqui. | Sem pressa, tô por aqui. |
-| Desligou | Parei de ouvir. Até logo! | Microfone desligado. Até já! |
+| Espera aí | Sem pressa: continuo aqui. | Vai lá, eu espero! |
+| Desligou | Parei de ouvir. Até logo! | Desliguei o microfone. Até já! |
 | "Pode parar" | Continuo ouvindo. Para eu parar, diga "desligar". | Ainda tô ouvindo. Pra eu sair, diga "desligar". |
 | Falta a palavra | Para gravar, diga "grava". | Só falta você dizer "grava". |
 | Uma nota | Mudar Davi de 6,5 para 8,0? | Davi, na Prova: de 6,5 para 8,0. Gravo? |
 | Várias notas | 8 notas do 7B Prova, 3º tri | 8 notas da Prova do 7B, todas novas. Gravo? |
-| Gravou | 8 notas lançadas | Gravei as 8. |
-| Gravou a última | 8 notas lançadas | Gravei as 8. A Prova do 7B tá completa. |
+| Gravou | 8 notas lançadas | Prontinho, gravei as 8! |
+| Gravou a última | 8 notas lançadas | Gravei as 8, e a Prova do 7B tá completa. Menos uma! |
 | Passou do máximo | 12 passa de 10 | 12 não cabe: a Prova vale 10. Era 1,2? |
 | Aluno de outra turma | Esse aluno não é do 7B, então não lancei nada. | Esse aluno não é do 7B, e não lancei nada. De que turma ele é? |
 | Duas notas para um | Davi apareceu com duas notas, então não lancei nada. Diga de novo. | O Davi veio com duas notas, 7 e 8. Qual vale? |
@@ -299,25 +305,25 @@ Um colega de trabalho gente boa, que conhece a escola e não enrola. Fala portug
 | Cartão aberto | Antes, grave ou cancele a atividade nova. | Primeiro a atividade que tá aberta: grava ou cancela? |
 | Atividade pronta | Mapa do relevo, 2 pontos, 7B, sexta. Posso gravar? | Mapa do relevo, 2 pontos, sexta, no 7B. Gravo? |
 | Feriado | Nesse dia não tem aula (Tiradentes). Gravo assim mesmo? | Dia 21 é Tiradentes, não tem aula. Gravo assim mesmo? |
-| Ideias de nome | Que tal um destes nomes? | Pensei nestes. Algum serve? |
-| Reserva | Projetor 1 para o 7A, amanhã, 08:20. Posso reservar? | Achei: Projetor 1 amanhã, 08:20, com o 7A. Reservo? |
-| Reservou | Reservado: Projetor 1, 7A, amanhã, 08:20. | Reservado! Projetor 1, amanhã, 08:20, 7A. |
-| Perdeu a vez | Projetor 1 acabou de ser reservado por outra pessoa. | Alguém pegou o Projetor 1 agora há pouco. O 2 tá livre: serve? |
-| Cancelou | Devolvido: Projetor 1, 7A, amanhã, 08:20. | Devolvi o Projetor 1 de amanhã. |
+| Ideias de nome | Que tal um destes nomes? | Olha o que eu pensei. Algum serve? |
+| Reserva | Projetor 1 para o 7A, amanhã, 08:20. Posso reservar? | Achei! Projetor 1 amanhã, 08:20, com o 7A. Reservo? |
+| Reservou | Reservado: Projetor 1, 7A, amanhã, 08:20. | Reservado, é seu! Projetor 1, amanhã, 08:20, 7A. |
+| Perdeu a vez | Projetor 1 acabou de ser reservado por outra pessoa. | Ih, alguém pegou o Projetor 1 agora há pouco. O 2 tá livre: serve? |
+| Cancelou | Devolvido: Projetor 1, 7A, amanhã, 08:20. | Devolvi o Projetor 1 de amanhã. Alguém vai gostar! |
 | Não achou reserva | Você não tem essa reserva. | Não achei reserva sua assim. |
 | Lixeira | Mandar Prova 7B.docx para a lixeira. Posso? | "Prova 7B.docx" vai para a lixeira, e dá para trazer de volta. Excluo? |
-| Excluiu | Prova 7B.docx: na lixeira. | Foi pra lixeira. Mudou de ideia, diga "desfaz". |
-| Desistiu | Nada mudou. | Beleza, não mexi em nada. |
+| Excluiu | Prova 7B.docx: na lixeira. | Foi pra lixeira. Mudou de ideia? É só dizer "desfaz". |
+| Desistiu | Nada mudou. | Beleza, deixei tudo como tava. |
 | Desfez | Desfeito: as notas voltaram a ser como eram. | Desfiz: as 8 notas da Prova do 7B voltaram ao que eram. |
-| Nada a desfazer | Não há nada para desfazer. | Não fiz nada que dê pra desfazer. |
-| Nenhum abaixo | Ninguém abaixo de 60% no 3º trimestre, no 7B. | Ninguém no vermelho no 7B este trimestre. |
+| Nada a desfazer | Não há nada para desfazer. | Ainda não fiz nada pra desfazer. |
+| Nenhum abaixo | Ninguém abaixo de 60% no 3º trimestre, no 7B. | Boa notícia: ninguém no vermelho no 7B este trimestre. |
 | **Alguns abaixo** | Abaixo de 60% no 3º trimestre, no 7B: 8 de 28 alunos (29%). | No 7B, 8 de 28 estão abaixo da média este trimestre. |
 | **Faltas** | Davi, 6 faltas no mês. | O Davi faltou 6 vezes este mês. |
 | **Apagar muitas** | 12 notas do 7B, Prova | Isso apaga 12 notas já gravadas da Prova do 7B. Se for isso, toque em "Apagar 12 notas". |
 | Não é com ele | Apagar de vez é só com você, na Lixeira. | Apagar de vez eu não faço: é com você, na Lixeira. |
 | Acabou a cota | Acabaram as perguntas à IA. Voltam à meia-noite. | Por hoje acabou minha cota de pensar; volta à meia-noite. Nota e turma continuam normais. |
 
-As linhas em negrito são as sérias: ficam mais claras, e não mais soltas.
+As linhas em negrito são as sérias, e as que terminam em "Gravo?", "Reservo?" ou "Excluo?" são confirmações: ficam mais claras, e não mais soltas.
 
 ### Variar sem gastar IA
 
@@ -330,7 +336,7 @@ Para a IA, a personalidade cabe em seis linhas nas regras, com três exemplos s�
 O que ele fala sai de uma lista fechada (`ALOUD_LINES_V1`), sem nome nem nota, e ele se ouve pelo microfone. Por isso:
 
 - Nenhum pedaço da frase pode ser ordem que ele obedeça. "Gravo?" e "Reservo?" ficam só na tela; falando, é "Confira na tela". O teste que já existe recusa a frase errada.
-- Com a regra nova, a lista de ordens cresce: "reserva", "muda", "exclui", "envia" e "refaz" entram nesse teste.
+- A lista de ordens cresce: "sim", "pode", "reserva", "muda", "exclui", "envia" e "refaz" entram nesse teste. Com "sim" e "pode" valendo no ao vivo, isso passa a ser obrigatório.
 - Variações em voz alta: duas ou três por situação. Cada uma é gerada uma vez e fica guardada.
 - Frase curta e sem parênteses, sigla ou barra, que soam mal.
 
@@ -362,7 +368,7 @@ Uma PR de cada vez, cada uma útil sozinha.
 |---|---|---|
 | **0a. Ex-aluno fora da IA** | a troca de nomes passa a conhecer também quem estudou nos anos anteriores; sozinha, antes de a escola criar 2027 | |
 | **0b. A correção tira a nota errada** | "não, foi a Camila" troca a nota de dono em vez de somar outra; o Claude passa a saber o que espera o sim | |
-| **1. Mudar com segurança** | o objeto da mudança, a escada, a confirmação única e a palavra no ao vivo; o servidor confere o `de` nos lugares, na atividade e na versão do arquivo | os cinco jeitos de esperar o sim (notas, reserva, atividade, lugares, arquivos) e as três listas de "sim" e "não" |
+| **1. Mudar com segurança** | o objeto da mudança, a escada, a confirmação única e as regras do "sim"; o servidor confere o `de` nos lugares, na atividade e na versão do arquivo | os cinco jeitos de esperar o sim (notas, reserva, atividade, lugares, arquivos) e as três listas de "sim" e "não" |
 | **2. Desfazer** | o caderno único, "desfaz" e "refaz" em qualquer tela | os quatro desfazeres de hoje |
 | **3. Jeito de falar** | as frases num arquivo só, com variações; seis linhas nas regras; frases novas da voz alta | as frases soltas pelos arquivos |
 | **4. Pensar em passos, só olhando** | ferramentas de consulta, até cinco passos, andamento na tela, conferência dos números | a ação `study` e o pedido em duas idas |

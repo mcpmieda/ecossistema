@@ -4359,3 +4359,20 @@ Muda a BN-DEC-193, que dizia que ele não fala.
 - **Turmas e salas, no celular:** o nome da turma fica parado à esquerda enquanto a tabela desliza.
 - **Bateria do GitHub:** o PostgreSQL de teste passa da porta 55432 para a 15432. A antiga estava na faixa que o sistema sorteia para outros
   programas, e às vezes já vinha ocupada. Nenhum teste mudou.
+
+## BN-DEC-206 - O robô muda, desfaz, pensa e fala com uma regra só
+
+**Responsável, 01/01/2027:** "Essa parte de excluir alguma coisa ou mudar alguma coisa, pelo robô, e pelo ao vivo, precisa ser muito bem escrita,
+muito bem elaborada e estudada a fundo. [...] a IA do portal poderia pensar mais por si só também, do que só depender das nossas travas. Além
+disso, pode deixar ele mais espontâneo, e não muito sério, nas falas." O estudo, com a escada de risco e o plano, está em
+[`ROBO.md`](../teachers/ROBO.md). As respostas dele, no mesmo dia:
+
+- **No ao vivo, "sim" e "pode" também confirmam:** "Sim ou pode também vale. Porque é natural". Só como resposta, na hora, a uma pergunta do robô.
+  Muda a BN-DEC-193, que pedia a palavra ou o toque. **Para a nota, falta ele confirmar:** até lá, no ao vivo ela continua pedindo "grava".
+- **As tarefas simples ele faz na hora, com Desfazer:** criar pasta, renomear ou mover um arquivo, trocar dois alunos de lugar. "Se ele entender
+  certo pode sim, para essas tarefas mais simples. Para as notas, continua perguntando". Na dúvida, pergunta. Muda a BN-DEC-195, em que tudo que
+  muda um arquivo pedia licença.
+- **O jeito de falar:** "Mais solto, só que não com tanta gíria". Nunca brinca com nota baixa, falta, erro ou aluno.
+
+**Escolhas do agente, para o responsável rever:** mudar ou apagar mais de cinco notas já gravadas, ou excluir vários arquivos de uma vez, só no
+toque; os tempos (15 segundos para o "sim" falado, 2 minutos para desfazer sem perguntar).
