@@ -72,7 +72,8 @@ import { recordedEars } from './live/recorded-ears';
 import { takenOf, type LiveRead } from './live/take';
 import { useLive, type Live } from './live/use-live';
 import { expectedWords } from './expected';
-import { aimAt, hear, isPage, listener, unsureOf, type Aim, type Hearing } from './hearing';
+import { thingIn } from './page-things';
+import { aimAt, hear, isPage, listener, NAMED, unsureOf, type Aim, type Hearing } from './hearing';
 import { capital, nameOf, refOf, together } from './measures';
 import { NewWorkCard } from './new-work/card';
 import { ideasOf, isReady, lineOf } from './new-work/draft';
@@ -93,6 +94,7 @@ import { isInFront, Pointing, usePointing } from './pointing';
 import { headlineOf, type Draws } from './living/drawn';
 import { actionNow, openAnswer, useAnswer } from './living/steps';
 import { bringInSight, go, moveIn, pageBack, type Move } from './moves';
+import { toldOfPage, type OnPage } from './on-page';
 import { toldOnScreen, type OnScreen } from './on-screen';
 import { rightIn } from './put-right';
 import { lastSaid, nearestOf, withName } from './read-again';
@@ -946,23 +948,27 @@ export function useAssistant({
     return target.id === group.id ? part : partToType(students, term);
   };
   const inSight = OF_CLASS.has(page);
-  /** The student whose page or panel is there or, with none, who was told last, while that is there. */
-  const seenNow = (): OnScreen | null => {
-    const inPage = page === 'resposta' ? actionNow() : undefined;
-    const told = isTold ? talk.current.at(-1)?.did : undefined;
-    const asked = [inPage, told].find((one) => one?.do === 'student');
-    const [label = '', number] =
-      asked?.do === 'student' ? asked.who[0]!.replace(/[{}]/gu, '').split(/[:|]/u) : [];
+  /** A student by the class and the number, in the trimester that was asked or in the one in sight. */
+  const screenOf = (ref: string, when = ''): OnScreen | null => {
+    const [label, number] = ref.replace(/[{}]/gu, '').split(/[:|]/u);
     const own = (one: SchoolClass) => one.subject === group.subject;
     const named = SCHOOL.classes.filter((one) => one.label === label);
-    const at = named.find(own) ?? named[0] ?? group;
-    const who = grades[at.id]!.find((one) =>
-      number === undefined ? inSight && one.id === student : one.number === Number(number),
-    );
-    const when =
-      asked?.do === 'student' && SCHOOL.terms.find(({ id }) => id === Number(asked.when));
-    const term = when ? classTerm(when, at.parts) : termOf(at.id);
-    return who ? { group: at, student: who, term } : null;
+    const at = named.find(own) ?? named[0];
+    const who = at && grades[at.id]!.find((one) => one.number === Number(number));
+    const asked = SCHOOL.terms.find(({ id }) => id === Number(when));
+    return who
+      ? { group: at, student: who, term: asked ? classTerm(asked, at.parts) : termOf(at.id) }
+      : null;
+  };
+  /** What the answers that are there are of: the page of one, and what is said over it. */
+  const toldNow = () =>
+    [page === 'resposta' && actionNow(), isTold && talk.current.at(-1)?.did].filter((one) => !!one);
+  /** The student whose page or panel is there or, with none, who was told last, while that is there. */
+  const seenNow = (): OnScreen | null => {
+    const asked = toldNow().find((one) => one.do === 'student');
+    if (asked) return screenOf(asked.who[0]!, asked.when);
+    const open = inSight ? grades[group.id]!.find(({ id }) => id === student) : undefined;
+    return open ? { group, student: open, term: termOf(group.id) } : null;
   };
   const known: Known = {
     grades,
@@ -1614,11 +1620,32 @@ export function useAssistant({
       brings: piece && `.la-blocks[data-state="in"] [data-tile="${piece}"]`,
     };
   };
+  /** What somebody who asks is looking at, and the classes they name. */
+  const lookingAt = ({ named, request, list }: Hearing['heard']['said']): OnPage => ({
+    known,
+    page,
+    named: list?.labels ?? (named ? [named.label] : []),
+    request,
+    last: toldNow()[0] ?? null,
+  });
+  const saidAtOnce = (line: string): LiveRead => ({ ...ANSWERED, isFree: true, what: line, line });
   /** What the page answers at once: of the student that is in sight, by what is seen of them, and of the day. */
   const onScreen = (text: string): string | null => {
     if (waits(latest.current)) return null;
     const said = fluent(text);
-    return studentsInDay(said, known) ?? (known.seen ? toldOnScreen(said, known.seen) : null);
+    const heard = listener(known, true).listen(text).said;
+    const { masked } = heard;
+    // "Por que o Davi tá vermelho?" is of him, wherever he is.
+    const [who, ...others] = masked.match(NAMED) ?? [];
+    if (who) {
+      const seen = others.length || who.includes('|') ? null : screenOf(who);
+      return seen && toldOnScreen(masked.replace(who, ' '), seen);
+    }
+    return (
+      studentsInDay(said, known) ??
+      (known.seen ? toldOnScreen(said, known.seen) : null) ??
+      toldOfPage(lookingAt(heard))
+    );
   };
   /** Of a new activity, to begin one or of the one that waits. */
   const isOfNewWork = (text: string): boolean =>
@@ -1632,7 +1659,7 @@ export function useAssistant({
     if (says(SHORTS, wanted)) return { ...ANSWERED, isFree: says(SHUT, wanted), what: wanted };
     if (filesHand()?.isOfFiles(text)) return ANSWERED;
     const line = onScreen(text);
-    if (line) return { ...ANSWERED, isFree: true, what: line };
+    if (line) return saidAtOnce(line);
     const sight = sightOf(text, isInstead);
     return sight && { ...ANSWERED, isFree: true, what: JSON.stringify(sight) };
   };
@@ -1684,6 +1711,9 @@ export function useAssistant({
       const its = words && words !== own.text ? as(words) : null;
       if (its?.isFree) return its;
     }
+    // With nothing else that it may be, a word is enough to know what of the page is asked about.
+    const thing = own.hearing && thingIn(lookingAt(own.hearing.heard.said));
+    if (thing) return { ...saidAtOnce(thing), text: own.text };
     // "Não é pra apagar" goes to Claude with its "não".
     return right === null ? own : as(text);
   };
@@ -1776,9 +1806,9 @@ export function useAssistant({
     if (made.isInstead) talk.current = past.talk;
     else eve.current = { talk: talk.current, isTold, at: location.hash };
     const taken = async () => {
-      const { text: said } = made.action || made.isCard ? { text } : readAs(text, made.isInstead);
+      const read = made.action || made.isCard ? { text } : readAs(text, made.isInstead);
+      const { text: said, line } = read;
       if (!said) return notIt(past);
-      const line = made.action || made.isCard ? null : onScreen(said);
       if (line) {
         setAnswer({ kind: 'said', line, mood: 'show', read: true });
         // Of the same student, what comes next goes on from them.
