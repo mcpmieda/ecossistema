@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   MEASURES_V1,
+  SEAT_WAYS_V1,
   type ActionV1,
   type AsksLeftV1,
   type AssistantActionV1,
@@ -108,11 +109,25 @@ export const actionSchemaV1 = z.union([
     from: day,
     to: day,
   }),
+  z.object({
+    do: z.literal('seat'),
+    class: words,
+    moves: list(
+      z.object({
+        who: words,
+        to: or(z.enum(SEAT_WAYS_V1), 'desk' as const),
+        of: words,
+        line: whole,
+        desk: whole,
+      }),
+    ),
+    asks: flag,
+  }),
   z.object({ do: z.literal('book'), wish: words, day: whole, class: words, gives: flag }),
   z.object({
     do: z.literal('open'),
     page: or(
-      z.enum(['', 'hoje', 'sala', 'mapa', 'notas', 'semana', 'nuvem', 'escola']),
+      z.enum(['', 'hoje', 'sala', 'mapa', 'notas', 'semana', 'calendario', 'nuvem', 'escola']),
       '' as const,
     ),
     class: words,

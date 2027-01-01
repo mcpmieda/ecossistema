@@ -71,7 +71,7 @@ import { StudentPanel, type SetMark } from './panels';
 import { Recoveries } from './recoveries';
 import { Saving } from './saving';
 import { SchoolButton, useSchoolFlight } from './school-flight';
-import { useSeating } from './seating';
+import { useSeating, type Seating } from './seating';
 import { SeatingMap } from './seating-map';
 import { isTeachers } from './sheet';
 import { partToType, type Lens } from './standing';
@@ -118,6 +118,22 @@ const whenOf = (group: string, now: number) => {
     now: false,
   };
 };
+/** The map of a class or, while the robot asks whether it is to sit another way, that one: nobody is moved by hand
+ * meanwhile. */
+const asAsked = (
+  seating: ReturnType<typeof useSeating>,
+  { id }: SchoolClass,
+  plan: { group: string; seats: Seating } | undefined,
+) =>
+  plan?.group === id
+    ? {
+        ...seating,
+        seating: plan.seats,
+        onMove: () => undefined,
+        onUndo: undefined,
+        onAlphabetical: undefined,
+      }
+    : seating;
 /** The pages where the students sit as their godparent put them, and the school the camera goes in from. */
 const WITH_SEATS = new Set<Tab>(['escola', 'sala', 'mapa']);
 /** Reads the school again for who comes back to the portal, or opens one of the pages above, and gives a
@@ -245,6 +261,8 @@ export function HomePortal({
     ({ move }) => !isYear && move?.way === 'to' && move.term === here.id,
   );
   const seating = useSeating(group, saved[classId]!);
+  const latestSeating = useRef(seating);
+  latestSeating.current = seating;
   const bookings = useBookings(tell);
   /** The day chosen in the agenda, with a lesson of it. */
   const [agenda, setAgenda] = useState(() => agendaNow(now));
@@ -295,6 +313,9 @@ export function HomePortal({
     },
     onSave: setMarks,
     onParts: setParts,
+    seating: seating.seating,
+    onSeats: async (seats) =>
+      (await seating.onArrange(seats)) ? () => latestSeating.current.onUndo?.() : null,
     onUndo: undo,
     onBook: ({ wish, weekday, gives }, group) => {
       const about = ({ resource, ...place }: (typeof bookings.mine)[number]) =>
@@ -642,7 +663,7 @@ export function HomePortal({
             group={group}
             students={students}
             phone={phone}
-            {...seating}
+            {...asAsked(seating, group, assistant.answer.plan)}
           />
         );
       case 'notas':
