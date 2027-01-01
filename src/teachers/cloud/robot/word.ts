@@ -2,7 +2,7 @@ import { besideOf, Blocks, hasFigure } from './blocks';
 import type { Question } from './exam';
 import { bringHome } from './figures';
 import { isTied, lift, mayBeBeside } from './lifting';
-import { all, around } from './nodes';
+import { all, around, putAfter, putBefore } from './nodes';
 import { linesIn, listsOf, NUMBERING, pagesOf, textOf, withPages, type Line } from './pages';
 import {
   look,
@@ -108,9 +108,9 @@ function move(
   const blanks = (one.blanks.length ? one.blanks : over).filter((each) => mayBeBeside(each, place));
   const isLast = to === 'after' && !other.blanks.length;
   lift([...blocks, ...blanks]);
-  if (to === 'before') place.before(...blocks, ...blanks);
-  else if (isLast) place.after(...blanks, ...blocks);
-  else place.after(...blocks, ...blanks);
+  if (to === 'before') putBefore(place, [...blocks, ...blanks]);
+  else if (isLast) putAfter(place, [...blanks, ...blocks]);
+  else putAfter(place, [...blocks, ...blanks]);
   const parts = exam.map((some) =>
     some.flatMap((each) => {
       if (each === one) return [];

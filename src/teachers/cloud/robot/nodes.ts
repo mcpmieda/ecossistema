@@ -15,6 +15,18 @@ export function around(node: Element, ...names: readonly string[]): Element | nu
   while (above && !names.includes(above.localName)) above = above.parentElement;
   return above;
 }
+// By the oldest names there are: the types of the Worker, which read this too, have others for the new ones.
+export const putIn = (place: Element, nodes: readonly Node[]): void =>
+  nodes.forEach((one) => place.appendChild(one));
+export const putFirst = (place: Element, node: Node): void => {
+  place.insertBefore(node, place.firstChild);
+};
+export const putBefore = (place: Element, nodes: readonly Node[]): void =>
+  nodes.forEach((one) => place.parentNode!.insertBefore(one, place));
+export const putAfter = (place: Element, nodes: readonly Node[]): void => {
+  const { parentNode, nextSibling } = place;
+  nodes.forEach((one) => parentNode!.insertBefore(one, nextSibling));
+};
 /** A new one, of the same kind of letters as this. */
 export function made(
   like: Element,
@@ -27,7 +39,7 @@ export function made(
   const node = ownerDocument.createElementNS(namespaceURI, named(name));
   for (const [key, value] of Object.entries(values))
     node.setAttributeNS(namespaceURI, named(key), value);
-  node.append(...within);
+  putIn(node, within);
   return node;
 }
 /** Writes another value where there is one. */

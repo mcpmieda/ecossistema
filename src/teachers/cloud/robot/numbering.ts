@@ -2,7 +2,7 @@
  * The numbers Word puts by itself before the paragraphs of a list: "3.", "b)". They are drawn and are not written in the
  * document, and the teacher calls a question by them.
  */
-import { all, inside, made, own, setValue, valueOf } from './nodes';
+import { all, inside, made, own, putAfter, putFirst, putIn, setValue, valueOf } from './nodes';
 
 // shortcut: a list that comes from the style of the paragraph has none here, until somebody has one.
 type Level = { readonly start: number; readonly format: string; readonly looks: string };
@@ -110,9 +110,9 @@ export function countFrom(
   const start = made(list, 'startOverride', { val: String(number) });
   const set = all(again, 'lvlOverride').find((one) => own(one, 'ilvl') === level);
   inside(set, 'startOverride')?.remove();
-  if (set) set.prepend(start);
-  else again.append(made(list, 'lvlOverride', { ilvl: level }, [start]));
-  lists.at(-1)!.after(again);
+  if (set) putFirst(set, start);
+  else putIn(again, [made(list, 'lvlOverride', { ilvl: level }, [start])]);
+  putAfter(lists.at(-1)!, [again]);
   for (const paragraph of paragraphs) {
     const of = inside(numberedIn(paragraph), 'numId');
     if (of && valueOf(of) === was) setValue(of, next);

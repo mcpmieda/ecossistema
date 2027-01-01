@@ -1,5 +1,5 @@
 import type { Question } from './exam';
-import { all, around, inside, made, own } from './nodes';
+import { all, around, inside, made, own, putAfter, putFirst } from './nodes';
 import { textOf } from './pages';
 
 /*
@@ -56,12 +56,12 @@ function hold(paragraph: Element, { node, offset }: Floating, under: number): vo
   while (figure.parentElement !== run) figure = figure.parentElement!;
   const alone = made(run, 'r', {}, [figure]);
   const looks = inside(run, 'rPr');
-  if (looks) alone.prepend(looks.cloneNode(true));
+  if (looks) putFirst(alone, looks.cloneNode(true));
   if ([...run.children].every((one) => one === looks)) run.remove();
   offset.textContent = String(Math.max(0, Math.round(under)));
   const after = inside(paragraph, 'pPr');
-  if (after) after.after(alone);
-  else paragraph.prepend(alone);
+  if (after) putAfter(after, [alone]);
+  else putFirst(paragraph, alone);
 }
 
 /** Gives each floating figure of two questions, one after the other, to the one it is beside. */

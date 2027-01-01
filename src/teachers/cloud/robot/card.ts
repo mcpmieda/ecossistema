@@ -1,5 +1,5 @@
 import type { Exam } from './exam';
-import { all, around, inside, setValue, valueOf } from './nodes';
+import { all, around, inside, putIn, setValue, valueOf } from './nodes';
 import { replace, rewrite, textOf } from './pages';
 
 /*
@@ -135,7 +135,7 @@ export function cardAgain(
   const isPadded = places.some(({ place }) => /^\D*0\d/u.test(wordsOf(place)));
   const contents = order.map(({ holds }) => holds.map(contentOf));
   for (const [at, { holds }] of places.entries())
-    if (order[at] !== places[at]) holds.forEach((hold, nth) => hold.append(...contents[at]![nth]!));
+    if (order[at] !== places[at]) holds.forEach((hold, nth) => putIn(hold, contents[at]![nth]!));
   const left = order.filter((one) => numberOf(one) !== Infinity);
   for (const [at, one] of left.entries()) setNumber(places[at]!, numberOf(one), isPadded);
   if (left.length < places.length) takeOut(places.slice(left.length));

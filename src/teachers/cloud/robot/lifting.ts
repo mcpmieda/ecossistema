@@ -1,4 +1,4 @@
-import { all, around, inside, made, own } from './nodes';
+import { all, around, inside, made, own, putBefore, putIn } from './nodes';
 
 /*
  * Takes some of the blocks of a document out of it, whole, and leaves it as one that Word opens: what begins in them and
@@ -34,14 +34,14 @@ function keepSection(block: Element): void {
   const section = all(block, 'sectPr')[0];
   if (block.localName !== 'p' || !section) return;
   const looks = made(block, 'pPr', {}, [made(block, 'spacing', LOW), section]);
-  block.before(made(block, 'p', {}, [looks]));
+  putBefore(block, [made(block, 'p', {}, [looks])]);
 }
 /** A cell, or a box of text, ends with a paragraph, and a table has a row: with nothing left, they are filled or go. */
 function tidy(place: Element): void {
   const { localName, parentElement: above } = place;
   if (['tc', 'txbxContent'].includes(localName)) {
     const last = [...place.children].at(-1);
-    if (last?.localName !== 'p') place.append(made(place, 'p'));
+    if (last?.localName !== 'p') putIn(place, [made(place, 'p')]);
   } else if (localName === 'tbl' && !inside(place, 'tr')) {
     place.remove();
     if (above) tidy(above);
@@ -57,7 +57,7 @@ export function lift(blocks: readonly Element[]): void {
   const here = new Set(ends.map(keyOf));
   const [first] = blocks;
   // In a table, what goes between the rows is of the table.
-  for (const { node, pair } of ends) if (!here.has(pair)) first!.before(node);
+  for (const { node, pair } of ends) if (!here.has(pair)) putBefore(first!, [node]);
   blocks.forEach(keepSection);
   const places = new Set(blocks.map((block) => block.parentElement!));
   blocks.forEach((block) => block.remove());
