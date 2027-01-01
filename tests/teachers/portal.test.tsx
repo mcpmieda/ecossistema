@@ -1109,6 +1109,30 @@ describe('the robot’s field', () => {
       await press('Fechar');
       expect(waiting()).toBe('Mudar Breno de 7,0 para 8,0?');
     });
+    it('goes back from the last grade it saved to the one before, and not to none', async () => {
+      open('notas');
+      const field = () => document.querySelector('.ta-answer')!.textContent;
+      for (const [grade, asks] of [
+        ['7', '1 nota do 6A'],
+        ['8', 'Mudar Camila de 7,0 para 8,0?'],
+      ] as const) {
+        await say(`na prova o 27 tirou ${grade}`, asks);
+        await press('Gravar');
+        await vi.waitFor(() => expect(field()).toContain('1 nota lançada'));
+      }
+      // The sheet has a "Desfazer" of its own.
+      await ask('desfaz');
+      await ask('o 27 tirou 7 na prova?');
+      expect(await screen.findByText('Sim, Camila tem 7,0 em Prova.')).toBeTruthy();
+    });
+    it('gives back the grades that were given up on by mistake', async () => {
+      open('notas');
+      await say('na prova o 2 tirou 8', 'Mudar Breno de 7,0 para 8,0?');
+      await ask('descarta');
+      expect(await screen.findByText('1 nota descartada.')).toBeTruthy();
+      await press('Desfazer');
+      expect(waiting()).toBe('Mudar Breno de 7,0 para 8,0?');
+    });
     it('asks whether to change the grade that is there, and only then does', async () => {
       open('notas');
       await ask('o 2 tirou 8 na prova?');

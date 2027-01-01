@@ -1,0 +1,43 @@
+# Aprendizados
+
+O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de novo. Toda IA lê este arquivo junto com o [`AGENTS.md`](../AGENTS.md), antes de começar.
+
+**Como acrescentar:** achou um caminho mais rápido, uma armadilha ou uma preferência do responsável? Escreva aqui, na mesma PR, em uma ou duas linhas: o que é, por que importa e o que fazer. Junte ao item que já existe, em vez de repetir; apague o que deixou de valer. Nada de nome, nota, arquivo ou endereço de pessoa: o repositório é público. Regra de uma área vai no guia dela, e decisão do responsável, em [`DECISIONS.md`](gradebook/DECISIONS.md).
+
+## Com o responsável
+
+- **Responda em português do Brasil, curto e simples.** Ele acompanha pelo celular, não lê inglês e não quer textos longos.
+- **Decisão que é mesmo dele vai pela caixa de pergunta,** que aparece na notificação do celular; em texto, ele não vê. Uma pergunta curta, com a sua sugestão em primeiro. O resto, decida e conte.
+- **Ele está dormindo ou saiu?** Não abra a caixa, porque ela trava a conversa. O que se desfaz fácil: escolha e conte depois. O que não se desfaz ou é proteção: só essa parte espera.
+- **Mostre o resultado em tela,** em imagem ou vídeo, quando a mudança é visual. Não mande imagem de cada passo.
+- **Diga o que não foi conferido.** "Publicado" e "validado com uso de verdade" são coisas diferentes.
+- **Nos testes dele, um print vale como relato completo:** leia tudo o que aparece nele, inclusive o que ele não comentou.
+
+## Conversas em paralelo
+
+- **Dois nunca no mesmo arquivo.** A líder entrega a cada uma a lista do que é dela e do que não pode tocar; arquivo disputado passa de mão por mensagem.
+- **Integra uma PR por vez.** A `main` avançou? A próxima traz a `main` e roda a bateria de novo. Menos PRs, um pouco maiores, andam mais rápido que muitas pequenas na fila.
+- **Conversa que já conhece o assunto vem antes de uma nova.**
+- **O computador tem dois núcleos.** Coisa pesada, uma por vez entre todas; bateria inteira, só no GitHub. Feche a prévia que não usa.
+- **Pasta de trabalho separada não precisa de `npm ci`:** ligue `node_modules` à da pasta principal e, no fim, desfaça só a ligação.
+- **Revisor independente acha o que o autor não vê.** Entregue o código e o que procurar, sem a sua conclusão. Peça o passo a passo de cada achado e confirme no código antes de mexer.
+
+## Testes, CI e publicação
+
+- **Tipos: `npm run typecheck`.** `npx tsc --noEmit -p .` e `-p tsconfig.app.json` saem limpos mesmo com erro.
+- **Sonar com zero apontamento antes de a análise terminar não prova nada.** Espere "SonarCloud Code Analysis" aparecer como aprovado.
+- **Teste que não fecha o banco de mentira** come vários GB: feche no `afterEach`.
+- **A prévia engana:** nomes curtos, turmas pequenas, banco rápido. Antes de dar uma tela por pronta, use nome comprido, sete avaliações, 33 alunos, três com o mesmo nome e semana sem aula.
+- **Confira no site depois de publicar,** no ano de teste, no computador e com a largura de um celular.
+
+## Celular
+
+- **O Chrome do Android apaga o que é da aba** (`sessionStorage`) sempre que o navegador reabre, e o sistema o fecha sozinho para liberar memória. O que precisa ficar vai no aparelho (`localStorage`), na conta ou no endereço.
+- **O Android não liga dois reconhecimentos de voz seguidos:** enquanto fecha o primeiro, diz que o microfone está ocupado. Espere e tente de novo antes de desistir.
+- **iPhone:** confira em que versão do Safari cada função nova existe. `AbortSignal.any` só há a partir do iOS 17.4, e `(?<=` em expressão regular, do 16.4: antes disso, a página inteira deixa de abrir.
+- **Campo com letra menor que 16 px** faz o iPhone dar zoom sozinho.
+
+## Portal do Professor
+
+- **Recurso novo nasce com o robô sabendo usar,** do jeito que uma pessoa comum pediria, no chat e no ao vivo ([guia](teachers/README.md)).
+- **Função escondida é função que não existe:** se ele perguntou onde fica, o lugar está errado.

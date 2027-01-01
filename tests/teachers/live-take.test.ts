@@ -49,6 +49,19 @@ describe('what is done with what is heard live', () => {
     // Later it is another thing.
     expect(taken('no 7B')).toEqual({ do: 'show', text: 'no 7B' });
   });
+  it('throws no grade away for a "não" said to a student, and takes it as the answer to a question', () => {
+    for (const no of ['não', 'Não!', 'deixa pra lá', 'apaga', 'cancela']) {
+      expect(taken(no, { isWaiting: true })).toEqual({ do: 'keep' });
+      expect(taken(no)).toEqual({ do: 'nothing' });
+      expect(taken(no, { isWaiting: true, isAsked: true, sinceLast: 3000 })).toEqual({
+        do: 'ask',
+        text: no,
+      });
+      expect(taken(no, { isWaiting: true, isAsked: true, sinceLast: 60_000 })).toEqual({
+        do: 'keep',
+      });
+    }
+  });
   it('shows what was said to the room, and asks Claude only what was for the robot', () => {
     expect(taken('gente, senta aí')).toEqual({ do: 'show', text: 'gente, senta aí' });
     meant = 'ask';

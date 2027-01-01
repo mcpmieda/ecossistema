@@ -385,7 +385,7 @@ export function HomePortal({
     if (answer.kind === 'saved') assistant.rest();
     const typed = [...here.parts, here.parallel].find((item) => item?.id === id)!;
     const waiting = saved[classId]!.filter((item) => isMissing(item, typed));
-    setMarks(classId, id, new Map([[student, value]]));
+    setMarks(classId, id, new Map([[student, value]]), true);
     // With the grades of the other class it may go over what the part is worth.
     const both = [...saved[classId]!, ...gone].find((item) => item.id === student && item.move);
     const line = both && stoppedLine(withMark(both, id, value), here);

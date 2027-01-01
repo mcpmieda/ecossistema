@@ -100,7 +100,8 @@ export function GradebookYearProvider({
       if (!years.some((item) => item.year === nextYear)) return;
       // An edit still open is asked about, as by the links of the areas.
       if (!allowLeavingToV1(window.location.href)) return;
-      applyYear(nextYear, true, currentYear);
+      // From the test year which one is in course is not known: the copy has its own.
+      applyYear(nextYear, true, isInTestYearV1 ? null : currentYear);
       // The years of the list are the school's: the test year is left.
       if (isInTestYearV1) openTestYearV1(null);
     },
