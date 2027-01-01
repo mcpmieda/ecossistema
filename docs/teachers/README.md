@@ -151,6 +151,24 @@ Um toque no microfone abre a conversa contínua: o professor fala um pedido atr�
 - **Pausar e Desligar fecham o microfone na hora,** e a luz do celular apaga. Aba escondida pausa sozinha.
 - **Só o celular de verdade prova:** quantos sons o Android faz em 2 minutos de silêncio; se ele repete o que já disse; o iPhone com iOS 27, em que o reconhecimento do navegador pode ficar surdo depois da primeira vez (nele, prefira a Cloudflare); alunos falando perto.
 
+### A voz alta (BN-DEC-198)
+
+O robô começa calado. "Fale em voz alta" liga a voz; "silêncio", o botão no campo, "desligar" e fechar a página a desligam. A pasta é `src/teachers/home/aloud/`, e ligar a voz do Google está em [`VOZ_GOOGLE.md`](../infra/VOZ_GOOGLE.md).
+
+| Peça | O que faz |
+|---|---|
+| `shared/teachers/aloud-v1.ts` | as frases que existem, com números, turmas e horas por extenso; a página e o servidor montam o mesmo texto |
+| `say.ts` | qual delas serve para a resposta que está na tela |
+| `orders.ts` | o que manda falar e o que manda calar |
+| `mouth.ts` | diz uma frase por vez, com a voz da escola ou, sem ela, a do navegador |
+| `echo.ts` | o microfone enquanto ele fala: só passam a ordem de calar e "desligar" |
+| `aloud-v1.ts` (servidor) | busca a frase guardada ou pede ao Google, com a conta das letras do mês |
+
+- **Frase nova** entra em `ALOUD_LINES_V1`. O teste "has no piece that the robot would obey" quebra a frase em todos os pedaços e recusa a que tiver um que ele obedeceria se ouvisse a si mesmo. Por isso ele diz "O cartão está na tela", e não "Posso gravar?", e "Repita, por favor", e não "Não entendi".
+- **"Pode falar" e "lê pra mim"** também se dizem a aluno: no ao vivo, só ligam com "robô" junto ou até 15 segundos depois de um pedido.
+- **Medido em 01/01/2027:** em 26.239 textos guardados, nenhum liga a voz nem a cala por engano. De 20 falas ensaiadas num Sonnet com o texto das regras, fora do site, só uma ficou pela metade ("me fala em voz alta quantas aulas eu tenho"), e a página passou a resolvê-la.
+- **Só o celular de verdade prova:** se o microfone ouve "silêncio" por cima da voz dele; se o Android abaixa o som enquanto ouve; se o iPhone deixa falar e ouvir ao mesmo tempo.
+
 ### A fala escrita na Cloudflare (BN-DEC-170)
 
 Escolhida em **Painel › Assistente › Quem escreve o que ele fala**. O portal grava em Opus, a 24 mil bits por segundo (15 KB a cada cinco segundos), e manda tudo ao soltar para `POST /api/gradebook/teachers-voice` (`voice-v1.ts`), que chama o Whisper pela ligação `AI` do `wrangler.jsonc`. Esse arquivo tem de continuar JSON puro, sem vírgula final: o deploy o lê assim.
