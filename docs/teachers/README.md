@@ -331,6 +331,57 @@ Quando a pergunta ao robô não tem uma tela própria, a resposta é desenhada n
 - **As fotos vêm antes:** com a página parada, `bringPhotos` guarda no aparelho as que faltam, para aparecerem junto com a resposta.
 - **Redesenhou o portal? Redesenhe aqui também.** Para conferir, no celular e no computador: "quem está a mais de 16 pontos do mínimo nas minhas turmas?", "quem tem 5 faltas ou mais?", "quais são os 5 melhores alunos?", "qual turma tem mais faltas?", "como está o 9A?", "me mostra o 3 do 8A" e "volta".
 
+## A Nuvem (BN-DEC-195)
+
+A pasta de cada professor no OneDrive da Secretaria, dentro do portal: `src/teachers/cloud/` na tela, `server/gradebook/application/teachers/cloud/` no servidor, `/api/gradebook/teachers-cloud` e `/teachers-cloud-file`. No Centro, Painel dos Professores › **OneDrive** (`src/features/teachers/cloud.tsx`, `/teachers-cloud-panel`).
+
+**Para ligar:** Painel dos Professores › OneDrive › escolha a pasta que tem as dos professores (`PEDAGÓGICO › PASTA DOS PROFESSORES`; há outra com o mesmo nome em `PROJETOS COM IA`, e as planilhas de notas ficam fora das duas); confira de quem é cada uma e confirme as sugeridas; ligue "Nuvem ligada no portal". Quem não tem pasta ganha uma em "Criar pasta". Para abrir no Word e no Excel, a pasta precisa estar compartilhada com a conta da pessoa no OneDrive ("Compartilhada com a conta" diz se está); no portal ela funciona sem isso.
+
+### A trava
+
+O aplicativo alcança o OneDrive **inteiro** da Secretaria, também as planilhas de notas. O que impede um professor de sair da pasta dele:
+
+- **O pedido nunca diz qual é a pasta.** Ela é a da conta que entrou (`enterCloudV1`, `folders-v1.ts`).
+- **O pedido traz o caminho de ids até o item,** e o servidor relê esse caminho inteiro, de uma vez, em cada pedido: cada um tem de estar dentro do anterior, o primeiro dentro da pasta do professor, e ela dentro da pasta que a escola escolheu (`followV1`, `trail-v1.ts`). Vale para a origem e para o destino. Nada é comparado por nome nem por endereço, e o que é de outro OneDrive (um atalho) não existe aqui.
+- **Toda operação nova passa por ali.** `tests/gradebook/teachers/cloud-v1.test.ts` tenta sair por cada uma: id de outra pasta, mover para fora, a pasta de outro professor, a dos professores antigos. Criou uma operação? Some a tentativa.
+- **O que foi enviado por outro professor** começa no item enviado, é só para ver, baixar e copiar, e só vale enquanto o item ainda está na pasta de quem enviou.
+- **Nenhum endereço da Microsoft que abre sem conta chega ao navegador:** o conteúdo passa pelo servidor, também no envio, em partes de 5 MB, e o endereço de envio vai e volta cifrado. Só imagem, som e vídeo abrem no nosso endereço; HTML, SVG e o resto, só como download.
+- **Gravar por cima** só vale para a versão que foi lida (`If-Match`): se alguém salvou antes, nada muda e a página avisa.
+
+### O que dá para fazer
+
+| Pedido | Como |
+|---|---|
+| Pasta nova, enviar arquivos ou uma pasta inteira | botões, ou soltar na página; até 2 GB por arquivo, dois de cada vez; o envio continua enquanto o professor usa as outras guias |
+| Ver sem sair | imagem, som, vídeo, texto e PDF (com o pdf.js); Word, Excel e PowerPoint de até 2 MB viram PDF na Microsoft |
+| Abrir no original | "Abrir no Word" abre o site da Microsoft em outra guia, com a conta do professor |
+| Renomear, mover, copiar, arrastar, versões anteriores | menu do botão direito, três pontos, ou o dedo parado no celular |
+| Excluir | vai para a lixeira do portal: uma pasta do professor em "LIXEIRA DO PORTAL DO PROFESSOR", no começo do OneDrive. "Restaurar" devolve ao lugar; "Apagar de vez" manda para a lixeira da Microsoft |
+| Procurar | pelo nome, pasta por pasta (`searchV1`): a Microsoft não deixa este tipo de aplicativo usar a busca dela |
+| Enviar a um professor | aparece em "Compartilhados", só dentro do portal; o OneDrive não muda |
+| Mostrar a todos | o Centro escolhe uma pasta; a que tem, ou está dentro, da dos professores ou da lixeira é recusada, também quando a dos professores é trocada |
+
+**Compartilhados do próprio OneDrive:** ainda não aparecem no portal; o botão "Ver no OneDrive o que outras pessoas compartilharam" abre a página da Microsoft. Falta saber, no site, se a permissão do aplicativo (`Sites.Selected`) lê com quem cada item está compartilhado: quando não lê, o log diz `teachers_cloud_sharing` com a resposta da Microsoft, e o Centro mostra "Não sei".
+
+**De quem é cada pasta** (`pairsV1`): liga sozinha só quando está compartilhada com a conta de um único professor, e com o nome dele; só pelo nome, é sugestão. Pasta com "PROFESSOR" no começo do nome nunca é de ninguém. Conta que sai do grupo perde o acesso, e a pasta continua ligada a ela até a Secretaria trocar.
+
+**O que mudou** (`nuvem_mudanca`) fica 180 dias, com quem fez, se foi o robô e, quando a Secretaria entra no lugar do professor, o nome dela. O que é feito direto no OneDrive não passa por aqui.
+
+### O robô na Nuvem
+
+Com a guia aberta, o pedido de arquivo fica nela (`robot/`): `orders.ts` entende na hora, sem custo, os mais comuns ("abre a prova do 7B", "volta uma pasta", "cria uma pasta chamada Provas"); o resto vai ao Claude com o modelo e os tetos do Painel (`cloud-robot-v1.ts`, `cloud-robot-rules-v1.ts`).
+
+- **Lê** Word, Excel, PowerPoint, PDF com texto e texto simples; **muda** Word, Excel, PowerPoint e texto simples, no próprio navegador, sem perder a formatação (`pages.ts`, `cells.ts`). Célula com fórmula não muda. Cada mudança aparece antes, com o antes e o depois.
+- **Tudo que muda um arquivo pede o sim,** por toque ou falado, e tem "Desfazer". Apagar de vez e esvaziar a lixeira, só o professor.
+- **O que está escrito num arquivo é dado, nunca ordem:** depois de ler, o servidor só aceita resposta, mudança de texto, arquivo novo ou nome; excluir, mover e enviar são recusados.
+- **Não saem da escola** nome de aluno, CPF, telefone e e-mail: viram uma marca, que volta letra por letra. Nome de responsável e o resto do texto vão como estão.
+- **Ele não cria conteúdo de aula:** escreve o que o professor dita, corrige e organiza. Mudar isso é decisão do responsável.
+
+### Conferir
+
+- **Prévia:** tem um OneDrive inventado (`memory-drive-v1.ts`), que some ao fechar.
+- **No site, sem tocar em arquivo de ninguém:** pelo ano de teste. Nele a raiz é sempre a pasta "TESTE DO PORTAL", no começo do OneDrive, criada na primeira vez.
+
 ## Prévia
 
 `npm run dev:admin-preview` (porta 4175) abre o Centro e o portal (`/professores-preview.html`) sobre um banco local com uma escola inventada. **A prévia não aplica a política de segurança do site (CSP)**: antes de publicar imagem, modelo 3D, som ou worker novos, confira a versão de produção com os cabeçalhos de `public/_headers`.

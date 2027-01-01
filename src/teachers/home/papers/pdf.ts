@@ -1,22 +1,10 @@
-import {
-  getDocument,
-  GlobalWorkerOptions,
-  OPS,
-  Util,
-  type PDFPageProxy,
-} from 'pdfjs-dist/legacy/build/pdf.mjs';
-import worker from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
-import decoder from 'pdfjs-dist/wasm/jbig2_nowasm_fallback.js?url';
-import 'pdfjs-dist/wasm/openjpeg_nowasm_fallback.js?url';
+import { OPS, Util, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { LOCKED, NotRead } from './file-kind';
 import type { Grid } from './lists';
 import type { Opened } from './open';
+import { openPdf } from './pdf-library';
 import { pictureOf, SIDE, type Picture } from './photo';
 import { rowsIn, type Piece } from './places';
-
-GlobalWorkerOptions.workerSrc = worker;
-/** Where the library finds by itself, by their names, what opens the pictures of an office scanner. */
-const DECODERS = decoder.slice(0, decoder.lastIndexOf('/') + 1);
 
 /** The lists of a teacher's classes; a book is something else. */
 const PAGES = 40;
@@ -111,7 +99,7 @@ const PHOTOS = 6;
 const MANY = 'Esse PDF tem páginas demais em foto. Mande só as da lista.';
 /** The pages of a PDF: of each its lines and columns or, of one that is a photo, the photo. */
 export async function pagesOfPdf(bytes: ArrayBuffer): Promise<Omit<Opened, 'file'>> {
-  const task = getDocument({ data: bytes, useWasm: false, wasmUrl: DECODERS });
+  const task = openPdf(bytes);
   try {
     const file = await task.promise;
     const [grids, pictures]: [Grid[], Picture[]] = [[], []];

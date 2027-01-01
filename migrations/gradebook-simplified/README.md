@@ -186,6 +186,10 @@ A #662 restaurou o artefato lógico V2 em PostgreSQL local descartável: 28 rela
 
 Aditiva: nada muda nos cinco esquemas da escola. **Aplicar antes** do deploy, depois da `0046`: o Centro pergunta pela cópia ao abrir. **Aplicada em produção em 31/12/2026** (`20261231210021`), antes do deploy.
 
+## 0048 — A Nuvem do professor (01/01/2027)
+
+`0048_teachers_cloud_v1.sql` (BN-DEC-195) cria `nuvem_professor` (a pasta de cada conta e a lixeira dela), `nuvem_lixeira` (de onde veio o que foi excluído), `nuvem_envio` (o que um professor enviou a outro e o que a escola mostra a todos) e `nuvem_mudanca` (quem fez o quê; só se acrescenta). Em `painel_professores`, `nuvem` (nasce desligada), `nuvem_pasta`, `nuvem_envios` e `assistente_nuvem`. O que está nos arquivos continua no OneDrive. Quando há uma cópia do ano de teste, as mesmas tabelas nascem nela, vazias, sem refazer a cópia, e as próximas cópias também nascem com elas vazias; com uma cópia pela metade, a migration para sem mudar nada. Aditiva. **Aplicar antes** do deploy: o portal e o Painel leem as colunas. Não depende da `0049`, que foi aplicada antes dela.
+
 ## 0049 — Os padrinhos da turma (01/01/2027)
 
 `0049_class_godparents_v1.sql` (BN-DEC-196) cria `padrinho`: até três professores por turma, pela conta, e só eles mudam o Mapa de Sala. São três vagas por turma (`vaga` de 1 a 3), cada uma de um professor diferente, e por isso o quarto não cabe nem no banco. Quando há uma cópia do ano de teste, a mesma tabela nasce nela, vazia, sem refazer a cópia; com uma cópia pela metade, a migration para sem mudar nada. Aditiva. **Aplicar antes** do deploy, depois da `0047`: o Painel e o portal leem a tabela.

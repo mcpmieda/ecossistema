@@ -5,6 +5,7 @@ import type { IncomingMessage } from 'node:http';
 import type { PGlite } from '@electric-sql/pglite';
 import { TEST_YEAR_HEADER_V1, TEST_YEAR_PATH_V1 } from '../shared/test-year-v1';
 import type { Plugin, ViteDevServer } from 'vite';
+import { inventedCloudV1 } from './adm-preview-cloud-v1';
 import type { PortalCompositionEnvV1 } from '../server/student-portal/composition/config-v1';
 import type { StudentPortalPostgresSqlV1 } from '../server/student-portal/persistence/postgres-persistence-v1';
 import type {
@@ -379,6 +380,8 @@ const ROUTES = [
   ['council-live-routes-v1', 'handleCouncilLiveRequestV1'],
   ['teachers-panel-routes-v1', 'handleTeachersPanelRequestV1'],
   ['teachers-portal-routes-v1', 'handleTeachersPortalRequestV1'],
+  ['teachers-cloud-routes-v1', 'handleTeachersCloudRequestV1'],
+  ['teachers-cloud-routes-v1', 'handleTeachersCloudPanelRequestV1'],
 ] as const;
 /** What this preview answers by itself; everything else is synthetic (src/adm-preview). */
 const SERVED =
@@ -650,6 +653,15 @@ async function createBackend(server: ViteDevServer) {
         }),
       }),
     },
+    // An invented OneDrive, in memory: a restart brings back the files it begins with.
+    TEACHERS_DRIVE: await inventedCloudV1(
+      (
+        await load<typeof import('../server/gradebook/application/teachers/cloud/memory-drive-v1')>(
+          '/server/gradebook/application/teachers/cloud/memory-drive-v1.ts',
+        )
+      ).memoryDriveV1,
+      pg,
+    ),
     // The Conselho ao vivo's rooms in memory, without sockets: the screens ask for the room.
     COUNCIL_ROOM: (
       await load<Record<'memoryCouncilRoomsV1', () => unknown>>(
@@ -661,6 +673,7 @@ async function createBackend(server: ViteDevServer) {
     ...schoolEnv,
     GRADEBOOK_DATABASE: school.testYearDatabaseV1(pg),
     PORTAL_SERVICE: { ...schoolEnv.PORTAL_SERVICE, ...testPortal.service },
+    TEACHERS_CLOUD_TEST: true,
   };
   const testYearAnswer = async (method: string, body: Buffer) => {
     const db = schoolEnv.GRADEBOOK_DATABASE;
@@ -681,8 +694,8 @@ async function createBackend(server: ViteDevServer) {
       /** The page's own cookies (a phone's seat in the Conselho ao vivo). */
       cookies = '',
       type = 'application/json',
-      /** Which year the page is in: the school's or its test (BN-DEC-187). */
-      year: Record<string, string> = {},
+      /** What else the page said (`ASKS`). */
+      said: Record<string, string> = {},
     ) {
       const cookie = await adminSessionCookieV1({
         oid: ACTOR,
@@ -697,7 +710,7 @@ async function createBackend(server: ViteDevServer) {
             Origin: ORIGIN,
             'Content-Type': type,
             Cookie: [cookie, cookies].filter(Boolean).join('; '),
-            ...year,
+            ...said,
           },
           body: method === 'GET' || method === 'HEAD' ? undefined : new Uint8Array(body),
         });
@@ -829,9 +842,13 @@ async function inventedIncidentsV1(
 const describeError = (error: unknown) =>
   error instanceof Error ? (error.stack ?? error.message) : String(error);
 
-/** The header by which a page says it is in the test year, when it does. */
+/** What a page says of a request besides its address: that it is in the test year, which part of a file it
+ * wants and where the parts of another go. */
+const ASKS = [TEST_YEAR_HEADER_V1, 'range', 'x-nuvem-envio'];
 const asksHeader = ({ headers }: IncomingMessage): Record<string, string> =>
-  headers[TEST_YEAR_HEADER_V1] ? { [TEST_YEAR_HEADER_V1]: '1' } : {};
+  Object.fromEntries(
+    ASKS.flatMap((name) => (headers[name] ? [[name, String(headers[name])]] : [])),
+  );
 const readBody = (request: IncomingMessage) =>
   new Promise<Buffer>((resolve, reject) => {
     const chunks: Buffer[] = [];

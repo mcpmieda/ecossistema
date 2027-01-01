@@ -1,6 +1,15 @@
 import { Button, Drawer } from '@heroui/react';
 import { X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import type { TeachersPortalV1 } from '../../../shared/teachers/portal-v1';
 import { useBackClosesOverlayV1 } from '../../platform/back-closes-overlay-v1';
 import {
@@ -21,6 +30,7 @@ import {
   type Student,
   type Term,
 } from '../school';
+import { FILE_EXAMPLES } from '../cloud/robot/hand';
 import { readAgain, REFUSALS, saveChange } from '../server';
 import { openYear } from '../session';
 import { subjectName } from '../subjects';
@@ -65,6 +75,11 @@ import { UNSENT, useGrades, type Tell } from './use-grades';
 import { useWayOut } from './way-out';
 import { lessonIn, nextLesson, Week, type Deadline } from './week';
 import './home.css';
+
+/** Brought when somebody goes there. */
+const CloudPage = lazy(async () => ({
+  default: (await import('../cloud/cloud-page')).CloudPage,
+}));
 
 const PHONE = matchMedia('(max-width: 759px)');
 /** Back on the page after this long, the school is read again: this same teacher may have typed on
@@ -389,7 +404,7 @@ export function HomePortal({
   const hasRobot = !typing && SCHOOL.assistant.on;
   const besideRoom = !phone && ['sala', 'notas'].includes(tab);
   /** The day and the week are of every class. */
-  const isOfClass = !['hoje', 'semana', 'escola', 'resposta'].includes(tab);
+  const isOfClass = !['hoje', 'semana', 'nuvem', 'escola', 'resposta'].includes(tab);
 
   /** The page is of another class: from its room, the camera goes over the school to the other. */
   const showClass = (id: string, page: Tab = tab) => {
@@ -656,6 +671,12 @@ export function HomePortal({
             onClassroom={openClassroom}
           />
         );
+      case 'nuvem':
+        return (
+          <Suspense fallback={null}>
+            <CloudPage phone={phone} onTell={tell} />
+          </Suspense>
+        );
       case 'escola':
         return null;
     }
@@ -683,7 +704,10 @@ export function HomePortal({
     );
   };
   // Every class is counted for them: only when something of it changes.
-  const examples = useMemo(() => examplesFor(assistant.known), [saved, termOf, group, tab]);
+  const examples: ReturnType<typeof examplesFor> = useMemo(
+    () => (tab === 'nuvem' ? FILE_EXAMPLES : examplesFor(assistant.known)),
+    [saved, termOf, group, tab],
+  );
   const almost = examples.find(({ id }) => id === 'quase');
   const tips = tipsFor({
     now,

@@ -139,6 +139,21 @@ async function firstTaughtV1(
   return { year: first.year, offers: '[]' };
 }
 
+/** Refuses whoever the portal is not open to: a teacher without the access, or with it closed for everybody. */
+export async function mustBeOpenV1(
+  tx: TxV1,
+  { admin }: PortalPersonV1,
+  oid: string,
+  row: Row | undefined,
+): Promise<void> {
+  if (admin || (yesV1(row?.open) && yesV1(row?.access))) return;
+  const [test] = await tx.query<{ semanas: number }>(
+    'SELECT semanas FROM ano_teste.estado WHERE ano_teste.aberto_v1($1::uuid)',
+    [oid],
+  );
+  throw new TeachersPortalClosedV1(test?.semanas);
+}
+
 /**
  * Whose classes these are and of which year: the one of the class it is about (`offer`), the one asked
  * for or, without either, the newest the portal has come to. A teacher with no class in that one yet
@@ -161,13 +176,7 @@ export async function enterPortalV1(
     FROM gradebook.painel_professores p LEFT JOIN gradebook.professor_conta c ON c.oid=$1::uuid AND c.no_grupo`,
     [oid, offer ?? null],
   );
-  if (!person.admin && !(yesV1(row?.open) && yesV1(row?.access))) {
-    const [test] = await tx.query<{ semanas: number }>(
-      'SELECT semanas FROM ano_teste.estado WHERE ano_teste.aberto_v1($1::uuid)',
-      [oid],
-    );
-    throw new TeachersPortalClosedV1(test?.semanas);
-  }
+  await mustBeOpenV1(tx, person, oid, row);
   const all = JSON.parse(row!.years as string) as (YearTaughtV1 & { come: boolean })[];
   const reached = all.filter((one) => one.come);
   // Without the years before, only the newest in which the teacher has a class: a year just made does not hide it.
@@ -387,7 +396,7 @@ export async function readTeachersPortalV1(
     const [school] = await tx.query<
       Row & Record<'bells' | 'calendar' | 'reminders', string | null>
     >(
-      `SELECT ${ASSISTANT_COLUMNS_V1},(SELECT bells_json::text FROM student_portal.school_bells_v1 WHERE academic_year=$1) AS bells,
+      `SELECT ${ASSISTANT_COLUMNS_V1},nuvem::int AS cloud,(SELECT bells_json::text FROM student_portal.school_bells_v1 WHERE academic_year=$1) AS bells,
         (SELECT days_json::text FROM student_portal.school_calendar_v1 WHERE academic_year=$1) AS calendar,
         (SELECT lembretes::text FROM gradebook.professor_conta WHERE oid=$2::uuid) AS reminders
       FROM gradebook.painel_professores`,
@@ -421,6 +430,8 @@ export async function readTeachersPortalV1(
       notices: await noticesV1(tx),
       reminders: JSON.parse(school?.reminders ?? '[]') as TeachersPortalV1['reminders'],
       assistant: assistantOfV1(school),
+      // The administration looks at it before it is on.
+      cloud: yesV1(school?.cloud) || person.admin,
       ...(yesV1(school?.on) && { asks: (await asksV1(tx, person.oid)).leftAfter(0) }),
     };
   });

@@ -120,6 +120,7 @@ export const GRADEBOOK_RECONCILIATION_SCHEMA_PLAN_V1 = [
   'gradebook-simplified/0045_assistant_per_day_v1.sql',
   'gradebook-simplified/0046_assistant_papers_v1.sql',
   'gradebook-simplified/0047_test_year_v1.sql',
+  'gradebook-simplified/0048_teachers_cloud_v1.sql',
   'gradebook-simplified/0049_class_godparents_v1.sql',
   'gradebook-simplified/0050_robot_aloud_v1.sql',
 ] as const;
@@ -134,6 +135,10 @@ const GRADEBOOK_TEACHERS_TABLES_V1 = [
   'mapa_sala',
   'mudanca_encerrada',
   'nota_mudanca',
+  'nuvem_envio',
+  'nuvem_lixeira',
+  'nuvem_mudanca',
+  'nuvem_professor',
   'padrinho',
   'painel_professores',
   'prazo_lancamento',
@@ -157,12 +162,13 @@ export const GRADEBOOK_RECONCILIATION_TABLES_V1 = [
   'student_source_link_v1',
 ] as const;
 
-/** Every sequence after the candidate package, with the history of the grades and the classes (0039) and what
- * was asked of the robot (0043). */
+/** Every sequence after the candidate package, with the history of the grades and the classes (0039), what was
+ * asked of the robot (0043) and what changed in the Nuvem (0048). */
 export const GRADEBOOK_CANDIDATE_SEQUENCE_NAMES_V1 = [
   ...GRADEBOOK_CURRENT_SEQUENCE_NAMES_V1,
   'assistente_pedido_id_seq',
   'nota_mudanca_id_seq',
+  'nuvem_mudanca_id_seq',
   'turma_mudanca_id_seq',
 ];
 

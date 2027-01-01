@@ -113,7 +113,7 @@ export type AssistantActionV1 =
   | { do: 'book'; wish: string; day: number; class: string; gives: boolean }
   | {
       do: 'open';
-      page: '' | 'hoje' | 'sala' | 'mapa' | 'notas' | 'semana' | 'escola';
+      page: '' | 'hoje' | 'sala' | 'mapa' | 'notas' | 'semana' | 'nuvem' | 'escola';
       class: string;
       /** The final recovery is the fourth. */
       term: number;

@@ -1,6 +1,8 @@
 /* The menu of the mouse's right button. The top is the portal's own sky, as in the history. */
 .pm {
+  display: flex;
   overflow: hidden;
+  flex-direction: column;
   width: 268px;
   border-radius: 16px;
   color: var(--ink);
@@ -44,7 +46,10 @@
   font-weight: 650;
   letter-spacing: -0.01em;
 }
+/* On a low screen the options scroll, under their title. */
 .pm .menu {
+  overflow-y: auto;
+  min-height: 0;
   padding: 5px;
   gap: 0;
 }
@@ -78,7 +83,13 @@
   font-weight: 500;
 }
 /* The browser's own: always the last, and quieter. */
-.pm .menu > section:last-child .menu-item,
-.pm .menu > section:last-child svg {
+.pm .menu-item[data-key='Menu do navegador'],
+.pm .menu-item[data-key='Menu do navegador'] svg {
   color: var(--quiet);
+}
+/* A phone has no keys. */
+@media (hover: none) {
+  .pm kbd {
+    display: none;
+  }
 }

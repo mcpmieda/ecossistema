@@ -183,11 +183,12 @@ body {
   display: none;
 }
 
-/* The finder. */
+/* The finder: what gives way when the bar is full. */
 .th-finder {
   position: relative;
   z-index: 5;
   width: 190px;
+  min-width: 100px;
 }
 .th-finder .search-field__group {
   --field-placeholder: rgb(255 255 255 / 0.72);
@@ -306,6 +307,15 @@ body {
     padding-inline: 8px;
   }
 }
+@media (min-width: 760px) and (max-width: 820px) {
+  .th-bar {
+    gap: 4px;
+  }
+  .th-tabs button,
+  .th-bar .tp-choices--terms .toggle-button {
+    padding-inline: 6px;
+  }
+}
 @media (min-width: 1240px) {
   .th-brand span {
     display: inline;
@@ -360,7 +370,8 @@ body {
     background: rgb(20 25 84 / 0.82);
     backdrop-filter: blur(18px) saturate(1.6);
     box-shadow: 0 -1px rgb(255 255 255 / 0.12);
-    grid-template-columns: repeat(5, 1fr);
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
   }
   /* Over the day, in the colour of the scene. */
   .tr:is([data-page='hoje'], [data-page='resposta']) .tp-bar {

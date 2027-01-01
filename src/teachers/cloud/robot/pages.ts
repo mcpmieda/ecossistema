@@ -1,0 +1,266 @@
+import type { CloudEditV1 } from '../../../../shared/teachers/cloud-v1';
+import { filesIn } from '../../home/papers/zip';
+import { withParts } from './zip-write';
+
+/*
+ * What is written in a Word document or in the slides of a presentation, paragraph by paragraph, and the same file
+ * with some of it changed. Only the letters that change are touched: the ones around them keep how they look.
+ */
+export type Line = readonly [at: string, text: string];
+type Page = { name: string; xml: Document; paragraphs: Element[] };
+
+const DECLARED = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+/** What was taken away, and what is written again for older programs. */
+const ASIDE = 'del, moveFrom, Fallback';
+const SLIDE = /^ppt\/slides\/slide(\d+)\.xml$/u;
+const WORD = /^word\/document\d*\.xml$/u;
+
+async function pagesOf(file: ArrayBuffer): Promise<Page[]> {
+  const inside = filesIn(file);
+  const number = (name: string) => Number(SLIDE.exec(name)?.[1] ?? 0);
+  const wanted = inside
+    .filter(({ name }) => WORD.test(name) || SLIDE.test(name))
+    .sort((a, b) => number(a.name) - number(b.name));
+  return Promise.all(
+    wanted.map(async ({ name, text }) => {
+      const xml = new DOMParser().parseFromString(await text(), 'application/xml');
+      const paragraphs = [...xml.getElementsByTagNameNS('*', 'p')].filter(
+        (one) => !one.closest(ASIDE),
+      );
+      return { name, xml, paragraphs };
+    }),
+  );
+}
+/** What a paragraph is made of: its letters, and the tabs and breaks between them. */
+type Piece = { node: Element; text: string; isFixed: boolean };
+const FIXED: Readonly<Record<string, string>> = { tab: '\t', br: ' ', cr: ' ' };
+function piecesOf(paragraph: Element): Piece[] {
+  return [...paragraph.getElementsByTagName('*')].flatMap((node): Piece[] => {
+    // A box of text inside it has paragraphs of its own.
+    if (paragraphOf(node) !== paragraph || node.closest(ASIDE)) return [];
+    if (node.localName === 't') return [{ node, text: node.textContent ?? '', isFixed: false }];
+    const text = FIXED[node.localName];
+    return text && node.parentElement?.localName === 'r' ? [{ node, text, isFixed: true }] : [];
+  });
+}
+const paragraphOf = (node: Element): Element | null => {
+  let above = node.parentElement;
+  while (above && above.localName !== 'p') above = above.parentElement;
+  return above;
+};
+const textOf = (paragraph: Element) =>
+  piecesOf(paragraph)
+    .map(({ text }) => text)
+    .join('');
+/** '12' in a document, '3.2' in a slide. */
+const placeOf = (pages: readonly Page[], page: number, paragraph: number) =>
+  SLIDE.test(pages[page]!.name) ? `${page + 1}.${paragraph + 1}` : String(paragraph + 1);
+
+export async function linesOfPages(file: ArrayBuffer): Promise<Line[]> {
+  const pages = await pagesOf(file);
+  return pages.flatMap(({ paragraphs }, page) =>
+    paragraphs.flatMap((paragraph, index): Line[] => {
+      const text = textOf(paragraph);
+      return text.trim() ? [[placeOf(pages, page, index), text]] : [];
+    }),
+  );
+}
+
+const flat = (text: string) => {
+  const lines = text.split('\n');
+  if (lines.length === 1) return text;
+  return lines
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join(' ');
+};
+/** From where to where, in the letters of before, something else is now. */
+type Change = { start: number; stop: number; put: string };
+/** More words than these in a paragraph, and it is changed as a whole. */
+const WORDS = 1200;
+/** How many words each pair of endings of the two texts has in common. */
+function inCommon(old: readonly string[], next: readonly string[]): readonly Uint16Array[] {
+  const common = Array.from({ length: old.length + 1 }, () => new Uint16Array(next.length + 1));
+  for (let i = old.length - 1; i >= 0; i -= 1)
+    for (let j = next.length - 1; j >= 0; j -= 1)
+      common[i]![j] =
+        old[i] === next[j]
+          ? common[i + 1]![j + 1]! + 1
+          : Math.max(common[i + 1]![j]!, common[i]![j + 1]!);
+  return common;
+}
+/** What changed from one text to the other, word by word. */
+export function changesBetween(before: string, after: string): Change[] {
+  const [old, next] = [before, after].map((text) => text.split(/(\s+)/u)) as [string[], string[]];
+  if (Math.max(old.length, next.length) > WORDS)
+    return [{ start: 0, stop: before.length, put: after }];
+  const common = inCommon(old, next);
+  const changes: Change[] = [];
+  let [i, j, at] = [0, 0, 0];
+  let isSame = true;
+  while (i < old.length || j < next.length) {
+    const [was, now] = [old[i], next[j]];
+    if (was === now) {
+      isSame = true;
+      at += was!.length;
+      i += 1;
+      j += 1;
+      continue;
+    }
+    if (isSame) changes.push({ start: at, stop: at, put: '' });
+    isSame = false;
+    const open = changes.at(-1)!;
+    // Past the end of one of them, all that is left is of the other.
+    const goes =
+      now === undefined || (was !== undefined && common[i + 1]![j]! >= common[i]![j + 1]!);
+    if (goes) {
+      at += was!.length;
+      open.stop = at;
+      i += 1;
+    } else {
+      open.put += now;
+      j += 1;
+    }
+  }
+  return changes;
+}
+/** Puts a text in the place of another, and only the words that changed are others. */
+function rewrite(paragraph: Element, next: string): void {
+  const before = textOf(paragraph);
+  const after = flat(next);
+  if (!piecesOf(paragraph).some(({ isFixed }) => !isFixed)) {
+    if (after) paragraph.appendChild(runLike(paragraph, null, after));
+    return;
+  }
+  // From the last one, so that the places of the others stay where they are.
+  for (const change of changesBetween(before, after).reverse()) replace(paragraph, change);
+}
+function replace(paragraph: Element, { start, stop, put }: Change): void {
+  let at = 0;
+  const pieces = piecesOf(paragraph).map((piece) => {
+    const from = at;
+    at += piece.text.length;
+    return { ...piece, from, to: at };
+  });
+  const letters = pieces.filter(({ isFixed }) => !isFixed);
+  // What only goes in goes with the letters before it.
+  const where =
+    letters.find(({ from, to }) => start < to && start >= from && stop > start) ??
+    [...letters].reverse().find(({ from }) => from <= start) ??
+    letters[0]!;
+  for (const piece of pieces) {
+    const isCut = piece.from < stop && piece.to > start;
+    if (piece.isFixed) {
+      if (isCut) piece.node.remove();
+      continue;
+    }
+    if (!isCut && piece !== where) continue;
+    const [left, right] = [start - piece.from, stop - piece.from].map((cut) =>
+      Math.min(Math.max(cut, 0), piece.text.length),
+    ) as [number, number];
+    piece.node.textContent =
+      piece.text.slice(0, left) + (piece === where ? put : '') + piece.text.slice(right);
+    // Word takes away the spaces at the ends of what does not say that they count.
+    if (piece.node.namespaceURI?.includes('wordprocessingml'))
+      piece.node.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
+  }
+}
+/** Letters that look as the others of a paragraph. */
+function runLike(paragraph: Element, like: Element | null, text: string): Element {
+  const { ownerDocument: xml, namespaceURI: space, prefix } = paragraph;
+  const make = (name: string) => xml.createElementNS(space, prefix ? `${prefix}:${name}` : name);
+  const run = make('r');
+  const looks = like && [...like.children].find(({ localName }) => localName === 'rPr');
+  if (looks) run.appendChild(looks.cloneNode(true));
+  const letters = make('t');
+  letters.textContent = text;
+  if (space?.includes('wordprocessingml'))
+    letters.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
+  run.appendChild(letters);
+  return run;
+}
+/** A paragraph that looks as another one, under it. */
+function under(paragraph: Element, text: string): Element {
+  const next = paragraph.cloneNode(false) as Element;
+  // The mark that tells one paragraph from another is of that one.
+  const marks = [...next.attributes].filter(({ name }) => /paraId|textId/u.test(name));
+  for (const { name } of marks) next.removeAttribute(name);
+  const looks = [...paragraph.children].find(({ localName }) => localName === 'pPr');
+  if (looks) {
+    const own = looks.cloneNode(true) as Element;
+    [...own.getElementsByTagNameNS('*', 'sectPr')].forEach((section) => section.remove());
+    next.appendChild(own);
+  }
+  const like = [...paragraph.getElementsByTagNameNS('*', 'r')].at(-1) ?? null;
+  next.appendChild(runLike(next, like, flat(text)));
+  paragraph.parentNode!.insertBefore(next, paragraph.nextSibling);
+  return next;
+}
+/** A cell of a table, and a place of the document that says how its pages are, keep a paragraph, without a word. */
+const mustStay = (paragraph: Element) =>
+  paragraph.getElementsByTagNameNS('*', 'sectPr').length > 0 ||
+  ![...(paragraph.parentElement?.children ?? [])].some(
+    (other) => other !== paragraph && other.localName === 'p',
+  );
+
+/** The file with these paragraphs changed; null when one of them is not there. */
+export async function editPages(
+  file: ArrayBuffer,
+  edits: readonly CloudEditV1[],
+): Promise<Blob | null> {
+  const pages = await pagesOf(file);
+  const places = new Map(
+    pages.flatMap(({ paragraphs }, page) =>
+      paragraphs.map(
+        (paragraph, index) => [placeOf(pages, page, index), { paragraph, page }] as const,
+      ),
+    ),
+  );
+  if (!edits.every(({ at }) => places.has(at))) return null;
+  const touched = new Set<number>();
+  /** The last one put under each: the next goes under it. */
+  const last = new Map<string, Element>();
+  const gone: Element[] = [];
+  for (const { at, text, after } of edits) {
+    const { paragraph, page } = places.get(at)!;
+    touched.add(page);
+    if (after) last.set(at, under(last.get(at) ?? paragraph, text ?? ''));
+    else if (text === null) gone.push(paragraph);
+    else rewrite(paragraph, text);
+  }
+  for (const paragraph of gone) {
+    if (mustStay(paragraph)) rewrite(paragraph, '');
+    else paragraph.remove();
+  }
+  const changed = new Map(
+    [...touched].map((page) => {
+      const { name, xml } = pages[page]!;
+      const text = new XMLSerializer().serializeToString(xml);
+      return [name, text.startsWith('<?xml') ? text : DECLARED + text] as const;
+    }),
+  );
+  return withParts(file, changed);
+}
+
+/** A new document with these lines: "# " begins a title, and "- " an item of a list. */
+export async function documentOf(blank: ArrayBuffer, lines: readonly string[]): Promise<Blob> {
+  const name = 'word/document.xml';
+  const text = await filesIn(blank)
+    .find((one) => one.name === name)!
+    .text();
+  const safe = (words: string) =>
+    words.replace(/[&<>]/gu, (sign) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[sign]!);
+  const body = lines
+    .map((line) => {
+      const [, mark, words] = /^(#{1,3} |- )?(.*)$/su.exec(line)!;
+      const style = mark?.startsWith('#') ? `Heading${mark.length - 1}` : mark && 'ListBullet';
+      const looks = style ? `<w:pPr><w:pStyle w:val="${style}"/></w:pPr>` : '';
+      return `<w:p>${looks}<w:r><w:t xml:space="preserve">${safe(words!)}</w:t></w:r></w:p>`;
+    })
+    .join('');
+  const whole = text.replace(
+    /(<w:body>)[\s\S]*?(<w:sectPr)/u,
+    (_, open: string, end: string) => open + body + end,
+  );
+  return withParts(blank, new Map([[name, whole]]));
+}

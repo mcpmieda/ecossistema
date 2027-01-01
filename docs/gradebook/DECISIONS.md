@@ -4283,6 +4283,29 @@ coisa dinâmica e funcione para qualquer tipo de pergunta." O desenho foi aprova
 Pergunta que já tem tela (abrir a tabela, a Sala, a semana) continua abrindo a tela. Resposta de alerta é vermelha a qualquer hora, como na
 página Hoje: suposição avisada ao responsável, que ainda não respondeu. Quem redesenhar o portal redesenha esta página junto.
 
+## BN-DEC-195 - A Nuvem: a pasta de cada professor no portal
+
+Pedido do responsável em 01/01/2027: uma guia no Portal do Professor que abre direto a pasta que cada um tem no OneDrive da Secretaria, "fácil,
+mais fácil que o onedrive. Bonito, limpo e acessível. Dinâmico", com criar, enviar, baixar, renomear, mover e excluir, menu próprio no botão
+direito, Lixeira, "Compartilhados com você", abrir no Word, no Excel e no PowerPoint originais, e o robô lendo e mudando os arquivos. No Centro,
+uma aba só do OneDrive.
+
+- **O professor não entra na Microsoft de novo.** Quem fala com o OneDrive é o servidor, com a permissão que já lê as planilhas.
+- **Essa permissão alcança o OneDrive inteiro da Secretaria; o professor, só a pasta dele.** Quem escolhe a pasta é o servidor, pela conta que
+  entrou. Em cada pedido ele confere, de pasta em pasta, que a origem e o destino estão dentro dela.
+- **A pasta só se liga sozinha quando não há dúvida:** compartilhada com a conta de um único professor, e com o nome dele. Pelo nome só, vira
+  sugestão no Centro, e a Secretaria confirma. Sem pasta, o portal diz isso e não abre nada.
+- **Excluir no portal manda para a lixeira do portal,** de onde o professor restaura. "Apagar de vez" vai para a lixeira da Microsoft, que
+  ainda guarda por um tempo. O robô nunca apaga de vez.
+- **Mostrar a todos** é do Centro, só depois de escolhida a pasta dos professores, e nunca uma pasta que tenha as deles ou a lixeira.
+- **Enviar a outro professor** vale só dentro do portal: nenhum compartilhamento do OneDrive muda. Quem recebe vê, baixa e copia.
+- **O robô pede licença para tudo que muda um arquivo,** mostra antes o que vai mudar, e dá para desfazer. O que está escrito num arquivo nunca
+  é ordem para ele.
+- **O que vai à inteligência artificial:** só o texto do arquivo que o professor pediu, sem nome de aluno, CPF, telefone e e-mail. Endereço, nome
+  de responsável e o resto do texto vão como estão. O Centro diz isso ao lado do botão que liga o robô nos arquivos.
+- **Nasce desligada.** A Secretaria escolhe a pasta, confere as ligações e liga, em Painel dos Professores › OneDrive.
+- **No ano de teste** tudo acontece numa pasta própria, "TESTE DO PORTAL": nenhum arquivo de professor é tocado.
+
 ## BN-DEC-196 - O padrinho de turma
 
 Pedido do responsável em 01/01/2027: "marcar o padrinho de turma. Somente o padrinho da turma consegue mover e reposicionar os alunos no mapa
