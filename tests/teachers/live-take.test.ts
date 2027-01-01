@@ -1,3 +1,4 @@
+import './invented-school';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Hearing } from '../../src/teachers/home/hearing';
 import type { Meant } from '../../src/teachers/home/live/for-robot';
@@ -5,7 +6,8 @@ import { takenOf } from '../../src/teachers/home/live/take';
 
 let meant: Meant;
 /** What it is for, whatever is said. */
-vi.mock('../../src/teachers/home/live/for-robot', () => ({
+vi.mock('../../src/teachers/home/live/for-robot', async (load) => ({
+  ...(await load<object>()),
   orderIn: () => (['noise', 'hold', 'end'].includes(meant) ? meant : null),
   isOfRoom: (text: string) => text.startsWith('gente'),
   meantBy: () => meant,
