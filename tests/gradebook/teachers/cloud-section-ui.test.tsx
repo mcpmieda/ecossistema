@@ -36,7 +36,7 @@ const panel = {
 let cloud: CloudPanelV1;
 let refusal: object | null;
 /** How far each part of the search of what is shared goes. */
-let steps: NonNullable<CloudPanelV1['index']>[] = [];
+let steps: CloudPanelV1['index'][] = [];
 const sent: CloudPanelChangeV1[] = [];
 /** The folders of the OneDrive, by the one they are in. */
 const INSIDE: Record<string, CloudFolderOfV1[]> = {
@@ -51,7 +51,6 @@ beforeEach(() => {
   const none = { folder: null, by: null, isShared: null, suggested: null, dropped: 0 };
   cloud = {
     settings: { on: false, sends: true, robot: true },
-    isTest: false,
     root: folder('raiz', 'PASTA DOS PROFESSORES'),
     teachers: [
       { ...none, oid: 'helena', folder: folder('p-helena', 'HELENA'), isShared: false, dropped: 3 },

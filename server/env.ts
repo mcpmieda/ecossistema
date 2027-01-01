@@ -49,8 +49,6 @@ export type RuntimeEnv = Omit<
     NOTAS_SYNC_SERVICE?: unknown;
     /** The OneDrive of the Secretaria, where the teachers have their folders. */
     NOTAS_SITE_ID?: string;
-    /** The test year's: the Nuvem is of a folder of its own, and never of the teachers'. */
-    TEACHERS_CLOUD_TEST?: true;
     /** An invented OneDrive, in the preview and in the tests. */
     TEACHERS_DRIVE?: unknown;
     /** Workers AI, which writes down what is said to the robot of the teachers' portal. */

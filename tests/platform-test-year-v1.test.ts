@@ -96,6 +96,10 @@ describe('the environment of a page', () => {
       '/api/platform/test-year',
       '/api/me',
       '/auth/login',
+      // The teachers' files are the same.
+      '/api/gradebook/teachers-cloud?em=minha',
+      '/api/gradebook/teachers-cloud-file?em=minha',
+      '/api/gradebook/teachers-cloud-panel',
     ])
       expect(at(path)).toBe(env);
     for (const path of [

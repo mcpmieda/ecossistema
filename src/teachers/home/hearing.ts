@@ -25,6 +25,7 @@ import {
   listIn,
   NOTHING,
   partIn,
+  strangerIn,
   understand,
   type Card,
   type How,
@@ -75,7 +76,7 @@ export type Heard = {
   /** Without what is said while thinking, and the same with blanks in the place of the class. */
   clean: string;
   rest: string;
-  /** The class it names is not one of theirs. */
+  /** A class it names is not one of theirs: its `label` is that one. */
   isLost: boolean;
   /** Somebody it names is of another class, and not of the one in sight. */
   isElsewhere: boolean;
@@ -139,6 +140,7 @@ export function listener(
     const isNamed = found.isSaid || (inSight && found.rest !== clean);
     const isOfAll = new Set(SCHOOL.classes.map(({ subject }) => subject)).size === 1;
     const named = isNamed ? (found.group ?? null) : null;
+    const stranger = isNamed && !named ? found.label : strangerIn(all, found, group);
     const request = isNamed || isOfAll ? found.rest : clean;
     const about = named ?? (inSight ? group : null);
     const isThere = (number: string) =>
@@ -161,12 +163,12 @@ export function listener(
     return {
       clean,
       rest: found.isSaid && !all ? found.rest : clean,
-      isLost: isNamed && !named,
+      isLost: stranger !== undefined,
       isElsewhere:
         !named &&
         inSight &&
         (masked.match(NAMED) ?? []).some((who) => !who.includes(`{${group.label}:`)),
-      label: found.label,
+      label: stranger ?? found.label,
       target,
       about: about ?? theirs,
       said: {

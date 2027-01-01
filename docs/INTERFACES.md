@@ -17,6 +17,7 @@ Orientação do responsável em 18/09/2026, registrada na #846.
 - **Alinhamento** (06/12/2026, BN-DEC-060): controles empilhados dividem as mesmas colunas e bordas; prefira grades com número par de colunas, para o meio coincidir. Meça as bordas no navegador em larguras diferentes, inclusive celular, antes de entregar.
 - **Carregamento parado:** barra, aviso ou esqueleto de leitura nunca empurra nem mexe no que já está na tela (sobreposição ou espaço reservado). Recarga silenciosa não mostra indicador.
 - **Pé da tela no celular** (responsável, 29/12/2026): menu, botões e gavetas que terminam no pé sobem o espaço que o telefone reserva para a barra dele (`env(safe-area-inset-bottom)`). Uma página que abre em 90% divide esse valor por 0,9, como o `--under` do Portal do Professor. Confira com a barra simulada (`Emulation.setSafeAreaInsetsOverride`, 34 px no iPhone e 24 no Android).
+- **O toque vale na hora** (01/01/2027): página com escala inicial abaixo de 1 faz o Chrome do Android esperar 0,3 s depois de cada toque, para ver se vem outro (zoom). Por isso a raiz do Portal do Professor tem `touch-action: manipulation`; o zoom de dois dedos continua.
 
 ## Foto de aluno no Centro
 
