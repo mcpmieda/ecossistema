@@ -39,8 +39,8 @@ type Bytes = Uint8Array<ArrayBuffer>;
 /** How the same name goes back beside the one that took its place. */
 const BACK = ' (de volta)';
 
-const outcomeV1 = (result: DriveResultV1): CloudOutcomeV1 =>
-  result.done ? { done: true, item: result.item && cloudItemV1(result.item) } : result;
+const outcomeV1 = (result: DriveResultV1, opens = true): CloudOutcomeV1 =>
+  result.done ? { done: true, item: result.item && cloudItemV1(result.item, { opens }) } : result;
 const doneV1 = (outcomes: readonly CloudOutcomeV1[]): CloudAnswerV1 => ({
   state: 'done',
   outcomes,
@@ -96,8 +96,10 @@ async function theirThingsV1(
 ): Promise<PlacedV1[]> {
   if (trails.some(({ ids }) => !ids.length)) throw new CloudRefusedV1('gone');
   const things = await placedV1(entry, trails);
-  for (const { item, base } of things)
-    if (!(await areTheirsV1(entry, base, [item.id]))) throw new CloudRefusedV1('read-only');
+  for (const [base, some] of groupedV1(things, (thing) => thing.base)) {
+    const ids = some.map(({ item }) => item.id);
+    if (!(await areTheirsV1(entry, base, ids))) throw new CloudRefusedV1('read-only');
+  }
   return things;
 }
 /** What leaves its place takes along all that is in it: in a folder of everybody, nothing of others. */
@@ -167,7 +169,7 @@ const makeFolder: DoV1<'folder'> = async (entry, { into, name }, tell) => {
     if (before !== null) await keepTheirsV1(entry, [made!.item!.id]);
     await tell([{ kind: 'folder', name, before }]);
   }
-  return doneV1([outcomeV1(made!)]);
+  return doneV1([outcomeV1(made!, folder.base.opens)]);
 };
 
 const rename: DoV1<'rename'> = async (entry, { at, name }, tell) => {
@@ -176,7 +178,7 @@ const rename: DoV1<'rename'> = async (entry, { at, name }, tell) => {
     { kind: 'change', id: item.id, tag: item.tag, name: namedV1(name) },
   ]);
   if (results[0]!.done) await tell([{ kind: 'rename', name, before: item.name }]);
-  return doneV1(results.map(outcomeV1));
+  return doneV1(results.map((result) => outcomeV1(result)));
 };
 
 const move: DoV1<'move'> = async (entry, { items, into }, tell) => {
@@ -247,7 +249,7 @@ const copy: DoV1<'copy'> = async (entry, { items, into }, tell) => {
       results[index]!.done ? [{ kind: 'copy' as const, name, before }] : [],
     ),
   );
-  return doneV1(results.map(outcomeV1));
+  return doneV1(results.map((result) => outcomeV1(result)));
 };
 
 const drop: DoV1<'drop'> = async (entry, { items }, tell) => {
@@ -366,7 +368,7 @@ const restore: DoV1<'restore'> = async (entry, { ids }, tell) => {
     returned.map(({ item }) => item.id),
   );
   await tell(returned.map(({ name }) => ({ kind: 'restore', name })));
-  return doneV1(results.map(outcomeV1));
+  return doneV1(results.map((result) => outcomeV1(result)));
 };
 
 const erase: DoV1<'erase'> = async (entry, { ids }, tell) => {
@@ -380,7 +382,7 @@ const erase: DoV1<'erase'> = async (entry, { ids }, tell) => {
     gone.map(({ item }) => item.id),
   );
   await tell(gone.map(({ name }) => ({ kind: 'erase', name })));
-  return doneV1(results.map(outcomeV1));
+  return doneV1(results.map((result) => outcomeV1(result)));
 };
 
 const send: DoV1<'send'> = async (entry, { at, to }, tell) => {
@@ -423,7 +425,7 @@ const goToVersion: DoV1<'version'> = async (entry, { at, version }, tell) => {
   if (item.kind !== 'file') throw new CloudRefusedV1('gone');
   const results = await entry.drive.change([{ kind: 'version', id: item.id, version }]);
   if (results[0]!.done) await tell([{ kind: 'version', name: item.name }]);
-  return doneV1(results.map(outcomeV1));
+  return doneV1(results.map((result) => outcomeV1(result)));
 };
 
 /** The school says whether the robot changes files. */
@@ -440,6 +442,7 @@ type PassV1 = {
   readonly isRobot: boolean;
   /** The folder of everybody it goes to, by its name; null for one of the teacher's own. */
   readonly shownIn: string | null;
+  readonly opens: boolean;
   readonly until: number;
 };
 /** Microsoft keeps an unfinished file for some days; the page does not go on with one of yesterday. */
@@ -470,6 +473,7 @@ async function openWayV1(
     size,
     isRobot,
     shownIn: shownInV1(folder),
+    opens: folder.base.opens,
     until: Date.now() + PASS_MS,
   };
 }
@@ -500,7 +504,7 @@ async function sendV1(
     const name = result.item?.name ?? pass.name;
     await tellCloudV1(entry, [{ kind, name, before: pass.shownIn }], pass.isRobot);
   }
-  return doneV1([outcomeV1(result)]);
+  return doneV1([outcomeV1(result, pass.opens)]);
 }
 const startUpload: DoV1<'upload'> = async (entry, change) => ({
   state: 'upload',
@@ -554,6 +558,7 @@ export async function writeOverV1(
       size: bytes.length,
       isRobot,
       shownIn: shownInV1(thing),
+      opens: thing.base.opens,
       until: 0,
     },
     0,

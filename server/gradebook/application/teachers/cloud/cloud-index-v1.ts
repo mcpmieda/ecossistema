@@ -217,7 +217,9 @@ export async function sharedOnDriveV1(
   return {
     items: items
       .flatMap((item, index) =>
-        item && isWithV1(sharing[index]!.people, entry) ? cloudItemV1(item, false) : [],
+        item && isWithV1(sharing[index]!.people, entry)
+          ? cloudItemV1(item, { canChange: false })
+          : [],
       )
       .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
     isCut: rows.length > MOST,

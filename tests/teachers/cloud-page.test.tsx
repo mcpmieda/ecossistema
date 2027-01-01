@@ -108,7 +108,9 @@ async function cloud(url: URL, options?: RequestInit): Promise<unknown> {
           : [],
         sent: [],
         onDrive: {
-          items: (await drive.look(lent)).items.map((one) => cloudItemV1(one!, false)),
+          items: (await drive.look(lent)).items.map((one) =>
+            cloudItemV1(one!, { canChange: false }),
+          ),
           isCut: true,
         },
         people: [{ oid: 'paulo', name: 'PAULO NUNES' }],

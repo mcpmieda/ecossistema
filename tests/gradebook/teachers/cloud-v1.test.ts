@@ -582,7 +582,9 @@ describe('a folder of everybody', () => {
     books = drive.add(all, 'Livros');
     book = drive.add(books, 'Livro do 7º ano.pdf', { bytes: text('livro') });
     from = (await panel({ operation: 'give', id: all })).school[0]!.id;
-    await sent(IS.helena, 'Da Helena.txt');
+    expect(await sent(IS.helena, 'Da Helena.txt')).toMatchObject({
+      outcomes: [{ item: { canChange: true, web: null } }],
+    });
     await sent(IS.paulo, 'Do Paulo.txt', inAll(books));
   });
 

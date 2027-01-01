@@ -128,11 +128,8 @@ async function seenV1(
   const putters = changes === 'own' && ids.length ? await puttersV1(entry, ids) : new Map();
   return items.map((item) => {
     const by = putters.get(item.id);
-    return {
-      ...cloudItemV1(item, changes === 'all' || (by?.oid === entry.oid && item.id !== only)),
-      ...(by && { changedBy: by.name }),
-      ...(!opens && { web: null, program: null }),
-    };
+    const canChange = changes === 'all' || (by?.oid === entry.oid && item.id !== only);
+    return { ...cloudItemV1(item, { canChange, opens }), ...(by && { changedBy: by.name }) };
   });
 }
 /** Whether all of these are the teacher's to change. */
@@ -323,7 +320,7 @@ export async function readBinV1({
     .map((item) => {
       const row = known.get(item.id);
       return {
-        item: { ...cloudItemV1(item), web: null, program: null },
+        item: cloudItemV1(item, { opens: false }),
         name: row ? String(row.nome) : item.name,
         from: row ? String(row.onde) : null,
         at: row ? String(row.at) : null,

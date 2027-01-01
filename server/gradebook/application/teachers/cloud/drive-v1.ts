@@ -173,11 +173,12 @@ function indexedV1(item: GraphItemV1): IndexedV1 | null {
     isGone: item.deleted !== undefined,
   };
 }
-/** Without what never leaves the server. */
+/** Without what never leaves the server and, when the account of the person does not open it at Microsoft, without
+ * where it is there. */
 export const cloudItemV1 = (
   { parent: _, tag: __, ...item }: DriveItemV1,
-  canChange = true,
-): CloudItemV1 => ({ ...item, canChange });
+  { canChange = true, opens = true }: { canChange?: boolean; opens?: boolean } = {},
+): CloudItemV1 => ({ ...item, ...(!opens && { web: null, program: null }), canChange });
 
 const REFUSALS: Readonly<Record<number, CloudRefusalV1>> = {
   400: 'name',
