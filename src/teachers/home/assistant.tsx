@@ -790,7 +790,7 @@ function toldSheet({ target, part, marks, unsure, doubts, lost }: Sheet): string
 }
 
 /** Whether the answer is the page of one student, with all there is of them. */
-const isOfOne = (action: ReturnType<typeof actionNow>) =>
+const isOfOne = (action: ReturnType<typeof actionNow>): action is ActionV1<'student'> =>
   action?.do === 'student' && action.who.length === 1;
 export function useAssistant({
   grades,
@@ -1895,7 +1895,7 @@ export function useAssistant({
   const spokenOf = (isInstead = false) => {
     const inPage = page === 'resposta' ? actionNow() : undefined;
     return {
-      there: inPage?.do === 'student' ? inPage : null,
+      there: isOfOne(inPage) ? inPage : null,
       before: (isInstead ? eve.current.talk : talk.current).map(({ did }) => did).reverse(),
     };
   };

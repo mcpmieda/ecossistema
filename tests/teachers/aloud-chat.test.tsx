@@ -176,3 +176,10 @@ it('changes the page of the answer when more of it is asked, and does not say it
     /^Na prova foi pior\. /u,
   );
 });
+it('puts two students side by side for nothing, and goes on with them', async () => {
+  const title = () => document.querySelector('.th-scene[data-state="in"] h2')!.textContent;
+  await say('compara o 5 com o 6 do 6A');
+  expect(title()).toBe('Felipe e Elisa no 1º trimestre');
+  await say('e no ano todo?');
+  expect([title(), asked.length]).toEqual(['Felipe e Elisa no ano', 0]);
+});
