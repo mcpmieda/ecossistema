@@ -347,7 +347,6 @@ describe('what the robot writes for a lesson', () => {
     );
     lendHand({
       ask: took,
-      undo: () => null,
       isOfFiles: () => true,
       mayBeOfFiles: () => true,
       isAtOnce: () => false,
