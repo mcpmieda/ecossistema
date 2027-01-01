@@ -68,7 +68,10 @@ import { HistoryDrawer, WHOLE_CLASS, type HistoryOf } from './history';
 import type { Here, Undo } from './history-undo';
 import { recoveryTerm, type KeeperState, type Place } from './keeper';
 import { useClearOfKeyboard } from './keyboard';
+import { LessonPage } from './lesson/lesson-page';
+import { useLesson, type Lesson } from './lesson/use-lesson';
 import { LivingPage, useTermAsked } from './living/page';
+import { fromTop, pageBack } from './moves';
 import { offerAt } from './offers';
 import { usePageMenu } from './page-menu';
 import { go, tabNow, type Tab } from './pages';
@@ -76,7 +79,6 @@ import type { SetMark } from './panels';
 import { Recoveries } from './recoveries';
 import { Saving } from './saving';
 import { SchoolButton, useSchoolFlight } from './school-flight';
-import { fromTop } from './moves';
 import { bringRoom } from './plans';
 import { useSeating, type Arrangement } from './seating';
 import { SeatingMap } from './seating-map';
@@ -89,6 +91,7 @@ import { tipsFor } from './tips';
 import { Today } from './today';
 import { MainBar, Tabs, useBarsHeight } from './top-bar';
 import { YEAR_TERM } from './understand';
+import { filesDone, useFilesDone } from './files-done';
 import { useNotebook } from './notebook';
 import { UNSENT, useGrades, type Tell } from './use-grades';
 import { useYear } from './use-year';
@@ -272,6 +275,8 @@ function StudentDrawer({
   );
 }
 
+/** What was written for a lesson is a document too: the robot is small over it. */
+const isOnSheet = (tab: Tab, { sheet }: Lesson) => tab === 'folha' && sheet.length > 0;
 /** The assessment that is typed one student at a time, where that is done and while the class takes grades. */
 const typedOf = (isHere: boolean, here: ClassTerm, group: SchoolClass, id: string | null) =>
   isHere && takesGrades(here, group)
@@ -297,7 +302,8 @@ export function HomePortal({
   const [isOverFile, setOverFile] = useState(false);
   const [told, setTold] = useState<ToldLine | null>(null);
   const tell: Tell = (line, isNews = false) => setTold({ line, isNews });
-  const notebook = useNotebook();
+  const notebook = useNotebook(filesDone);
+  useFilesDone(notebook);
   const { grades: saved, parts, answers, setMarks, setParts, ...marks } = useGrades(tell, notebook);
   useEffect(() => answers.hear(() => setTold(afterAnswer(answers.now()))), [answers]);
   const [classId, setClassId] = useState(
@@ -350,6 +356,7 @@ export function HomePortal({
     openPast({ student, part });
   /** The column open to change, or a new activity. */
   const [changing, setChanging] = useState<{ part?: Part } | null>(null);
+  const lesson = useLesson();
   const assistant = useAssistant({
     grades: saved,
     group,
@@ -386,6 +393,7 @@ export function HomePortal({
     onSave: setMarks,
     onSaveMany: marks.setManyMarks,
     onParts: setParts,
+    lesson,
     student: studentId,
     onNear: ({ room }) => bringRoom(phone, room),
     seating: seating.arrangement,
@@ -504,7 +512,15 @@ export function HomePortal({
   const hasRobot = !typing && SCHOOL.assistant.on;
   const besideRoom = !phone && ['sala', 'notas'].includes(tab);
   /** The day and the week are of every class. */
-  const isOfClass = !['hoje', 'semana', 'calendario', 'nuvem', 'escola', 'resposta'].includes(tab);
+  const isOfClass = ![
+    'hoje',
+    'semana',
+    'calendario',
+    'nuvem',
+    'escola',
+    'resposta',
+    'folha',
+  ].includes(tab);
 
   /** The page is of another class: from its room, the camera goes over the school to the other. */
   const showClass = (id: string, page: Tab = tab) => {
@@ -580,6 +596,7 @@ export function HomePortal({
   const listed = [students, gone].find((list) => list.some(({ id }) => id === openId));
   const student = listed?.find(({ id }) => id === openId);
   /** On a phone it is over the whole page, the robot's box too. */
+  const isOverSheet = isOnSheet(tab, lesson);
   const isOverCard = phone && !typing && student !== undefined && !past.length && changing === null;
   const studentPanel = student ? (
     <StudentCards
@@ -702,6 +719,8 @@ export function HomePortal({
             onStudent={openStudent}
           />
         );
+      case 'folha':
+        return <LessonPage lesson={lesson} onAsk={assistant.askLesson} onClose={pageBack} />;
       case 'resposta':
         return (
           <LivingPage
@@ -933,11 +952,11 @@ export function HomePortal({
             grades={grades}
             examples={examples}
             tips={tips}
-            isInCorner={isOverFile || isOverCard}
+            isInCorner={isOverFile || isOverCard || isOverSheet}
             isOverCard={isOverCard}
           />
         ) : null}
-        {phone && !typing && !isOverFile ? (
+        {phone && !typing && !isOverFile && !isOverSheet ? (
           <nav className="tp-bar" aria-label="Páginas">
             <Tabs tab={tab} short />
           </nav>

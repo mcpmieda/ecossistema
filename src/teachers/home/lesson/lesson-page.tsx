@@ -1,0 +1,344 @@
+import { Button, Dropdown, Label } from '@heroui/react';
+import {
+  ArrowDown,
+  ArrowUp,
+  CloudUpload,
+  Download,
+  EllipsisVertical,
+  Eye,
+  EyeOff,
+  FileText,
+  Gauge,
+  Leaf,
+  RefreshCw,
+  Trash2,
+  Undo2,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import type { LessonKindV1, LessonPieceV1 } from '../../../../shared/teachers/lesson-sheet-v1';
+import { SCHOOL } from '../../school';
+import { subjectName } from '../../subjects';
+import { goToFile } from '../../cloud/viewed';
+import { bringInSight } from '../moves';
+import { hasAnswers } from './document';
+import { papersOf } from './filing';
+import './lesson.css';
+import type { Lesson } from './use-lesson';
+
+/** Something written on the sheet, which is changed by writing over it. */
+function Words({
+  id,
+  text,
+  label,
+  className,
+  mayBeEmpty = false,
+  onText,
+}: Readonly<{
+  /** Of the piece, when it is a whole one. */
+  id?: number;
+  text: string;
+  label: string;
+  className?: string;
+  mayBeEmpty?: boolean;
+  onText: (next: string) => void;
+}>) {
+  /** What is being typed, until it ends. */
+  const [typed, setTyped] = useState<string | null>(null);
+  const shown = typed ?? text;
+  return (
+    <div
+      className={className ? `ls-words ${className}` : 'ls-words'}
+      data-text={shown}
+      data-piece={id}
+    >
+      <textarea
+        rows={1}
+        aria-label={label}
+        value={shown}
+        onChange={({ target }) => setTyped(target.value)}
+        onBlur={() => {
+          const next = shown.trim();
+          setTyped(null);
+          if (next !== text && (next || mayBeEmpty)) onText(next);
+        }}
+      />
+    </div>
+  );
+}
+
+type Question = Extract<LessonPieceV1, { is: 'question' }>;
+const LETTERS = ['a', 'b', 'c', 'd'];
+type Way = { id: string; label: string; icon: LucideIcon };
+const WAYS: readonly Way[] = [
+  { id: 'other', label: 'Trocar por outra', icon: RefreshCw },
+  { id: 'easier', label: 'Mais fácil', icon: Leaf },
+  { id: 'harder', label: 'Mais difícil', icon: Gauge },
+  { id: 'up', label: 'Subir', icon: ArrowUp },
+  { id: 'down', label: 'Descer', icon: ArrowDown },
+  { id: 'drop', label: 'Tirar', icon: Trash2 },
+];
+/** What is asked of the robot by a touch, as it would be said. */
+const ASKED: Readonly<Record<string, (number: number) => string>> = {
+  other: (number) => `troca a questão ${number} por outra do mesmo assunto`,
+  easier: (number) => `deixa a questão ${number} mais fácil`,
+  harder: (number) => `deixa a questão ${number} mais difícil`,
+};
+function QuestionOn({
+  id,
+  question,
+  number,
+  hasKey,
+  onChange,
+  onWay,
+}: Readonly<{
+  id: number;
+  question: Question;
+  number: number;
+  /** The answers show. */
+  hasKey: boolean;
+  onChange: (next: Question) => void;
+  onWay: (way: string) => void;
+}>) {
+  const { text, options, lines, answer, why } = question;
+  const write = (change: Partial<Question>) => onChange({ ...question, ...change });
+  return (
+    <fieldset className="ls-question" data-piece={id} aria-label={`Questão ${number}`}>
+      <b className="ls-number">{number}</b>
+      <div className="ls-asked">
+        <Words
+          text={text}
+          label={`Enunciado da questão ${number}`}
+          onText={(next) => write({ text: next })}
+        />
+        {options.length ? (
+          <ol className="ls-options">
+            {options.map((option, at) => (
+              <li key={LETTERS[at]} data-right={hasKey && answer === LETTERS[at]}>
+                <b>{LETTERS[at]})</b>
+                <Words
+                  text={option}
+                  label={`Alternativa ${LETTERS[at]} da questão ${number}`}
+                  onText={(next) =>
+                    write({ options: options.map((one, its) => (its === at ? next : one)) })
+                  }
+                />
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <div className="ls-lines" aria-hidden="true">
+            {Array.from({ length: lines }, (_, at) => (
+              <i key={at} />
+            ))}
+          </div>
+        )}
+        {hasKey ? (
+          <div className="ls-key">
+            {options.length ? <b>{answer.toUpperCase()}</b> : null}
+            {options.length ? null : (
+              <Words
+                text={answer}
+                label={`Resposta da questão ${number}`}
+                mayBeEmpty
+                onText={(next) => write({ answer: next })}
+              />
+            )}
+            <Words
+              text={why}
+              label={`Por que, na questão ${number}`}
+              mayBeEmpty
+              onText={(next) => write({ why: next })}
+            />
+          </div>
+        ) : null}
+      </div>
+      <Dropdown>
+        <Button
+          isIconOnly
+          size="sm"
+          variant="ghost"
+          className="ls-more"
+          aria-label={`Mudar a questão ${number}`}
+        >
+          <EllipsisVertical size={18} />
+        </Button>
+        <Dropdown.Popover placement="bottom end">
+          <Dropdown.Menu
+            aria-label={`Mudar a questão ${number}`}
+            onAction={(way) => onWay(String(way))}
+          >
+            {WAYS.map(({ id, label, icon: Icon }) => (
+              <Dropdown.Item key={id} id={id} textValue={label}>
+                <Icon size={18} aria-hidden="true" />
+                <Label>{label}</Label>
+              </Dropdown.Item>
+            ))}
+          </Dropdown.Menu>
+        </Dropdown.Popover>
+      </Dropdown>
+    </fieldset>
+  );
+}
+
+const KINDS: Readonly<Record<LessonKindV1, string>> = {
+  activity: 'Atividade',
+  test: 'Prova',
+  plan: 'Plano de aula',
+  text: 'Texto',
+};
+const PLAIN = { title: 'Título', section: 'Parte', text: 'Texto', item: 'Item' } as const;
+/** "7º B · Matemática", of the class it is for. */
+function classOfIt(about: string | null): string | null {
+  const group = SCHOOL.classes.find(({ id }) => id === about);
+  return group ? `${group.label} · ${subjectName(group.subject)}` : null;
+}
+/** One at a time: a browser does not take two at once. */
+const NEXT_MS = 600;
+async function download(lesson: Lesson) {
+  for (const [at, { name, body }] of (await papersOf(lesson)).entries()) {
+    if (at) await new Promise((next) => setTimeout(next, NEXT_MS));
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(body);
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+  }
+}
+/** Where it is in the Nuvem, and why it is not there as it is here. */
+function filingLine({ filing: { state, why }, filed }: Lesson): string | null {
+  if (state === 'going') return 'Salvando na Nuvem';
+  if (why) return `Não salvei na Nuvem. ${why}`;
+  return filed && `Na Nuvem, em ${filed.place}`;
+}
+/** To open it there or, while it is not, to put it there. */
+function Main({ lesson }: Readonly<{ lesson: Lesson }>) {
+  const { filing, filed, isWriting, sheet } = lesson;
+  const [test] = filed?.papers ?? [];
+  if (filed && test && !filing.why)
+    return (
+      <Button
+        variant="primary"
+        isDisabled={isWriting || filing.state === 'going'}
+        onPress={() => goToFile(filed.at, test.item)}
+      >
+        <FileText size={17} aria-hidden="true" />
+        Abrir na Nuvem
+      </Button>
+    );
+  return (
+    <Button
+      variant="primary"
+      isDisabled={isWriting || filing.state === 'going' || !sheet.length}
+      onPress={() => void lesson.save()}
+    >
+      <CloudUpload size={17} aria-hidden="true" />
+      Salvar na Nuvem
+    </Button>
+  );
+}
+
+/** What the robot writes for a lesson, as it comes, on a sheet of paper that the teacher writes on too. */
+export function LessonPage({
+  lesson,
+  onAsk,
+  onClose,
+}: Readonly<{ lesson: Lesson; onAsk: (text: string) => void; onClose: () => void }>) {
+  const { sheet, about, isWriting, hasKey, changed } = lesson;
+  const title = sheet.find(({ piece }) => piece.is === 'title')?.piece;
+  const kind = title?.is === 'title' ? KINDS[title.of] : 'Folha';
+  const withKey = hasAnswers(sheet);
+  const doWay = (id: number, number: number, way: string) => {
+    if (way === 'drop') lesson.drop(id);
+    else if (way === 'up' || way === 'down') lesson.move(id, way === 'up' ? -1 : 1);
+    else onAsk(ASKED[way]!(number));
+  };
+  // What changed comes into sight.
+  useEffect(() => {
+    if (changed !== null) bringInSight(`[data-piece="${changed}"]`);
+  }, [changed]);
+  let number = 0;
+  return (
+    <section className="th-page ls" aria-label={kind}>
+      <header className="ls-top">
+        <div>
+          <h2>{kind}</h2>
+          <p>{classOfIt(about)}</p>
+          <output className="ls-filed">{filingLine(lesson)}</output>
+        </div>
+        <div className="ls-tools">
+          {withKey ? (
+            <Button
+              variant="secondary"
+              className="ls-eye"
+              aria-label={hasKey ? 'Esconder gabarito' : 'Mostrar gabarito'}
+              onPress={() => lesson.showKey(!hasKey)}
+            >
+              {hasKey ? <EyeOff size={17} /> : <Eye size={17} />}
+              <span>{hasKey ? 'Esconder gabarito' : 'Mostrar gabarito'}</span>
+            </Button>
+          ) : null}
+          <Button
+            isIconOnly
+            variant="secondary"
+            aria-label="Desfazer a última mudança da folha"
+            isDisabled={!lesson.canUndo}
+            onPress={() => void lesson.undo()}
+          >
+            <Undo2 size={18} />
+          </Button>
+          <Button
+            isIconOnly={SCHOOL.cloud}
+            variant={SCHOOL.cloud ? 'secondary' : 'primary'}
+            aria-label="Baixar em Word"
+            isDisabled={isWriting || !sheet.length}
+            onPress={() => void download(lesson)}
+          >
+            <Download size={17} aria-hidden="true" />
+            {SCHOOL.cloud ? null : 'Baixar'}
+          </Button>
+          {SCHOOL.cloud ? <Main lesson={lesson} /> : null}
+          <Button isIconOnly variant="secondary" aria-label="Fechar a folha" onPress={onClose}>
+            <X size={18} />
+          </Button>
+        </div>
+      </header>
+      <article className="ls-paper" aria-busy={isWriting} data-kind={title?.is}>
+        {sheet.map(({ id, piece }) => {
+          if (piece.is !== 'question')
+            return (
+              <Words
+                key={id}
+                id={id}
+                text={piece.text}
+                label={PLAIN[piece.is]}
+                className={`ls-${piece.is}`}
+                onText={(text) => lesson.write(id, { ...piece, text })}
+              />
+            );
+          number += 1;
+          const its = number;
+          return (
+            <QuestionOn
+              key={id}
+              id={id}
+              question={piece}
+              number={its}
+              hasKey={hasKey}
+              onChange={(next) => lesson.write(id, next)}
+              onWay={(way) => doWay(id, its, way)}
+            />
+          );
+        })}
+        {!sheet.length && !isWriting ? (
+          <p className="ls-empty">
+            Peça ao robô uma atividade, uma prova, um plano de aula ou um texto: “uma atividade
+            sobre frações, cinco questões, para casa”.
+          </p>
+        ) : null}
+        {isWriting ? <output className="ls-writing">Escrevendo</output> : null}
+      </article>
+    </section>
+  );
+}

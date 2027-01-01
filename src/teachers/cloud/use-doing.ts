@@ -6,7 +6,9 @@ import type {
   CloudTrailV1,
 } from '../../../shared/teachers/cloud-v1';
 import { change, CloudError, WHY, whyOf } from './cloud-server';
-import { trailOf, type FolderState } from './use-cloud';
+import { copiesIn } from './copies';
+import { keepPast, undoPast, type Made } from './past';
+import { bringFolder, trailOf, type FolderState } from './use-cloud';
 
 /** What was just done, and the way back from it. */
 export type Done = { readonly line: string; readonly undo?: () => Promise<void> };
@@ -39,30 +41,36 @@ export function useDoing({
     const timer = setTimeout(() => setDone(null), DONE_MS);
     return () => clearTimeout(timer);
   }, [done]);
-  const undoing = (request: CloudChangeV1) => async () => {
-    try {
-      must(await change(request));
-      setDone({ line: 'Desfeito.' });
-    } catch (cause) {
-      onTell(whyOf(cause));
-    }
-    void read();
-  };
+  /** Tells it, with the way back from something that is written down to be undone. */
+  const tell = (line: string, past?: string) =>
+    setDone({
+      line,
+      ...(past !== undefined && {
+        undo: async () => {
+          const undone = await undoPast(past);
+          if (undone.isBack) setDone({ line: undone.line });
+          else onTell(undone.line);
+          void read();
+        },
+      }),
+    });
+  const did = (made: Made) => tell(made.line, keepPast(made, 'o que você fez nos arquivos'));
   const act = async (
     request: CloudChangeV1,
     about: readonly CloudItemV1[],
-    line: string,
-    back?: CloudChangeV1,
+    made: Made,
+    before: Promise<readonly CloudItemV1[]> = Promise.resolve([]),
   ) => {
-    if (request.operation !== 'copy') {
+    const isCopy = request.operation === 'copy';
+    if (!isCopy) {
       const gone = new Set(about.map(({ id }) => id));
       patch((was) => was.filter(({ id }) => !gone.has(id)));
     }
     try {
+      const old = await before;
       must(await change(request));
-      setDone({ line, ...(back && { undo: undoing(back) }) });
-      if (request.operation === 'copy')
-        for (const wait of COPY_MS) setTimeout(() => void read(), wait);
+      did(isCopy ? { ...made, ways: copiesIn(request.into, old, about) } : made);
+      if (isCopy) for (const wait of COPY_MS) setTimeout(() => void read(), wait);
     } catch (cause) {
       onTell(`${many(about)}: ${whyOf(cause)}`);
     }
@@ -73,26 +81,33 @@ export function useDoing({
   return {
     done,
     setDone,
-    undoing,
+    tell,
+    did,
     drop: (some: readonly CloudItemV1[], from = trail!) =>
-      act(
-        { operation: 'drop', items: trails(some, from) },
-        some,
-        `${many(some)} ${some.length > 1 ? 'foram' : 'foi'} para a lixeira.`,
-        { operation: 'restore', ids: some.map(({ id }) => id) },
-      ),
+      act({ operation: 'drop', items: trails(some, from) }, some, {
+        line: `${many(some)} ${some.length > 1 ? 'foram' : 'foi'} para a lixeira.`,
+        undone: `${many(some)} voltou da lixeira`,
+        ways: [{ change: { operation: 'restore', ids: some.map(({ id }) => id) } }],
+      }),
     place: (
       way: 'move' | 'copy',
       from: CloudTrailV1,
       some: readonly CloudItemV1[],
       into: CloudTrailV1,
-    ) =>
-      act(
-        { operation: way, items: trails(some, from), into },
-        some,
-        `${many(some)}: ${way === 'move' ? 'movido' : 'copiado'}${some.length > 1 ? 's' : ''}.`,
-        way === 'move' ? { operation: 'move', items: trails(some, into), into: from } : undefined,
-      ),
+    ) => {
+      const isMove = way === 'move';
+      const before = isMove ? undefined : bringFolder(into, true).then(({ items }) => items);
+      const made = {
+        line: `${many(some)}: ${isMove ? 'movido' : 'copiado'}${some.length > 1 ? 's' : ''}.`,
+        undone: isMove
+          ? `${many(some)} voltou para o lugar de antes`
+          : 'a cópia foi para a lixeira',
+        ways: isMove
+          ? [{ change: { operation: way, items: trails(some, into), into: from } } as const]
+          : [],
+      };
+      return act({ operation: way, items: trails(some, from), into }, some, made, before);
+    },
     /** Why something else could not be done. */
     tellWhy: (cause: unknown) =>
       onTell(cause instanceof CloudError ? WHY[cause.reason] : whyOf(cause)),

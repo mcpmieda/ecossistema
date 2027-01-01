@@ -210,6 +210,7 @@ describe("a teacher's own folder", () => {
       expect(await open(IS.helena, way)).toEqual(REFUSED);
       for (const how of ['file', 'show', 'pdf', 'picture'])
         expect((await content(IS.helena, way, how)).status).toBe(409);
+      expect((await content(IS.helena, way, 'file&versao=1.0')).status).toBe(409);
       for (const request of [
         { operation: 'rename', at: way, name: 'meu.docx' },
         { operation: 'move', items: [way], into: mine() },
@@ -361,6 +362,40 @@ describe('what a teacher changes', () => {
     ]);
   });
 
+  it('takes the answers of a test where it goes, called as it is, and nothing else', async () => {
+    const key = drive.add(at.term, 'GABARITO - Prova do 7A.docx', { bytes: text('as respostas') });
+    drive.add(at.term, 'GABARITO - Prova do 7B.docx', { bytes: text('de outra') });
+    const term = mine(at.tests, at.term);
+    const exam = mine(at.tests, at.term, at.exam);
+    expect(
+      reasons(await change(IS.helena, { operation: 'rename', at: exam, name: 'Prova nova.docx' })),
+    ).toEqual(['done']);
+    expect(names(await open(IS.helena, term))).toEqual([
+      'GABARITO - Prova do 7B.docx',
+      'GABARITO - Prova nova.docx',
+      'Prova nova.docx',
+    ]);
+    const moved = await change(IS.helena, { operation: 'move', items: [exam], into: mine() });
+    // What came of it is of what was asked alone.
+    expect(reasons(moved)).toEqual(['done']);
+    expect(drive.things.get(key)!.parent).toBe(at.helena);
+    expect(names(await open(IS.helena, term))).toEqual(['GABARITO - Prova do 7B.docx']);
+    // And back, as the undo of the page asks it.
+    await change(IS.helena, { operation: 'move', items: [mine(at.exam)], into: term });
+    expect(drive.things.get(key)!.parent).toBe(at.term);
+    // Asked for with the test, they go once.
+    const both = [exam, mine(at.tests, at.term, key)];
+    expect(
+      reasons(await change(IS.helena, { operation: 'move', items: both, into: mine() })),
+    ).toEqual(['done', 'done']);
+    // Alone they go alone.
+    await change(IS.helena, { operation: 'move', items: [mine(key)], into: term });
+    expect(drive.things.get(at.exam)!.parent).toBe(at.helena);
+    const { rows } = await school.query<{ nome: string }>(
+      `SELECT nome FROM gradebook.nuvem_mudanca WHERE tipo='rename' ORDER BY id`,
+    );
+    expect(rows.map(({ nome }) => nome)).toEqual(['Prova nova.docx', 'GABARITO - Prova nova.docx']);
+  });
   it('deletes to a bin of its own, and brings back to where it was', async () => {
     const bin = async (who: Who) =>
       (await (await ask(who, `${TEACHERS_CLOUD_PATH_V1}?lixeira=1`)).json()) as CloudDroppedV1[];
@@ -441,6 +476,11 @@ describe('what a teacher changes', () => {
       );
     expect([await over(list.version), await over(list.version)]).toEqual([['done'], ['changed']]);
     expect(await (await content(IS.helena, mine(at.tests, list.id))).text()).toBe('três');
+    // As it was in one of before, to go back on a change.
+    const was = (version: string) =>
+      content(IS.helena, mine(at.tests, list.id), `file&versao=${version}`);
+    expect(await (await was('1.0')).text()).toBe('um');
+    expect([(await was('99.0')).status, (await was('../1')).status]).toEqual([409, 400]);
     // What the robot wrote is undone only while nobody saved after it.
     const undo = async (over: string) =>
       reasons(
@@ -644,6 +684,9 @@ describe('a folder of everybody', () => {
     expect(reasons(await sent(IS.helena, 'Do Paulo.txt', inAll(books), 'replace'))).toEqual([
       'read-only',
     ]);
+    // What is somebody else's may be seen, and not what it was before.
+    expect((await content(IS.helena, his, 'file')).status).toBe(200);
+    expect((await content(IS.helena, his, 'file&versao=1.0')).status).toBe(409);
     const over = `${queryOf(his)}&versao=v1`;
     expect(await (await put(IS.helena, over, text('x'))).json()).toMatchObject({
       reason: 'read-only',

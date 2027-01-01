@@ -257,6 +257,11 @@ export function memoryDriveV1(
         },
       });
     },
+    async openVersion(id, version) {
+      const found = things.get(id)!.before.find((one) => one.id === version);
+      if (!found) return new Response(null, { status: 404 });
+      return new Response(found.bytes);
+    },
     asPdf: async (id) =>
       new Response((await options.pdf?.(things.get(id)!.bytes!)) ?? new Uint8Array()),
     async pictures(ids) {

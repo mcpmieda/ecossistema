@@ -86,7 +86,7 @@ export const TermChoices = steady(function TermChoices({
 }>) {
   const recovers = tab === 'notas' && SCHOOL.recovery.state !== 'ahead';
   // The files are of no trimester.
-  if (tab === 'nuvem') return null;
+  if (tab === 'nuvem' || tab === 'folha') return null;
   const seen = isYear ? YEAR.id : String(term.id);
   return (
     <Choices

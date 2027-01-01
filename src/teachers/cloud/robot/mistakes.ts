@@ -114,8 +114,13 @@ function ofNumbers(all: readonly Question[]): string[] {
   if (!only || others.length) return [];
   // "1º) Leia o texto" and then its own 1 are not the same.
   if (only.step === 0 && only.number > 1) return [`Há duas questões ${only.number}.`];
-  return only.step === 2
-    ? [`Falta a questão ${only.number - 1}: da ${only.number - 2} passa para a ${only.number}.`]
+  const lost = only.number - 1;
+  // "2 Ligue as colunas": it is there, without its dot.
+  const isWritten = all.some(({ lines }) =>
+    lines.some((line) => Number.parseInt(textOf(line), 10) === lost),
+  );
+  return only.step === 2 && !isWritten
+    ? [`Falta a questão ${lost}: da ${lost - 1} passa para a ${only.number}.`]
     : [];
 }
 
