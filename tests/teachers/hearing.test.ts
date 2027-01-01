@@ -212,6 +212,10 @@ describe('what is heard right', () => {
     const list = made('Quem não fez a prova?').did;
     expect(made('Bota zero pra todos.').marks).toHaveLength(10);
     expect(made('Bota zero pra todos.', list).isRead).toBe(false);
+    // Nor after another class than the one in sight, unless it is said.
+    const other = made('Falta nota no 8A?').did;
+    expect(made('Então lança zero pra todos.', other).isRead).toBe(false);
+    expect(made('Então lança zero pra todos.').marks).toHaveLength(10);
   });
   it('is of whoever has the number in the call', () => {
     expect(made('como está o número 4?').did).toMatchObject({ do: 'student', who: ['{6A:4}'] });

@@ -4,7 +4,7 @@ import { SCHOOL, type ClassTerm, type Part, type SchoolClass, type Student } fro
 import { readAction } from './actions';
 import type { Known } from './answers';
 import { capital, nameOf } from './measures';
-import { severalOf } from './question-text';
+import { severalOf, spokenOf } from './question-text';
 import { questionIn } from './questions';
 import {
   HALF_SAID,
@@ -235,14 +235,16 @@ function isToThem(masked: string, text: string): boolean {
 function isOfWhom(
   reading: Reading,
   { request, isSaid, named, masked }: Said,
-  { inSight }: Known,
+  { inSight, group }: Known,
   { last, isGoingOn }: Talk,
   readOf: (words: string) => Reading | null,
 ): boolean {
   if (reading.booking) return !reading.booking.gives && !inSight && !named;
   if (!isGrades(reading)) return false;
   if (!inSight && !named && !masked.includes('{')) return true;
-  const isOfList = last?.do === 'students' || severalOf(last) !== null;
+  // And so it is after another class than the one in sight: "falta nota no 8A?", "então zero pra todos".
+  const isOfOther = !named && (spokenOf(last) ?? []).some((one) => !one.startsWith(group.label));
+  const isOfList = last?.do === 'students' || severalOf(last) !== null || isOfOther;
   if (isGoingOn && isOfList && ALL_OF_THEM.test(request)) return true;
   const isGiven = (words: string) => isGrades(readOf(words) ?? NOTHING);
   const [before = '', ...after] = isSaid ? request.split(GAP) : [];
