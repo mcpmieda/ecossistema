@@ -353,10 +353,10 @@ describe('the one that waits', () => {
       '“CAED”, 5 pontos, sexta, 12 de março, para o 7A. Posso gravar?',
     );
     expect(askedOf(ready('2027-03-13'))).toBe(
-      '“CAED”, 5 pontos, sábado, 13 de março, para o 7A. O dia 13 de março é um sábado. Gravo assim mesmo?',
+      '“CAED”, 5 pontos, sábado, 13 de março, para o 7A. Cai num sábado. Gravo assim mesmo?',
     );
     expect(askedOf(ready('2027-03-13', '2027-03-14'))).toContain(
-      'O dia 13 de março é um sábado e o dia 14 de março é um domingo. Gravo assim mesmo?',
+      'Cai num sábado e num domingo. Gravo assim mesmo?',
     );
   });
   it('keeps what was there', () => {

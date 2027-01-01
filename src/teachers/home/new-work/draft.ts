@@ -177,11 +177,9 @@ export function askedOf(draft: Draft): string {
   const lacks = lacksIn(draft).map((one) => ASKED[one]);
   if (lacks.length) return `${capital(together.format(lacks))}?`;
   const told = `${toldOf(draft).join(', ')}.`;
-  const weekends = weekendsIn(draft).map(
-    ({ day, name }) => `o dia ${longDay(dateOf(day))} é um ${name}`,
-  );
+  const weekends = weekendsIn(draft).map(({ name }) => `num ${name}`);
   return weekends.length
-    ? `${told} ${capital(together.format(weekends))}. Gravo assim mesmo?`
+    ? `${told} Cai ${together.format(weekends)}. Gravo assim mesmo?`
     : `${told} Posso gravar?`;
 }
 /** Whether the school may take it as it is. */
