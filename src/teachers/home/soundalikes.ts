@@ -409,6 +409,56 @@ export function swapsIn(
   return swaps.slice(0, SWAPS);
 }
 
+/** "A lua na raça", for a Luana Raíça: a name that the microphone spread over words of every day is far from it word
+ * by word, and as a whole nobody else is as near. This far it is only asked about, and only when nothing else of the
+ * request makes sense. */
+const SPREAD = 0.45;
+const AS_NEAR = 0.05;
+const PARTICLES = new Set(['DA', 'DE', 'DO', 'DAS', 'DOS', 'E']);
+type Called = { name: string; ways: readonly string[] };
+/** Each student by the first two names, read once too. */
+const IN_FULL = new WeakMap<readonly Student[], readonly Called[]>();
+function fullIn(students: readonly Student[]): readonly Called[] {
+  const read = IN_FULL.get(students);
+  if (read) return read;
+  const names = students.flatMap(({ name }) => {
+    const [first, ...others] = name.split(' ');
+    const second = others.find((one) => !PARTICLES.has(one.toUpperCase()));
+    return second ? `${first} ${second}` : [];
+  });
+  const called = [...new Set(names)].map((name) => ({ name, ways: waysOf(name) }));
+  IN_FULL.set(students, called);
+  return called;
+}
+/** Whether some words may be a name that was spread: one of them is said of nothing else. */
+const isSpread = ({ inside, text }: Piece) =>
+  inside.length > 1 &&
+  !/\d/u.test(text) &&
+  inside.some(({ isPlain }) => !isPlain) &&
+  inside.every(({ word, isPlain }) => {
+    const plain = plainV1(word);
+    return isPlain || (MAY_NAME.test(plain) && !IS_ITSELF.has(plain) && !TO_THE_ROOM.test(word));
+  });
+/** Whom of the class a request is about some words of it, all together, sound like, the nearest first. */
+export function spreadIn({ clean, rest, about, said }: Heard, { grades }: Known): Swap[] {
+  if (!about || said.masked.includes('{') || wordsIn(clean).length > WORDS) return [];
+  const taught = new Map(lessons());
+  const people = fullIn(grades[about.id]!);
+  const nearest = new Map<string, Swap>();
+  for (const { text, ways, from, to } of piecesOf(clean, said.named ? rest : clean).filter(
+    isSpread,
+  ))
+    for (const { name, ways: called } of people) {
+      const isOwn = taught.get(lessonOf(about, text)) === name;
+      const heard = ways.flatMap((way) => called.map((one) => apart(way, one, SPREAD)));
+      const far = isOwn ? 0 : Math.min(...heard);
+      if (far <= Math.min(SPREAD, nearest.get(name)?.far ?? SPREAD))
+        nearest.set(name, { kind: 'student', name, piece: text, from, to, far, hasNumber: false });
+    }
+  const swaps = [...nearest.values()].sort((one, other) => one.far - other.far);
+  return swaps.filter(({ far }) => far <= swaps[0]!.far + AS_NEAR);
+}
+
 /** At the most so many pieces of a request are something else, and so many ways of it are tried. */
 const PIECES = 3;
 const TRIES = 48;

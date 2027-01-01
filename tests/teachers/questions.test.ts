@@ -540,7 +540,17 @@ describe('what teachers asked and nobody here knew', () => {
   });
   it('shows what was just told and, with nothing before, asks what to show', () => {
     const last = asked('quem tá abaixo?');
-    expect(asked('deixa eu ver na tela', last)).toEqual({ ...last, open: true });
+    const counted = asked('quantos alunos eu tenho?');
+    for (const said of [
+      'deixa eu ver na tela',
+      'mostre na tela',
+      'põe na tela',
+      'bota na tela',
+      'quero ver isso',
+      'desenha isso',
+    ])
+      for (const before of [last, counted])
+        expect([said, asked(said, before)]).toEqual([said, { ...before, open: true }]);
     expect(asked('deixa eu ver na tela')).toMatchObject({
       do: 'ask',
       line: 'O que você quer ver?',

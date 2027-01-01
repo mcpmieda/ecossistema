@@ -11,6 +11,7 @@ import {
   HALF_SAID,
   lessonOf,
   mixesOf,
+  spreadIn,
   swapsIn,
   thingsOf,
   type Lesson,
@@ -332,12 +333,13 @@ function numberOfWhom(
 const IN_SHEET = /(?<!\p{L})(?:na (?:tabela|planilha|lista)(?: de notas)?|nas notas)(?!\p{L})/iu;
 const SEES = /(?<!\p{L})(?:ver|veja|mostr\p{L}+|abr\p{L}+|cad[êe])(?!\p{L})/iu;
 function inSheet(
-  masked: string,
+  { masked, text }: Said,
   known: Known,
   ask: (words: string) => AssistantActionV1 | null,
 ): Alone | null {
   const words = masked.replace(IN_SHEET, ' ');
-  const did = words !== masked && SEES.test(words) ? ask(words) : null;
+  // "Deixa eu ver", out loud, is of who thinks, and is not in the request any more.
+  const did = words !== masked && SEES.test(text) ? ask(words) : null;
   if (did?.do !== 'student' || did.who.length !== 1) return null;
   const isOf = ({ label }: SchoolClass) => did.who[0]!.startsWith(`{${label}:`);
   const group = isOf(known.group) ? known.group : SCHOOL.classes.find(isOf)!;
@@ -360,7 +362,7 @@ function aloneIn(said: Said, { students, term, part }: Aim, known: Known, talk: 
       shown: term,
       ...talk,
     });
-  const lit = inSheet(masked, known, ask);
+  const lit = inSheet(said, known, ask);
   if (lit) return lit;
   const question = ask(list?.rest ?? masked) ?? numberOfWhom(said, known, ask);
   if (question) return { isRead: true, reading: readAction(question, known, exact), did: question };
@@ -537,6 +539,16 @@ export function unsureOf({ is, heard, alone: { isRead, reading }, near }: Hearin
 }
 /** With somebody of that name in another class, who sounds like it here is only asked about, when it is this near. */
 const STILL = 1.7;
+/** Whom it is of, when nothing of it made sense: the teacher says, and it is theirs from then on, but for a grade. */
+function spreadOf(first: Read, known: Known, read: (text: string) => Read): Hearing | null {
+  const meant = meantOf(first, spreadIn(first.heard, known), read, () => false);
+  const [best] = meant;
+  if (!best) return null;
+  const near = meant.flatMap(({ mix }) => mix.map(calledIn));
+  if (best.far === 0 && !gradedIn(best).length) return { ...best, is: 'sure', choices: [], near };
+  const choices = choicesOf(meant, first.heard);
+  return { ...first, is: 'doubt', choices, missed: missedIn(meant, first.heard), near };
+}
 /** What a request is, from each way it may have been heard: the first that the robot understands alone or,
  * with none, what it understands with a piece of it changed for what sounds like it. A class only opens:
  * between two it is the nearest, and the other is a touch away. */
@@ -581,7 +593,7 @@ export function hear(texts: readonly string[], how: How, known: Known, talk: Tal
     .slice(0, CHOICES);
   if (how === 'else') return { ...plain, alone: UNREAD, near };
   const [best, next] = meant;
-  if (!best) return { ...plain, near };
+  if (!best) return spreadOf(first, known, read) ?? { ...plain, near };
   const lead = next ? next.far - best.far : Infinity;
   if (lead > marginOf(best) && isSure(best)) return { ...best, is: 'sure', choices: [], near };
   const choices = choicesOf(meant, first.heard);

@@ -686,7 +686,8 @@ const SMALL_TALK: readonly (readonly [words: RegExp, line: string])[] = [
     inWays(
       FINE,
       `como (?:que )?${ARE}(?: se sentindo)?${WITH_YOU}`,
-      '(?:eu )?(?:estou|to) (?:bem|otim[oa]) e voce',
+      // Of "bom dia, tudo bem com você?" the greeting is taken first.
+      '(?:eu )?(?:estou|to) (?:bem|otim[oa]) e voce|com voce|contigo',
     ),
     'Tudo certo por aqui, e com a bateria cheia! O que você precisa?',
   ],

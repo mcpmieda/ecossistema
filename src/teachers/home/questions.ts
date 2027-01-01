@@ -1108,13 +1108,19 @@ function notTaught(rest: string): AssistantActionV1 | null {
 /** "Deixa eu ver as notas dos alunos, quais turmas eu tenho?" asks only for what comes last. */
 const TO_LOOK =
   /^\s*(?:(?:(?:deixa )?eu )?ver )?as notas(?: dos(?: meus)? alunos)?,?\s+(?=(?:quem|quais|qual|quant[oa]s)\s)/iu;
-const ONLY_TO_SEE = setOf('deixa eu quero queria ver me mostra mostrar pra para mim ai');
+const ONLY_TO_SEE = setOf(
+  `deixa eu quero queria ver me mostra mostre mostrar pra para mim ai agora entao poe ponha bota bote botar coloca coloque
+  colocar joga jogue desenha desenhe desenhar isso essa resposta`,
+);
+/** "Quero ver isso", "desenha isso", with no page in it. */
+const SEE_IT =
+  /(?<!\p{L})(?:(?:ver|mostr[ae]|mostrar) (?:isso|essa resposta)|desenh[ae]r?)(?!\p{L})/iu;
 /** The question of a request, with every name as "{6A:4}" and without its class; null when it is none of
  * these. */
 export function questionIn(request: string, at: At): AssistantActionV1 | null {
   const said = request.replace(TO_LOOK, '');
   const rest = said.replace(ON_SCREEN, ' ');
-  if (rest === said) return askedIn(said, at);
+  if (rest === said && !SEE_IT.test(said)) return askedIn(said, at);
   // "Mostra na tela", alone, is what was just asked.
   const words = plainV1(rest).match(/[a-z\d]+/gu) ?? [];
   const isAlone = words.every((word) => ONLY_TO_SEE.has(word));

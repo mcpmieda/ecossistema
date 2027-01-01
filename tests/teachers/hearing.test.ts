@@ -274,9 +274,28 @@ describe('what is heard right', () => {
     }
     expect(seen('como ele tá nas notas?', last)?.page).not.toBe('notas');
   });
-  it('is the class C, which the microphone takes for other words', () => {
-    expect(made('mostra o nono a não ser')).toMatchObject({ opens: '9C' });
-    expect(made('mostra o nono a não ser o 9B').isRead).toBe(false);
+  it.each([
+    ['mostra o nono a não ser', '9C'],
+    ['mostra o sétimo a não sê', '7C'],
+    ['abre o oitavo a no c', '8C'],
+    ['mostra o sexto anos é', '6C'],
+    ['mostra o nono a não ser na tela', '9C'],
+    ['abre o oitavo a noite', '8D'],
+    ['abre o sétimo a não dê', '7D'],
+    ['abre o sétimo ano de', '7D'],
+    ['abre o nono a não vê', '9B'],
+    ['abre o nono anu a', '9A'],
+  ])('is the class that the microphone spread over other words: %s', (heard, label) =>
+    expect(made(heard)).toMatchObject({ opens: label }),
+  );
+  it('is no class when something is left out of it', () => {
+    expect(made('quem passou no nono a não ser').did).toMatchObject({ classes: ['9C'] });
+    for (const said of [
+      'mostra o nono a não ser o 9B',
+      'abre o nono a não ser que chova',
+      'mostra o nono a não ser quem passou',
+    ])
+      expect([said, made(said).isRead]).toEqual([said, false]);
   });
   it('is the same grade asked and told: the page says what there is, or takes it', () => {
     for (const said of ['O Davi tirou 8?', 'O Davi tirou 8'])
@@ -531,6 +550,34 @@ describe('several classes at once', () => {
 });
 
 describe('a name as the microphone writes it', () => {
+  it('is asked about when it was spread over words of every day, and only then', () => {
+    const spread = (said: string) =>
+      seen(said, 'heard', { here: ['Luana da Raíça', 'Davi Reis', 'Mirela Anaí'], there: [] });
+    for (const said of [
+      'me mostra a lua na raiz aí',
+      'deixa eu ver a lua na raça aí',
+      // A grade too: the teacher says whose it is.
+      'a lua na raça tirou 8 na prova',
+    ]) {
+      const { is, choices, missed } = spread(said);
+      const labels = choices.map(({ label }) => label);
+      expect([said, is, labels]).toEqual([said, 'doubt', ['Luana Raíça']]);
+      expect(missed).toMatch(/^lua na ra/u);
+    }
+    for (const said of [
+      'deixa eu ver as minhas turmas',
+      'deixa eu ver os meus documentos',
+      'como está a lua?',
+      'fala com as meninas',
+    ])
+      expect([said, spread(said).choices]).toEqual([said, []]);
+  });
+  it('is at once whoever the teacher said that it was, but for a grade', () => {
+    learn(['9A luanaraisa', 'Luana Raíça']);
+    const own = (said: string) => seen(said, 'heard', { here: ['Luana Raíça', 'Davi Reis'] });
+    expect(own('me mostra a lua na raça')).toMatchObject({ is: 'sure', who: ['{9A:1}'] });
+    expect(own('a lua na raça tirou 8 na prova')).toMatchObject({ is: 'doubt' });
+  });
   /** Of the 9A, in sight, and of the 6A. */
   const HERE = ['Walisson Prado', 'Mikael Lima', 'Ruan Reis', 'Tales Moura', 'Thalles Prado'];
   const THERE = ['Alisson Reis', 'Juan Moura', 'Michel Lima'];
