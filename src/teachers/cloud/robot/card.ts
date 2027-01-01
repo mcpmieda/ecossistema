@@ -34,19 +34,22 @@ function slotsOf(table: Element): Slot[] {
   const isAcross = rows.some((row) => row.some(({ said }, at) => said && row[at + 1]?.said));
   /** What is beside a number, or under it, goes up to where there are other numbers, also in a row that has none there. */
   const isOfNumbers = (across: number) => rows.some((row) => row[across]?.said);
+  const upTo = (end: number) => (end < 0 ? undefined : end);
+  const underOf = (down: number, across: number) => {
+    const under = rows.slice(down + 1);
+    const end = under.findIndex((row) => !row[across] || row.some(({ said }) => said));
+    return under.slice(0, upTo(end)).map((row) => row[across]!);
+  };
+  const besideOf = (down: number, across: number) => {
+    const row = rows[down]!;
+    const end = row.findIndex((_, place) => place > across && isOfNumbers(place));
+    return row.slice(across + 1, upTo(end));
+  };
   return rows.flatMap((row, down) =>
     row.flatMap(({ cell, said }, across): Slot[] => {
       if (!said) return [];
-      const slot = { number: said.number, place: cell };
-      if (said.isWhole) return [{ ...slot, holds: [cell] }];
-      const under = rows.slice(down + 1);
-      const end = isAcross
-        ? under.findIndex((other) => !other[across] || other.some((one) => one.said))
-        : row.findIndex((_, place) => place > across && isOfNumbers(place));
-      const line = isAcross
-        ? under.slice(0, end < 0 ? undefined : end).map((other) => other[across]!)
-        : row.slice(across + 1, end < 0 ? undefined : end);
-      return [{ ...slot, holds: line.map((one) => one.cell) }];
+      const line = (isAcross ? underOf : besideOf)(down, across).map((one) => one.cell);
+      return [{ number: said.number, place: cell, holds: said.isWhole ? [cell] : line }];
     }),
   );
 }

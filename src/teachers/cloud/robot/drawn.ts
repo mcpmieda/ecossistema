@@ -21,7 +21,8 @@ function isOfLines(node: Element): boolean {
   const shapes = all(node, 'prstGeom').map((one) => own(one, 'prst') ?? '');
   if (shapes.length) return shapes.every((one) => /^(?:line|straightConnector1)$/u.test(one));
   return (
-    all(node, 'line').length > 0 || /_x0000_t32$/u.test(own(all(node, 'shape')[0], 'type') ?? '')
+    all(node, 'line').length > 0 ||
+    Boolean(own(all(node, 'shape')[0], 'type')?.endsWith('_x0000_t32'))
   );
 }
 /** A line to write on: one that stands is between two columns. */

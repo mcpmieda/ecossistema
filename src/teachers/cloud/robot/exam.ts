@@ -75,11 +75,11 @@ const nextIn = (under: readonly Block[], number: number): number =>
   });
 const isBare = ({ kind }: Block) => kind === 'blank' || kind === 'break';
 /** "- - - - -", where the paper is cut. */
-const CUT = /^[\s✂]*(?:[-–—]\s*){8,}[\s✂]*$/u;
+const isCut = (text: string) => /^[-–—]{8,}$/u.test(text.replaceAll(/[\s✂]/gu, ''));
 /** Where the page ends with what is of no question, in an exam of so many. */
 const closesAt = (under: readonly Block[], many: number): number =>
   under.findIndex(({ node, text }, at) => {
-    if (CLOSING.test(text) || CUT.test(text)) return true;
+    if (CLOSING.test(text) || isCut(text)) return true;
     // Right under what is asked, a table of numbers is to be filled in.
     const isApart = under.slice(0, at).some((one) => one.kind === 'answer' || isBare(one));
     return isApart && node.localName === 'tbl' && isCard(node, many);
@@ -98,7 +98,7 @@ function underTitles(near: readonly Block[]): number {
   return end;
 }
 const letterOf = ({ text, mark }: Block) =>
-  /^\s*\(?\s*([a-e])\s*[).–—-]/iu.exec(mark || text)?.[1]?.toLowerCase();
+  /^\(?\s?([a-e])\s?[).–—-]/iu.exec((mark || text).trim())?.[1]?.toLowerCase();
 /** What is right under the ways to answer and is still of the question: where its text came from, what more is to be done
  * and what to do it on, and a figure that is drawn beside them. */
 function goesOn(near: readonly Block[], answered: number): number {
@@ -174,9 +174,10 @@ function questionOf(around: Around, { number, start, digits }: Start): Question 
   const last = end ? under.findIndex((one) => one.contains(end)) : -1;
   const lines = top === start ? [] : all(top, 'p').filter((one) => one !== start);
   const isFilled = LINES.test(blocks.wordsOf(start)) || lines.some(blocks.isToAnswer);
+  const many = next < 0 ? around.starts.length : 0;
   const { length, isSure } =
     last < 0
-      ? lengthIn(under.map(blocks.of), number, isFilled, next < 0 ? around.starts.length : 0)
+      ? lengthIn(under.map(blocks.of), number, isFilled, many)
       : { length: last + 1, isSure: true };
   const after = under.slice(length).findIndex((one) => !blocks.isBlank(one));
   return {
