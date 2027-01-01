@@ -103,6 +103,6 @@ it.each([
   await settled();
   expect(field.value).toBe('3');
   expect(many).toBeGreaterThan(0);
-  expect(many).toBeLessThan(70);
+  expect(many).toBeLessThan(60);
   unmount();
 });
