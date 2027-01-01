@@ -52,20 +52,17 @@ import {
   passing,
   percentOf,
   refOf,
-  round,
   small,
-  sumOf,
   termsOf,
   together,
   told,
-  total,
   valueOf,
   WORDS,
   type Period,
   type Somebody,
 } from './measures';
 import type { Draft } from './new-work/draft';
-import { forAll, hasStarted, meanOf, standingOf } from './standing';
+import { forAll, hasStarted, meanOf, round, standingOf, sumOf, total } from './standing';
 import { classIn, partCalled, type Card, type Reading } from './understand';
 
 /*
@@ -75,8 +72,10 @@ import { classIn, partCalled, type Card, type Reading } from './understand';
 /** What the page has at the moment of a request. */
 export type Known = {
   grades: Grades;
-  /** The trimester in sight, as each class has it. */
+  /** The trimester in sight, as each class has it: with the year there, the one grades go to. */
   termOf: (group: string) => ClassTerm;
+  /** The whole year is in sight. */
+  isYear?: boolean;
   /** The class the pages are on, and whether it is in sight: the day and the week are of all of them. */
   group: SchoolClass;
   inSight: boolean;
@@ -160,7 +159,8 @@ const opening = (group: SchoolClass, student: number | null = null) => ({
 });
 
 type InPeriod = ActionV1<'students'> | ActionV1<'classes'>;
-const shownIn = ({ termOf, group }: Known) => String(termOf(group.id).id) as Period;
+const termShown = ({ termOf, group }: Known) => String(termOf(group.id).id) as Period;
+const shownIn = (known: Known) => (known.isYear ? 'year' : termShown(known));
 const periods = () => begun().map(({ id }) => String(id) as Period);
 /** What the trimester and the year say differently. */
 const isOfPoints = ({ of, part }: MeasureV1) =>
@@ -187,9 +187,10 @@ function periodOf(
 ): Period | null {
   const isBegun = when === 'year' || periods().includes(when as Period);
   if (when && !isBegun) throw new Unanswered(`O ${when}º trimestre ainda não começou.`);
-  if (when === 'year' && looks.some(isOfOne)) return periods().length > 1 ? null : shownIn(known);
+  const isOfYear = when === 'year' || (!when && known.isYear);
+  if (isOfYear && looks.some(isOfOne)) return periods().length > 1 ? null : termShown(known);
   if (when) return when;
-  const isDoubtful = !isOne && periods().length > 1 && looks.some(isOfPoints);
+  const isDoubtful = !isOne && !known.isYear && periods().length > 1 && looks.some(isOfPoints);
   return isDoubtful ? null : shownIn(known);
 }
 /** The same request in other periods, to be touched: of the same classes, whatever is in sight by then. */
@@ -207,23 +208,30 @@ const inOther = (
     },
   }));
 function askPeriod(action: InPeriod, groups: readonly SchoolClass[], known: Known): Told {
-  if (action.when) return { line: 'De qual trimestre?', cards: inOther(action, groups, periods()) };
+  if (action.when || known.isYear)
+    return { line: 'De qual trimestre?', cards: inOther(action, groups, periods()) };
   return {
     line: `Do ${shownIn(known)}º trimestre ou do ano todo?`,
     cards: inOther(action, groups, [shownIn(known), 'year']),
   };
 }
 /** The same in another period, for whoever did not say which: of an assessment, in each other trimester. */
-function otherwise(action: InPeriod, groups: readonly SchoolClass[], period: Period): Card[] {
+function otherwise(
+  action: InPeriod,
+  groups: readonly SchoolClass[],
+  period: Period,
+  known: Known,
+): Card[] {
   if (action.when || periods().length < 2) return [];
-  if (isOfPoints(action)) return inOther(action, groups, ['year']);
+  if (isOfPoints(action))
+    return inOther(action, groups, [period === 'year' ? termShown(known) : 'year']);
   if (isTimeless(action) || action.of === 'change') return [];
   const others = periods().filter((one) => one !== period);
   return inOther(action, groups, others);
 }
-/** The absences are only of the month, whatever was asked. */
+/** The absences are only of the month here, whatever was asked. */
 const onlyOfMonth = ({ of, when }: { of: string; when: WhenV1 }) =>
-  of === 'absences' && when ? ' Só tenho as faltas do mês.' : '';
+  of === 'absences' && when ? ' As do ano estão em Notas, no botão Ano.' : '';
 /** Why nothing can be said of how the year ended. */
 function noEnd({ finals }: Known): string {
   if (!isEnding()) return 'A recuperação final ainda não abriu.';
@@ -495,8 +503,8 @@ const litIn = (group: SchoolClass, open: boolean, { inSight, group: near }: Know
 function columnOf({ of, part }: MeasureV1, period: Period, group: SchoolClass, known: Known) {
   if (of === 'absences') return of;
   const term = known.termOf(group.id);
-  if (period !== String(term.id)) return undefined;
-  if (part) return partCalled(part, term)?.id;
+  if (period !== shownIn(known)) return undefined;
+  if (part) return known.isYear ? undefined : partCalled(part, term)?.id;
   return isOfPoints({ of, part }) || of === 'mark' ? 'total' : undefined;
 }
 /** Everybody an answer looked at: first the ones in it, in their order. */
@@ -565,7 +573,7 @@ export function studentsTold(asked: ActionV1<'students'>, known: Known): Told {
   const rows = rowsOf(action, groups, period, known);
   const nameIn = (called: string) => partName(called, groups, period);
   const calledIn = (group: SchoolClass) => (isOfRooms ? group.label : nameOf(group));
-  const cards = otherwise(action, all, period);
+  const cards = otherwise(action, all, period, known);
   const [timed] = looks.filter((look) => !isTimeless(look)).sort(changesFirst);
   const during = timed ? ` ${inPeriod(period, timed.of)}` : '';
   const at = `${during}, ${placeOf(groups)}`;
@@ -1171,7 +1179,7 @@ export function classesTold(asked: ActionV1<'classes'>, known: Known): Told {
   const head = rows[0]!;
   // Of one class, it is there to be seen.
   const more = {
-    cards: otherwise(action, all, period),
+    cards: otherwise(action, all, period, known),
     ...((open || isOne) && opening(head.group)),
   };
   if (of === 'blank') return { line: blanksTold(having, period, known, part), ...more };

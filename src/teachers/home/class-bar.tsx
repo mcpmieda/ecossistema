@@ -21,7 +21,8 @@ const TERM_OPTIONS = SCHOOL.terms.map(({ id, name }) => ({
     </span>
   ),
 }));
-/** Beside the trimesters, in the grades page. */
+const YEAR = { id: 'ano', name: 'Ano todo', node: <span>Ano</span> };
+/** After them, in the grades page. */
 const RECOVERY = {
   id: 'recuperacao',
   name: 'Recuperação final',
@@ -66,29 +67,35 @@ export function SubjectChoices({
   );
 }
 
-/** The trimesters and, in the grades page once they begin, the final recoveries. */
+/** A trimester, the whole year or, without either, the final recoveries. */
+export type TermPicked = Term | 'year' | undefined;
+/** The trimesters, the year and, in the grades page once they begin, the final recoveries. */
 export function TermChoices({
   tab,
   term,
+  isYear,
   recovering,
   onChange,
 }: Readonly<{
   tab: Tab;
   term: Term;
+  isYear: boolean;
   recovering: boolean;
-  /** Without one, the recoveries. */
-  onChange: (term?: Term) => void;
+  onChange: (term: TermPicked) => void;
 }>) {
   const recovers = tab === 'notas' && SCHOOL.recovery.state !== 'ahead';
   // The files are of no trimester.
   if (tab === 'nuvem') return null;
+  const seen = isYear ? YEAR.id : String(term.id);
   return (
     <Choices
       label="Trimestre"
       className="tp-choices--terms"
-      value={recovering ? RECOVERY.id : String(term.id)}
-      options={recovers ? [...TERM_OPTIONS, RECOVERY] : TERM_OPTIONS}
-      onChange={(next) => onChange(SCHOOL.terms.find(({ id }) => String(id) === next))}
+      value={recovering ? RECOVERY.id : seen}
+      options={[...TERM_OPTIONS, YEAR, ...(recovers ? [RECOVERY] : [])]}
+      onChange={(next) =>
+        onChange(next === YEAR.id ? 'year' : SCHOOL.terms.find(({ id }) => String(id) === next))
+      }
     />
   );
 }

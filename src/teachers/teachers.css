@@ -858,21 +858,17 @@ body {
     padding: 0 8px;
     font-size: 13px;
   }
-  .tp-where[data-subjects='true'] .tp-choices--terms span span:last-child,
-  .tp-where[data-subjects='true'] .tp-choices--terms:has(> :nth-child(4)) span span {
+  .tp-choices--terms span span:last-child {
     display: none;
   }
   .tp-choices--terms {
     display: grid;
     width: 100%;
     gap: 5px;
-    grid-template-columns: repeat(3, 1fr);
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
     padding-left: 0;
     border-left: 0;
-  }
-  .tp-where[data-subjects='true'] .tp-choices--terms {
-    width: 152px;
-    gap: 4px;
   }
   .tp-choices--terms .toggle-button {
     width: 100%;

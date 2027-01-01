@@ -337,8 +337,8 @@
   padding: 0;
   text-align: center;
 }
-/* The header of the final recoveries, which stays in its table. */
-.ts-rec thead th {
+/* The header of the final recoveries and of the year, which stays in its table. */
+:is(.ts-rec, .ts-year) thead th {
   height: 34px;
   background: #f1f3fa;
   color: #4a4e70;
@@ -347,22 +347,22 @@
   line-height: 1.15;
   white-space: nowrap;
 }
-.ts-rec thead th:first-child {
+:is(.ts-rec, .ts-year) thead th:first-child {
   width: 26px;
   border-radius: 10px 0 0 10px;
 }
-.ts-rec thead th:nth-child(2) {
+:is(.ts-rec, .ts-year) thead th:nth-child(2) {
   width: 30%;
   padding-left: 6px;
   text-align: left;
 }
-.ts-rec thead th:last-child {
+:is(.ts-rec, .ts-year) thead th:last-child {
   border-radius: 0 10px 10px 0;
 }
-.ts-rec thead i {
+:is(.ts-rec, .ts-year) thead i {
   font-style: normal;
 }
-.ts-rec thead small {
+:is(.ts-rec, .ts-year) thead small {
   display: block;
   color: var(--quiet);
   font-size: 10.5px;

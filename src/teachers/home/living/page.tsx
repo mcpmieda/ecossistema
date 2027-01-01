@@ -7,6 +7,7 @@ import { classOf, SCHOOL, type Term } from '../../school';
 import { readFinals } from '../../server';
 import { classesTold, studentsTold, studentTold, Unanswered, Unread, type Known } from '../answers';
 import { withNames } from '../asked';
+import type { TermPicked } from '../class-bar';
 import { termsOf, type Period } from '../measures';
 import type { Tab } from '../pages';
 import type { Mood } from '../robot/moods';
@@ -44,7 +45,7 @@ type Action = Draws['action'];
 function within({ when }: Action, known: Known): Known {
   const of = Number(when) ? (when as Period) : null;
   const termOf = of ? (id: string) => termsOf(classOf(id), of)[0]! : known.termOf;
-  return { ...known, termOf, isDrawn: true };
+  return { ...known, termOf, isYear: when === 'year' || (!of && known.isYear), isDrawn: true };
 }
 /** What a request is drawn from, counted now; `gone` when it can no longer be. How the year ended may have to be read
  * first. */
@@ -65,15 +66,15 @@ function countedNow(action: Action, known: Known): Draws | 'gone' | 'unread' {
   }
 }
 /** Whether it is the same question in any trimester. */
-export const isOfTerm = ({ do: what, when }: Action) => what === 'student' || Number(when) > 0;
-/** The answer in sight in another trimester; false when there is nothing in it. */
-export function askIn(action: Action, term: number, known: Known): boolean {
-  const other = { ...action, when: String(term) as '1' | '2' | '3' };
+export const isOfTerm = ({ do: what, when }: Action) => what === 'student' || when !== '';
+/** The answer in sight in another trimester, or in the year; false when there is nothing in it. */
+export function askIn(action: Action, term: number | 'year', known: Known): boolean {
+  const other = { ...action, when: String(term) as Period };
   const isThere = countedNow(other, known) !== 'gone';
   if (isThere) askAnew(other);
   return isThere;
 }
-type TermsOf = { term: Term; pickTerm: (next: Term | undefined) => void };
+type TermsOf = { term: Term; isYear: boolean; pickTerm: (next: TermPicked) => void };
 /** The trimester at the top: of the answer in sight, when it is of one, and of the portal in any other page. */
 export function useTermAsked(
   tab: Tab,
@@ -84,9 +85,10 @@ export function useTermAsked(
   if (tab !== 'resposta' || !action || !isOfTerm(action)) return portal;
   return {
     term: SCHOOL.terms.find(({ id }) => String(id) === action.when) ?? portal.term,
+    isYear: action.when === 'year',
     pickTerm: (next) => {
-      if (next && !askIn(action, next.id, known))
-        note(`Ainda não há nota no ${next.name}.`, 'sorry');
+      const [when, name] = next === 'year' ? [next, 'ano'] : [next?.id, next?.name];
+      if (when && !askIn(action, when, known)) note(`Ainda não há nota no ${name}.`, 'sorry');
     },
   };
 }

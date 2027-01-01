@@ -1,3 +1,4 @@
+import type { WhenV1 } from '../../../shared/teachers/assistant-v1';
 import type { ElsewhereV1 } from '../../../shared/teachers/portal-v1';
 import { withBroughtMarksV1 } from '../../gradebook-domain/calculations/simplified/brought-marks-v1';
 import {
@@ -16,11 +17,15 @@ import {
   SCHOOL,
   takesGrades,
   type ClassTerm,
+  type ClassYear,
   type Mark,
   type Part,
   type SchoolClass,
   type Student,
 } from '../school';
+
+export const total = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0);
+export const round = (value: number) => Math.round(value * 100) / 100;
 
 /** What the classroom shows: everyone, who needs help, who has no mark, or everyone on a ruler. */
 export type Lens = 'todos' | 'ajuda' | 'falta' | 'regua';
@@ -101,9 +106,63 @@ function pointsIn(student: Student, { id, parts, parallel, activities }: ClassTe
   };
 }
 const worthOf = (parts: readonly Part[]) => parts.reduce((sum, { max }) => sum + (max ?? 0), 0);
-/** Where a student stands in the trimester: the points so far, what is still to be graded and why
- * the student needs help, when that is so. */
-export function standingOf(student: Student, term: ClassTerm) {
+type Counted = {
+  sum: number | null;
+  /** Of what was graded until now, in %. */
+  share: number | null;
+  /** The points still to be graded. */
+  left: number;
+  missing: number;
+  level: Level;
+};
+/** With why the student needs help, when that is so. */
+function withReason(counted: Counted, { absences }: Student) {
+  const { sum, left, missing, level } = counted;
+  const absent = (absences ?? 0) >= MANY_ABSENCES;
+  let reason = absent ? `${absences} faltas` : '';
+  if (level === 'below')
+    reason = left ? `faltam ${pointsText(missing)}` : `ficou com ${pointsText(sum ?? 0)}`;
+  return { ...counted, needsHelp: level === 'below' || absent, reason };
+}
+/** What a student has in the trimesters of a period; null while nothing is graded. Whoever is `below` is
+ * so for what was graded until now, and `missing` is always to the least of the whole of it: of the year,
+ * also of its trimesters to come. */
+export function sumOf(student: Student, terms: readonly ClassTerm[], period: WhenV1) {
+  const graded = terms
+    .map((term) => ({ term, standing: standingOf(student, term) }))
+    .filter(({ standing }) => standing.sum !== null);
+  if (!graded.length) return null;
+  const sum = round(total(graded.map(({ standing }) => standing.sum!)));
+  const worth = total(graded.map(({ term, standing }) => term.max - standing.left));
+  const [min, max] = [total(terms.map((term) => term.min)), total(terms.map((term) => term.max))];
+  const least = period === 'year' ? SCHOOL.points.minimumApprovalMilli / 1000 : min;
+  const share = worth ? Math.min(100, (sum / worth) * 100) : 100;
+  return {
+    sum,
+    share,
+    missing: Math.max(0, round(least - sum)),
+    below: share < passingShare({ min, max }) ? 1 : 0,
+  };
+}
+/** The same of the whole year. The final recovery is in none of it: how the year ended is said apart. */
+function standingInYear(student: Student, { min }: ClassTerm, { terms }: ClassYear): Standing {
+  const begun = terms.filter(({ state }) => state !== 'ahead');
+  const all = sumOf(student, begun, 'year');
+  let level: Level = 'none';
+  if (all) level = all.below ? 'below' : 'passing';
+  const counted: Counted = {
+    sum: all?.sum ?? null,
+    share: all?.share ?? null,
+    left: round(total(terms.map((term) => standingOf(student, term).left))),
+    missing: all?.missing ?? min,
+    level,
+  };
+  return { ...withReason(counted, student), stopped: [], spared: false };
+}
+/** Where a student stands in the trimester, or in the whole year: the points so far, what is still to be
+ * graded and why the student needs help, when that is so. */
+export function standingOf(student: Student, term: ClassTerm): Standing {
+  if (term.year) return standingInYear(student, term, term.year);
   const elsewhere = elsewhereOf(student, term.id);
   const isActivity = ({ kind }: Part) => kind === 'atividade';
   const activities = term.parts.filter(
@@ -128,26 +187,18 @@ export function standingOf(student: Student, term: ClassTerm) {
   const missing = Math.max(0, term.min - (sum ?? 0));
   let level: Level = 'none';
   if (share !== null) level = share < passingShare(term) ? 'below' : 'passing';
-  const absences = student.absences ?? 0;
-  const absent = absences >= MANY_ABSENCES;
-  let reason = absent ? `${absences} faltas` : '';
-  if (level === 'below')
-    reason = left ? `faltam ${pointsText(missing)}` : `ficou com ${pointsText(sum ?? 0)}`;
   return {
-    sum,
-    share,
-    left,
-    missing,
-    level,
-    needsHelp: level === 'below' || absent,
-    reason,
-    /** The parts where this class and the other one together went over the most, and stopped. */
+    ...withReason({ sum, share, left, missing, level }, student),
     stopped,
-    /** "Não fez" the parallel test because there was no need to. */
     spared: parallel === 'NF' && !parallelApplicable,
   };
 }
-export type Standing = ReturnType<typeof standingOf>;
+export type Standing = ReturnType<typeof withReason> & {
+  /** The parts where this class and the other one together went over the most, and stopped. */
+  stopped: readonly ElsewhereV1['part'][];
+  /** "Não fez" the parallel test because there was no need to. */
+  spared: boolean;
+};
 /** Whoever is furthest behind first. */
 export const byShare = (a: Standing, b: Standing) => (a.share ?? 100) - (b.share ?? 100);
 
