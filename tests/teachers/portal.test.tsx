@@ -745,7 +745,7 @@ describe('the robot’s field', () => {
     await speak('espera grava');
     await act(() => new Promise((done) => setTimeout(done, 300)));
     expect(sent).toHaveLength(0);
-    asked.length = 0;
+    fireEvent.click(screen.getByLabelText('Fechar'));
     await speak('Pronto pode gravar?');
     await vi.waitFor(() => expect(sent).toHaveLength(1), 3000);
     // "Não grava" may have been what was said.

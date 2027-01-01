@@ -1693,7 +1693,10 @@ export function useAssistant({
         who: new Set(theirs.map((one) => refOf(own, one))),
         labels: [own.label],
         name: partOf(current.group, current.part)?.name,
-        save: () => {
+        save: async () => {
+          // Asked before something else, which goes on after it.
+          const first = isTold && answer.cards?.find((card) => card.first === 'save');
+          if (first) return (await takeCard(first)) ?? cameOf('', UNREAD, false);
           agree();
           return cameOf('', UNREAD, true);
         },
