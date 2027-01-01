@@ -13,18 +13,30 @@ import {
   type CloudTrailV1,
 } from '../../../../shared/teachers/cloud-v1';
 import { plainV1 } from '../../../../shared/teachers/names-v1';
-import { above, askRobot, isMine, readContent, search, under, whyOf } from '../cloud-server';
+import {
+  above,
+  askReview,
+  askRobot,
+  isMine,
+  readContent,
+  search,
+  under,
+  whyOf,
+} from '../cloud-server';
 import { canEditHere, type Paper } from '../editor/paper';
 import { countText, sizeText, whenText } from '../kinds';
 import { bringFolder, knownFolder, sorted, type Place, type Sort } from '../use-cloud';
 import { lendHand, type FilesAnswer, type FilesHand } from './hand';
 import {
+  amountText,
   inDocument,
   isOfDocument,
   mayBeOfDocument,
   partOf,
+  questionsOf,
   type DocumentOrder,
 } from './in-document';
+import { mistakesIn, sumOf } from './mistakes';
 import { calledIn, choiceIn } from './names';
 import { isOfFiles, mayBeOfFiles, orderIn, soughtIn, type AtHand } from './orders';
 import {
@@ -363,6 +375,48 @@ export function useFilesRobot(files: Files): {
       );
       return found.things.length ? { found, n: others.length ? null : n } : null;
     }
+    /** What was already told to be wrong in each test, and what Claude found in it, when it looked. */
+    const reviewed = new WeakMap<Paper, { told: Set<string>; found: readonly string[] | null }>();
+    const reviewOf = (open: Paper) => {
+      const one = reviewed.get(open) ?? { told: new Set<string>(), found: null };
+      reviewed.set(open, one);
+      return one;
+    };
+    /** What Claude finds in it, and for how much; null when it could not look. */
+    async function reviewBy(open: Paper): Promise<number | null> {
+      const one = reviewOf(open);
+      one.found = [];
+      const lines = await open.lines();
+      const { name } = open.item;
+      const answer = await askReview({ name, isCells: false, ...fitting(lines, CLOUD_TEXT_V1) });
+      if (answer.state !== 'read') return null;
+      one.found = answer.mistakes;
+      return answer.cost;
+    }
+    /** "Revisa a prova": all there is, whatever was told before. */
+    async function reviewAll(open: Paper, seen: Seen): Promise<ByPage> {
+      const cost = await reviewBy(open).catch(() => null);
+      const { told, found } = reviewOf(open);
+      const all = [...mistakesIn(open.seen), ...(found ?? [])];
+      for (const line of all) told.add(line);
+      const rest = cost === null ? ' O que as questões dizem eu não consegui conferir agora.' : '';
+      const order: CloudOrderV1 = {
+        do: 'say',
+        line: (all.join(' ') || 'Não achei erro grave.') + rest,
+      };
+      return { queue: [{ order, seen }], more: false, cost: cost ?? 0, by: 'claude' };
+    }
+    function sumLine(open: Paper): string {
+      const found = sumOf(open.seen);
+      if (!found) return 'Não deu para somar: nem toda questão diz quanto vale.';
+      const { sum, total, silent } = found;
+      const some = !silent.length ? 'As questões somam' : 'As questões que dizem o valor somam';
+      const said = `${some} ${amountText(sum)}.`;
+      if (total === undefined) return said;
+      return total === sum
+        ? `${said} É o que a prova diz.`
+        : `${said} A prova diz ${amountText(total)}.`;
+    }
     /** What the page understood of the document that is open, as a step; nothing when it is done here. */
     function ofDocument(found: DocumentOrder, seen: Seen): CloudOrderV1 | null {
       const open = now.current.open!;
@@ -372,6 +426,8 @@ export function useFilesRobot(files: Files): {
           return { do: 'write', n, edits: [...found.edits], line: found.line };
         case 'tell':
           return { do: 'say', line: found.line };
+        case 'sum':
+          return { do: 'say', line: sumLine(open) };
         case 'ask':
           expected = (answer) => {
             const next = inDocument(found.begins + answer, open.seen);
@@ -387,14 +443,20 @@ export function useFilesRobot(files: Files): {
         case 'forget':
           open.drop();
           return { do: 'say', line: 'Deixei como estava.' };
-        default:
+        case 'save-as':
           return { do: 'save-as', n, name: found.name };
+        case 'review':
+          return null;
       }
     }
     type ByPage = Round & Pick<Plan, 'by'>;
     const byPage = (...queue: Queued[]): ByPage => ({ queue, more: false, cost: 0, by: 'page' });
     /** What the page understands by itself: what it had asked, of the document that is open, or of the list. */
-    async function ownPlan(text: string, seen: Seen): Promise<ByPage | null> {
+    async function ownPlan(
+      text: string,
+      seen: Seen,
+      onStep?: Tools['onStep'],
+    ): Promise<ByPage | null> {
       const list = seen.things.map(({ item }) => item);
       const choice = choiceIn(text, offered);
       offered = [];
@@ -403,6 +465,10 @@ export function useFilesRobot(files: Files): {
       const { open } = now.current;
       if (open && canEditHere(open.item) && mayBeOfDocument(text)) {
         const found = inDocument(text, await open.lines(), { isPending: open.isPending });
+        if (found?.do === 'review') {
+          onStep?.('Revisando a prova');
+          return reviewAll(open, seen);
+        }
         const order = found && ofDocument(found, seen);
         if (found) return order ? byPage({ order, seen }) : byPage();
       }
@@ -413,13 +479,14 @@ export function useFilesRobot(files: Files): {
     async function planOf(
       text: string,
       isSpoken: boolean,
+      onStep?: Tools['onStep'],
     ): Promise<(Round & Pick<Plan, 'by' | 'read'>) | { line: string; cost: number }> {
       const isWaited = expected;
       expected = null;
       const answered = isWaited?.(text);
       if (answered) return byPage(answered);
       const seen = await look();
-      const own = await ownPlan(text, seen);
+      const own = await ownPlan(text, seen, onStep);
       if (own) return own;
       const sought = await inOtherFolders(text).catch(() => null);
       if (sought?.n) return byPage({ order: { do: 'open', n: sought.n }, seen: sought.found });
@@ -479,7 +546,7 @@ export function useFilesRobot(files: Files): {
         if (isInstead && open && open.changedAt >= began) open.takeBack();
         began = performance.now();
         await putRight(text);
-        const plan = await planOf(text, isSpoken);
+        const plan = await planOf(text, isSpoken, onStep);
         if (signal?.aborted) return null;
         if ('line' in plan) return { ...plan, isFailed: true, by: 'claude' };
         const { queue, more, by, cost, read } = plan;
@@ -540,6 +607,28 @@ export function useFilesRobot(files: Files): {
           { asked: text.slice(0, LONGEST), said: said.slice(0, LONGEST) },
         ];
         return answer;
+      },
+      notice: () => {
+        const { open } = now.current;
+        if (!open) return null;
+        const { told, found } = reviewOf(open);
+        const next = [...mistakesIn(open.seen), ...(found ?? [])].find((line) => !told.has(line));
+        if (!next) return null;
+        told.add(next);
+        // "Corrige", said after it, is of it.
+        const last = talk.current.at(-1);
+        if (last) last.said = `${last.said} ${next}`.slice(-LONGEST);
+        return next;
+      },
+      review: () => {
+        const { open } = now.current;
+        // Only of a test, and of what was already read: what is only seen asks for nothing.
+        if (!open || !canEditHere(open.item) || questionsOf(open.seen).length < 2) return null;
+        if (reviewOf(open).found) return null;
+        return reviewBy(open).then(
+          () => undefined,
+          () => undefined,
+        );
       },
       undo: (since) => {
         const { open } = now.current;

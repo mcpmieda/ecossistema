@@ -12,6 +12,8 @@ import {
   type CloudFoundV1,
   type CloudItemV1,
   type CloudOrderedV1,
+  type CloudReadV1,
+  type CloudReviewedV1,
   type CloudPicturesV1,
   type CloudRefusalV1,
   type CloudRequestV1,
@@ -134,6 +136,8 @@ export async function change(request: CloudRequestV1) {
 
 /** What the teacher wants of their files, as Claude reads it. */
 export const askRobot = (asked: CloudAskV1) => post<CloudOrderedV1>(asked, { robo: '1' });
+/** What is wrong in a test, as Claude sees it. */
+export const askReview = (file: CloudReadV1) => post<CloudReviewedV1>(file, { revisa: '1' });
 
 /** Where the content of a file is, for the page to show or for the browser to save, or all of a folder (`zip`). */
 export const contentOf = (

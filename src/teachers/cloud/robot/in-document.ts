@@ -15,8 +15,8 @@ export type DocumentOrder =
   | { readonly do: 'tell'; readonly line: string }
   /** What is still to be said, which goes after what `begins`. */
   | { readonly do: 'ask'; readonly line: string; readonly begins: string }
-  /** To be changed, with nothing said yet of what. */
-  | { readonly do: 'open' }
+  /** To be changed, with nothing said yet of what; or to be looked through for what is wrong in it. */
+  | { readonly do: 'open' | 'review' | 'sum' }
   | { readonly do: 'save' | 'forget' }
   /** With no name it is asked for. */
   | { readonly do: 'save-as'; readonly name: string };
@@ -83,7 +83,7 @@ const OF_QUESTION = new RegExp(
   )}`,
   'iu',
 );
-type Question = { readonly number: number; readonly lines: readonly Line[] };
+export type Question = { readonly number: number; readonly lines: readonly Line[] };
 /** The questions of the document, each with its lines. */
 export function questionsOf(lines: readonly Line[]): Question[] {
   const starts = lines.flatMap(([, text, mark], index) => {
@@ -381,7 +381,7 @@ const WORTH = whole(
 /** What tells how much a question is worth, in its own words: "(1,0)", "Valor: 1,0", "2 pontos". */
 const WORTHS = new RegExp(
   any(
-    String.raw`(?<=\bval(?:or|e|endo)\s*[:=-]?\s*)\d+(?:[.,]\d+)?`,
+    String.raw`(?<=\bval(?:or|e|endo)\s*[:=»›-]?\s*)\d+(?:[.,]\d+)?`,
     String.raw`\d+(?:[.,]\d+)?(?=\s*(?:pontos?|pts?)\b)`,
     String.raw`(?<=\(\s*)\d+[.,]\d+(?=\s*\))`,
   ),
@@ -421,6 +421,9 @@ function worthIn({ plain }: Said, all: readonly Question[]): DocumentOrder | nul
     line: `A questão ${one.number} agora vale ${made}.`,
   };
 }
+
+/** "10", "9,5". */
+export const amountText = (amount: number) => String(amount).replace('.', ',');
 
 /** What was said without what goes in its place. */
 const HALF_DAY = whole(
@@ -470,6 +473,24 @@ const SAVES_AS = whole(
   ].join(''),
 );
 
+/** "A soma está certa?", "quanto vale a prova". */
+const SUMS = whole(
+  '(?:(?:confer|ve|revis|calcul|verific|chec|faz|olh)[a-z]* )?(?:se )?(?:a )?soma(?:toria)?(?: (?:d[aeo]s?|ta|esta|bate|deu|da|certa|errada|valores|notas|pontos|questoes|prova|dez|10|com|o|total))*',
+  'quanto (?:que )?(?:da|deu|vale|soma|somam|ta valendo)(?: (?:a|as|o|d[ao]s?|prova|questoes|soma|total|valor|tudo|pontos|valendo))+',
+  'som(?:a|ar|e) (?:os |as )?(?:pontos|valores|questoes|notas)(?: d[ao]s? (?:prova|questoes))?',
+);
+const IN_IT =
+  '(?: (?:aqui|nel[ea]|a|n?[ao]s?|n?ess[ea]|isso|tudo|tod[ao]|prova|avaliacao|atividade|documento|arquivo|texto|questoes|perguntas|grave|de novo|outra vez|antes de imprimir))*';
+const REVIEWS = whole(
+  `(?:revis|confer|verific|chec|analis)[a-z]*${IN_IT}(?: (?:se|e ve se|pra ver se) (?:ta|esta|tem) .+)?`,
+  `(?:da|faz) uma (?:revis|olh|confer)[a-z]*${IN_IT}`,
+  `(?:ve|olha|diz|me diz)?(?: ?se)? ?(?:tem|ha|existe|achou|encontrou) (?:algum |alguma )?(?:erro|problema|coisa errada|questao errada)s?${IN_IT}`,
+  `(?:ach|procur|encontr|mostr)[a-z]* (?:os |algum )?erros?${IN_IT}`,
+  `o que (?:ta|esta|tem de) errado${IN_IT}`,
+  `(?:ta|esta) (?:tudo )?(?:certo|certa|correto|correta)${IN_IT}`,
+  '(?:tudo cert|cert[oa] (?:isso|aqui|(?:a|essa) prova))o?',
+);
+
 /** What is asked of the document that is open, when it is clear; null when it takes more than the page knows. */
 export function inDocument(
   text: string,
@@ -484,6 +505,8 @@ export function inDocument(
   const named = groupsOf(trimmed, SAVES_AS);
   if (named) return { do: 'save-as', name: unquoted(named[0] ?? '') };
   if (TO_EDIT.test(bare)) return { do: 'open' };
+  if (SUMS.test(bare)) return { do: 'sum' };
+  if (REVIEWS.test(bare)) return { do: 'review' };
   const all = questionsOf(lines);
   return (
     readQuestion(trimmed, all) ??
