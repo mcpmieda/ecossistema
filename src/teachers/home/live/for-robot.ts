@@ -2,6 +2,7 @@ import { plainV1 } from '../../../../shared/teachers/names-v1';
 import { NAMED, type Hearing } from '../hearing';
 import { asAsked } from '../question-mark';
 import { AGAIN, AROUND, setOf } from '../question-text';
+import { seatsIn } from '../seats/said';
 import { fluent } from '../speech';
 import { partIn } from '../understand';
 import { asStart, asWords, plainly } from '../wordings';
@@ -169,6 +170,8 @@ const THINGS = asWords(
 const ALSO = asWords(
   'melhor[a-z]*|pior[a-z]*|subiu|caiu|quase|ano|final|caderno|pontos?|tabela|mapa|grafico|resumo|situacao|desempenho|pagina|60 por cento',
 );
+/** Where somebody sits: said of them, it is no order to them. */
+const OF_SEATS = asWords('lugar|carteira|cadeira|fila|fileira|lado|atras|frente|fundo|mapa');
 /** Somebody spoken of, "a Camila", "do Davi", and not spoken to. */
 const OF_SOMEBODY = /(?<![a-z])(?:[dn]?[oa]|pr[oa]|com) \{/iu;
 const POINTS = /(?<![:\d])\d{1,2}(?:[.,]\d+)?(?![\d}:])/gu;
@@ -212,6 +215,8 @@ function isRequest(text: string, said: string, hearing: Hearing): boolean {
   const { masked, isSaid } = heard.said;
   const isOfIt = THINGS.test(clean) || isSaid;
   if (ASKS_ROBOT.test(said) && isOfIt) return true;
+  // "Muda o Davi de lugar", and not "muda de lugar, menino".
+  if (OF_SEATS.test(said) && OF_SOMEBODY.test(masked) && ORDERS.test(said)) return true;
   if (isOfClass(text)) return false;
   const isOfPart = ALSO.test(clean) || partIn(text, aim.term) !== undefined;
   const isOfSomebody = OF_SOMEBODY.test(masked);
@@ -239,7 +244,7 @@ function isNext(said: string, { isAsked, isWaiting, sinceLast }: Now): boolean {
 /** Whether it is said to the class, or by it, whatever else it may seem: then not even what the robot understands
  * alone is done. */
 export const isOfRoom = (text: string, hearing: Hearing): boolean =>
-  isCalling(text, hearing) || isOfClass(text);
+  isCalling(text, hearing) || (isOfClass(text) && seatsIn(hearing, { isOnMap: false }) === null);
 /** Whom it is for, of what the robot did not understand alone (`hear`). */
 export function meantBy(text: string, hearing: Hearing, now: Now): Meant {
   const order = orderIn(text);
