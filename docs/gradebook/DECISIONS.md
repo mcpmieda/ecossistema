@@ -4635,7 +4635,7 @@ resposta, como se fosse bloqueio."
   Responde-se com a letra, "o segundo" ou o toque.
 - **Opção com turma que não é do professor nunca aparece,** venha de onde vier.
 
-## BN-DEC-215 - O robô avisa o erro grave que o professor não viu
+## BN-DEC-216 - O robô avisa o erro grave que o professor não viu
 
 **Responsável, 01/01/2027,** ao ver o robô no canto da prova: "A IA ela pode revisar se existe algum erro grave no arquivo, por exemplo, nas
 perguntas, na somatória das notas, e ela pode avisar conforme for o pedido do professor. [...] às vezes ele nem percebe que cometeu um erro ou
