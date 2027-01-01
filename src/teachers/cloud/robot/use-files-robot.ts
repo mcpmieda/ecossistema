@@ -409,8 +409,8 @@ export function useFilesRobot(files: Files): {
     function sumLine(open: Paper): string {
       const found = sumOf(open.seen);
       if (!found) return 'Não deu para somar: nem toda questão diz quanto vale.';
-      const { sum, total, isWhole } = found;
-      const some = isWhole ? 'As questões somam' : 'As questões que dizem o valor somam';
+      const { sum, total, silent } = found;
+      const some = !silent.length ? 'As questões somam' : 'As questões que dizem o valor somam';
       const said = `${some} ${amountText(sum)}.`;
       if (total === undefined) return said;
       return total === sum
