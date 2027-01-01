@@ -185,12 +185,15 @@ function Told({ told, onClose }: Readonly<{ told: ToldLine | null; onClose: () =
 function StudentDrawer({
   student,
   phone,
+  hasRobot,
   children,
   onClose,
 }: Readonly<{
   /** Whoever it is open on. */
   student: string | null;
   phone: boolean;
+  /** The robot is over it, and needs a place to stand. */
+  hasRobot: boolean;
   children: ReactNode;
   onClose: () => void;
 }>) {
@@ -213,6 +216,7 @@ function StudentDrawer({
       <Drawer.Content placement={phone ? 'bottom' : 'right'}>
         <Drawer.Dialog
           className="desk tr-drawer"
+          data-robot={hasRobot}
           aria-label="Ficha do aluno"
           style={from as CSSProperties}
         >
@@ -403,7 +407,8 @@ export function HomePortal({
     (portal) => !assistant.isWaiting && marks.renew(portal) && bookings.renew(),
     tab,
   );
-  useInSight(assistant, tab, phone);
+  // Under a card the room stays where it is.
+  useInSight(assistant, tab, phone && studentId === null);
 
   /** With the grades that wait already in their places. */
   const grades = withShown(saved, asked);
@@ -529,6 +534,8 @@ export function HomePortal({
   const shownHere = flight.still(asked?.group === classId ? asked : null);
   const listed = [students, gone].find((list) => list.some(({ id }) => id === openId));
   const student = listed?.find(({ id }) => id === openId);
+  /** On a phone it is over the whole page, the robot's box too. */
+  const isOverCard = phone && !typing && student !== undefined && !past.length && changing === null;
   const studentPanel = student ? (
     <StudentCards
       group={group}
@@ -867,7 +874,8 @@ export function HomePortal({
             grades={grades}
             examples={examples}
             tips={tips}
-            isInCorner={isOverFile}
+            isInCorner={isOverFile || isOverCard}
+            isOverCard={isOverCard}
           />
         ) : null}
         {phone && !typing && !isOverFile ? (
@@ -878,6 +886,7 @@ export function HomePortal({
         <StudentDrawer
           student={!besideRoom && !typing && studentPanel ? openId : null}
           phone={phone}
+          hasRobot={phone && hasRobot}
           onClose={() => setStudentId(null)}
         >
           {studentPanel}

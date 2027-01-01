@@ -585,6 +585,9 @@
 [data-keyboard] .sc :is(.sc-steps, .sc-terms, .sc-facts, .sc-line) {
   display: none;
 }
+[data-keyboard] .tr-marks {
+  flex: none;
+}
 
 /* In the drawer there is only the pile, over the page. */
 .sc-backdrop {
@@ -608,6 +611,28 @@
 }
 .tr-drawer .drawer__handle {
   padding-bottom: 0;
+}
+/* The robot stands on the foot of the card, over the buttons. */
+.ta[data-corner='true'][data-react-aria-top-layer] {
+  --robot: 62px;
+  --beside: 70px;
+
+  z-index: 60;
+  bottom: calc(max(10px, var(--under)) + 72px);
+  left: 14px;
+}
+.ta[data-corner='true'][data-react-aria-top-layer][data-front='true'] {
+  z-index: 99;
+}
+.tr-drawer[data-robot='true'] .sc-body {
+  padding-bottom: 70px;
+}
+/* With the keyboard open it is over it, and out of the way of whoever types a grade. */
+[data-keyboard] .ta[data-corner='true'][data-react-aria-top-layer] {
+  bottom: calc(var(--keyboard) + 14px);
+}
+[data-keyboard] .ta[data-corner='true'][data-react-aria-top-layer]:not([data-writing='true']) {
+  visibility: hidden;
 }
 /* It comes up growing out of whoever was touched (`--from`), and goes down fading, in less time than the page behind it
  * takes to light up. */

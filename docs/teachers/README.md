@@ -149,6 +149,7 @@ Desenho aprovado pelo responsável em 29/12/2026: parede azul com branco e verme
   - **O próximo e o anterior já estão desenhados**, com a foto; os mais fundos são só a faixa do alto. Fora o da frente, todos são `inert`.
   - **Só mostra o que a página já leu:** as faltas do ano aparecem ao lado das do mês depois que o "Ano" daquela turma foi aberto. "Na turma" é o mesmo desenho da página viva (`Line`).
   - **Com o teclado do celular aberto** (`data-keyboard`), ficam só a faixa do alto e as notas.
+  - **No celular, o robô pequeno fica no pé do cartão** (`isInCorner`, o mesmo de um arquivo aberto na Nuvem), para se ver a resposta do ao vivo. O cartão é uma janela da biblioteca, que prende o foco e o toque: `data-react-aria-top-layer` a faz deixar o robô de fora.
   - **Com movimento reduzido**, troca sem efeito. O leitor de tela ouve o nome e a posição.
 - **Nota a gravar, na tabela ou na sala (BN-DEC-188):** mais de cinco vão para a tabela, onde um número se compara com o outro; até cinco, para a sala, onde se vê de quem é. Quem já está numa das duas continua nela, e o cartão tem "Ver na tabela" ou "Ver na sala" (`pageFor`, em `assistant.tsx`).
 - **A página obedece à voz (BN-DEC-188):** "desce", "desce um pouco", "sobe", "vai pro fim", "vai pro começo", "volta" e "fecha", sozinhos, movem a página (`moves.ts`), no microfone e no campo. "Volta" nunca sai do portal; "volta atrás" desfaz a nota.

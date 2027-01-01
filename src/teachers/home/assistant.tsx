@@ -2930,15 +2930,18 @@ export function AssistantBar({
   examples,
   tips,
   isInCorner,
+  isOverCard,
 }: Readonly<{
   assistant: Assistant;
   grades: Grades;
   examples: readonly Example[];
   /** What the robot has to tell, only when it is touched. */
   tips: readonly Tip[];
-  /** Over a file that is open: only the robot and the microphone, for the sheet to have the page. Who would rather write
+  /** Over a file or a card that is open: only the robot and the microphone, for the sheet to have the page. Who would rather write
    * touches the robot. */
   isInCorner: boolean;
+  /** Over a student's card, on a phone. */
+  isOverCard: boolean;
 }>) {
   const { shown, answer, work } = assistant;
   const [text, setText] = useState('');
@@ -3141,6 +3144,8 @@ export function AssistantBar({
         data-row={row !== null}
         data-live={isLive}
         data-corner={isInCorner}
+        // By this name the card, which is a window, leaves it to be touched and heard.
+        data-react-aria-top-layer={isOverCard || undefined}
         data-writing={isInCorner && isWriting}
         style={{ '--reads': `${readsFor(answer.line)}ms` } as CSSProperties}
         data-front={isInFront(lit[0])}

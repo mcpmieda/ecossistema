@@ -50,6 +50,7 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **Página que abre abaixo de 100% responde 0,3 s mais tarde no Chrome do Android,** que espera um segundo toque para dar zoom. `touch-action: manipulation` na raiz tira a espera. Atraso sempre igual, em qualquer lugar da tela, é isto, e não a lentidão do código.
 - **Trocar de aluno na Sala redesenha a sala inteira atrás.** Solte a animação antes (`animate`) e mude o estado com `startTransition`: o dedo não espera a página.
 - **Gaveta da biblioteca:** ela segue qualquer dedo que desça, e não larga quando o navegador toma o gesto. O que rola dentro dela leva `data-slot="drawer-body"`.
+- **Algo que tem de ser tocado por cima de uma janela da biblioteca** (o robô sobre o cartão) leva `data-react-aria-top-layer`: sem isso, ela o deixa `inert`, e o toque nele fecha a janela.
 - **Barra de rolagem na horizontal sem motivo:** procure filho com margem negativa dentro de quem tem `overflow-y: auto`, que liga as duas direções.
 - **Menu da biblioteca custa caro em página grande:** ao abrir, ela marca o resto da página como `inert`, e o navegador refaz o estilo de tudo. É acessibilidade: não tire.
 
