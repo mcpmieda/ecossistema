@@ -88,16 +88,17 @@ const isOf = (wanted: Told, own: Told) =>
   wanted.more.every((word) =>
     own.more.some((one) => one === word || (word.length > 3 && one.startsWith(word))),
   );
-/** The one of them with nothing in its name that was not told: "a primeira atividade do oitavo", and not the one that
- * was made for a student. */
-export function plainestIn(
-  items: readonly Named[],
-  found: readonly number[],
-  text: string,
-): number | null {
-  const { more } = toldOf(text);
-  const plain = found.filter((n) => toldOf(stemOf(items[n - 1]!)).more.length === more.length);
-  return plain.length === 1 ? plain[0]! : null;
+/** The one of them whose name is in all of the others, which say something more: "a primeira atividade do oitavo", and
+ * not the one that was made for a student. Of two subjects it is none. */
+export function plainestIn(items: readonly Named[], found: readonly number[]): number | null {
+  const more = found.map((n) => toldOf(stemOf(items[n - 1]!)).more);
+  const at = more.findIndex((own, place) =>
+    more.every(
+      (other, index) =>
+        index === place || (other.length > own.length && own.every((word) => other.includes(word))),
+    ),
+  );
+  return found[at] ?? null;
 }
 /** "A próxima": the one after it of the same year, when they are counted; or the same one of another year. */
 export function besideIn(

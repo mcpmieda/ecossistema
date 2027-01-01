@@ -278,10 +278,10 @@ function manyIn({ plain }: Said, all: readonly Question[]): DocumentOrder | null
     (one) => !numbers.includes(one),
   );
   const line = all.length === 1 ? 'Uma questão' : `${all.length} questões`;
+  const gone = together(out.map((one) => `a ${one}`));
   const more = [
     twice.length && `há mais de uma com o número ${together(twice.map(String))}`,
-    out.length &&
-      `${out.length > 1 ? 'faltam' : 'falta'} ${together(out.map((one) => `a ${one}`))}`,
+    out.length && `${out.length > 1 ? 'faltam' : 'falta'} ${gone}`,
   ].filter(Boolean);
   return { do: 'tell', line: more.length ? `${line}, mas ${more.join(' e ')}.` : `${line}.` };
 }

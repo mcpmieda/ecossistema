@@ -182,7 +182,7 @@ function ofOne(
   const place = inPlace(words, items);
   const all = place ? [place] : which(words);
   // To open one is not to lose the others: what is done to them is asked about.
-  const plain = way === OPENS && all.length > 1 ? plainestIn(items, all, words) : null;
+  const plain = way === OPENS && all.length > 1 ? plainestIn(items, all) : null;
   const found = plain ? [plain] : all;
   if (found.length === 1) return orderOf!(found[0]!);
   if (!found.length) return null;

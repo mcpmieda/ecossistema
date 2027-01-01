@@ -302,6 +302,10 @@ describe('what the page understands by itself', () => {
       'abre a recuperação do 9º',
     ])
       expect([said, found(said)]).toEqual([said, null]);
+    const subjects = ['ARTE', 'ÉTICA E CIDADANIA'].map((one) =>
+      item(`AVALIAÇÃO DE ${one} - 6º ANO.docx`),
+    );
+    expect(orderIn('abre a prova do sexto', subjects)).toMatchObject({ do: 'ask' });
     // Only what it is, with a folder of them there.
     const all = [item('ATIVIDADES 2027', 'folder'), ...SCHOOL];
     expect(orderIn('abre a pasta atividades', all)).toEqual({ do: 'open', n: 1 });
