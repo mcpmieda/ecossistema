@@ -56,9 +56,10 @@ function scale(node: Element, names: readonly [string, string], by: number): voi
   for (const name of names)
     node.setAttribute(name, String(Math.round(Number(node.getAttribute(name)) * by)));
 }
-/** Larger or smaller, so many times, as wide as the words at most; its shape stays. */
-export function resize(figure: Element, by: number, section: Element | undefined): void {
+/** Larger or smaller, so many times, as wide as the words at most; its shape stays. False when nothing tells its size. */
+export function resize(figure: Element, by: number, section: Element | undefined): boolean {
   const { wide } = sizeOf(figure);
+  if (!wide) return false;
   const most = mostIn(section);
   const times = Math.min(Math.max(by, LEAST / wide), Math.max(most / wide, 1));
   for (const one of alikes(figure)) {
@@ -85,6 +86,7 @@ export function resize(figure: Element, by: number, section: Element | undefined
         );
     }
   }
+  return true;
 }
 
 /** No wider than the words of its page, or of its column. */

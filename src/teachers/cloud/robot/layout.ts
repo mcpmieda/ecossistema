@@ -34,14 +34,18 @@ export function ruleUnder(
   more: number,
 ): void {
   const blocks = new Blocks(paragraphs, marks);
-  const linesOf = ({ blocks: own }: Question) => own.filter((one) => isLine(blocks, one));
+  const wordsOf = (block: Element) => (block.localName === 'p' ? [block] : all(block, 'p'));
+  const linesOf = (one: Question) =>
+    one.blocks.flatMap(wordsOf).filter((each) => isLine(blocks, each));
   const lines = linesOf(question);
   const gone = more < 0 ? lines.slice(Math.max(lines.length + more, 0)) : [];
   if (gone.length) lift(gone);
   if (more <= 0) return;
   // As the ones it has or, without any, as the ones of another question.
   const like = lines.at(-1) ?? exam.flat().flatMap(linesOf)[0];
-  const last = lines.at(-1) ?? question.blocks.at(-1)!;
+  const end = question.blocks.at(-1)!;
+  // Between the rows of a table there is no line: it goes in the last cell.
+  const last = lines.at(-1) ?? (end.localName === 'tr' ? wordsOf(end).at(-1)! : end);
   const section = sectionOf(xml, last);
   const fresh = Array.from({ length: more }, () =>
     like ? copyOf(like) : freshLine(question.start, section),
@@ -72,8 +76,16 @@ function tellSection(
   section.insertBefore(made(section, name, values), next ?? null);
 }
 const columnsOf = (section: Element) => Number(own(inside(section, 'cols'), 'num') ?? 1);
+/** What is right in the document, and not in a table of it, that has this. */
+const wholeOf = (node: Element): Element => {
+  let whole = node;
+  while (whole.parentElement && whole.parentElement.localName !== 'body')
+    whole = whole.parentElement;
+  return whole;
+};
 /** The questions in so many columns, and what is over them as it was; false when there is no page to change. */
-export function column(xml: Document, first: Element | undefined, many: number): boolean {
+export function column(xml: Document, question: Element | undefined, many: number): boolean {
+  const first = question && wholeOf(question);
   const last = sectionsOf(xml).at(-1);
   if (!last) return false;
   const values = { num: String(many), space: '708' };

@@ -213,14 +213,15 @@ class Work {
     const figure = this.figures[order.figure - 1];
     // It may have gone with its question.
     if (!figure?.isConnected) return 'gone';
-    if (order.do === 'take-figure') takeFigure(figure);
-    else if (order.do === 'size-figure') resize(figure, order.by, sectionOf(this.page.xml, figure));
-    else {
-      const line = this.lineAt(order.of);
-      if (!line) return 'gone';
-      return putFigure(figure, line, order) ? null : 'tied';
+    if (order.do === 'take-figure') {
+      takeFigure(figure);
+      return null;
     }
-    return null;
+    if (order.do === 'size-figure')
+      return resize(figure, order.by, sectionOf(this.page.xml, figure)) ? null : 'tied';
+    const line = this.lineAt(order.of);
+    if (!line) return 'gone';
+    return putFigure(figure, line, order) ? null : 'tied';
   }
   private settles(order: Carried): WordProblem | null {
     const sum = sumIn(this.open);

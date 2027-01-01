@@ -977,6 +977,12 @@ describe('how it looks', () => {
     expect(await shape({ do: 'rule', question: '1', more: 2 })).toBe('1) _ _ _ 2) Fi 3) a)');
     expect(await shape({ do: 'rule', question: '4', more: 1 })).toBe('1) _ 2) Fi _ 3) a)');
     expect(await shape({ do: 'rule', question: '1', more: -3 })).toBe('1) 2) Fi 3) a)');
+    // In a table they stay in the cell of the question.
+    const rows = await wordOf(table(['1', 'Quem foi?'], ['2', 'Onde foi?']) + text('Fim'));
+    const inCell = await does(rows, { do: 'rule', question: '1', more: 1 });
+    expect(
+      (await xmlOf(inCell)).match(/Quem foi\?<\/w:t><\/w:r><\/w:p><w:p>.*?<\/w:tc>/u)?.[0],
+    ).toContain('underscore');
     // With none to look as, they are as wide as the words.
     const bare = await does(await wordOf(text('1) Um?', '2) Dois?')), {
       do: 'rule',
@@ -999,6 +1005,12 @@ describe('how it looks', () => {
       '1',
       'Um?',
       '1',
+    ]);
+    const boxed = await wordOf(text('Prova') + table(['1', 'Quem?'], ['2', 'Onde?']) + text('Fim'));
+    expect(await columns(await does(boxed, { do: 'columns', many: 2 }))).toEqual([
+      'Prova',
+      '1',
+      '2',
     ]);
     // What is wider than a column is as wide as it is.
     const wide = await wordOf(

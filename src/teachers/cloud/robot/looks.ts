@@ -59,7 +59,7 @@ export function tell(
 }
 
 /** How large the letters are when a run does not say it: by its style, by the one of its line, or in all of the file. */
-export type Sizes = (run: Element) => number;
+export type Sizes = (runOrLine: Element) => number;
 export function sizesIn(styles: Document | null): Sizes {
   const known = new Map(
     (styles ? all(styles, 'style') : []).map((one) => [own(one, 'styleId') ?? '', one]),
@@ -75,7 +75,7 @@ export function sizesIn(styles: Document | null): Sizes {
     ([, one]) => own(one, 'default') === '1' && own(one, 'type') === 'paragraph',
   )?.[0];
   return (run) => {
-    const line = around(run, 'p');
+    const line = run.localName === 'p' ? run : around(run, 'p');
     const half =
       sizeIn(run) ??
       sizeBy(valueOf(inside(inside(run, 'rPr'), 'rStyle'))) ??
