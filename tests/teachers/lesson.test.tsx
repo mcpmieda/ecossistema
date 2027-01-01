@@ -245,7 +245,7 @@ describe('the Word documents', () => {
   ];
   const about = { teacher: 'Helena Duarte', of: '8A · Português' };
   const linesOf = async (body: Blob) => {
-    const item = { name: 'a.docx' } as Parameters<typeof readWords>[0];
+    const item = { name: 'a.docx', kind: 'file' } as Parameters<typeof readWords>[0];
     const { lines } = await readWords(item, async () => body.arrayBuffer());
     return lines.map(([, text]) => text);
   };

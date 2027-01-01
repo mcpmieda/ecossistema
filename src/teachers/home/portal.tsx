@@ -66,7 +66,7 @@ import { useClearOfKeyboard } from './keyboard';
 import { LessonPage } from './lesson/lesson-page';
 import { useLesson } from './lesson/use-lesson';
 import { LivingPage, useTermAsked } from './living/page';
-import { pageBack } from './moves';
+import { fromTop, pageBack } from './moves';
 import { offerAt } from './offers';
 import { usePageMenu } from './page-menu';
 import { go, tabNow, type Tab } from './pages';
@@ -74,7 +74,6 @@ import { StudentPanel, type SetMark } from './panels';
 import { Recoveries } from './recoveries';
 import { Saving } from './saving';
 import { SchoolButton, useSchoolFlight } from './school-flight';
-import { fromTop } from './moves';
 import { bringRoom } from './plans';
 import { useSeating, type Arrangement } from './seating';
 import { SeatingMap } from './seating-map';
@@ -217,6 +216,8 @@ export function HomePortal({
   const phone = usePhone();
   useClearOfKeyboard();
   const [tab, setTab] = useState(tabNow);
+  /** A file is over the page, and the robot makes way for it. */
+  const [isOverFile, setOverFile] = useState(false);
   const [told, setTold] = useState<ToldLine | null>(null);
   const tell: Tell = (line, isNews = false) => setTold({ line, isNews });
   const notebook = useNotebook();
@@ -730,7 +731,7 @@ export function HomePortal({
       case 'nuvem':
         return (
           <Suspense fallback={null}>
-            <CloudPage phone={phone} onTell={tell} />
+            <CloudPage phone={phone} onTell={tell} onOver={setOverFile} />
           </Suspense>
         );
       case 'escola':
@@ -849,9 +850,15 @@ export function HomePortal({
         ) : null}
         {pageMenu.menu}
         {hasRobot ? (
-          <AssistantBar assistant={assistant} grades={grades} examples={examples} tips={tips} />
+          <AssistantBar
+            assistant={assistant}
+            grades={grades}
+            examples={examples}
+            tips={tips}
+            isInCorner={isOverFile}
+          />
         ) : null}
-        {phone && !typing ? (
+        {phone && !typing && !isOverFile ? (
           <nav className="tp-bar" aria-label="Páginas">
             <Tabs tab={tab} short />
           </nav>

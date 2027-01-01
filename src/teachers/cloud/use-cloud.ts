@@ -74,7 +74,14 @@ function ask(trail: CloudTrailV1): Promise<Opened> {
 export function expect(trail: CloudTrailV1): void {
   if (!known.has(keyOf(trail))) void ask(trail);
 }
-/** What was read lately under a name, for the robot to know what is there. */
+/** What is in a folder: what was last read of it, or read now (`isAgain`). */
+export async function bringFolder(trail: CloudTrailV1, isAgain = false): Promise<CloudFolderV1> {
+  const before = known.get(keyOf(trail));
+  if (before && !isAgain) return before;
+  const now = await ask(trail);
+  if (now.state === 'folder') return now.folder;
+  throw new CloudError(now.state === 'failed' ? now.reason : 'closed');
+}
 export const knownFolder = (trail: CloudTrailV1) => known.get(keyOf(trail));
 
 const ORDER = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
