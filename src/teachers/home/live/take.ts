@@ -51,7 +51,10 @@ function shortOf(said: string, { isAsked, isWaiting, sinceLast }: Now): Taken | 
     if (isAsked && isSoon) return { do: 'ask', text: said };
     return { do: isWaiting ? 'confirm' : 'nothing' };
   }
-  if (NO_ALONE.test(said) && !(isAsked && isSoon)) return { do: isWaiting ? 'keep' : 'nothing' };
+  if (NO_ALONE.test(said)) {
+    if (isAsked && isSoon) return { do: 'ask', text: said };
+    return { do: isWaiting ? 'keep' : 'nothing' };
+  }
   return THANKS_ALONE.test(said) && !isSoon ? { do: 'nothing' } : null;
 }
 export function takenOf(said: string, now: Now): Taken {

@@ -1078,7 +1078,7 @@ describe('the robot’s field', () => {
       const field = () => document.querySelector('.ta-answer')!.textContent;
       for (const grade of ['8', '9']) {
         await ask(`na prova o 27 tirou ${grade}`);
-        await vi.waitFor(() => expect(waiting()).toBeTruthy());
+        await screen.findByRole('button', { name: 'Gravar' });
         await press('Gravar');
         await vi.waitFor(() => expect(field()).toContain('1 nota lançada'));
       }
