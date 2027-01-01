@@ -13,6 +13,7 @@ import {
 } from '../../../../shared/teachers/cloud-v1';
 import { plainV1 } from '../../../../shared/teachers/names-v1';
 import {
+  above,
   change,
   CloudError,
   isMine,
@@ -25,7 +26,7 @@ import {
   WHY,
   writeOver,
 } from '../cloud-server';
-import { canEditHere } from '../editor/use-document';
+import { canEditHere, type Paper } from '../editor/paper';
 import { personText, whenText } from '../kinds';
 import { NEW_FILES } from '../new-files';
 import { bringFolder } from '../use-cloud';
@@ -50,13 +51,17 @@ export type About = {
   readonly propose: (one: Proposal) => void;
   readonly dropProposals: () => void;
   readonly choose: (label: string) => Promise<FilesAnswer | null>;
-  /** Opens it over the page to be changed there; false when another one is in the way. */
-  readonly opensToEdit: (thing: Thing) => Promise<boolean>;
+  /** Opens it over the page to be changed there; null when the teacher stays in another one. */
+  readonly opensToEdit: (thing: Thing) => Promise<Paper | null>;
+  /** The page is about to show this folder. */
+  readonly arrives: (trail: CloudTrailV1) => void;
   /** Looks for a name in all the folders, and says how many there are: the next numbers are of them. */
   readonly find: (words: string) => Promise<number>;
 };
 
 const stop = (line: string): Step => ({ kind: 'stop', line, isFailed: true });
+/** The teacher would rather stay in the file that is open, with what was not saved in it. */
+const STAYS = 'Fiquei no arquivo aberto: nele há mudança por salvar.';
 const told = (line: string): Step => ({ kind: 'told', line });
 const shown = (line: string): Step => ({ kind: 'told', line, isSeen: true });
 const many = (some: readonly Thing[]) =>
@@ -109,7 +114,6 @@ const madeBy = async (request: CloudChangeV1): Promise<string> => {
   return made.item.id;
 };
 const trailOf = ({ item, from }: Thing) => under(from, item.id);
-const above = ({ from, ids }: CloudTrailV1): CloudTrailV1 => ({ from, ids: ids.slice(0, -1) });
 /** In one request for each folder they came from. */
 const back = async (some: readonly Thing[], now: CloudTrailV1) => {
   for (const from of new Set(some.map((one) => one.from))) {
@@ -157,10 +161,14 @@ export function stepsFor(about: About) {
         let target = into ? trailOf(into) : above(trail);
         if (isNew) target = under(trail, await madeBy({ operation: 'folder', into: trail, name }));
         await ask({ operation: order.do, items: some.map(trailOf), into: target });
+        if (isMove) for (const { item } of some) now.current.onThere(item.id, target);
         return {
           line: `${many(some)}: ${isMove ? 'agora' : 'cópia'} em ${name}.`,
           ...(isMove && {
-            undo: () => back(some, target),
+            undo: async () => {
+              await back(some, target);
+              for (const { item, from } of some) now.current.onThere(item.id, from);
+            },
             undone: `${many(some)} voltou para ${where.at(-1)}`,
           }),
         };
@@ -179,23 +187,27 @@ export function stepsFor(about: About) {
     if (!canWrite(item)) throw new NotReadable(`${item.name} ${whyNotWritten(item)}`);
     const count = edits.length === 1 ? 'uma linha' : `${edits.length} linhas`;
     const said = (line || `Mudei ${count}.`).replace(/[.\s]+$/u, '');
-    const isOpen = () => now.current.open?.item.id === item.id;
-    if (canEditHere(item) && (isOpen() || (isOnly && (await about.opensToEdit(thing))))) {
-      const { document } = now.current;
+    const { open } = now.current;
+    const isOpen = open?.item.id === item.id;
+    if (canEditHere(item) && (isOpen || isOnly)) {
+      const paper = isOpen ? open : await about.opensToEdit(thing);
+      if (!paper) return stop(STAYS);
       // With nothing to change, it is to save what was changed before.
       const isAsked = edits.length === 0;
-      if (!isAsked && !(await document.changes(edits))) return told('Já está assim.');
+      if (!isAsked && !(await paper.changes(edits))) return told('Já está assim.');
       return {
         kind: 'change',
         line: said,
         question: 'Salvo?',
         yes: 'Sim, salvar',
         asks: !isAsked,
-        onNo: () => now.current.document.takeBack(),
+        onNo: () => paper.takeBack(),
         work: async () => {
-          const undo = await now.current.document.saves(true);
+          const undo = await paper.save(true);
+          // The teacher saved it by hand meanwhile, or let go of it.
+          if (!undo) return { line: `${item.name}: não havia nada por salvar.`, isNothing: true };
           const undone = `${item.name} voltou à versão de antes`;
-          return { line: `${item.name}: salvo.`, ...(undo && { undo, undone }) };
+          return { line: `${item.name}: salvo.`, undo, undone };
         },
       };
     }
@@ -308,14 +320,14 @@ export function stepsFor(about: About) {
       yes: 'Sim, salvar',
       asks: true,
       work: async () => {
-        const { open, document } = now.current;
-        const isOpen = open?.item.id === item.id && document.isPending;
-        const body = isOpen
-          ? await document.made()
+        const { open } = now.current;
+        const paper = open?.item.id === item.id && open.isPending ? open : null;
+        const body = paper
+          ? await paper.made()
           : new Blob([await readContent(under(from, item.id), 'file')]);
         // What was changed is in the new one, and the first stays as it was.
         const done = await puts(from, whole, body, 'salvo');
-        if (isOpen) document.drop();
+        paper?.drop();
         return done;
       },
     };
@@ -340,7 +352,7 @@ export function stepsFor(about: About) {
   async function goes(order: Order<'go'>): Promise<Step> {
     const { trail, onGo } = now.current;
     if (order.to === 'bin' || order.to === 'shared') {
-      onGo({ at: order.to });
+      if (!(await onGo({ at: order.to }))) return stop(STAYS);
       return shown(order.to === 'bin' ? 'Lixeira.' : 'Compartilhados.');
     }
     let to = TOP;
@@ -352,7 +364,8 @@ export function stepsFor(about: About) {
       to = trailTo(folder);
     } else if (order.to === 'up' && trail?.ids.length) to = above(trail);
     const { way } = await bringFolder(to);
-    onGo({ at: 'folder', trail: to });
+    if (!(await onGo({ at: 'folder', trail: to }))) return stop(STAYS);
+    about.arrives(to);
     return shown(`Abri ${way.at(-1)?.name ?? 'Meus arquivos'}.`);
   }
   /** A copy in the folder of everybody: what the teacher has stays where it is. */
@@ -463,9 +476,13 @@ export function stepsFor(about: About) {
       asks: isAfterReading || !isNamed(thing, seen),
       work: async () => {
         await ask({ operation: 'rename', at, name: asked });
+        now.current.onNamed(item.id, asked);
         return {
           line: `${item.name} agora é ${asked}.`,
-          undo: () => ask({ operation: 'rename', at, name: item.name }),
+          undo: async () => {
+            await ask({ operation: 'rename', at, name: item.name });
+            now.current.onNamed(item.id, item.name);
+          },
           undone: `${asked} voltou a ser ${item.name}`,
         };
       },
@@ -478,6 +495,7 @@ export function stepsFor(about: About) {
     asks: true,
     work: async () => {
       await ask({ operation: 'drop', items: some.map(trailOf) });
+      for (const { item } of some) now.current.onThere(item.id, null);
       return {
         line: `${many(some)}: na lixeira.`,
         undo: () => ask({ operation: 'restore', ids: some.map(({ item }) => item.id) }),
@@ -504,7 +522,7 @@ export function stepsFor(about: About) {
   }
   async function finds(words: string, goesOn: boolean): Promise<Step> {
     if (!goesOn) {
-      now.current.onFind(words);
+      if (!(await now.current.onFind(words))) return stop(STAYS);
       return shown(`Procurando “${words}” nas suas pastas.`);
     }
     return shown(
@@ -516,7 +534,8 @@ export function stepsFor(about: About) {
   async function opens(thing: Thing): Promise<Step> {
     const { item, from } = thing;
     if (item.kind === 'folder') await bringFolder(trailOf(thing));
-    now.current.onOpen(item, from);
+    if (!(await now.current.onOpen(item, from))) return stop(STAYS);
+    if (item.kind === 'folder') about.arrives(trailOf(thing));
     return shown(`Abri ${item.name}.`);
   }
 

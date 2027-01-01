@@ -74,10 +74,10 @@ function ask(trail: CloudTrailV1): Promise<Opened> {
 export function expect(trail: CloudTrailV1): void {
   if (!known.has(keyOf(trail))) void ask(trail);
 }
-/** What is in a folder: what was last read of it, or read now. */
-export async function bringFolder(trail: CloudTrailV1): Promise<CloudFolderV1> {
+/** What is in a folder: what was last read of it, or read now (`isAgain`). */
+export async function bringFolder(trail: CloudTrailV1, isAgain = false): Promise<CloudFolderV1> {
   const before = known.get(keyOf(trail));
-  if (before) return before;
+  if (before && !isAgain) return before;
   const now = await ask(trail);
   if (now.state === 'folder') return now.folder;
   throw new CloudError(now.state === 'failed' ? now.reason : 'closed');

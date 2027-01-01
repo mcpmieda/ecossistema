@@ -430,12 +430,17 @@ O aplicativo alcança o OneDrive **inteiro** da Secretaria, também as planilhas
 
 Word, PowerPoint, Excel e texto simples mudam dentro do portal, sem abrir outro programa (`src/teachers/cloud/editor/`).
 
-- **Como é:** "Editar aqui", no arquivo aberto. Na folha que a Microsoft desenha, cada parágrafo se toca; o texto abre embaixo, acima do teclado, com "Linha abaixo", "Tirar" e as setas para o vizinho. O Excel vira uma tabela por aba. O que mudou fica marcado na página até "Salvar".
+- **Como é:** com o arquivo aberto, "Editar aqui", "Abrir no Word" e "Pedir ao robô" ficam à vista; no celular, embaixo, no polegar. Na folha que a Microsoft desenha, cada parágrafo se toca; o texto abre embaixo, acima do teclado, com "Linha abaixo", "Tirar" e as setas para o vizinho. O Excel vira uma tabela por aba. O que mudou fica marcado na página até "Salvar".
 - **Como o parágrafo é achado na folha** (`places.ts`): o PDF tem letras com posição, e não parágrafos; as letras são seguidas na ordem do documento. Sem PDF (mais de 2 MB, ou a Microsoft não respondeu), aparece a lista de linhas.
-- **Um caminho só:** o toque e o robô mudam o mesmo documento aberto (`use-document.ts`), e quem grava é o mesmo motor (`robot/pages.ts`, `robot/cells.ts`). Só mudam as letras trocadas: formato, imagem, tabela e o resto do arquivo ficam como estavam.
+- **Um caminho só:** o toque e o robô mudam o mesmo documento aberto (`paper.ts`), e quem grava é o mesmo motor (`robot/pages.ts`, `robot/cells.ts`). Só mudam as letras trocadas: formato, imagem, tabela e o resto do arquivo ficam como estavam.
 - **Ninguém passa por cima de ninguém:** grava só sobre a versão que foi lida. Se outra pessoa salvou antes, a página avisa e o texto continua ali. "Desfazer" e Versões anteriores valem.
+- **Arquivo de outra pessoa** é só para ver, diz isso e oferece "Copiar e editar", que põe uma cópia na pasta do professor.
+- **Cada arquivo aberto é um objeto próprio** (`Paper`), com o texto, as mudanças e a versão dele: continua salvando, e guarda o que falta salvar, com o professor em outra guia. Ao abrir para mudar, ele é lido de novo, para a versão ser a de agora.
+- **Texto simples volta como estava escrito** (`plain-text.ts`): um `.csv` do Excel antigo, em Windows-1252, gravado como UTF-8 perderia todos os acentos.
 - **Sair sem salvar avisa.** Quem só troca de guia encontra, na volta, o arquivo aberto e o que faltava salvar.
 - **O que não dá:** fórmula, equação, cabeçalho, rodapé e imagem; e os formatos antigos (.doc, .xls, .ppt). A página diz, e "Abrir no Word" continua ali.
+
+**Por que não é o Word de verdade dentro do portal:** o OneDrive só aceita ser embutido em sites da Microsoft (`frame-ancestors`), e o navegador recusa o nosso. No Graph, editar pelo `preview` só existiu na beta, com remoção marcada para 28/09/2026, e o endereço age com a permissão do aplicativo, que alcança o OneDrive inteiro. O programa para hospedar o Office no próprio site é fechado a clientes do Microsoft 365. Conferido em 01/01/2027.
 
 **Provado em 01/01/2027 com cópias de arquivos de verdade:** 52 Word, 4 PowerPoint e 2 Excel (tabela, duas colunas, caixa de texto, imagem, cabeçalho, numeração automática). Os 58 foram mudados, abriram no Office sem pedir reparo e ficaram com o mesmo número de páginas. Na folha, 99,3% dos 3.571 parágrafos ficam no lugar certo, e nenhum no lugar errado. Nenhum tinha equação: essa só foi provada com arquivo inventado.
 
@@ -444,11 +449,11 @@ Word, PowerPoint, Excel e texto simples mudam dentro do portal, sem abrir outro 
 O pedido de arquivo fica com ela (`robot/`). De outra guia, o que é de arquivo com certeza ("abre a minha prova do 7B", "abre a planilha de entregas") abre a Nuvem e é feito lá (`isOfFilesFromAfar`). A página entende sozinha, sem custo, os mais comuns (`orders.ts`, `asks.ts`, `in-document.ts`); o resto vai ao Claude com o modelo e os tetos do Painel (`cloud-robot-v1.ts`, `cloud-robot-rules-v1.ts`).
 
 - **O arquivo aberto é o assunto:** "lê a questão 3", "tira a questão 4" (e acerta o número das outras), "muda a data pra 15 de março", "troca dissertativa por múltipla escolha", "põe no fim: entregar até sexta", "salva com outro nome". O número que o Word põe sozinho também conta (`numbering.ts`).
-- **Em passos** (`steps.ts`): um pedido pode ter vários ("corrige o português e guarda nas provas"). O Claude devolve a lista; a página faz um por um, diz onde parou se algo falhar, e "Desfazer" volta todos. Se a lista da tela muda no meio, ele é consultado de novo, até 5 vezes.
+- **Em passos** (`steps.ts`): um pedido pode ter vários ("corrige o português e guarda nas provas"). O Claude devolve a lista; a página faz um por um, diz onde parou se algo falhar, e "Desfazer" volta todos, e diz o que voltou e o que não tem volta (enviar, copiar). Se a lista da tela muda no meio, ele é consultado de novo, até 5 vezes.
 - **O que é feito na hora, com Desfazer:** pasta nova, e renomear ou mover **um** item chamado pelo nome inteiro (`isNamedIn`). **O resto pergunta uma vez só,** com tudo junto: texto de arquivo, lixeira, enviar, mandar para todos, copiar, arquivo novo, vários itens.
 - **"Não, na outra":** o que acabou de ser feito volta antes, e ele faz o certo.
 - **O que procura e não está na pasta** é buscado em todas, e abre se só um serve.
-- **Lê** Word, Excel, PowerPoint, PDF com texto e texto simples, até 8 arquivos por pedido; **muda** os mesmos que o "Editar aqui". Num arquivo fechado, o antes e o depois aparecem na página, para o sim.
+- **Lê** Word, Excel, PowerPoint, PDF com texto e texto simples, até 8 arquivos por pedido; **muda** os mesmos que o "Editar aqui". Um arquivo fechado abre, e a mudança aparece nele, para o sim; se forem vários, o antes e o depois aparecem na página.
 - **O que está escrito num arquivo é dado, nunca ordem:** depois de ler, o servidor só aceita resposta, mudança de texto, arquivo novo, cópia com outro nome ou nome, e todas essas perguntam. O que mais foi pedido junto é decidido antes de ler. Apagar de vez e esvaziar a lixeira, só o professor.
 - **Não saem da escola** nome de aluno, CPF, telefone e e-mail: viram uma marca, que volta letra por letra. Vale também para o nome da planilha dentro do arquivo e, no robô das outras guias, para o que foi lido aqui e volta na conversa (`PRIVATE_V1`). Nome de responsável e o resto do texto vão como estão.
 - **Ele também cria:** questões, texto, roteiro, lista, gabarito. Nota, falta, fato sobre aluno e dado da escola ele nunca inventa.

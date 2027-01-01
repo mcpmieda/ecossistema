@@ -17,9 +17,10 @@ import {
 } from '../../../shared/teachers/cloud-v1';
 import { contentOf, readContent, save, whyOf } from './cloud-server';
 import { EditCells, EditLines, EditPages, EditPanel } from './editor/editor';
-import { canEditHere, type OpenDocument } from './editor/use-document';
+import { canEditHere, type Paper } from './editor/paper';
 import { KindPicture, kindOf, sizeText } from './kinds';
 import { PdfPage } from './pdf-page';
+import { plainTextOf } from './robot/plain-text';
 import { canRead, isOld } from './robot/words';
 import { pictureOf } from './use-cloud';
 import type { Pdf } from './pdf-pages';
@@ -97,19 +98,21 @@ function PdfPages({
   onPick,
 }: Readonly<{ trail: CloudTrailV1; item: CloudItemV1 } & Editing>) {
   const { pages, why } = usePages(trail, item);
-  const { isOpen, isSettling, written, settle } = document;
+  const { isOpen, drawn, written, settle } = document;
   // What was saved is read again with the pages it has now, or without them.
   const isNow = why !== null || pages?.version === item.version;
   useEffect(() => {
-    if (isSettling && isNow) void settle();
-  }, [isSettling, isNow]);
+    // A workbook is not seen as its pages.
+    if (drawn && (isNow || written?.kind === 'cells')) settle();
+  }, [drawn, isNow]);
   if (isOpen && written?.kind === 'cells')
     return <EditCells document={document} at={at} onPick={onPick} />;
   if (isOpen && written && why) return <EditLines document={document} at={at} onPick={onPick} />;
   if (why) return <NotHere item={item} why={why} />;
   if (!pages) return <Waiting item={item} />;
   const { pdf } = pages;
-  if (isOpen && written)
+  // With newer pages still to come, and nothing of the ones of before, there is nothing to touch.
+  if (isOpen && written && (isNow || drawn))
     return (
       <EditPages
         pdf={pdf}
@@ -129,7 +132,7 @@ function PdfPages({
 }
 /** The document when it is being changed here, and what of it was touched. */
 type Editing = {
-  readonly document: OpenDocument;
+  readonly document: Paper;
   readonly at: string | null;
   readonly onPick: (at: string | null) => void;
 };
@@ -149,15 +152,13 @@ function TextPage({
     if (why) return;
     const control = new AbortController();
     readContent(trail, 'file', control.signal).then(
-      (bytes) => setText(new TextDecoder().decode(bytes)),
+      (bytes) => setText(plainTextOf(bytes)?.text ?? new TextDecoder('utf-16').decode(bytes)),
       (cause: unknown) => control.signal.aborted || setWhy(whyOf(cause)),
     );
     return () => control.abort();
   }, [trail, item.version]);
-  const { isOpen, isSettling, settle } = document;
-  useEffect(() => {
-    if (isSettling) void settle();
-  }, [isSettling]);
+  const { isOpen, drawn, settle } = document;
+  useEffect(settle, [drawn]);
   if (why) return <NotHere item={item} why={why} />;
   if (isOpen && document.written) return <EditLines document={document} at={at} onPick={onPick} />;
   return text === null ? <Waiting item={item} /> : <pre className="nv-text">{text}</pre>;
@@ -242,19 +243,18 @@ const aboutOf = (item: CloudItemV1) =>
     ? `${sizeText(item.size)}. Formato antigo: para mudar, abra no programa`
     : sizeText(item.size);
 /** What is done with the document that is being changed. */
-function EditBar({ document, onLeave }: Readonly<{ document: OpenDocument; onLeave: () => void }>) {
-  const { edits, isSaving, isSettling, save, written } = document;
+function EditBar({
+  document,
+  onSave,
+  onLeave,
+}: Readonly<{ document: Paper; onSave: () => void; onLeave: () => void }>) {
+  const { edits, isSaving, drawn, written } = document;
   const count = edits.size;
   return (
     <>
-      {isSettling ? <output className="ne-told">Atualizando a página</output> : null}
-      <Button
-        className="nv-open ne-save"
-        isDisabled={!count || isSettling}
-        isPending={isSaving}
-        onPress={() => void save()}
-      >
-        {count && !isSettling ? `Salvar (${count})` : 'Salvar'}
+      {drawn ? <output className="ne-told">Atualizando a página</output> : null}
+      <Button className="nv-open ne-save" isDisabled={!count} isPending={isSaving} onPress={onSave}>
+        {count ? `Salvar (${count})` : 'Salvar'}
       </Button>
       <Button variant="ghost" isDisabled={isSaving} onPress={onLeave}>
         {written ? 'Concluir' : 'Cancelar'}
@@ -267,7 +267,7 @@ function Tools({
   item,
   document,
   onCopy,
-}: Readonly<{ item: CloudItemV1; document: OpenDocument; onCopy: () => Promise<void> }>) {
+}: Readonly<{ item: CloudItemV1; document: Paper; onCopy: () => Promise<void> }>) {
   const [isCopying, setCopying] = useState(false);
   const isOfOther = !canEditHere(item) && canEditHere({ ...item, canChange: true });
   const copy = async () => {
@@ -322,6 +322,7 @@ export function Viewer({
   actions,
   document,
   onOpen,
+  onSave,
   onCopy,
   onAside,
   onClose,
@@ -332,8 +333,9 @@ export function Viewer({
   files: readonly CloudItemV1[];
   /** What else can be done with it. */
   actions?: ReactNode;
-  document: OpenDocument;
+  document: Paper;
   onOpen: (item: CloudItemV1) => void;
+  onSave: () => void;
   /** Makes one of the teacher's own of what is somebody else's, to be changed. */
   onCopy: () => Promise<void>;
   /** Keeps what was changed in another file, when somebody else saved this one. */
@@ -345,7 +347,10 @@ export function Viewer({
   const [picked, setPicked] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const isEditing = document.isOpen;
-  useEffect(() => setPicked(null), [item.id, isEditing, document.isSettling, document.turn]);
+  /** What was touched is let go of as it is saved, and when the robot changes something. */
+  const isBusy = document.isBusy;
+  useEffect(() => setPicked(null), [item.id, isEditing, isBusy, document.turn]);
+  const pick = (place: string | null) => !isBusy && setPicked(place);
   useEffect(() => {
     const from = window.document.activeElement;
     box.current?.focus({ preventScroll: true });
@@ -356,8 +361,10 @@ export function Viewer({
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
       const { key, target } = event;
-      // A film goes on by itself with them, and a window over this one has its own.
-      if (target instanceof HTMLMediaElement || window.document.querySelector('.nv-window')) return;
+      // The robot and a window over this one have their own, and a film goes on by itself with them.
+      const isOutside = target !== window.document.body && !box.current?.contains(target as Node);
+      if (isOutside || target instanceof HTMLMediaElement) return;
+      if (window.document.querySelector('.nv-window')) return;
       if (key === 'Escape' && !event.defaultPrevented) return picked ? setPicked(null) : onClose();
       if (isEditing || (target instanceof Element && target.matches('input, textarea'))) return;
       if (key === 'ArrowLeft' && before) onOpen(before);
@@ -383,7 +390,7 @@ export function Viewer({
           <span>{isEditing ? 'Toque no que quer mudar' : aboutOf(item)}</span>
         </p>
         {isEditing ? (
-          <EditBar document={document} onLeave={onClose} />
+          <EditBar document={document} onSave={onSave} onLeave={onClose} />
         ) : (
           <>
             <Tools item={item} document={document} onCopy={onCopy} />
@@ -405,7 +412,7 @@ export function Viewer({
       {document.why && isEditing ? (
         <p className="ne-why" role="alert">
           {document.why}
-          {document.isBehind ? (
+          {document.isLost ? (
             <Button size="sm" isPending={document.isSaving} onPress={onAside}>
               Salvar uma cópia
             </Button>
@@ -413,9 +420,9 @@ export function Viewer({
         </p>
       ) : null}
       <div className="nv-content" key={canEditHere(item) ? item.id : `${item.id} ${item.version}`}>
-        <Content trail={trail} item={item} document={document} at={picked} onPick={setPicked} />
+        <Content trail={trail} item={item} document={document} at={picked} onPick={pick} />
       </div>
-      {isEditing && picked && document.written ? (
+      {isEditing && picked && document.written && !isBusy ? (
         <EditPanel document={document} at={picked} onPick={setPicked} />
       ) : null}
       {before && !isEditing ? (

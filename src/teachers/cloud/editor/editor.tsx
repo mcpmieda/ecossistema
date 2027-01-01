@@ -13,7 +13,7 @@ import { PdfPage } from '../pdf-page';
 import { placesIn, type Box } from './places';
 import { cellAt, columnName, underCell } from './cell-names';
 import type { Sheet } from './sheets';
-import type { Edit, OpenDocument, Written } from './use-document';
+import type { Edit, Paper, Written } from './paper';
 
 /** What is being changed: the place of a paragraph or of a cell. */
 type Picked = { readonly at: string | null; readonly onPick: (at: string | null) => void };
@@ -26,7 +26,7 @@ function PagePlaces({
   edits,
   at,
   onPick,
-}: Readonly<{ boxes: readonly Box[]; written: Written; edits: OpenDocument['edits'] }> & Picked) {
+}: Readonly<{ boxes: readonly Box[]; written: Written; edits: Paper['edits'] }> & Picked) {
   const texts = useMemo(
     () => new Map(written.kind === 'cells' ? [] : written.lines.map(([at, text]) => [at, text])),
     [written],
@@ -81,8 +81,8 @@ export function EditPages({
   isSlides,
   at,
   onPick,
-}: Readonly<{ pdf: Pdf; document: OpenDocument; isSlides: boolean }> & Picked) {
-  const { written, edits } = document;
+}: Readonly<{ pdf: Pdf; document: Paper; isSlides: boolean }> & Picked) {
+  const { written, edits } = document.drawn ?? document;
   const [drawn, setDrawn] = useState<Awaited<ReturnType<Pdf['drawn']>> | null>(null);
   useEffect(() => {
     let isOld = false;
@@ -104,7 +104,7 @@ export function EditPages({
     <div
       className="nv-pages ne-pages"
       data-wide={pdf.pages[0]!.ratio > 1}
-      aria-busy={!places || document.isSettling}
+      aria-busy={!places || document.isBusy}
     >
       {pdf.pages.map((page, index) => (
         <div key={page.number} className="ne-page" style={{ aspectRatio: page.ratio }}>
@@ -125,8 +125,8 @@ export function EditPages({
 }
 
 /** What is written in it, line after line, when its pages are not drawn here. */
-export function EditLines({ document, at, onPick }: Readonly<{ document: OpenDocument }> & Picked) {
-  const { written, edits } = document;
+export function EditLines({ document, at, onPick }: Readonly<{ document: Paper }> & Picked) {
+  const { written, edits } = document.drawn ?? document;
   useSight(document.turn, written !== null);
   if (!written || written.kind === 'cells') return null;
   return (
@@ -163,7 +163,7 @@ function Grid({
   edits,
   at,
   onPick,
-}: Readonly<{ sheet: Sheet; edits: OpenDocument['edits'] }> & Picked) {
+}: Readonly<{ sheet: Sheet; edits: Paper['edits'] }> & Picked) {
   const numbers = (count: number) => Array.from({ length: count }, (_, index) => index);
   return (
     <div className="ne-grid">
@@ -212,8 +212,8 @@ function Grid({
     </div>
   );
 }
-export function EditCells({ document, at, onPick }: Readonly<{ document: OpenDocument }> & Picked) {
-  const { written, edits } = document;
+export function EditCells({ document, at, onPick }: Readonly<{ document: Paper }> & Picked) {
+  const { written, edits } = document.drawn ?? document;
   const [name, setName] = useState<string | null>(null);
   useSight(document.turn, written !== null);
   if (written?.kind !== 'cells') return null;
@@ -257,7 +257,7 @@ export function EditPanel({
   document: { written, edits, edit, textAt },
   at,
   onPick,
-}: Readonly<{ document: OpenDocument; at: string; onPick: (at: string | null) => void }>) {
+}: Readonly<{ document: Paper; at: string; onPick: (at: string | null) => void }>) {
   const field = useRef<HTMLTextAreaElement>(null);
   const now: Edit = edits.get(at) ?? { text: textAt(at), below: [] };
   const isCell = written?.kind === 'cells';

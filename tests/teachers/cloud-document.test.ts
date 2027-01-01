@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { CloudOrderV1 } from '../../shared/teachers/cloud-v1';
-import { linesNow, withEdits, type Written } from '../../src/teachers/cloud/editor/use-document';
+import { linesNow, withEdits, type Written } from '../../src/teachers/cloud/editor/paper';
 import { isOfFilesFromAfar } from '../../src/teachers/cloud/robot/hand';
 import { inDocument, questionsOf } from '../../src/teachers/cloud/robot/in-document';
-import { runSteps, type Step, type Tools } from '../../src/teachers/cloud/robot/steps';
+import { runSteps, type Step, type Tools, type Undone } from '../../src/teachers/cloud/robot/steps';
 import type { Line } from '../../src/teachers/cloud/robot/pages';
+import { plainTextOf } from '../../src/teachers/cloud/robot/plain-text';
 
 const EXAM: Line[] = [
   ['1', 'AVALIAÇÃO DE LÍNGUA PORTUGUESA'],
@@ -145,11 +146,43 @@ describe('what was changed and was not saved', () => {
       ['3+1', 'Outra'],
       ['3+2', 'Depois'],
     ]);
-    const back = withEdits(pages, next, [change('3+1', null), change('3+1', null)]);
+    // Each is called as it was before any of them.
+    const back = withEdits(pages, next, [change('3+1', null), change('3+2', null)]);
     if (typeof back === 'string') throw new Error(back);
     const same = withEdits(pages, back, [change('3', 'Data: 12/03/2027')]);
     // As it was before, nothing was changed there.
     expect(typeof same === 'string' ? same : [...same.keys()]).toEqual(['1']);
+  });
+  it('puts and takes out several new lines at once, each in its place', () => {
+    const many = withEdits(
+      pages,
+      new Map(),
+      ['11. Nova', 'a) um', 'b) dois', 'c) três'].map((text) => change('3', text, true)),
+    );
+    if (typeof many === 'string') throw new Error(many);
+    const texts = (edits: Parameters<typeof linesNow>[1]) =>
+      linesNow(pages, edits)
+        .slice(3)
+        .map(([, text]) => text);
+    expect(texts(many)).toEqual(['11. Nova', 'a) um', 'b) dois', 'c) três']);
+    const more = withEdits(pages, many, [
+      change('3+1', 'x', true),
+      change('3+1', 'y', true),
+      change('3+3', null),
+    ]);
+    expect(typeof more === 'string' ? more : texts(more)).toEqual([
+      '11. Nova',
+      'x',
+      'y',
+      'a) um',
+      'c) três',
+    ]);
+    const none = withEdits(
+      pages,
+      many,
+      ['3+1', '3+2', '3+3', '3+4'].map((at) => change(at, null)),
+    );
+    expect(typeof none === 'string' ? none : [...none]).toEqual([]);
   });
   it('does not touch a formula, nor what is not there', () => {
     const cells: Written = {
@@ -189,7 +222,7 @@ describe('a request in steps', () => {
   function school({ rounds = [] as CloudOrderV1[][] } = {}) {
     const did: string[] = [];
     const asked: { done: readonly string[]; read: number }[] = [];
-    const undos: (() => Promise<void>)[] = [];
+    const undos: (() => Promise<Undone>)[] = [];
     const tools: Tools = {
       stepOf: async ({ order }): Promise<Step> => {
         if (order.do === 'say') return { kind: 'told', line: order.line };
@@ -209,7 +242,10 @@ describe('a request in steps', () => {
               if (name.includes('#') && (tries += 1) === 1) throw new Error('falhou');
               did.push(`-${name}`);
             };
-            return { line: `Criei ${name}.`, undo };
+            // What is sent does not come back.
+            return name.includes('@')
+              ? { line: `Enviei ${name}.` }
+              : { line: `Criei ${name}.`, undo, undone: `${name} saiu` };
           },
         };
       },
@@ -236,7 +272,7 @@ describe('a request in steps', () => {
     const answer = await plan([folder('A'), folder('B')]);
     expect(answer).toMatchObject({ line: 'Criei A. Criei B.', cost: 1 });
     expect(answer.ways).toBeUndefined();
-    await undos[0]!();
+    expect(await undos[0]!()).toEqual({ line: 'Desfiz: B saiu; e A saiu.', isBack: true });
     expect(did).toEqual(['A', 'B', '-B', '-A']);
   });
   it('leaves what could not be undone to be tried again, and may go back while it asks', async () => {
@@ -247,6 +283,17 @@ describe('a request in steps', () => {
     await expect(undos[0]!()).rejects.toThrow('falhou');
     await undos[0]!();
     expect(did).toEqual(['A', 'B#', '-B#', '-A']);
+  });
+  it('says what does not come back, and does not take another thing for it', async () => {
+    const { did, plan, undos } = school();
+    await plan([folder('A')]);
+    const answer = await plan([folder('B@')]);
+    expect(answer.undo).toBeUndefined();
+    expect(await undos[1]!()).toEqual({
+      line: 'Isto não dá para desfazer: Enviei B@.',
+      isBack: false,
+    });
+    expect(did).toEqual(['A', 'B@']);
   });
   it('asks once for all that waits for a yes, and does nothing without it', async () => {
     const { did, plan } = school();
@@ -290,5 +337,25 @@ describe('a request in steps', () => {
     const answer = await endless.plan([{ do: 'read', n: [1] }]);
     expect(endless.asked.length).toBeLessThanOrEqual(5);
     expect(answer.isFailed).toBe(true);
+  });
+});
+
+describe('a text of Windows', () => {
+  const bytes = (...some: number[]) => Uint8Array.from(some).buffer;
+  const save = async (file: ArrayBuffer, text: string) => [
+    ...new Uint8Array(await plainTextOf(file)!.written(text).arrayBuffer()),
+  ];
+  it('is saved as it was written, with its accents and the mark that Excel looks for', async () => {
+    // "Ação" of before UTF-8.
+    const old = bytes(0x41, 0xe7, 0xe3, 0x6f);
+    expect(plainTextOf(old)!.text).toBe('Ação');
+    expect(await save(old, 'São')).toEqual([0x53, 0xe3, 0x6f]);
+    // With a letter it did not have, it is all of now.
+    expect((await save(old, 'ã→')).slice(0, 5)).toEqual([0xef, 0xbb, 0xbf, 0xc3, 0xa3]);
+    const marked = bytes(0xef, 0xbb, 0xbf, 0xc3, 0xa7);
+    expect(plainTextOf(marked)!.text).toBe('ç');
+    expect(await save(marked, 'a')).toEqual([0xef, 0xbb, 0xbf, 0x61]);
+    expect(await save(bytes(0xc3, 0xa7), 'a')).toEqual([0x61]);
+    expect(plainTextOf(bytes(0xff, 0xfe, 0x41, 0))).toBeNull();
   });
 });

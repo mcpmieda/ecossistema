@@ -13,14 +13,32 @@ import {
   type CloudTrailV1,
 } from '../../../../shared/teachers/cloud-v1';
 import { plainV1 } from '../../../../shared/teachers/names-v1';
-import { askRobot, CloudError, isMine, readContent, search, under, whyOf } from '../cloud-server';
-import { canEditHere, type OpenDocument } from '../editor/use-document';
+import {
+  above,
+  askRobot,
+  CloudError,
+  isMine,
+  readContent,
+  search,
+  under,
+  whyOf,
+} from '../cloud-server';
+import { canEditHere, type Paper } from '../editor/paper';
 import { countText, sizeText, whenText } from '../kinds';
 import { bringFolder, knownFolder, sorted, type Place, type Sort } from '../use-cloud';
 import { lendHand, type FilesAnswer, type FilesHand } from './hand';
 import { inDocument, mayBeOfDocument, type DocumentOrder } from './in-document';
 import { calledIn, isOfFiles, mayBeOfFiles, orderIn, soughtIn, type AtHand } from './orders';
-import { runSteps, type Queued, type Round, type Seen, type Thing, type Tools } from './steps';
+import {
+  runSteps,
+  type Plan,
+  type Queued,
+  type Round,
+  type Seen,
+  type Thing,
+  type Tools,
+  type Undone,
+} from './steps';
 import { stepsFor } from './steps-of-files';
 import { canRead, fitting, isCells, NotReadable, readWords } from './words';
 
@@ -41,17 +59,20 @@ export type Files = {
   sort: Sort;
   /** What was looked for and is on the page in the place of the folder. */
   found: CloudFoundV1['found'] | null;
-  /** The file that is over the page, the folder it is in and what may be changed in it. */
-  open: { readonly item: CloudItemV1; readonly from: CloudTrailV1 } | null;
-  document: OpenDocument;
+  /** The file that is over the page, and what may be changed in it. */
+  open: Paper | null;
   /** The ones chosen on the page. */
   chosen: readonly CloudItemV1[];
   people: readonly CloudPersonV1[] | null;
   /** The folders the school shows to every teacher. */
   school: readonly CloudSentV1[];
-  onOpen: (item: CloudItemV1, from: CloudTrailV1) => void;
-  onGo: (place: Place) => void;
-  onFind: (text: string) => void;
+  /** These leave what is open, and ask first when something in it was not saved: whether they went. */
+  onOpen: (item: CloudItemV1, from: CloudTrailV1) => Promise<boolean>;
+  onGo: (place: Place) => Promise<boolean>;
+  onFind: (text: string) => Promise<boolean>;
+  /** One thing is in another folder by now, or nowhere, or has another name. */
+  onThere: (id: string, into: CloudTrailV1 | null) => void;
+  onNamed: (id: string, name: string) => void;
   onSave: (items: readonly CloudItemV1[], from: CloudTrailV1) => void;
   /** All there is in the folder on the page. */
   onSaveHere: () => void;
@@ -75,7 +96,7 @@ const FOUND = 40;
 /** What puts right the answer before: what it had done is taken back first. */
 const NOT_SO =
   /^(?:(?:nao|errado|opa|epa|calma|ta errado)\b[,.! ]*)+(?:(?:e|era|eh|foi|a|o|na|no|pra|para|em|ate|so)\b|(?:nao )?(?:e|era|foi) (?:isso|esse|essa)|[^ ]+ (?:quest|linha|pasta|arquivo|outr))/u;
-/** How long a file takes to be over the page: with another one that was not saved, the teacher is asked first. */
+/** How long a file takes to be over the page. */
 const [OPENS_MS, SOON_MS] = [1500, 50];
 /** For so long after it, what was done is what is put right. */
 const PUT_RIGHT_MS = 2 * 60_000;
@@ -97,19 +118,22 @@ export function useFilesRobot(files: Files): {
     type Cost = Pick<FilesAnswer, 'by' | 'cost'>;
     const FREE: Cost = { by: 'page', cost: 0 };
     /** How to go back on what was done, the last one at the end. */
-    const past: { at: number; back: () => Promise<string> }[] = [];
+    const past: { at: number; back: () => Promise<Undone> }[] = [];
     /** What the next words are for, when something was asked. */
     let expected: ((text: string) => Queued | null) | null = null;
     const why = (cause: unknown) =>
       cause instanceof NotReadable ? `${cause.message}.` : whyOf(cause);
 
-    /** What is on the page: the folder or what was found, and what is open over it. */
-    async function look(): Promise<Seen> {
-      const { trail, sort, found, open } = now.current;
+    /** What is on the page: the folder or what was found, and what is open over it. `there` is the folder that was just
+     * opened, which the page is still about to show; `isAgain`, when something in it changed. */
+    async function look(there: CloudTrailV1 | null = null, isAgain = false): Promise<Seen> {
+      const { sort, trail: here } = now.current;
+      const trail = there ?? here;
+      const { found, open } = there ? { found: null, open: null } : now.current;
       let things: Thing[] = [];
       let names: readonly string[] = [trail ? 'Meus arquivos' : 'Outra parte da Nuvem'];
       if (trail) {
-        const folder = await bringFolder(trail);
+        const folder = await bringFolder(trail, isAgain);
         names = where('Meus arquivos', trail, folder.way);
         things = sorted(folder.items, sort).map((item) => ({ item, from: trail }));
         if (found) things = ofFound(found, trail);
@@ -117,7 +141,7 @@ export function useFilesRobot(files: Files): {
       things = things.slice(0, CLOUD_LISTED_V1);
       if (open && !things.some(({ item }) => item.id === open.item.id)) {
         if (things.length === CLOUD_LISTED_V1) things.pop();
-        things.push(open);
+        things.push({ item: open.item, from: above(open.trail) });
       }
       return { trail, where: names, things };
     }
@@ -137,12 +161,11 @@ export function useFilesRobot(files: Files): {
 
     /** What is written in what is open, when it is of it that something is asked. */
     async function openWords(): Promise<CloudReadV1[]> {
-      const { open, document } = now.current;
+      const { open } = now.current;
       if (!open || !canRead(open.item)) return [];
-      const { item, from } = open;
-      if (!canEditHere(item))
-        return [await readWords(item, () => readContent(under(from, item.id), 'file'))];
-      const lines = await document.lines();
+      const { item, trail } = open;
+      if (!canEditHere(item)) return [await readWords(item, () => readContent(trail, 'file'))];
+      const lines = await open.lines();
       return [{ name: item.name, isCells: isCells(item), ...fitting(lines, CLOUD_TEXT_V1) }];
     }
     const asked = (text: string, isSpoken: boolean) => ({
@@ -183,7 +206,7 @@ export function useFilesRobot(files: Files): {
       return { queue: orders.map((order) => ({ order, seen, isOnly })), more, cost, isWhole };
     }
     /** As `round`, with why not as a line to be told. */
-    const safely = async (work: () => Promise<Round>) => {
+    const safely = async (work: () => Promise<Round & Pick<Plan, 'read'>>) => {
       try {
         return await work();
       } catch (cause) {
@@ -200,6 +223,8 @@ export function useFilesRobot(files: Files): {
     ): Tools {
       const said = asked(text, isSpoken);
       let lookedFor: Seen | null = null;
+      let there: CloudTrailV1 | null = null;
+      let isStale = false;
       return {
         whyOf: why,
         isStopped: () => signal?.aborted === true,
@@ -214,14 +239,17 @@ export function useFilesRobot(files: Files): {
           dropProposals: () => setProposals([]),
           choose: (label) => take(label, { isSpoken: false }),
           opensToEdit,
+          arrives: (trail) => {
+            there = trail;
+          },
           find: async (words) => {
             lookedFor = await findIn(words);
             return lookedFor.things.length;
           },
         }),
         goOn: async (done, read) => {
-          const seen = lookedFor ?? (await look().catch(() => NOWHERE));
-          lookedFor = null;
+          const seen = lookedFor ?? (await look(there, isStale).catch(() => NOWHERE));
+          [lookedFor, isStale] = [null, false];
           const next = await safely(() => round(said, seen, done, read));
           if (signal?.aborted) throw new DOMException('', 'AbortError');
           return next;
@@ -244,22 +272,27 @@ export function useFilesRobot(files: Files): {
             }),
           );
         },
-        onChanged: () => now.current.onChanged(),
+        onChanged: () => {
+          isStale = true;
+          now.current.onChanged();
+        },
         onDone: (back) => {
-          past.push({ at: Date.now(), back });
-          return undo;
+          const entry = { at: Date.now(), back };
+          past.push(entry);
+          return () => telling(() => goBackOn(entry));
         },
       };
     }
 
-    /** Opens a file over the page, for what changes to be seen in it; whether it did. */
-    async function opensToEdit({ item, from }: Thing): Promise<boolean> {
-      now.current.onOpen(item, from);
+    /** Opens a file over the page, for what changes to be seen in it; null when the teacher stays in another one. */
+    async function opensToEdit({ item, from }: Thing): Promise<Paper | null> {
+      if (!(await now.current.onOpen(item, from))) return null;
       for (let wait = 0; wait < OPENS_MS; wait += SOON_MS) {
         await new Promise((next) => setTimeout(next, SOON_MS));
-        if (now.current.open?.item.id === item.id) return true;
+        const { open } = now.current;
+        if (open?.item.id === item.id) return open;
       }
-      return false;
+      return null;
     }
     async function findIn(words: string): Promise<Seen> {
       const at: CloudTrailV1 = { from: now.current.trail?.from ?? CLOUD_MINE_V1, ids: [] };
@@ -292,7 +325,7 @@ export function useFilesRobot(files: Files): {
         case 'save':
           return { do: 'write', n, edits: [], line: '' };
         case 'forget':
-          now.current.document.drop();
+          now.current.open!.drop();
           return { do: 'say', line: 'Deixei como estava.' };
         default:
           return { do: 'save-as', n, name: found.name };
@@ -302,15 +335,15 @@ export function useFilesRobot(files: Files): {
     async function planOf(
       text: string,
       isSpoken: boolean,
-    ): Promise<(Round & { by: Cost['by'] }) | { line: string; cost: number } | null> {
+    ): Promise<(Round & Pick<Plan, 'by' | 'read'>) | { line: string; cost: number } | null> {
       const isWaited = expected;
       expected = null;
       const own = isWaited?.(text);
       if (own) return { queue: [own], more: false, cost: 0, by: 'page' };
       const seen = await look();
-      const { open, document } = now.current;
+      const { open } = now.current;
       if (open && canEditHere(open.item) && mayBeOfDocument(text)) {
-        const found = inDocument(text, await document.lines(), { isPending: document.isPending });
+        const found = inDocument(text, await open.lines(), { isPending: open.isPending });
         if (found) {
           const order = ofDocument(found, numberOf(seen, open.item));
           return { queue: order ? [{ order, seen }] : [], more: false, cost: 0, by: 'page' };
@@ -345,7 +378,7 @@ export function useFilesRobot(files: Files): {
           if (words.length && cause instanceof NotAnswered) return null;
           throw cause;
         });
-        if (first?.isWhole) return first;
+        if (first?.isWhole) return { ...first, read: words };
         // Something else was asked with it, which is only taken before anything is read.
         const again = await round(said, all, done, []);
         return { ...again, cost: again.cost + (first?.cost ?? 0) };
@@ -367,10 +400,10 @@ export function useFilesRobot(files: Files): {
         const plan = await planOf(text, isSpoken);
         if (!plan || signal?.aborted) return null;
         if ('line' in plan) return { ...plan, isFailed: true, by: 'claude' };
-        const { queue, more, by, cost } = plan;
+        const { queue, more, by, cost, read } = plan;
         if (queue.some(({ order }) => order.do === 'other')) return null;
         return await runSteps(
-          { queue: [...queue], more, by, cost },
+          { queue: [...queue], more, by, cost, read },
           toolsFor(text, isSpoken, { signal, onStep }),
         );
       } catch (cause) {
@@ -381,26 +414,35 @@ export function useFilesRobot(files: Files): {
     /** "Não, na outra": what was just done is taken back before the right thing is done. */
     async function putRight(text: string): Promise<void> {
       if (!talk.current.length || !NOT_SO.test(plainV1(text))) return;
+      const undone = await goBack(Date.now() - PUT_RIGHT_MS);
+      if (!undone) return;
       const last = talk.current.at(-1)!;
-      const isBack =
-        now.current.document.takeBack() ||
-        (Date.now() - (past.at(-1)?.at ?? 0) < PUT_RIGHT_MS && (await goBack()) !== null);
-      if (isBack) last.said = `${last.said} (Já foi desfeito.)`.slice(-LONGEST);
+      last.said = `${last.said} (${undone.isBack ? 'Já foi desfeito.' : undone.line})`.slice(
+        -LONGEST,
+      );
     }
-    /** What is told of what went back; null when there was nothing. */
-    async function goBack(): Promise<string | null> {
-      const last = past.at(-1);
-      if (!last) return null;
-      const line = await last.back();
-      past.pop();
+    async function goBackOn(entry: (typeof past)[number]): Promise<Undone> {
+      if (!past.includes(entry)) return { line: 'Isso já foi desfeito.', isBack: false };
+      const undone = await entry.back();
+      past.splice(past.indexOf(entry), 1);
       now.current.onChanged();
-      return line;
+      return undone;
     }
-    const undo = async (): Promise<FilesAnswer> => {
+    /** Goes back on the last thing that was done, be it in a text that was not saved yet or in the files; null when
+     * there is nothing since then. */
+    async function goBack(since = 0): Promise<Undone | null> {
+      const last = past.at(-1);
+      const { open } = now.current;
+      const inText = open?.changedAt ?? 0;
+      if (Math.max(inText, last?.at ?? 0) <= since) return null;
+      if (inText > (last?.at ?? 0) && open?.takeBack())
+        return { line: 'Desfiz: o texto voltou ao que era.', isBack: true };
+      return last ? goBackOn(last) : null;
+    }
+    const telling = async (work: () => Promise<Undone | null>): Promise<FilesAnswer> => {
       try {
-        if (now.current.document.takeBack())
-          return { line: 'Desfiz: o texto voltou ao que era.', ...FREE };
-        return { line: (await goBack()) ?? 'Não há nada para desfazer aqui.', ...FREE };
+        const undone = await work();
+        return { line: undone?.line ?? 'Não há nada para desfazer aqui.', ...FREE };
       } catch (cause) {
         return { line: `Não desfiz. ${why(cause)}`, isFailed: true, ...FREE };
       }
@@ -417,11 +459,11 @@ export function useFilesRobot(files: Files): {
         ];
         return answer;
       },
-      undo: () => (past.length || now.current.document.mayTakeBack() ? undo() : null),
+      undo: () => (past.length || now.current.open?.changedAt ? telling(() => goBack()) : null),
       isOfFiles: (text) => {
-        const { open, document } = now.current;
+        const { open } = now.current;
         const seen = seenNow();
-        const isPending = document.isPending;
+        const isPending = open?.isPending === true;
         return (
           isOfFiles(
             text,
@@ -456,7 +498,8 @@ export function useFilesRobot(files: Files): {
       const things = found && trail ? ofFound(found, trail) : [];
       if (!found && trail)
         things.push(...sorted(items, sort).map((item) => ({ item, from: trail })));
-      if (open && !things.some(({ item }) => item.id === open.item.id)) things.push(open);
+      if (open && !things.some(({ item }) => item.id === open.item.id))
+        things.push({ item: open.item, from: above(open.trail) });
       return { trail, where: [], things };
     };
     lendHand(hand);

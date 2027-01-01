@@ -30,7 +30,11 @@ export type Done = {
   readonly line: string;
   readonly undo?: () => Promise<unknown>;
   readonly undone?: string;
+  /** It was not needed: there is nothing to go back on. */
+  readonly isNothing?: boolean;
 };
+/** What came of going back, and whether anything went. */
+export type Undone = { readonly line: string; readonly isBack: boolean };
 export type Step =
   /** Tells why not, or asks for more: the request ends there. */
   | {
@@ -88,13 +92,15 @@ export type Tools = {
   /** What is on the page is not what there is any more. */
   readonly onChanged: () => void;
   /** Something changed, and how to go back on all of it; gives how the teacher does it. */
-  readonly onDone: (undo: () => Promise<string>) => NonNullable<FilesAnswer['undo']>;
+  readonly onDone: (undo: () => Promise<Undone>) => NonNullable<FilesAnswer['undo']>;
 };
 export type Plan = {
   queue: Queued[];
   more: boolean;
   by: FilesAnswer['by'];
   cost: number;
+  /** What Claude already had of what is in the files, when it said all this. */
+  read?: readonly CloudReadV1[];
 };
 
 const CHANGES: ReadonlySet<CloudOrderV1['do']> = new Set([
@@ -124,21 +130,28 @@ export async function runSteps(plan: Plan, tools: Tools): Promise<FilesAnswer> {
   const told: string[] = [];
   /** For Claude to know how far it went: also what the page shows by itself. */
   const done: string[] = [];
-  const undos: { readonly undo: NonNullable<Done['undo']>; readonly undone: string }[] = [];
-  let read: readonly CloudReadV1[] = [];
+  /** What was done, the last one at the end: also what there is no way back from. */
+  const past: Done[] = [];
+  let { read = [] } = plan;
   let rounds = 0;
   let isSeen = false;
 
-  /** From the last one on. What could not be undone is still there to be tried again. */
-  const undoAll = async (): Promise<string> => {
+  /** From the last one on. What could not be undone now is still there to be tried again. */
+  const undoAll = async (): Promise<Undone> => {
     const lines: string[] = [];
-    for (let last = undos.at(-1); last; last = undos.at(-1)) {
-      await last.undo();
-      lines.push(last.undone);
-      undos.pop();
+    const left: string[] = [];
+    for (let last = past.at(-1); last; last = past.at(-1)) {
+      await last.undo?.();
+      if (last.undo) lines.push(last.undone ?? 'voltou ao que era');
+      else left.push(last.line.replace(/\.$/u, ''));
+      past.pop();
     }
     goesBack = null;
-    return `Desfiz: ${together(lines)}.`;
+    const said = [
+      lines.length && `Desfiz: ${together(lines)}.`,
+      left.length && `Isto não dá para desfazer: ${left.join('; ')}.`,
+    ];
+    return { line: said.filter(Boolean).join(' '), isBack: lines.length > 0 };
   };
   /** How the teacher goes back, from the first thing that is done: also while a question waits. */
   let goesBack: NonNullable<FilesAnswer['undo']> | null = null;
@@ -149,7 +162,7 @@ export async function runSteps(plan: Plan, tools: Tools): Promise<FilesAnswer> {
     return { line: said || 'Pronto.', by, cost, ...(isSeen && !said && { isSeen }), ...rest };
   };
   const finish = (more: Parameters<typeof ended>[0] = {}): FilesAnswer =>
-    ended({ ...more, ...(goesBack && { undo: goesBack }) });
+    ended({ ...more, ...(goesBack && past.some(({ undo }) => undo) && { undo: goesBack }) });
   /** What did not go on, and how far it went. */
   const stopped = (why: string, at?: string): FilesAnswer => {
     if (!told.length) return ended({ line: why, isFailed: true });
@@ -158,12 +171,12 @@ export async function runSteps(plan: Plan, tools: Tools): Promise<FilesAnswer> {
   async function works({ line, work }: Change): Promise<FilesAnswer | null> {
     try {
       tools.onStep(line);
-      const { line: now, undo, undone = 'voltou ao que era' } = await work();
+      const now = await work();
       tools.onChanged();
-      told.push(now);
-      done.push(now);
-      if (undo) {
-        undos.push({ undo, undone });
+      told.push(now.line);
+      done.push(now.line);
+      if (!now.isNothing) {
+        past.push(now);
         goesBack ??= tools.onDone(undoAll);
       }
       return null;

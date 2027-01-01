@@ -6,6 +6,7 @@ import {
 } from '../../../../shared/teachers/cloud-v1';
 import { endOf } from '../kinds';
 import type { Line } from './pages';
+import { linesOfText, plainTextOf } from './plain-text';
 
 /*
  * What is written in a file of the teacher, for the robot to answer or to change it. All of it is done on the page:
@@ -32,6 +33,7 @@ export function whyNotWritten({ name }: Pick<CloudItemV1, 'name'>): string {
     ? `é ${old} (.${endOf(name)}): abra no programa dele e salve como .${endOf(name)}x`
     : 'é de um tipo que eu só leio';
 }
+export const ONLY_ITS_OWN = 'está num formato de texto que só o programa dele abre';
 export class NotReadable extends Error {}
 export const canWrite = ({ name }: Pick<CloudItemV1, 'name'>) =>
   [WORDS, CELLS, PLAIN].some((ends) => ends.has(endOf(name)));
@@ -48,11 +50,11 @@ async function linesOf(end: string, bytes: ArrayBuffer): Promise<Line[]> {
       .flatMap(({ rows }) => rows)
       .map((row, index) => [String(index + 1), row.filter(Boolean).join('  ')] as const);
   }
-  if (PLAIN.has(end))
-    return new TextDecoder()
-      .decode(bytes)
-      .split(/\r?\n/u)
-      .map((line, index) => [String(index + 1), line] as const);
+  if (PLAIN.has(end)) {
+    const plain = plainTextOf(bytes);
+    if (!plain) throw new NotReadable(ONLY_ITS_OWN);
+    return linesOfText(plain.text);
+  }
   return (await import('./cells')).linesOfCells(bytes);
 }
 export const canRead = ({ name, kind }: Pick<CloudItemV1, 'name' | 'kind'>) =>
@@ -110,8 +112,10 @@ export async function editWords(
     return made;
   }
   if (!PLAIN.has(end)) throw new NotReadable(whyNotWritten(item));
-  const text = new TextDecoder().decode(bytes);
-  const lines: (string | null)[][] = text.split(/\r?\n/u).map((line) => [line]);
+  const plain = plainTextOf(bytes);
+  if (!plain) throw new NotReadable(ONLY_ITS_OWN);
+  const { text, written } = plain;
+  const lines: (string | null)[][] = linesOfText(text).map(([, line]) => [line]);
   for (const { at, text: next, after } of edits) {
     const line = lines[Number(at) - 1];
     if (!line) throw new NotReadable(CANNOT.gone);
@@ -119,5 +123,5 @@ export async function editWords(
     else line[0] = next;
   }
   const kept = lines.flat().filter((line): line is string => line !== null);
-  return new Blob([kept.join(text.includes('\r\n') ? '\r\n' : '\n')]);
+  return written(kept.join(text.includes('\r\n') ? '\r\n' : '\n'));
 }

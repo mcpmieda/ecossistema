@@ -256,7 +256,18 @@ beforeEach(async () => {
   if (!closed) await screen.findByText('Recados.txt');
 });
 let made = 0;
-afterEach(cleanup);
+/** What is open over the page would be there again in the next one. */
+afterEach(async () => {
+  const shut = screen.queryByRole('button', { name: /^(?:Concluir|Cancelar|Fechar)$/u });
+  if (document.querySelector('.nv-viewer') && shut) {
+    fireEvent.click(shut);
+    await act(async () => undefined);
+    const sure = screen.queryByRole('button', { name: 'Sair sem salvar' });
+    if (sure) fireEvent.click(sure);
+    await waitFor(() => expect(document.querySelector('.nv-viewer')).toBeNull());
+  }
+  cleanup();
+});
 
 const names = () =>
   [...document.querySelectorAll('.nv-things strong')].map((one) => one.textContent);
@@ -501,7 +512,7 @@ it('does at once what is simple and was called by its name, and goes back on it'
   await screen.findByText('Recados.txt: agora em Provas.');
   await waitFor(() => expect(names()).not.toContain('Recados.txt'));
   await say('desfaz');
-  await screen.findByText('Desfeito.');
+  await screen.findByText('Desfiz: Recados.txt voltou para Meus arquivos.');
   await waitFor(() => expect(names()).toContain('Recados.txt'));
   // The one before it is next.
   await say('desfaz');
@@ -509,7 +520,7 @@ it('does at once what is simple and was called by its name, and goes back on it'
   expect(asked).toEqual([]);
   // Called by a piece of the name, it may be another one: it asks.
   orders.push([{ do: 'name', n: names().indexOf('Recados.txt') + 1, name: 'Avisos' }]);
-  await say('aquele do recado passa a ser avisos');
+  await say('aquele das anotações passa a ser avisos');
   await screen.findByText('Mudar o nome de Recados.txt para Avisos.txt. Posso?');
 });
 
@@ -592,6 +603,41 @@ it('changes a file on the page, and saves it only over what was read', async () 
   await waitFor(() =>
     expect(names().filter((name) => name?.startsWith('Recados'))).toHaveLength(2),
   );
+});
+
+it('goes on with what the robot changes while the new pages did not come', async () => {
+  await say('abre os recados');
+  await screen.findByRole('dialog', { name: 'Recados.txt' });
+  for (const [asks, told] of [
+    ['troca um por 1', 'Troquei “um” por “1”. Salvo?'],
+    ['troca dois por 2', 'Troquei “dois” por “2”. Salvo?'],
+  ] as const) {
+    await say(asks);
+    await screen.findByText(told);
+    await say('sim');
+    await screen.findByText('Recados.txt: salvo.');
+  }
+  expect(written('Recados.txt')).toBe('Linha 1\nLinha 2');
+});
+
+it('follows what is open when it goes to another folder, and says what has no way back', async () => {
+  const field = await edits('Recados.txt', 'Linha um');
+  fireEvent.change(field, { target: { value: 'Linha 1' } });
+  await say('guarda na pasta provas');
+  await screen.findByText('Recados.txt: agora em Provas.');
+  press('Salvar (1)');
+  await waitFor(() => expect(written('Recados.txt')).toBe('Linha 1\nLinha dois'));
+  // What was sent does not come back, and the folder that was made before it is not taken for it.
+  await say('cria uma pasta chamada leitura');
+  await screen.findByText('Criei a pasta Leitura.');
+  orders.push([{ do: 'send', n: names().indexOf('Lista.docx') + 1, to: ['Paulo Nunes'] }]);
+  await say('manda a lista pro Paulo');
+  await screen.findByText('Enviar Lista.docx a PAULO NUNES. Posso?');
+  await say('sim');
+  await screen.findByText('Lista.docx: enviado a PAULO NUNES.');
+  await say('desfaz');
+  await screen.findByText('Isto não dá para desfazer: Lista.docx: enviado a PAULO NUNES.');
+  expect(names()).toContain('Leitura');
 });
 
 it('does not lose what was not saved without asking, and keeps it from one page to another', async () => {
