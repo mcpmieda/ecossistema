@@ -100,7 +100,7 @@ export async function documentsOf(
   answers: Answers,
 ): Promise<{ name: string; body: Blob }[]> {
   const title = sheet.find(({ piece }) => piece.is === 'title')?.piece;
-  const name = (title?.text ?? 'Folha').replace(/[\\/:*?"<>|\n]+/gu, ' ').trim();
+  const name = (title?.text ?? 'Folha').replace(/[\\/:*?"<>|\s]+/gu, ' ').trim();
   const isForStudents = title?.is !== 'title' || title.of !== 'plan';
   const whose = [`Professor(a): ${teacher}`, of].filter(Boolean).join('     ');
   let number = 0;
