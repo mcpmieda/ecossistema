@@ -154,18 +154,37 @@ const canPrint = (image: Bytes) => {
 };
 
 /** Whose it is. The class and the student are for who gets it to write. */
-type About = { teacher: string; subject: string | null; letterhead: Bytes | null };
-function fieldsOf({ teacher, subject }: About): string {
+type About = {
+  teacher: string;
+  subject: string | null;
+  /** "6C", when it is for only one class. */
+  room: string | null;
+  letterhead: Bytes | null;
+};
+/** As many letters as fit in the name of the teacher, before the subject begins. */
+const NAME = 25;
+const SMALL = /^(?:d[aeo]s?|e)$/iu;
+/** No "de" before a letter alone. */
+const written = (words: readonly string[]) =>
+  words.filter((word, at) => !SMALL.test(word) || !words[at + 1]!.endsWith('.')).join(' ');
+/** A name that is too long has its middle ones by the first letter, from the last of them on. */
+function shortened(name: string): string {
+  const words = name.trim().split(/\s+/u);
+  for (let at = words.length - 2; at > 0 && written(words).length > NAME; at -= 1)
+    if (!SMALL.test(words[at]!)) words[at] = `${words[at]![0]}.`;
+  return written(words);
+}
+function fieldsOf({ teacher, subject, room }: About): string {
   const { stops, letter } = PAPER.fields;
   const field = (label: string, value = '') =>
     run({ text: `${label} » `, letter, isBold: true }) +
     (value ? run({ text: value.toLocaleUpperCase('pt-BR'), letter }) : '');
   const tab = run({ text: '\t', letter });
   const first = [
-    field('PROFESSOR', teacher),
+    field('PROFESSOR', shortened(teacher)),
     field('DISCIPLINA', subject ?? ''),
     field('VALOR'),
-    field('TURMA'),
+    field('TURMA', room ? `${room[0]}º ano ${room.slice(1)}` : ''),
   ];
   return [
     paragraph(first.join(tab), { stops, over: 4, under: 2, lines: { bottom: 'single' } }),

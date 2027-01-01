@@ -124,7 +124,8 @@ function robot(page = 'notas') {
 const ENDS = `DE ${subjectName(group.subject).toUpperCase()} DO I TRIMESTRE – ${group.label[0]}º ANO`;
 
 const PLACE = `ATIVIDADES ${SCHOOL.year}/I TRIMESTRE`;
-const THERE = `Está na Nuvem, em ${PLACE.replace('/', ' › ')}.`;
+const IN_IT = 'Está na Nuvem, em I TRIMESTRE.';
+const THERE = `Pronto. ${IN_IT}`;
 
 describe('what the robot writes for a lesson', () => {
   it('asks for the title of a test, and has the one of the school to be touched', async () => {
@@ -147,7 +148,7 @@ describe('what the robot writes for a lesson', () => {
     ]);
     expect(title()).toBe(`AVALIAÇÃO ${ENDS}`);
     expect(location.hash).toBe('#folha');
-    expect(answer()).toMatchObject({ kind: 'said', line: `Confira as contas. ${THERE}` });
+    expect(answer()).toMatchObject({ kind: 'said', line: THERE });
   });
   it('has the number of the next activity when the folder of the trimester tells it', async () => {
     const term = NUVEM.add(NUVEM.add('top', `ATIVIDADES ${SCHOOL.year}`), 'I TRIMESTRE');
@@ -208,7 +209,7 @@ describe('what the robot writes for a lesson', () => {
     questions = 40;
     const { ask, answer, lesson } = robot('folha');
     await ask('monta a avaliação do trimestre com 40 questões');
-    expect(answer().line).toBe(`Confira as contas. No papel, passa de uma folha. ${THERE}`);
+    expect(answer().line).toBe(`No papel, passa de uma folha. ${IN_IT}`);
     expect(answer().cards!.map(({ label }) => label)).toEqual(['Faz caber em uma folha']);
     // Told already: a change in it does not say it again.
     await ask('a segunda questão mais curta');
@@ -230,7 +231,7 @@ describe('what the robot writes for a lesson', () => {
     expect(answer().line).toMatch(/^No papel: /u);
     questions = 3;
     await ask('monta a avaliação do trimestre com três questões');
-    expect(answer()).toMatchObject({ line: `Confira as contas. ${THERE}`, cards: [] });
+    expect(answer()).toMatchObject({ line: THERE, cards: [] });
   });
   it('is sent to the sheet by Claude when the page does not know the words, which go as they were', async () => {
     const text = 'me arruma umas continha de fração pros menino treinar';
@@ -353,6 +354,7 @@ describe('what the robot writes for a lesson', () => {
       hasOpen: () => isOpen,
       notice: () => null,
       review: () => null,
+      folder: () => null,
       drop: () => undefined,
     });
     const { ask, answer } = robot('nuvem');
@@ -373,10 +375,55 @@ describe('what the robot writes for a lesson', () => {
     expect(asked).toEqual([]);
     expect(title()).toBe(`AVALIAÇÃO ${ENDS}`);
     expect(lesson().sheet).toHaveLength(1);
-    expect(answer().line).toBe(`Só o cabeçalho, com a folha em branco. ${THERE}`);
+    expect(answer().line).toBe(THERE);
     expect(NUVEM.all()).toHaveLength(1);
     await ask('faz cinco questões sobre crase');
     expect(asked).toMatchObject([{ sheet: [{ id: 1, piece: { is: 'title' } }] }]);
     expect(title()).toBe(`AVALIAÇÃO ${ENDS}`);
+  });
+  it('goes to the folder that is open in the Nuvem, when it is the teacher’s own and was chosen', async () => {
+    const id = NUVEM.add('top', 'Provas');
+    const at = (ids: string[], isOwn = true) => {
+      const folder = { trail: { from: 'meus', ids }, place: 'Provas', isOwn, names: [] };
+      const no = () => null;
+      const hand = {
+        undo: no,
+        notice: no,
+        review: no,
+        hasOpen: () => false,
+        drop: () => undefined,
+      };
+      const isNot = () => false;
+      const of = { isOfFiles: isNot, mayBeOfFiles: isNot, isAtOnce: isNot };
+      lendHand({ ...hand, ...of, ask: async () => null, folder: () => folder });
+    };
+    const text = 'cria uma atividade chamada Vírgula com três questões sobre uso da vírgula';
+    at([id]);
+    const { ask, answer, title } = robot('nuvem');
+    await ask(text);
+    expect(title()).toBe('Vírgula');
+    expect(NUVEM.all()).toEqual(['Provas/Vírgula.docx']);
+    expect(answer()).toMatchObject({ line: 'Pronto. Está na Nuvem, em Provas.', isBrief: true });
+    // At the top none was chosen, and in one of everybody all would see it.
+    for (const [ids, isOwn] of [
+      [[], true],
+      [[id], false],
+    ] as const) {
+      at([...ids], isOwn);
+      await ask(text);
+      expect(answer().line).toBe(THERE);
+    }
+    lendHand(null);
+  });
+  it('has the same button under the finger once the number of the next activity comes', async () => {
+    NUVEM.now.isAway = true;
+    const { ask, answer } = robot();
+    await ask('faz uma atividade sobre crase, quatro questões');
+    const [next] = answer().cards!;
+    expect(next).toMatchObject({ id: 'next', label: 'Próxima atividade' });
+    NUVEM.now.isAway = false;
+    await ask('faz uma atividade sobre crase, quatro questões');
+    await vi.waitFor(() => expect(answer().cards![0]!.label).toBe('I atividade do I trimestre'));
+    expect(answer().cards![0]!.id).toBe(next!.id);
   });
 });

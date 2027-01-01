@@ -149,6 +149,24 @@ describe('the pile of cards', () => {
     fireEvent.keyDown(document.body, { key: 'ArrowLeft' });
     expect(now()).toBe('bia');
   });
+  it('is not measured again at each move of the finger', () => {
+    isCalm = false;
+    Element.prototype.animate = vi.fn(() => ({ cancel: () => undefined }) as unknown as Animation);
+    Element.prototype.getAnimations = () => [];
+    render(<Pile />);
+    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(WIDTH);
+    const measuredIn = (moves: number) => {
+      width.mockClear();
+      slide(
+        Array.from({ length: moves }, (_, index) => [150 - 8 - index, 300] as const),
+        moves * 20,
+      );
+      return width.mock.calls.length;
+    };
+    // From the first move to the last, and what comes after it is let go, it is the same for a short way and a long one.
+    expect(measuredIn(60)).toBe(measuredIn(10));
+    Reflect.deleteProperty(Element.prototype, 'animate');
+  });
   it('goes at once, and has the page behind it', async () => {
     isCalm = false;
     const moved: string[] = [];

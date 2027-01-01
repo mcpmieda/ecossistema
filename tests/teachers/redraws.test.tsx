@@ -136,3 +136,14 @@ it('passar de aluno não redesenha a gaveta em volta dele', async () => {
   const next = screen.getByRole('button', { name: /^Próximo aluno/u });
   expect(await drawnBy(() => fireEvent.click(next))).toBeLessThan(110);
 });
+
+it('a Sala sob o cartão não é desenhada, e volta assim que ele se fecha', async () => {
+  const container = await opened(true, '#sala');
+  const isCovered = () => container.querySelector('.tp-app')!.getAttribute('data-covered');
+  expect(isCovered()).toBe('false');
+  fireEvent.click(container.querySelector('.tr-students li button')!);
+  await settled();
+  expect(isCovered()).toBe('true');
+  fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+  expect(isCovered()).toBe('false');
+});

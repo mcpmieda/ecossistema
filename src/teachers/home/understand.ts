@@ -44,6 +44,8 @@ export type Came = Pick<AskedV1, 'said' | 'by' | 'did' | 'cost'> & {
  * the label or what it `says`, with what else the microphone thought it was (`others`) and what was asked
  * about it that it is not (`refused`). */
 export type Card = {
+  /** When what it is called may change while a finger is on it. */
+  id?: string;
   label: string;
   action: AssistantActionV1 | null;
   says?: string;
