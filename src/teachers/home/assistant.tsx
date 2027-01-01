@@ -304,6 +304,8 @@ type Booked = { line: string; undo?: { label: string; act: () => void } };
 type Answer = {
   kind: 'rest' | 'reading' | 'saved' | 'said' | 'failed';
   line: string;
+  /** What is wrong in what was asked about, which the teacher may not have seen. */
+  notice?: string;
   /** What is being read, when it is not a request. */
   of?: string;
   /** It is on its way to the school: there is nothing to stop. */
@@ -2053,6 +2055,7 @@ export function useAssistant({
   /** What came of a request in the Nuvem, whose page has the files at hand. */
   const landFiles = (asked: string, answer: FilesAnswer): Came => {
     const { line, ways = [], undo, done, isFailed, isSeen, by, cost } = answer;
+    const notice = filesHand()?.notice() ?? undefined;
     // A request in steps gives the same way back with each thing that it says.
     const last = ofFilesNow.current;
     const before = last?.done === done ? last?.entry : undefined;
@@ -2071,12 +2074,13 @@ export function useAssistant({
     ofFilesNow.current = entry && { done, entry };
     const action = entry && undo && undoing(entry);
     const came = { isDone: !isFailed, said: line, by, did: null, cost };
-    if (isSeen) rest();
-    else if (isFailed) setAnswer({ kind: 'failed', line });
+    if (isSeen && !notice) rest();
+    else if (isFailed) setAnswer({ kind: 'failed', line, notice });
     else
       setAnswer({
         kind: 'said',
         line,
+        notice,
         mood: ways.length ? 'ask' : 'show',
         read: !action,
         action,
@@ -2088,6 +2092,24 @@ export function useAssistant({
       });
     remember(asked, null, line);
     return came;
+  };
+  const answerNow = useRef(answer);
+  answerNow.current = answer;
+  /** What was found wrong after the answer came goes beside it, one thing at a time: what does not go now is told with
+   * the next answer. */
+  const tellNotice = () => {
+    const { kind, notice: told } = answerNow.current;
+    const notice = kind === 'reading' || told ? null : filesHand()?.notice();
+    if (!notice) return;
+    if (kind === 'rest')
+      return setAnswer({
+        kind: 'said',
+        line: 'Uma coisa na prova:',
+        mood: 'ask',
+        read: true,
+        notice,
+      });
+    setAnswer((now) => ({ ...now, notice }));
   };
   /** The hand on the files: of the Nuvem when it is open or, for what is of the files for sure, opening it. */
   const handFor = (text: string) => {
@@ -2120,7 +2142,10 @@ export function useAssistant({
       onStep: (line) => setAnswer({ kind: 'reading', line }),
     });
     if (control.signal.aborted) return cameOf('', UNREAD, false);
-    return told && landFiles(text, told);
+    if (!told) return null;
+    const came = landFiles(text, told);
+    void hand.review()?.then(tellNotice);
+    return came;
   };
   /** "Não é isso": back to where the last request was asked. */
   const notIt = ({ at }: { at: string }): Came => {
@@ -2771,12 +2796,13 @@ const waitingRow = (
   );
 };
 /** What tells that it ends by itself: in the corner all but what asks, for the sheet to be seen again. */
-const leaves = ({ kind, line, cards, stays, read }: Answer, isInCorner: boolean) => {
+const leaves = ({ kind, line, notice, cards, stays, read }: Answer, isInCorner: boolean) => {
+  if (notice) return false;
   if (isInCorner) return !cards?.length && !line.endsWith('?');
   return kind === 'said' && !stays && !read;
 };
 const saidRow = ({ answer, close, rest, ask }: Assistant, isInCorner: boolean): Row => {
-  const { kind, line, action, cards = [] } = answer;
+  const { kind, line, notice, action, cards = [] } = answer;
   return (
     <>
       {kind === 'failed' ? (
@@ -2798,6 +2824,15 @@ const saidRow = ({ answer, close, rest, ask }: Assistant, isInCorner: boolean): 
       <Button isIconOnly size="sm" variant="ghost" aria-label="Fechar" onPress={close}>
         <X size={16} />
       </Button>
+      {notice ? (
+        <p className="ta-notice">
+          <TriangleAlert size={16} aria-label="Atenção" />
+          <span>{notice}</span>
+          <Button size="sm" onPress={() => void ask(`Corrige isto: ${notice}`)}>
+            Corrigir
+          </Button>
+        </p>
+      ) : null}
       {cards.length ? (
         <div className="ta-cards" data-asks={line.endsWith('?')}>
           {cards.map((card) => (
