@@ -49,11 +49,11 @@ function seatAt([x, y]: Point, seats: readonly Point[], ratio: number): number |
 /** What is to be done with the seats that are shared; nothing when none is. */
 function sharedTold([first, ...more]: readonly (readonly string[])[]): string {
   if (!first) return '';
-  const where = more.length ? `${more.length + 1} carteiras` : together.format(first);
+  const going = first.length > 2 ? 'dois para outras' : 'um para outra';
   const what = more.length
-    ? 'têm mais de um aluno: leve cada um para a sua'
-    : `na mesma carteira: leve ${first.length > 2 ? 'dois para outras' : 'um para outra'}`;
-  return `${where} ${what}. O mapa ainda não foi gravado.`;
+    ? `${more.length + 1} carteiras têm mais de um aluno: leve cada um para a sua`
+    : `${together.format(first)} na mesma carteira: leve ${going}`;
+  return `${what}. O mapa ainda não foi gravado.`;
 }
 
 /**

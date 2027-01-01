@@ -111,7 +111,7 @@ describe('a student who goes to another seat', () => {
 
   it('moves several, one after the other, and nobody who was just placed', () => {
     const { plan } = told('põe a Ana do lado do Hugo e o Davi do lado do Hugo');
-    expect([plan!.to[9], plan!.to[7]]).toEqual(['6A-1', '6A-2']);
+    expect([plan!.to.seats[9], plan!.to.seats[7]]).toEqual(['6A-1', '6A-2']);
   });
 
   it('asks which of two with the same name', () => {
@@ -132,9 +132,9 @@ describe('a student who goes to another seat', () => {
   });
 
   it('goes from where each one sits now, also before the school has it', () => {
-    const seating = ['6A-2', ...Array.from({ length: 35 }, () => null)];
+    const seats = ['6A-2', ...Array.from({ length: 35 }, () => null)];
     const seat = read('onde senta o Davi')!;
-    const { line } = seatsTold(seat, { ...known, seating });
+    const { line } = seatsTold(seat, { ...known, seating: { seats, sharing: [] } });
     expect(line).toBe('{6A:2} senta na 1ª carteira da fila da porta.');
   });
 
@@ -260,11 +260,16 @@ describe('the seats while two share one', () => {
     ['separa os dois', 'Davi vai para a 1ª carteira da 3ª fila.'],
     [
       'troca o Davi com a Gina',
-      'Davi e Gina trocam de lugar: Davi na 2ª carteira da 3ª fila, Gina na 1ª carteira da 2ª fila.',
+      'Davi e Gina trocam de lugar: Davi na 2ª carteira da 2ª fila, Gina na 1ª carteira da 2ª fila.',
     ],
+    ['troca ele com a Gina', /^Davi e Gina trocam de lugar: /u],
+    ['põe ele do lado do Hugo', 'Davi vai para a 2ª carteira da 4ª fila.'],
+    ['tira ele daí', 'Davi vai para a 1ª carteira da 3ª fila.'],
+    ['muda ela de lugar', 'Davi vai para a 1ª carteira da 3ª fila.'],
     ['quem senta na primeira carteira da segunda fila?', /sentam Ana e Davi\.$/u],
-    ['qual tá vazia?', /^Vazias: fila da porta, 2ª, .*; 3ª fila, 1ª, /u],
+    ['qual tá vazia?', /^Vazias: fila da porta, 3ª, .*; 3ª fila, 1ª, /u],
     ['tem lugar livre?', /^Vazias: /u],
+    ['onde tem lugar?', /^Vazias: /u],
   ])('%s: %s', (text, line) => {
     expect(asked(text).line).toMatch(line);
   });
@@ -279,7 +284,12 @@ describe('the seats while two share one', () => {
   });
   it('has nobody to call "ele" while each one has a seat', () => {
     expect(read('põe ele no fundo', true)).toBeNull();
+    expect(read('tira ele daí', true)).toBeNull();
   });
+  it.each(['tira a nota dele', 'quanto ele tirou', 'põe 8 pra ele', 'coloca os dois na frente'])(
+    'is not what this asks: %s',
+    (text) => expect(asked(text).line).toBeNull(),
+  );
 });
 
 describe('the undo of how a class was made to sit', () => {

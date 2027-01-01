@@ -163,6 +163,11 @@ const ROOM_FOR = [
   `(?:ach|arrum|arranj|escolh|procur)[ae]r? (?:uma? |outr[oa] )?${PLACE}(?: ${EMPTY})? ${WHO}`,
   `(?:separ[ae]r?|afast[ae]r?) ${WHO}`,
 ].map(exactly);
+/** The same, of whoever shares a seat: "tira ele daí", "muda ele de lugar". */
+const OUT_OF_IT = [
+  `tir[ae]r? ${WHO}(?: (?:dai|dali|daqui|de la|d?ess[ea] ${PLACE}))?`,
+  `${PUTS} ${WHO} de ${PLACE}`,
+].map(exactly);
 /** "Qual tá vazia?", "tem lugar livre?": which desks have nobody. */
 const ARE_EMPTY = setOf('vazio vazia vazios vazias livre livres vago vaga vagos vagas sobrando');
 const ARE_PLACES = setOf(
@@ -177,7 +182,8 @@ function isOfEmpty(said: string, isOnMap: boolean): boolean {
   const has = (some: ReadonlySet<string>) => all.some((word) => some.has(word));
   const isKnown = (word: string) =>
     [ARE_EMPTY, ARE_PLACES, OF_EMPTY].some((some) => some.has(word));
-  return has(ARE_EMPTY) && (isOnMap || has(ARE_PLACES)) && all.every(isKnown);
+  const isAsked = has(ARE_EMPTY) || / ?\btem (?:lugar|carteira|cadeira)$/u.test(said);
+  return isAsked && (isOnMap || has(ARE_PLACES)) && all.every(isKnown);
 }
 
 /** "Volta o mapa pra ordem alfabética", with no other word. It is the order of the call too. */
@@ -336,9 +342,9 @@ const BY_NUMBER = new RegExp(
   String.raw`(?<=(?<!\p{L})(?:[dn]?[oa]|a[oa]|com|pel[oa]|pr[oa]) )\d{1,2}(?![ªº\d,.]|[oa]? ?(?:${CHAIR}|${LINE}|lugar))`,
   'giu',
 );
-/** "Ele", with nobody named. */
+/** "Ele", with nobody named; of the two, only to take one from the other. */
 const THEM = everywhere(
-  '(?:ess[ea]|est[ea]) (?:alun[oa]|menin[oa])|el[ea]|eles|elas|[oa]s dois|as duas',
+  '(?:ess[ea]|est[ea]) (?:alun[oa]|menin[oa])|uma? (?:del[ea]s|d[oa]s (?:dois|duas|2))|(?<=(?:separ|afast)[ae]r? )(?:[oa]s|el[ea]s|ess[ea]s)(?: (?:dois|duas|2))?|el[ea]',
 );
 /** What a request says of the seats, as the page does it; null when it is something else, or not all of it is understood.
  * With the map in sight (`isOnMap`), "em ordem alfabética" is of the seats, and not of a list; and while two share a
@@ -359,8 +365,12 @@ export function seatsIn(
   )
     .replace(/[^a-z\d@,]+/gu, ' ')
     .replace(/ ?,/gu, ' ,');
-  const plain = isOnMap && him && !people.length ? masked.replace(THEM, () => add(him)) : masked;
-  if (!OF_IT.test(plain)) return null;
+  // After a name, "ele" is of that one.
+  const [before = ''] = masked.split('@', 1);
+  const isShared = isOnMap && him !== undefined;
+  const plain = isShared
+    ? before.replace(THEM, () => add(him)) + masked.slice(before.length)
+    : masked;
   const isOfMap = / mapa\b/u.test(plain);
   const text = tidy(tidy(plain).replace(FILLERS, '').replace(ON_MAP, ''));
   const who: Who = (at) => people[Number(at)]!;
@@ -370,6 +380,9 @@ export function seatsIn(
     moves,
     asks,
   });
+  const out = isShared && firstOf(OUT_OF_IT, clear(text));
+  if (out) return action([{ ...TO, who: who(out[1]), to: 'free' }], false);
+  if (!OF_IT.test(plain)) return null;
   if (isCallOrder(clear(plain.replace(FILLERS, '')), isOnMap))
     return action([{ ...TO, who: '', to: 'alphabetical' }], false);
   if (isOfEmpty(clear(text), isOnMap || isOfMap))

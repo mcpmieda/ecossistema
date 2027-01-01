@@ -294,8 +294,11 @@ const YES = [
   /^(sim |ok |pode )?(grav|salv)(a|ar|e|ei|ou)( tudo)?$/u,
 ];
 const NO = [/^(nao( grav\w*| salv\w*)?|esquec\w*|deixa( pra la)?)$/u, /^(cancel|apag)\w*$/u];
+const AS_IT_WAS =
+  /^((deixa|volta|poe|bota|coloca)( tudo| isso| ele| ela| eles| elas)? )?como (estava|tava|era)( antes)?$/u;
 /** Of all of them, whatever is asked. */
 const DROP = [
+  AS_IT_WAS,
   /^(nao |pode )?descart\w*( tudo| todas| elas| as notas)?$/u,
   /^(nao |pode )(cancel|apag)\w*( tudo)?$/u,
   /^(cancel|apag)\w* tudo$/u,
@@ -304,10 +307,7 @@ const DROP = [
 const UNDO = 'Desfazer';
 const WORK_FIRST = 'Antes, grave ou cancele a atividade nova.';
 const NO_GRADES = 'A escola desligou o lançamento de notas por aqui.';
-const BACK = [
-  /^(desfa\w*|volta atras)( tudo| isso)?$/u,
-  /^((deixa|volta|poe|bota|coloca)( tudo| isso| ele| ela| eles| elas)? )?como (estava|tava|era)( antes)?$/u,
-];
+const BACK = [/^(desfa\w*|volta atras)( tudo| isso)?$/u, AS_IT_WAS];
 const SHUT = [/^(?:pode )?(?:fech(?:a|ar|e)|tira)(?: (?:isso|a resposta|daqui|da tela))?$/u];
 /** Good manners, answered at once: they ask for nothing. */
 const GREETINGS = 'oi+|ola|opa|e ai|alo|bom dia|boa tarde|boa noite|tudo bem|tudo bom|robo';
@@ -808,6 +808,8 @@ export function useAssistant({
   /** What is in sight is undone first: it may not be a grade. */
   const goBack = () => {
     if (answer.action?.label === UNDO) return answer.action.act();
+    // A change that waits for the yes has not been made.
+    if (answer.plan) return close();
     if (page !== 'mapa' || !onSeatsBack) return undo();
     onSeatsBack();
     setAnswer({

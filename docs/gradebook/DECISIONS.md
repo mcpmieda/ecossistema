@@ -4357,8 +4357,8 @@ cadeira, o chãozinho da cadeira do aluno fica amarelo e só salva automático q
   pergunta outra vez. O "Desfazer" também só desfaz aquela mudança.
 - **Pelo robô, carteira ocupada troca os dois,** porque ele diz a troca antes e espera o sim; arrastando, os dois ficam na mesma (BN-DEC-196).
   A do xerife fica sempre vazia. Entre dois alunos com o mesmo nome, ele pergunta qual.
-- **Com dois na mesma carteira,** entende "põe ele no fundo", "acha um lugar pra ele", "separa os dois" ("ele" é quem chegou por último),
-  "qual tá vazia?" e "deixa como estava".
+- **Com dois na mesma carteira,** entende "põe ele no fundo", "tira ele daí", "acha um lugar pra ele", "separa os dois" ("ele" é quem chegou
+  por último), "qual tá vazia?" e "deixa como estava".
 - **Só o padrinho muda (BN-DEC-196).** Aos outros o robô diz quem pode. Quem recusa de verdade é o servidor.
 - **Perguntar qualquer professor da turma pode:** "onde senta a Ana?", "quem senta do lado do Davi?".
 - **Não é pedido de lugar:** "primeiro lugar da turma" e "troca a nota do Davi com a da Ana" são de notas, e "muda de lugar, menino" é

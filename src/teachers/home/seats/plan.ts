@@ -105,6 +105,22 @@ function lackOf({ who, to, of }: SeatMoveV1): string | null {
   return isNextTo(to) && !of ? 'Perto de quem?' : null;
 }
 
+/** The seat a move is to, of the ones it may be: the first with nobody or, when none is, the first. */
+function seatFor(
+  { to, desk }: SeatMoveV1,
+  open: readonly number[],
+  now: Arrangement,
+  nextTo: string,
+): number {
+  const free = open.find((seat) => now.seats[seat] === null);
+  const seat = free ?? open[0];
+  if (seat === undefined && isNextTo(to))
+    throw new Cannot(`Não há carteira ${NEXT_TO[to]} de ${nextTo}.`);
+  const isFull = to === 'desk' && !desk && free === undefined;
+  if (seat === undefined || isFull)
+    throw new Cannot('Ali está cheio. Diga a carteira, ou com quem trocar.');
+  return seat;
+}
 /** One more of the moves over the seats as they are by now. Nobody who was just placed gives the place to the next. */
 function arranged(
   now: Arrangement,
@@ -129,13 +145,7 @@ function arranged(
     throw new Cannot(`${refOf(target, who)} já senta na ${seatName(from, desks)}.`);
   }
   const open = isSwap ? all : all.filter((seat) => !placed.has(seat));
-  const free = open.find((seat) => now.seats[seat] === null);
-  const seat = free ?? open[0];
-  if (seat === undefined && isNextTo(move.to))
-    throw new Cannot(`Não há carteira ${NEXT_TO[move.to]} de ${refOf(target, of!)}.`);
-  const isFull = move.to === 'desk' && !move.desk && free === undefined;
-  if (seat === undefined || isFull)
-    throw new Cannot('Ali está cheio. Diga a carteira, ou com quem trocar.');
+  const seat = seatFor(move, open, now, of ? refOf(target, of) : '');
   placed.add(seat);
   // Nobody is left on the seat of another one: whoever is there takes the place of who comes.
   const other = isSwap && seatOf(now, of!.id) === seat ? of!.id : now.seats[seat];
@@ -225,11 +235,12 @@ function placeAsked(
 }
 /** Which desks nobody sits at, line by line from the door. */
 function freeTold(now: Arrangement, { target, desks }: Room): Told {
-  const lines = Array.from({ length: desks.across }, (_, at) => {
-    const free = lineOf(at + 1, desks).filter((seat) => now.seats[seat] === null);
+  const lines = Array.from({ length: desks.across }, (_, at) => at + 1).flatMap((line) => {
+    const free = lineOf(line, desks).filter((seat) => now.seats[seat] === null);
     const rows = together.format(free.map((seat) => `${rowOf(seat, desks) + 1}ª`));
-    return free.length ? [`${at ? `${at + 1}ª fila` : 'fila da porta'}, ${rows} carteira`] : [];
-  }).flat();
+    const name = line === 1 ? 'fila da porta' : `${line}ª fila`;
+    return free.length ? [`${name}, ${rows} carteira`] : [];
+  });
   const line = lines.length ? `Vazias: ${lines.join('; ')}.` : 'Nenhuma carteira vazia.';
   return { line, target };
 }

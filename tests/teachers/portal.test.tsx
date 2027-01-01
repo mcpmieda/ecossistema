@@ -463,7 +463,10 @@ describe('the robot’s field', () => {
       await vi.waitFor(() => expect(saved()).toHaveLength(2), 3000);
     });
     it('keeps two at one desk until the teacher says where each one goes, and only then saves', async () => {
-      onTestFinished(() => localStorage.clear());
+      onTestFinished(() => {
+        localStorage.clear();
+        openSchool(invented());
+      });
       sent.length = 0;
       open('mapa');
       const [first, second] = document.querySelectorAll('.tm-seats button[data-taken="true"]');
@@ -497,11 +500,13 @@ describe('the robot’s field', () => {
     it('stays as it was with a no, and while the school does not take it', async () => {
       open('mapa');
       const before = places();
-      await ask('põe o 1 no fundo');
-      await vi.waitFor(() => expect(said()).toMatch(/Posso mudar\?$/u), 3000);
-      await ask('não');
-      expect(said()).toBe('');
-      expect(places()).toEqual(before);
+      for (const no of ['não', 'deixa como estava']) {
+        await ask('põe o 1 no fundo');
+        await vi.waitFor(() => expect(said()).toMatch(/Posso mudar\?$/u), 3000);
+        await ask(no);
+        expect(said()).toBe('');
+        expect(places()).toEqual(before);
+      }
       answer.mockReturnValueOnce({ state: 'refused', reason: 'not-godparent' });
       await ask('põe o 1 no fundo');
       await vi.waitFor(() => expect(said()).toMatch(/Posso mudar\?$/u), 3000);
@@ -1379,7 +1384,7 @@ describe('the robot’s field', () => {
     it('gives back the grades that were given up on by mistake', async () => {
       open('notas');
       await say('na prova o 2 tirou 8', 'Mudar Breno Barreto de 7,0 para 8,0?');
-      await ask('descarta');
+      await ask('deixa como estava');
       expect(await screen.findByText('1 nota descartada.')).toBeTruthy();
       await press('Desfazer');
       expect(waiting()).toBe('Mudar Breno Barreto de 7,0 para 8,0?');
