@@ -95,7 +95,7 @@ const OF_BEFORE = /^\W*(?:disponivel|fonte|acesso|adaptad[oa])\b/u;
 const isAnswer = ([, text, mark]: Line) => OF_QUESTION.test(mark ?? beside(text));
 /** Without where to answer, one more line is what it is about; more of them may be the text of the next ones. */
 function ownOf(lines: readonly Line[]): readonly Line[] | null {
-  const last = lines.findLastIndex((line, at) => at > 0 && isAnswer(line));
+  const last = lines.reduce((found, line, at) => (at > 0 && isAnswer(line) ? at : found), 0);
   // Where a text came from is of what is before it, and not of the next ones.
   if (last > 0)
     return OF_BEFORE.test(beside(lines[last + 1]?.[1] ?? '')) ? null : lines.slice(0, last + 1);

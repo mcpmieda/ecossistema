@@ -52,7 +52,7 @@ function toldOf(text: string): Told {
   const more: string[] = [];
   words.forEach((word, at) => {
     const [before, after] = [words[at - 1] ?? '', words[at + 1] ?? ''];
-    const kind = KINDS.findLastIndex(([, one]) => one.test(word));
+    const kind = KINDS.findIndex(([, one]) => one.test(word));
     const [, year, letter] = YEAR_OF.exec(word) ?? [];
     if (kind >= 0 && !told.kind) told.kind = KINDS[kind]![0];
     else if (kind >= 0 && KINDS[kind]![0] === told.kind) return;
