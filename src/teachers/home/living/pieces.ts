@@ -369,9 +369,9 @@ function partsOf(people: readonly Somebody[], period: Period): OfPart[] {
   );
   return [...new Set(all.map(({ name }) => name))].map((name) => {
     const own = all.filter((one) => one.name === name);
-    const got = own.flatMap(({ mark, max }) =>
-      mark === null || !max ? [] : (mark === 'NF' ? 0 : mark) / max,
-    );
+    const got = own
+      .filter(({ mark, max }) => mark !== null && max)
+      .map(({ mark, max }) => (typeof mark === 'number' ? mark : 0) / max!);
     return {
       name,
       share: mean(got),
