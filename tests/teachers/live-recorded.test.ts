@@ -103,12 +103,12 @@ it('sends nothing while nobody speaks, and begins again for what comes', async (
 it('writes down all of the request at each pause, and then the next one alone', async () => {
   const ears = await begin();
   await wait(200);
-  await say('quem está abaixo ');
+  await say('quem falta mais ');
   await wait(700);
-  expect(heard.at(-1)).toMatchObject({ text: 'quem está abaixo', isWhole: true, cost: 5 });
+  expect(heard.at(-1)).toMatchObject({ text: 'quem falta mais', isWhole: true, cost: 5 });
   await say('no 7B');
   await wait(700);
-  expect(heard.at(-1)).toMatchObject({ text: 'quem está abaixo no 7B', isWhole: true, cost: 10 });
+  expect(heard.at(-1)).toMatchObject({ text: 'quem falta mais no 7B', isWhole: true, cost: 10 });
   ears.next();
   await wait(100);
   await say('abre o 8A');
