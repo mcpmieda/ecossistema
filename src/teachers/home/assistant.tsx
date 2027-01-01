@@ -2895,7 +2895,7 @@ export function AssistantBar({
   /** The request that is still in the field after its answer. */
   const unmet = useRef('');
   const field = useRef<HTMLTextAreaElement>(null);
-  const reading = answer.kind === 'reading';
+  const reading = answer.kind === 'reading' && !answer.isSent;
   useEffect(() => () => clearInterval(typing.current), []);
 
   /** Each thing is told once before any comes again. */

@@ -120,9 +120,10 @@ const FEW = 4;
 /** "O 7C não tem Jogos.", "As outras 8 turmas não têm Jogos." */
 function toldOf(groups: readonly Of[], isAll: boolean, one: string, more: string): string {
   if (!groups.length) return '';
+  const which = isAll ? 'As' : 'As outras';
   const who =
     groups.length > FEW
-      ? `As ${isAll ? '' : 'outras '}${groups.length} turmas`
+      ? `${which} ${groups.length} turmas`
       : capital(classesTold(groups.map(({ group }) => group)));
   return `${who} ${groups.length === 1 ? one : more}.`;
 }

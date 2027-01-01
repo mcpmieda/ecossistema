@@ -53,7 +53,7 @@ const school = (): TeachersPortalV1 => {
           ...Object.fromEntries(
             (more[group.id] ?? []).flatMap(({ id }) => {
               const now = server.at(placeOf(group.id, id, student.id));
-              return now === null ? [] : [[id, now]];
+              return now === null || now === 'NC' ? [] : [[id, now]];
             }),
           ),
         },
