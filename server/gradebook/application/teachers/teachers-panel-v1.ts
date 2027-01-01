@@ -349,6 +349,11 @@ async function moveRoomV1(
   ]);
 }
 
+/** Only teachers of the class are its godparents. */
+async function changeGodparentsV1(...chosen: Parameters<typeof chooseGodparentsV1>): Promise<void> {
+  if (!(await chooseGodparentsV1(...chosen))) throw new TeachersPanelRefusalV1(409);
+}
+
 async function applyV1(
   tx: TxV1,
   year: number,
@@ -391,9 +396,7 @@ async function applyV1(
     case 'room':
       return moveRoomV1(tx, year, change, actor);
     case 'godparents':
-      if (!(await chooseGodparentsV1(tx, year, change, actor)))
-        throw new TeachersPanelRefusalV1(409);
-      return;
+      return changeGodparentsV1(tx, year, change, actor);
     case 'source':
       return changeSourceV1(tx, year, change.source === 'portal');
     case 'term':
