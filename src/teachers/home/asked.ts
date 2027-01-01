@@ -59,7 +59,7 @@ const PAGES: Readonly<Record<string, string>> = {
 /** As many of the grades that wait as are told one by one. */
 const WAITING = 40;
 /** What the teacher may put right before it is saved, each by the class and the number. */
-function waitingTold({ label, marks, last }: Waiting): string {
+function waitingTold({ label, part, marks, last }: Waiting): string {
   const refOf = (number: number) => `{${label}:${number}}`;
   const told = [...marks]
     .slice(0, WAITING)
@@ -71,7 +71,7 @@ function waitingTold({ label, marks, last }: Waiting): string {
     last.length && last.length < marks.size
       ? ` As últimas ditas: ${last.map(refOf).join(', ')}.`
       : '';
-  return `Notas que esperam o sim, ainda sem gravar: ${told.join('; ')}.${lately}`;
+  return `Notas que esperam o sim, em ${part} e ainda sem gravar: ${told.join('; ')}.${lately}`;
 }
 /** The hour, the teacher's classes and bookings, and what is in sight. */
 function nowLines(known: Known, page: string, part: Part | undefined): string[] {

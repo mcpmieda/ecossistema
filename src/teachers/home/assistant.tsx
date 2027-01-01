@@ -790,7 +790,9 @@ export function useAssistant({
     booked,
     partOf: (one) => usualPart(one, grades[one.id]!, termOf(one.id)),
     work: work.draft,
-    waiting: waits(shown) ? waitingIn(shown, grades[shown.group]!, maxOf(shown)) : null,
+    waiting: waits(shown)
+      ? waitingIn(shown, grades[shown.group]!, partOf(shown.group, shown.part)!)
+      : null,
     isAloud: MOUTH.isOn,
   };
   const remember = (asked: string, did: AssistantActionV1 | null, said: string) => {
@@ -1192,7 +1194,10 @@ export function useAssistant({
     const { said } = listener({ ...known, group, inSight: true }, isSpoken).listen(text);
     return said.isSaid
       ? null
-      : fixIn(said.masked, waitingIn(current, grades[current.group]!, maxOf(current)));
+      : fixIn(
+          said.masked,
+          waitingIn(current, grades[current.group]!, partOf(current.group, current.part)!),
+        );
   };
   /** Puts the grades that wait right, or asks what is not sure; null when the request is another one. */
   const corrected = (text: string, made: Made): Promise<Came | null> | null => {

@@ -1,6 +1,6 @@
 import { plainV1 } from '../../../shared/teachers/names-v1';
 import type { ActionV1 } from '../../../shared/teachers/assistant-v1';
-import { classOf, pointsText, type Mark, type Student } from '../school';
+import { classOf, pointsText, type Mark, type Part, type Student } from '../school';
 import type { Shown } from './assistant';
 import { NAMED } from './hearing';
 import { capital, nameOf as classNameOf } from './measures';
@@ -14,6 +14,8 @@ import { nameIn } from './standing';
 /** The grades that wait, by the number in the call, and whose the last ones that were said are. */
 export type Waiting = {
   label: string;
+  /** The assessment they are of. */
+  part: string;
   marks: ReadonlyMap<number, Mark>;
   last: readonly number[];
   /** The most the assessment is worth. */
@@ -36,7 +38,7 @@ export type Doubt = {
 export function waitingIn(
   { group, marks, wrong, last }: Shown,
   students: readonly Student[],
-  max: number,
+  { name, max }: Pick<Part, 'name' | 'max'>,
 ): Waiting {
   const numbered = new Map(students.map((student) => [student.number, student]));
   const all = new Map(
@@ -49,10 +51,11 @@ export function waitingIn(
   const said = students.filter(({ id, number }) => last.includes(id) && all.has(number));
   return {
     label: classOf(group).label,
+    part: name,
     marks: all,
     // With only one there is no other to be put right.
     last: all.size === 1 ? [...all.keys()] : said.map(({ number }) => number),
-    max,
+    max: max ?? 0,
     nameOf: (number) => nameIn(numbered.get(number)!, students),
     isThere: (number) => numbered.has(number),
   };

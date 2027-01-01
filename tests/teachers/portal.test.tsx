@@ -928,7 +928,7 @@ describe('the robot’s field', () => {
       await ask('ih falei o nome errado, essa aí era da Camila Figueira');
       await vi.waitFor(() => expect(bar()).toBe('Camila Figueira 7,0'));
       const told = asked[0]!.now.at(-1);
-      expect(told).toBe('Notas que esperam o sim, ainda sem gravar: {6A:26} 7,0.');
+      expect(told).toBe('Notas que esperam o sim, em Prova e ainda sem gravar: {6A:26} 7,0.');
       expect(sent).toHaveLength(0);
     });
     it('takes a grade to the class of whoever was named, whatever is in sight', async () => {

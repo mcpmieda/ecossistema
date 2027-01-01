@@ -7,6 +7,7 @@ const NAMES = ['', 'Alana', 'Breno', 'Camila', 'Davi', 'Elisa', 'Felipe'];
 /** With these grades waiting, and the last ones that were said. */
 const waiting = (marks: readonly (readonly [number, Mark])[], last: number[]): Waiting => ({
   label: '6A',
+  part: 'Prova',
   marks: new Map(marks),
   last,
   max: 10,
