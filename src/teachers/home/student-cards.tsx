@@ -168,13 +168,7 @@ function StudentCard({
           </li>
         </ul>
         {onClose ? (
-          <Button
-            isIconOnly
-            size="sm"
-            variant="ghost"
-            aria-label="Voltar para a turma"
-            onPress={onClose}
-          >
+          <Button isIconOnly size="sm" variant="ghost" aria-label="Fechar" onPress={onClose}>
             <X size={17} />
           </Button>
         ) : null}
@@ -216,14 +210,14 @@ export function StudentCards({
   const { deck, cards, roleOf, step, hands } = useCardDeck(order, student.id, onStudent);
   const at = students.indexOf(student);
   const stepTo = (by: 1 | -1) => {
-    const label = by > 0 ? 'Próximo' : 'Anterior';
+    const [label, name] = by > 0 ? ['Próximo', 'Próximo aluno'] : ['Anterior', 'Aluno anterior'];
     const who = students[at + by];
     const Arrow = by > 0 ? ChevronRight : ChevronLeft;
     return (
       <Button
         className="sc-step"
         variant={by > 0 ? 'primary' : 'secondary'}
-        aria-label={who ? `${label}: ${who.name}` : label}
+        aria-label={who ? `${name}: ${who.name}` : name}
         isDisabled={!who}
         onPress={() => step(by)}
       >

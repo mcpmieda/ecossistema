@@ -316,6 +316,51 @@ const ask = async (text: string) => {
     fireEvent.click(screen.getByLabelText('Enviar'));
   });
 };
+describe('the card of a student', () => {
+  const card = () => document.querySelector<HTMLElement>('.sc-card[data-at="now"]');
+  const name = () => card()?.querySelector('h2')?.textContent;
+  const openCard = async (index: number) => {
+    open('sala');
+    const seats = [...document.querySelectorAll('.tr-students li > button')];
+    await act(async () => void fireEvent.click(seats[index]!));
+  };
+  const first = () => document.querySelector<HTMLElement>('.tr-students button')!.title;
+  const press = (name: RegExp) =>
+    act(async () => void fireEvent.click(screen.getByRole('button', { name })));
+  it('passes by its buttons, and is told to who listens', async () => {
+    await openCard(1);
+    const second = name();
+    await press(/^Aluno anterior: /u);
+    expect(name()).toBe(first());
+    expect(screen.getByRole('button', { name: 'Aluno anterior' })).toHaveProperty('disabled', true);
+    expect(document.querySelector('.sc [aria-live]')!.textContent).toMatch(/^.+, 1 de \d+$/u);
+    await press(/^Próximo aluno: /u);
+    expect(name()).toBe(second);
+  });
+  it('is the same by the robot, from the one that is open', async () => {
+    await openCard(0);
+    await ask('próximo');
+    const second = name();
+    expect(second).not.toBe(first());
+    await ask('passa');
+    await ask('volta um');
+    expect([name(), location.hash]).toEqual([second, '#sala']);
+    await ask('o anterior');
+    await ask('o anterior');
+    expect(name()).toBe(first());
+    expect(screen.getByText('Não há mais ninguém antes.')).toBeTruthy();
+  });
+  it('has what was typed in it when it comes back', async () => {
+    await openCard(0);
+    const typed = () => card()!.querySelector<HTMLInputElement>('.tp-field')!;
+    fireEvent.focus(typed());
+    fireEvent.change(typed(), { target: { value: '5' } });
+    await press(/^Próximo aluno: /u);
+    await press(/^Aluno anterior: /u);
+    expect(typed().value).toBe('5,0');
+  });
+});
+
 describe('the robot’s field', () => {
   it('is on every page, the school’s too', async () => {
     open('hoje');
