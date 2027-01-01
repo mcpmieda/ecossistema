@@ -1,0 +1,678 @@
+import type { MeasureV1 } from '../../../../shared/teachers/assistant-v1';
+import { isMissing, markOf, pointsText, type SchoolClass, type Student } from '../../school';
+import type { Known } from '../answers';
+import { begun, many, termsOf, together, type Period } from '../measures';
+import {
+  firstName,
+  forAll,
+  levelIn,
+  MANY_ABSENCES,
+  passingShare,
+  sumOf,
+  total,
+  type Level,
+} from '../standing';
+import type { Counted, Draws, OfClasses, Person } from './drawn';
+
+/*
+ * An answer is a board of pieces, each of one thing that the numbers say: the robot says it over the piece, and the piece
+ * shows it. Which of them there are comes from what was measured and from what there is to tell, and never from the
+ * question: a piece with nothing to say is not there.
+ */
+/** One of the bars of a piece: how long it is, from 0 to 1, and where the mark on it is. */
+export type Bar = {
+  id: string;
+  name: string;
+  text: string;
+  share: number;
+  mark?: number;
+  /** The ones that the sentence is about. */
+  isLit?: boolean;
+  level?: Level;
+};
+export type Chart =
+  /** One under the other, each with its name: of a few of them. */
+  | { kind: 'bars'; bars: readonly Bar[] }
+  /** Side by side: of many, or of what goes in an order. `mark` is at the same height in all of them. */
+  | { kind: 'columns'; bars: readonly Bar[]; mark?: number }
+  /** Each one from a trimester to the next, from 0 to 1. */
+  | {
+      kind: 'lines';
+      names: readonly string[];
+      lines: readonly {
+        id: string;
+        name: string;
+        points: readonly (number | null)[];
+        text: string;
+      }[];
+    }
+  /** Some of all of them, and who they are, while they are a few. */
+  | { kind: 'some'; some: number; all: number; people: readonly Somebody[] };
+type Somebody = { group: SchoolClass; student: Student };
+export type PieceId =
+  | 'places'
+  | 'terms'
+  | 'against'
+  | 'spread'
+  | 'absences'
+  | 'parts'
+  | 'below'
+  | 'blank'
+  | 'classes'
+  | 'who';
+export type Piece = { id: PieceId; say: string; chart: Chart };
+
+const COUNTS = new Set<MeasureV1['of']>(['absences', 'undone', 'blank']);
+/** Of a list with more than these, nobody is told one by one. */
+export const FEW = 8;
+const shareText = (share: number) => `${Math.round(share)}%`;
+const points = (value: number) => `${pointsText(value)} ${value === 1 ? 'ponto' : 'pontos'}`;
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const mean = (values: readonly number[]) => (values.length ? total(values) / values.length : null);
+const idOf = ({ group, student }: Somebody) => `${group.label} ${student.number}`;
+/** Each student once, whatever the subjects. */
+const once = <One extends Somebody>(all: readonly One[]) => [
+  ...new Map(all.map((one) => [idOf(one), one])).values(),
+];
+/** The first name of each or, of two with the same one, also the next. */
+function namesOf(people: readonly Somebody[]): (one: Somebody) => string {
+  const firsts = people.map(({ student }) => firstName(student));
+  return ({ student }) => {
+    const first = firstName(student);
+    const isAlone = firsts.filter((one) => one === first).length < 2;
+    return isAlone ? first : student.name.split(' ').slice(0, 2).join(' ');
+  };
+}
+const standingOf = ({ group, student }: Somebody, period: Period) =>
+  sumOf(student, termsOf(group, period), period);
+
+/** In which classes they are: of a list, how many of it are in each and, of whoever meets something, how much of the class
+ * that is. */
+function places(people: readonly Somebody[], all: readonly Somebody[], isRanked: boolean) {
+  const sizes = new Map<string, number>();
+  for (const { group } of once(all)) sizes.set(group.label, (sizes.get(group.label) ?? 0) + 1);
+  if (sizes.size < 2 || people.length < 3) return null;
+  const each = [...sizes]
+    .map(([label, size]) => ({
+      label,
+      size,
+      some: people.filter(({ group }) => group.label === label).length,
+    }))
+    .filter(({ some }) => some || !isRanked)
+    .sort((a, b) => b.some / (isRanked ? 1 : b.size) - a.some / (isRanked ? 1 : a.size));
+  const [first] = each;
+  const last = each.at(-1)!;
+  const top = each.filter(({ some, size }) => some / size === first!.some / first!.size);
+  const bars = each.map(({ label, size, some }) => ({
+    id: label,
+    name: label,
+    text: String(some),
+    share: some / (isRanked ? first!.some : size),
+    isLit: isRanked
+      ? some === first!.some && first!.some > 1
+      : top.some((one) => one.label === label),
+  }));
+  const most = each.filter(({ some }) => some === first!.some);
+  const labels = capital(together.format(most.map(({ label }) => `o ${label}`)));
+  let say = `${labels} tem ${first!.some} dos ${people.length}`;
+  if (most.length > 1) say = `${labels} têm ${first!.some} dos ${people.length} cada um`;
+  if (isRanked && first!.some === 1) say = `São de ${each.length} turmas diferentes`;
+  if (!isRanked) {
+    say = `O ${first!.label} é onde há mais: ${first!.some} de ${first!.size}`;
+    if (last.some / last.size < first!.some / first!.size)
+      say += `. No ${last.label}, ${last.some ? `só ${last.some}` : 'ninguém'}`;
+  }
+  return { id: 'places', say: `${say}.`, chart: { kind: 'columns', bars } } satisfies Piece;
+}
+
+/** From one trimester to the next: who went up and who went down or, of many, all of them together. */
+function terms(people: readonly Somebody[], period: Period): Piece | null {
+  const seen = begun().filter(({ id }) => period === 'year' || id <= Number(period));
+  if (seen.length < 2) return null;
+  const sharesIn = (one: Somebody) =>
+    seen.map(({ id }) => standingOf(one, String(id) as Period)?.share ?? null);
+  const names = seen.map(({ id }) => `${id}º tri`);
+  const last = names.at(-1)!;
+  if (people.length > FEW) {
+    const all = people.map(sharesIn);
+    const means = seen.map((_, at) => mean(all.flatMap((shares) => shares[at] ?? [])));
+    const [before, now] = means.slice(-2);
+    if (before == null || now == null) return null;
+    const moved = Math.round(now) - Math.round(before);
+    const way = moved > 0 ? 'Juntos, eles subiram' : 'Juntos, eles caíram';
+    return {
+      id: 'terms',
+      say: moved
+        ? `${way} de ${shareText(before)} para ${shareText(now)} de um trimestre para o outro.`
+        : `Juntos, eles ficaram em ${shareText(now)} nos dois últimos trimestres.`,
+      chart: {
+        kind: 'columns',
+        bars: means.flatMap((share, at) =>
+          share === null
+            ? []
+            : [
+                {
+                  id: names[at]!,
+                  name: names[at]!,
+                  text: shareText(share),
+                  share: share / 100,
+                  isLit: names[at] === last,
+                },
+              ],
+        ),
+      },
+    };
+  }
+  const called = namesOf(people);
+  const lines = people.map((one) => {
+    const shares = sharesIn(one);
+    const known = shares.filter((share) => share !== null);
+    const moved = known.length > 1 ? Math.round(known.at(-1)! - known.at(-2)!) : null;
+    return { one, shares, moved };
+  });
+  // As tall as the room there is between the least and the most of them.
+  const every = lines.flatMap(({ shares }) => shares.filter((share) => share !== null));
+  const low = Math.min(...every);
+  const room = Math.max(20, Math.max(...every) - low);
+  const moving = lines.filter(({ moved }) => moved !== null).sort((a, b) => b.moved! - a.moved!);
+  const [up] = moving;
+  const down = moving.at(-1);
+  if (!up || !down) return null;
+  const said = [
+    up.moved! > 0 && `${called(up.one)} subiu ${up.moved}%`,
+    down.moved! < 0 && `${called(down.one)} caiu ${-down.moved!}%`,
+  ].filter((text) => text !== false);
+  return {
+    id: 'terms',
+    say: said.length
+      ? `${said.join(' e ')} no último trimestre.`
+      : 'Ninguém mudou no último trimestre.',
+    chart: {
+      kind: 'lines',
+      names,
+      lines: lines.map(({ one, shares, moved }) => ({
+        id: idOf(one),
+        name: called(one),
+        points: shares.map((share) => (share === null ? null : (share - low) / room)),
+        text: moved ? `${moved > 0 ? '+' : '−'}${Math.abs(moved)}%` : '=',
+      })),
+    },
+  };
+}
+
+/** Each of them beside the average of their own class. */
+function against(people: readonly Somebody[], all: readonly Somebody[], period: Period) {
+  if (people.length > FEW) return null;
+  const means = new Map<string, number | null>();
+  for (const { group } of people)
+    if (!means.has(group.id))
+      means.set(
+        group.id,
+        mean(
+          all
+            .filter((one) => one.group.id === group.id)
+            .flatMap((one) => standingOf(one, period)?.share ?? []),
+        ),
+      );
+  const called = namesOf(people);
+  const rows = people.flatMap((one) => {
+    const own = standingOf(one, period);
+    const of = means.get(one.group.id);
+    return own && of != null
+      ? [{ one, share: own.share, of, far: Math.round(own.share - of) }]
+      : [];
+  });
+  if (!rows.length) return null;
+  const [most] = [...rows].sort((a, b) => Math.abs(b.far) - Math.abs(a.far));
+  const isOver = rows.every(({ far }) => far > 0);
+  const isUnder = rows.every(({ far }) => far < 0);
+  const { one, far } = most!;
+  const side = far > 0 ? 'acima' : 'abaixo';
+  const its = `${called(one)} está ${Math.abs(far)}% ${side} do ${one.group.label}`;
+  let say = `${its}, a maior distância da média da turma.`;
+  if (rows.length > 1 && (isOver || isUnder))
+    say = `Todos ${side} da média da própria turma. ${its}.`;
+  if (!far) say = 'Estão na média da própria turma.';
+  return {
+    id: 'against',
+    say,
+    chart: {
+      kind: 'bars',
+      bars: rows.map(({ one: own, share, of }) => ({
+        id: idOf(own),
+        name: called(own),
+        text: shareText(share),
+        share: share / 100,
+        mark: of / 100,
+        isLit: own === one,
+      })),
+    },
+  } satisfies Piece;
+}
+
+const STEPS = 10;
+/** Everybody that was looked at, from the least to the most of what was graded, and where the ones of the answer are. */
+function spread(
+  people: readonly Somebody[],
+  all: readonly Somebody[],
+  period: Period,
+): Piece | null {
+  const own = new Set(people.map(idOf));
+  const everyone = once(all).flatMap((one) => {
+    const of = standingOf(one, period);
+    return of ? [{ id: idOf(one), share: of.share, missing: of.missing, below: of.below }] : [];
+  });
+  if (everyone.length < FEW) return null;
+  const stepOf = (share: number) => Math.min(STEPS - 1, Math.floor(share / STEPS));
+  const steps = Array.from({ length: STEPS }, (_, at) =>
+    everyone.filter(({ share }) => stepOf(share) === at),
+  );
+  const most = Math.max(...steps.map(({ length }) => length));
+  const ofOwn = everyone.filter(({ id }) => own.has(id));
+  const least = Math.min(...ofOwn.map(({ share }) => share));
+  const near = ofOwn.filter(({ below, missing }) => below && missing <= 3).length;
+  const closest = Math.min(...ofOwn.map(({ missing }) => missing));
+  const middle = shareText(mean(everyone.map(({ share }) => share))!);
+  const isWhole = ofOwn.length === everyone.length;
+  const below = everyone.filter((one) => one.below).length;
+  let say = `A média dos ${everyone.length} é ${middle}; estes têm ${shareText(least)} ou mais.`;
+  if (isWhole)
+    say = below
+      ? `${below} de ${everyone.length} estão abaixo do mínimo, e a média é ${middle}.`
+      : `Ninguém abaixo do mínimo, e a média é ${middle}.`;
+  else if (ofOwn.every((one) => one.below))
+    say = near
+      ? `${near} ${near === 1 ? 'está' : 'estão'} a 3 pontos ou menos do mínimo: dá para recuperar logo.`
+      : `O mais perto do mínimo ainda precisa de ${points(closest)}. A média dos ${everyone.length} é ${middle}.`;
+  return {
+    id: 'spread',
+    say,
+    chart: {
+      kind: 'columns',
+      bars: steps.map((some, at) => ({
+        id: String(at),
+        name: `${at * STEPS}%`,
+        text: some.length ? String(some.length) : '',
+        share: some.length / most,
+        isLit: some.some(({ id }) => own.has(id)) && !isWhole,
+        level: isWhole ? levelAt(at, people[0]!, period) : undefined,
+      })),
+    },
+  };
+}
+const levelAt = (step: number, { group }: Somebody, period: Period): Level => {
+  const [term] = termsOf(group, period);
+  return term && (step + 1) * STEPS <= passingShare(term) ? 'below' : 'passing';
+};
+
+/** The absences of the month, when that is not what was asked. */
+function absences(people: readonly Somebody[]): Piece | null {
+  const known = people.filter(({ student }) => student.absences !== null);
+  if (!known.length) return null;
+  const often = known
+    .filter(({ student }) => student.absences! >= MANY_ABSENCES)
+    .sort((a, b) => b.student.absences! - a.student.absences!);
+  const most = Math.max(...known.map(({ student }) => student.absences!));
+  const called = namesOf(often);
+  let say = `${often.length} deles também faltaram ${MANY_ABSENCES} vezes ou mais neste mês.`;
+  if (often.length === 1) say = `${called(often[0]!)} também tem ${many(most, 'falta')} no mês.`;
+  if (!often.length)
+    say = most
+      ? `Nenhum deles passa de ${many(most, 'falta')} no mês.`
+      : 'Nenhum deles faltou neste mês.';
+  return {
+    id: 'absences',
+    say,
+    chart: { kind: 'some', some: often.length, all: known.length, people: often.slice(0, FEW) },
+  };
+}
+/** How many of whoever misses lessons, or has not done something, are also below. */
+function below(people: readonly Somebody[], period: Period): Piece | null {
+  const known = people.filter((one) => standingOf(one, period));
+  const low = known
+    .filter((one) => standingOf(one, period)!.below)
+    .sort((a, b) => standingOf(b, period)!.missing - standingOf(a, period)!.missing);
+  if (!known.length) return null;
+  const called = namesOf(low);
+  let say = `${low.length} dos ${known.length} também estão abaixo do mínimo.`;
+  if (low.length === known.length && low.length > 1) say = 'Todos também estão abaixo do mínimo.';
+  if (low.length === 1)
+    say = `${called(low[0]!)} também está abaixo do mínimo: faltam ${pointsText(standingOf(low[0]!, period)!.missing)}.`;
+  if (!low.length) say = 'As notas deles vão bem: ninguém abaixo do mínimo.';
+  return {
+    id: 'below',
+    say,
+    chart: { kind: 'some', some: low.length, all: known.length, people: low.slice(0, FEW) },
+  };
+}
+
+/** Two that are closer than this are the same. */
+const ALIKE = 0.05;
+type OfPart = { name: string; share: number | null; missing: number; undone: number; of: number };
+/** Each assessment, by its name in all of their classes: what they got of it, and how many have none or did not do it. */
+function partsOf(people: readonly Somebody[], period: Period): OfPart[] {
+  const each = new Map<string, { got: number[]; missing: number; undone: number; of: number }>();
+  for (const { group, student } of people)
+    for (const term of termsOf(group, period))
+      for (const part of forAll(term)) {
+        const name =
+          period === 'year' && begun().length > 1 ? `${part.name} ${term.id}º` : part.name;
+        const own = each.get(name) ?? { got: [], missing: 0, undone: 0, of: 0 };
+        const mark = markOf(student, part.id);
+        own.of += 1;
+        if (mark === 'NF') own.undone += 1;
+        if (isMissing(student, part)) own.missing += 1;
+        if (mark !== null && part.max) own.got.push((mark === 'NF' ? 0 : mark) / part.max);
+        each.set(name, own);
+      }
+  return [...each].map(([name, { got, ...own }]) => ({ name, share: mean(got), ...own }));
+}
+/** Where they lost the most, or what they have not done. */
+function parts(people: readonly Somebody[], of: MeasureV1['of'], period: Period): Piece | null {
+  const all = partsOf(people, period);
+  if (of === 'undone' || of === 'blank') {
+    const key = of === 'undone' ? 'undone' : 'missing';
+    const some = all.filter((one) => one[key] > 0).sort((a, b) => b[key] - a[key]);
+    const [most, ...others] = some;
+    // Of one alone it is what was asked already.
+    if (!most || !others.length) return null;
+    const what = of === 'undone' ? 'não fizeram' : 'estão sem nota';
+    return {
+      id: 'parts',
+      say: `${most.name} é a que mais falta: ${most[key]} ${what}.`,
+      chart: {
+        kind: 'bars',
+        bars: some.slice(0, FEW).map((one) => ({
+          id: one.name,
+          name: one.name,
+          text: String(one[key]),
+          share: one[key] / most[key],
+          isLit: one === most,
+        })),
+      },
+    };
+  }
+  const graded = all.filter((one) => one.share !== null).sort((a, b) => a.share! - b.share!);
+  const [worst] = graded;
+  const best = graded.at(-1);
+  if (!worst || !best || worst === best) return null;
+  const [low, high] = [worst, best].map(({ share }) => shareText(share! * 100));
+  const isLevel = best.share! - worst.share! < ALIKE;
+  return {
+    id: 'parts',
+    say: isLevel
+      ? `Vão quase igual em todas: de ${low} a ${high} do valor de cada uma.`
+      : `O que mais pesa é ${worst.name}: ${low} do valor. O melhor é ${best.name}, com ${high}.`,
+    chart: {
+      kind: 'bars',
+      bars: graded.slice(0, FEW).map((one) => ({
+        id: one.name,
+        name: one.name,
+        text: shareText(one.share! * 100),
+        share: one.share!,
+        isLit: one === worst && !isLevel,
+      })),
+    },
+  };
+}
+/** What is still to be typed in a class. */
+function blank(people: readonly Somebody[], period: Period): Piece | null {
+  const some = partsOf(people, period).filter(({ missing }) => missing > 0);
+  if (!some.length) return null;
+  const isWhole = ({ missing, of }: OfPart) => missing === of;
+  const left = some.filter((one) => !isWhole(one));
+  const none = some.filter(isWhole).map(({ name }) => name);
+  const sum = total(left.map(({ missing }) => missing));
+  const said = [
+    sum && `${sum === 1 ? 'Falta' : 'Faltam'} ${many(sum, 'nota')} por lançar`,
+    none.length && `${together.format(none)} ainda sem nenhuma`,
+  ].filter(Boolean);
+  return {
+    id: 'blank',
+    say: `${said.join('; ')}.`,
+    chart: {
+      kind: 'bars',
+      bars: some
+        .sort((a, b) => b.missing - a.missing)
+        .slice(0, FEW)
+        .map((one) => ({
+          id: one.name,
+          name: one.name,
+          text: String(one.missing),
+          share: one.missing / one.of,
+          isLit: !isWhole(one),
+        })),
+    },
+  };
+}
+
+/** As many as are beside who they are of: with more of them the page is long, and says less. */
+const MOST = 4;
+const there = (some: readonly (Piece | null)[]) =>
+  some.filter((one) => one !== null).slice(0, MOST);
+function ofStudents({ seen, measure, period, isRanked }: Counted): Piece[] {
+  const people = once(seen.filter(({ fits }) => fits));
+  const { of } = measure;
+  const classes = places(people, seen, isRanked);
+  if (COUNTS.has(of))
+    return there([
+      of === 'absences' ? null : parts(people, of, period),
+      below(people, period),
+      classes,
+      of === 'absences' ? null : absences(people),
+      terms(people, period),
+    ]);
+  const isLow = ['missing', 'below', 'failed', 'missed', 'recovery', 'pending'].includes(of);
+  if (isLow)
+    return there([
+      classes,
+      parts(people, of, period),
+      spread(people, seen, period),
+      absences(people),
+      terms(people, period),
+    ]);
+  return there([
+    terms(people, period),
+    against(people, seen, period),
+    classes,
+    spread(people, seen, period),
+    absences(people),
+    parts(people, of, period),
+  ]);
+}
+
+/** All of the classes, in the order of the answer. */
+function ladder({ rows, measure }: OfClasses): Piece | null {
+  const values = rows.map(({ value }) => value ?? 0);
+  const most = Math.max(...values.map(Math.abs));
+  const [first, second] = rows;
+  if (!first || !second || !most) return null;
+  const average = mean(values)!;
+  const isCount = COUNTS.has(measure.of) || values.every(Number.isInteger);
+  const isShare = first.share !== null;
+  const shown = (value: number) => {
+    if (isShare) return shareText(value);
+    return isCount ? String(Math.round(value)) : pointsText(value);
+  };
+  const next = values[0] === values[1] ? 'tem o mesmo' : `tem ${shown(values[1]!)}`;
+  return {
+    id: 'classes',
+    say: `O ${first.group.label} vem primeiro, com ${shown(values[0]!)}; o ${second.group.label} ${next}. A média das turmas é ${shown(average)}.`,
+    chart: {
+      kind: 'columns',
+      mark: average / most,
+      bars: rows.map(({ group, value, text: said }) => ({
+        id: group.id,
+        name: group.label,
+        text: value === undefined ? said : shown(value),
+        share: Math.abs(value ?? 0) / most,
+        isLit: group === first.group,
+      })),
+    },
+  };
+}
+/** Of all of the classes, who has the most of it. */
+function who({ rows, measure }: OfClasses): Piece | null {
+  const people = once(rows.flatMap((row) => row.people));
+  const first = people.filter(({ value }) => value !== null).sort((a, b) => b.value! - a.value!);
+  const [most] = first;
+  if (!most?.value) return null;
+  const everyone = total(rows.map(({ group }) => group.students.length));
+  const isOfDays = measure.of === 'absences';
+  const word = isOfDays ? 'faltaram no mês' : 'ainda não têm o mínimo';
+  const its = isOfDays
+    ? `é quem mais falta: ${`${most.value} ${most.value === 1 ? 'vez' : 'vezes'}`}`
+    : `é quem está mais longe: faltam ${points(most.value)}`;
+  return {
+    id: 'who',
+    say: `${people.length} de ${everyone} alunos ${word}. ${most.student.name.split(' ').slice(0, 2).join(' ')}, do ${most.group.label}, ${its}.`,
+    chart: { kind: 'some', some: people.length, all: everyone, people: first.slice(0, FEW) },
+  };
+}
+function ofClasses(draws: OfClasses, { grades }: Known): Piece[] {
+  const { rows, measure, period } = draws;
+  const [{ group }] = rows as [OfClasses['rows'][number]];
+  if (rows.length > 1) return there([ladder(draws), who(draws)]);
+  const everyone = grades[group.id]!.map((student) => ({ group, student }));
+  const all = [
+    spread(everyone, everyone, period),
+    parts(everyone, 'sum', period),
+    terms(everyone, period),
+    blank(everyone, period),
+    absencesOf(everyone),
+  ];
+  const isOf = (one: Piece | null) =>
+    one !== null && one.id === (COUNTS.has(measure.of) ? measure.of : 'spread');
+  // What was asked comes first.
+  return there([...all.filter(isOf), ...all.filter((one) => !isOf(one))]);
+}
+/** The absences of a whole class. */
+function absencesOf(people: readonly Somebody[]): Piece | null {
+  const known = people
+    .filter(({ student }) => student.absences)
+    .sort((a, b) => b.student.absences! - a.student.absences!);
+  const sum = total(known.map(({ student }) => student.absences!));
+  if (!sum) return null;
+  const first = known.slice(0, 5);
+  const called = namesOf(first);
+  const ofTwo = total(first.slice(0, 2).map(({ student }) => student.absences!));
+  return {
+    id: 'absences',
+    say:
+      known.length > 2
+        ? `${many(sum, 'falta')} no mês, e ${ofTwo} são de ${together.format(first.slice(0, 2).map(called))}.`
+        : `${many(sum, 'falta')} no mês.`,
+    chart: {
+      kind: 'bars',
+      bars: first.map((one, at) => ({
+        id: idOf(one),
+        name: called(one),
+        text: String(one.student.absences),
+        share: one.student.absences! / first[0]!.student.absences!,
+        isLit: at < 2,
+      })),
+    },
+  };
+}
+/** The pieces of an answer, the first one the most of what was asked. */
+export const piecesOf = (draws: Exclude<Draws, { kind: 'student' }>, known: Known): Piece[] =>
+  draws.kind === 'students' ? ofStudents(draws.counted) : ofClasses(draws, known);
+
+/** What there is of each one, beside what was asked: each trimester or, with only one, each assessment. */
+export type Details = {
+  bars: Bar[];
+  /** And, of the year, each assessment too. */
+  marks: Bar[];
+  /** In a few words, one thing each. */
+  facts: { text: string; level?: Level }[];
+  /** What the robot says of them. */
+  say: string;
+};
+export function detailsOf({ group, student }: Person, period: Period): Details {
+  const seen = begun();
+  const isOfYear = period === 'year' && seen.length > 1;
+  const sharesOf = seen.map(({ id }) => standingOf({ group, student }, String(id) as Period));
+  const own = termsOf(group, period).flatMap((term) =>
+    forAll(term).map((part) => ({ term, part })),
+  );
+  const marks = own.map(({ term, part }) => {
+    const mark = markOf(student, part.id);
+    const name = isOfYear ? `${part.name} ${term.id}º` : part.name;
+    return { part: { ...part, name }, mark, level: levelIn(mark, part, term) };
+  });
+  const ofTerms = seen.map(({ id }, at): Bar => {
+    const of = sharesOf[at] ?? null;
+    return {
+      id: String(id),
+      name: `${id}º tri`,
+      text: of ? pointsText(of.sum) : '–',
+      share: (of?.share ?? 0) / 100,
+      level: levelOfSum(of),
+    };
+  });
+  const ofMarks = marks.map(({ part, mark, level }): Bar => ({
+    id: part.id,
+    name: part.name,
+    text: textOf(mark),
+    share: part.max && typeof mark === 'number' ? mark / part.max : 0,
+    level,
+  }));
+  const of = standingOf({ group, student }, period);
+  const facts: Details['facts'] = [];
+  if (of)
+    facts.push(
+      of.missing
+        ? {
+            text: `faltam ${pointsText(of.missing)} para o mínimo`,
+            level: of.below ? 'below' : undefined,
+          }
+        : { text: 'já tem o mínimo', level: 'passing' },
+    );
+  if (student.absences !== null)
+    facts.push({
+      text: student.absences ? `${many(student.absences, 'falta')} no mês` : 'nenhuma falta no mês',
+      level: student.absences >= MANY_ABSENCES ? 'below' : undefined,
+    });
+  return {
+    bars: isOfYear ? ofTerms : ofMarks,
+    marks: isOfYear ? ofMarks : [],
+    facts,
+    say: sayingOf(marks, sharesOf),
+  };
+}
+const textOf = (mark: ReturnType<typeof markOf>) => {
+  if (mark === null) return '–';
+  return mark === 'NF' ? 'não fez' : pointsText(mark);
+};
+const levelOfSum = (of: ReturnType<typeof sumOf>): Level => {
+  if (!of) return 'none';
+  return of.below ? 'below' : 'passing';
+};
+type Marked = { part: { name: string; max: number | null }; mark: ReturnType<typeof markOf> };
+/** "O melhor é Prova, 8,0 de 10; onde mais perdeu, Simulado, 2,0 de 5." */
+export function sayingOf(
+  marks: readonly Marked[],
+  sums: readonly ReturnType<typeof sumOf>[],
+): string {
+  const graded = marks
+    .filter(({ part, mark }) => part.max && typeof mark === 'number')
+    .map(({ part, mark }) => ({ name: part.name, mark: mark as number, max: part.max! }))
+    .sort((a, b) => b.mark / b.max - a.mark / a.max);
+  const undone = marks.filter(({ mark }) => mark === 'NF').map(({ part }) => part.name);
+  const [best] = graded;
+  const worst = graded.at(-1);
+  const of = ({ name, mark, max }: (typeof graded)[number]) =>
+    `${name}, ${pointsText(mark)} de ${pointsText(max)}`;
+  const said: string[] = [];
+  const [before, now] = sums.filter((one) => one !== null).slice(-2);
+  if (before && now) {
+    const moved = Math.round(now.share - before.share);
+    if (moved)
+      said.push(`${moved > 0 ? 'Subiu' : 'Caiu'} ${Math.abs(moved)}% no último trimestre.`);
+  }
+  if (best && worst && best !== worst && best.mark / best.max > worst.mark / worst.max)
+    said.push(`Foi melhor em ${of(best)}; perdeu mais em ${of(worst)}.`);
+  else if (best) said.push(`Tem ${of(best)}.`);
+  if (undone.length) said.push(`Não fez ${together.format(undone)}.`);
+  return said.join(' ');
+}

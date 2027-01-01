@@ -14,10 +14,12 @@ import type { Mood } from '../robot/moods';
 import { shownIn } from './called';
 import { drawn, type Draws } from './drawn';
 import { Living, type Act } from './living';
+import { guideOf, NO_GUIDE } from './guide';
 import { actOfMany } from './many';
 import { subjectsOf } from './one';
-import { actOfOne } from './one-page';
-import { askAnew, showsThem, useAnswer } from './steps';
+import { actOfOne, OF_ONE } from './one-page';
+import { piecesOf } from './pieces';
+import { askAnew, showsThem, useAnswer, type Besides } from './steps';
 
 /** Opens the class of an answer, on the student it is about. */
 type OnOpen = (
@@ -93,8 +95,19 @@ export function useTermAsked(
     },
   };
 }
-function actOf(draws: Draws, id: string, known: Known, light: Light, onOpen: OnOpen): Act {
+function actOf(
+  draws: Draws,
+  {
+    id,
+    more,
+    known,
+    light,
+    onOpen,
+  }: { id: string; more: Besides; known: Known; light: Light; onOpen: OnOpen },
+): Act {
   const term = Number(draws.action.when) || null;
+  const guide = (shown: Parameters<typeof guideOf>[1]) =>
+    more.line ? guideOf(more.line, shown, (text) => withNames(text, known.grades)) : NO_GUIDE;
   if (draws.kind !== 'student') {
     const answer = drawn(draws);
     const groups = (draws.kind === 'classes' ? draws.rows : draws.counted.seen).map(
@@ -102,22 +115,34 @@ function actOf(draws: Draws, id: string, known: Known, light: Light, onOpen: OnO
     );
     // A class with two subjects of the teacher is one class.
     const isOne = new Set(groups.map(({ label }) => label)).size === 1;
-    return actOfMany(
-      { ...answer, line: withNames(answer.line, known.grades) },
-      id,
-      light,
-      isOne ? <Ways onOpen={(page) => onOpen(groups[0]!.id, page, null, term)} /> : null,
-    );
+    const pieces = piecesOf(draws, known);
+    // The pieces tell the rest of a class.
+    const line = draws.kind === 'classes' && isOne ? answer.line.split('. ')[0]! : answer.line;
+    return actOfMany({ ...answer, line: withNames(line, known.grades) }, id, light, {
+      pieces,
+      guide: guide({
+        people: answer.blocks.flatMap(({ people }) => people.map((one) => one.id)),
+        pieces: pieces.map((one) => one.id),
+      }),
+      isWhole: more.isWhole,
+      period: (draws.kind === 'classes' ? draws : draws.counted).period,
+      ways: isOne ? <Ways onOpen={(page) => onOpen(groups[0]!.id, page, null, term)} /> : undefined,
+    });
   }
   const { group, student } = draws;
   const ways = <Ways onOpen={(page) => onOpen(group.id, page, student.id, term)} />;
-  return actOfOne(subjectsOf(group, student, known), id, ways);
+  return actOfOne(
+    subjectsOf(group, student, known),
+    id,
+    ways,
+    guide({ people: [], pieces: OF_ONE }),
+  );
 }
 
 /** The answer in the address. It is counted again at each time it is seen: whoever comes back to it has the grades as
  * they are, and not as they were. */
 export function LivingPage({ known, onOpen }: Readonly<{ known: Known; onOpen: OnOpen }>) {
-  const { step, action } = useAnswer();
+  const { step, action, more } = useAnswer();
   const light = lightAt(known.now);
   const { grades, termOf } = known;
   /** How the year ended, with the grades as they were when it was read. */
@@ -129,9 +154,15 @@ export function LivingPage({ known, onOpen }: Readonly<{ known: Known; onOpen: O
     const now = { ...known, finals };
     const draws = countedNow(action, now);
     if (typeof draws === 'string') return draws;
-    const act = actOf(draws, `resposta ${step}`, within(action, now), light, onOpen);
+    const act = actOf(draws, {
+      id: `resposta ${step}`,
+      more,
+      known: within(action, now),
+      light,
+      onOpen,
+    });
     return { act, people: shownIn(draws) };
-  }, [action, step, grades, termOf, finals, light]);
+  }, [action, step, more, grades, termOf, finals, light]);
   useEffect(() => {
     if (found && typeof found !== 'string') showsThem(found.people);
     // In its place, for back not to come here again.

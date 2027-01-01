@@ -1211,6 +1211,7 @@ function drawsOfClasses(
     rows: rows.map(({ group, text, value }) => ({
       group,
       text,
+      value,
       share: of === 'share' ? value : null,
       people: firstsIn(group),
     })),

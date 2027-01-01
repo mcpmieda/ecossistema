@@ -41,6 +41,8 @@ export type OfClasses = {
   rows: readonly {
     group: SchoolClass;
     text: string;
+    /** What the text is of; nothing of a class by itself. */
+    value?: number;
     share: number | null;
     people: readonly Seen[];
   }[];

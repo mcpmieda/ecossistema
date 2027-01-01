@@ -11,7 +11,7 @@
 }
 .la .th-stage {
   background: var(--ground);
-  height: clamp(300px, 46 * var(--svh), 430px);
+  height: clamp(300px, min(46 * var(--svh), 30 * var(--vw) + 110px), 430px);
 }
 .la .th-scene {
   grid-template-columns: minmax(0, 1fr) minmax(260px, 32%);
@@ -131,11 +131,331 @@
     transform: translateY(-16px) scale(0.96);
   }
 }
+/* The board: twelve parts from side to side, and each piece takes some of them (`board.tsx`). It is glass on the ground, as
+   the classes of the page of the day, and what is drawn on it is of light: white, and the two colours of the grades. */
+.la {
+  --ink: 255 255 255;
+  --low: #ffb9bf;
+  --fine: #86ecbb;
+  --pane: linear-gradient(160deg, rgb(255 255 255 / 0.17), rgb(255 255 255 / 0.08));
+  --edge: inset 0 0 0 1px rgb(255 255 255 / 0.16), 0 10px 22px -14px rgb(5 8 40 / 0.7);
+}
+/* On the clear sky of the school the words need a deeper glass. */
+.la:has([data-scene='escola'][data-state='in']) {
+  --pane: linear-gradient(160deg, rgb(12 26 92 / 0.34), rgb(12 26 92 / 0.44));
+}
 .la-blocks {
+  display: grid;
+  align-items: start;
+  padding: 4px 24px 200px;
+  gap: 12px;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+.la-tile {
+  display: flex;
+  min-width: 0;
+  height: 100%;
+  flex-direction: column;
+  padding: 13px 16px 15px;
+  animation: la-deal 0.36s calc(0.1s + var(--at) * 0.045s) cubic-bezier(0.25, 0.9, 0.35, 1) both;
+  border-radius: 18px;
+  background: var(--pane);
+  box-shadow: var(--edge);
+  grid-column: span var(--span);
+}
+.la-of {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  opacity: 0.78;
+}
+/* What the robot says is what the piece is called. */
+.la-tile h3 {
+  margin: 2px 0 12px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.22;
+  text-wrap: pretty;
+}
+.la-tile h3 b {
+  font-weight: 800;
+}
+.la-tile > :is(.la-columns, .la-bars, .la-lines) {
+  flex: 1;
+}
+.la-tile > strong,
+.la-some strong {
+  display: block;
+  font-size: 50px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 900;
+  letter-spacing: -0.06em;
+  line-height: 0.9;
+}
+.la-tile > strong[data-level='below'] {
+  color: var(--low);
+}
+.la-tile :is(ul, ol),
+.la-block ul,
+.la-columns {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+/* Each one what it is of, in the colour of the grade or, when it is what the robot tells of, in white. */
+.la :is(.la-columns, .la-bars) li {
+  --lit: rgb(255 255 255 / 0.42);
+}
+.la :is(.la-columns, .la-bars) li[data-lit='true'] {
+  --lit: #fff;
+}
+.la :is(.la-columns, .la-bars, .la-marks, .la-year) li[data-level='below'],
+.la .la-line i[data-level='below'] {
+  --lit: var(--low);
+}
+.la :is(.la-columns, .la-bars, .la-marks, .la-year) li[data-level='passing'],
+.la .la-line i[data-level='passing'] {
+  --lit: var(--fine);
+}
+.la-columns {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 8px;
+}
+.la-columns[data-many='true'] {
+  gap: 4px;
+}
+.la-columns li {
+  display: grid;
+  min-width: 0;
+  grid-template-rows: auto minmax(74px, 1fr) auto;
+  justify-items: center;
+  gap: 4px;
+}
+.la-columns b {
+  min-height: 1em;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.la-columns li[data-level] b {
+  color: var(--lit);
+}
+.la-columns span {
+  overflow: hidden;
+  max-width: 100%;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.la-columns i {
+  position: relative;
+  width: 100%;
+  border-radius: 7px;
+  background: rgb(255 255 255 / 0.1);
+}
+.la-columns i::before {
+  position: absolute;
+  animation: la-rise 0.5s 0.25s cubic-bezier(0.25, 0.9, 0.3, 1) both;
+  border-radius: inherit;
+  background: var(--lit);
+  content: '';
+  inset: min(calc(100% - var(--share) * 100%), calc(100% - 3px)) 0 0;
+  transform-origin: 50% 100%;
+}
+/* The average, or the least to pass, across all of them. */
+.la-columns i[data-mark='true']::after {
+  position: absolute;
+  right: -4px;
+  bottom: calc(var(--least) * 100%);
+  left: -4px;
+  border-top: 2px dashed rgb(255 255 255 / 0.85);
+  content: '';
+}
+.la-bars {
+  display: grid;
+  align-content: space-evenly;
+  gap: 9px;
+}
+.la-bars li {
+  display: grid;
+  align-items: baseline;
+  column-gap: 10px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: 4px;
+}
+.la-bars span {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.la-bars b {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.la-bars i {
+  position: relative;
+  height: 7px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.13);
+  grid-column: 1 / -1;
+}
+.la-bars i::before {
+  position: absolute;
+  width: max(7px, calc(var(--share) * 100%));
+  animation: la-grow 0.5s 0.2s cubic-bezier(0.25, 0.9, 0.3, 1) both;
+  border-radius: inherit;
+  background: var(--lit);
+  content: '';
+  inset: 0 auto 0 0;
+  transform-origin: 0 50%;
+}
+.la-bars i[data-mark='true']::after {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  left: calc(var(--least) * 100% - 1px);
+  width: 2px;
+  background: #ffd27a;
+  content: '';
+}
+
+/* From one trimester to the next: each has its own way to be drawn, for who does not see the colours apart. */
+.la-lines {
+  display: grid;
+  grid-template-rows: minmax(96px, 1fr) auto auto;
+  gap: 6px;
+}
+.la-lines svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  overflow: visible;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3px;
+}
+.la-lines polyline {
+  stroke: var(--own);
+  stroke-dasharray: var(--dash);
+  vector-effect: non-scaling-stroke;
+}
+.la-lines > p {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12.5px;
+  opacity: 0.8;
+}
+.la-lines ul {
   display: flex;
   flex-wrap: wrap;
-  padding: 4px 24px 200px;
-  gap: 22px 34px;
+  gap: 4px 14px;
+}
+.la-lines li {
+  font-size: 14px;
+  font-weight: 600;
+}
+.la-lines li::before {
+  display: inline-block;
+  width: 16px;
+  margin-right: 6px;
+  border-top: 3px var(--rule) var(--own);
+  content: '';
+  vertical-align: middle;
+}
+.la-lines [data-at] {
+  --own: #fff;
+  --dash: none;
+  --rule: solid;
+}
+.la-lines [data-at='1'] {
+  --own: #ffd27a;
+}
+.la-lines [data-at='2'] {
+  --own: var(--fine);
+}
+.la-lines [data-at='3'] {
+  --own: #9fd0ff;
+}
+.la-lines [data-at='4'] {
+  --own: var(--low);
+}
+.la-lines [data-at='5'] {
+  --dash: 7 6;
+  --rule: dashed;
+}
+.la-lines [data-at='6'] {
+  --own: #ffd27a;
+  --dash: 7 6;
+  --rule: dashed;
+}
+.la-lines [data-at='7'] {
+  --own: var(--fine);
+  --dash: 7 6;
+  --rule: dashed;
+}
+
+/* Some of all of them, and their faces. */
+.la-some {
+  display: grid;
+  gap: 10px;
+}
+.la-some small {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.la-some i {
+  height: 8px;
+  border-radius: 99px;
+  background:
+    linear-gradient(#fff 0 0) 0 0 / calc(var(--share) * 100%) 100% no-repeat,
+    rgb(255 255 255 / 0.15);
+}
+.la-some > span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.la-some .tp-face {
+  width: 40px;
+  height: 40px;
+}
+
+/* The students of an answer: a few in lines, beside the first two pieces; and more of them by class. */
+.la-block {
+  min-width: 0;
+}
+.la-block[data-size='line'] {
+  grid-column: span 7;
+  grid-row: span 2;
+}
+.la-block[data-size='line']:nth-last-child(-n + 2),
+.la-parts {
+  grid-column: 1 / -1;
+}
+.la-parts {
+  display: grid;
+  align-items: start;
+  margin-top: 10px;
+  gap: 24px 22px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+}
+.la-block:only-child {
+  grid-column: 1 / -1;
 }
 .la-block h3 {
   display: flex;
@@ -158,27 +478,331 @@
   letter-spacing: -0.04em;
 }
 .la-block h3 .la-way {
-  flex: 1;
   min-width: 90px;
+  flex: 1;
   align-self: center;
 }
 .la-block ul {
   display: grid;
   align-items: start;
-  padding: 0;
-  margin: 0;
   gap: 10px;
-  grid-template-columns: repeat(auto-fill, 212px);
-  list-style: none;
+  grid-template-columns: repeat(auto-fill, minmax(206px, 1fr));
 }
-.la-block:not([data-dense='true']):has(.la-card + .la-card) {
-  min-width: min(100%, 434px);
-}
-/* A list in its order is one class of all of them. */
-.la-block:not([data-class]) {
-  width: 100%;
+.la-block[data-size='line'] ul {
+  grid-template-columns: minmax(0, 1fr);
 }
 
+/* A student: the photo from edge to edge, the name and the number. */
+.la-card {
+  --lit: #fff;
+
+  overflow: hidden;
+  animation: la-deal 0.36s calc(0.14s + var(--at) * 0.03s) cubic-bezier(0.25, 0.9, 0.35, 1) both;
+  border-radius: 16px;
+  background: var(--pane);
+  box-shadow: var(--edge);
+}
+.la-card[data-level='below'] {
+  --lit: var(--low);
+}
+.la-card[data-level='passing'] {
+  --lit: var(--fine);
+}
+.la-card > button {
+  display: flex;
+  width: 100%;
+  min-height: 88px;
+  align-items: center;
+  gap: 11px;
+  text-align: left;
+  transition: background-color 0.15s;
+}
+@media (hover: hover) {
+  .la-card > button:hover {
+    background: rgb(255 255 255 / 0.1);
+  }
+}
+.la-card .tp-face {
+  width: 78px;
+  height: auto;
+  flex: none;
+  align-self: stretch;
+  border-radius: 0;
+  font-size: 26px;
+}
+.la-said {
+  min-width: 0;
+  flex: 1;
+  padding: 8px 10px 9px 0;
+}
+.la-card .tp-face img {
+  object-fit: cover;
+}
+.la-name {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+  overflow-wrap: break-word;
+}
+.la-call {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.15;
+  opacity: 0.8;
+}
+.la-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin-top: 3px;
+  color: var(--lit);
+  gap: 0 5px;
+}
+.la-value b {
+  font-size: 25px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1.05;
+}
+.la-value small {
+  font-size: 13px;
+  font-weight: 600;
+}
+.la-more {
+  display: grid;
+  padding: 10px 12px 12px;
+  animation: la-come 0.2s ease both;
+  font-size: 14px;
+  gap: 8px;
+  line-height: 1.3;
+}
+.la-more .la-columns li {
+  grid-template-rows: auto 34px auto;
+}
+.la-more .la-bars {
+  gap: 7px 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.la-more .la-bars span {
+  font-size: 13px;
+}
+.la-more .la-bars i {
+  height: 5px;
+}
+.la-bars li[data-level] b {
+  color: var(--lit);
+}
+.la-facts {
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 2px 12px;
+}
+.la-facts [data-level='below'] {
+  color: var(--low);
+}
+.la-facts [data-level='passing'] {
+  color: var(--fine);
+}
+/* In a line: what was asked at the left, and at its right the rest. */
+[data-size='line'] .la-card {
+  display: grid;
+  grid-template-columns: minmax(0, 9fr) minmax(0, 11fr);
+}
+[data-size='line'] .la-card > button {
+  min-height: 104px;
+}
+[data-size='line'] .la-name {
+  font-size: 16px;
+}
+[data-size='line'] .la-more {
+  align-content: center;
+  padding: 10px 14px;
+}
+.la-all {
+  height: 34px;
+  padding: 0 15px;
+  margin-top: 9px;
+  border-radius: 99px;
+  background: var(--glass);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* So many that each is only the photo and the number. */
+.la-block[data-size='photo'] ul {
+  gap: 8px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+[data-size='photo'] .la-card {
+  border-radius: 14px;
+}
+[data-size='photo'] .la-card[data-open='true'] {
+  grid-column: 1 / -1;
+}
+[data-size='photo'] .la-card[data-open='false'] > button {
+  display: block;
+  min-height: 0;
+  text-align: center;
+}
+[data-size='photo'] .la-card[data-open='false'] .la-said {
+  padding: 0;
+}
+[data-size='photo'] .la-card[data-open='false'] .tp-face {
+  display: block;
+  width: 100%;
+  height: 74px;
+}
+[data-size='photo'] .la-card[data-open='false'] .la-name {
+  overflow: hidden;
+  max-width: 100%;
+  padding: 5px 5px 0;
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-size='photo'] .la-card[data-open='false'] .la-call {
+  margin: 0;
+  font-size: 12.5px;
+}
+[data-size='photo'] .la-card[data-open='false'] .la-value {
+  justify-content: center;
+  padding-bottom: 6px;
+  margin: 0;
+}
+[data-size='photo'] .la-card[data-open='false'] .la-value b {
+  font-size: 16px;
+}
+[data-size='photo'] .la-card[data-open='false'] .la-value small {
+  display: none;
+}
+
+/* One student: the grades, the trimesters and where they are in the class. The card of a student (`student-cards.css`)
+   has the last two, on white. */
+.la-marks li {
+  position: relative;
+  display: grid;
+  align-items: baseline;
+  padding: 5px 0 7px;
+  column-gap: 7px;
+  grid-template-columns: minmax(0, 1fr) auto 46px;
+}
+.la-marks span {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.la-marks b {
+  color: var(--lit);
+  font-size: 21px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+.la-marks b[data-blank='true'] {
+  opacity: 0.6;
+}
+.la-marks small {
+  font-size: 13px;
+  opacity: 0.8;
+}
+/* How much of it was got, along the foot of its line. */
+.la-marks i {
+  height: 5px;
+  margin-top: 6px;
+  border-radius: 99px;
+  background:
+    linear-gradient(var(--lit) 0 0) 0 0 / calc(var(--share) * 100%) 100% no-repeat,
+    rgb(255 255 255 / 0.14);
+  grid-column: 1 / -1;
+}
+:is(.la-year li, .la-line i)[data-level='below'] {
+  --lit: var(--crimson);
+}
+:is(.la-year li, .la-line i)[data-level='passing'] {
+  --lit: #0f8a59;
+}
+.la-year {
+  display: grid;
+  flex: 1;
+  gap: 10px;
+  grid-template-columns: repeat(3, 1fr);
+}
+.la-year li {
+  display: grid;
+  grid-template-rows: auto minmax(62px, 1fr) auto;
+  justify-items: center;
+  gap: 5px;
+}
+.la-year li[data-ahead='true'] {
+  opacity: 0.45;
+}
+.la-year b {
+  color: var(--lit);
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+.la-year i {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  border-radius: 10px;
+  background: rgb(var(--ink, 24 29 98) / 0.09);
+}
+.la-year i::before {
+  position: absolute;
+  animation: la-rise 0.5s 0.3s cubic-bezier(0.25, 0.9, 0.3, 1) both;
+  background: var(--lit);
+  content: '';
+  inset: calc(100% - var(--share) * 100%) 0 0;
+  transform-origin: 50% 100%;
+}
+.la-year i::after {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--least) * 100%);
+  left: 0;
+  border-top: 2px dashed rgb(var(--ink, 24 29 98) / 0.5);
+  content: '';
+}
+.la-year span {
+  font-size: 13px;
+  font-weight: 600;
+}
+.la-line + p {
+  margin-top: 9px;
+}
+.la-line {
+  display: flex;
+  min-height: 62px;
+  flex: 1;
+  align-items: flex-end;
+  gap: 2px;
+}
+.la-line i {
+  min-width: 2px;
+  height: max(4px, calc(var(--share) * 100%));
+  flex: 1;
+  border-radius: 3px;
+  background: rgb(var(--ink, 24 29 98) / 0.16);
+}
+.la-line i[data-own='true'] {
+  flex: 2.4;
+  background: var(--lit);
+}
 /* The open school, with the lamp of a room going on over the day. The photo is there until then. */
 .la-school {
   aspect-ratio: 3 / 2;
@@ -235,335 +859,9 @@
   content: '';
   translate: -50% 0;
 }
-
-/* A student: the photo from edge to edge, the name and the number. The rest comes with a touch. */
-.la-card {
-  --lit: var(--navy);
-
-  overflow: hidden;
-  animation: la-deal 0.36s calc(0.14s + var(--at) * 0.03s) cubic-bezier(0.25, 0.9, 0.35, 1) both;
-  border-radius: 18px;
-  background: #fff;
-  box-shadow: 0 12px 22px -14px rgb(5 8 40 / 0.8);
-  color: var(--navy);
-}
-.la-card[data-level='below'] {
-  --lit: var(--crimson);
-}
-.la-card[data-level='passing'] {
-  --lit: #0f8a59;
-}
-.la-card > button {
-  display: flex;
-  width: 100%;
-  min-height: 92px;
-  align-items: center;
-  gap: 11px;
-  text-align: left;
-  transition: background-color 0.15s;
-}
-.la-card > button:hover {
-  background: var(--mist);
-}
-.la-card .tp-face {
-  flex: none;
-  align-self: stretch;
-  width: 80px;
-  height: auto;
-  border-radius: 0;
-  font-size: 26px;
-}
-.la-said {
-  min-width: 0;
-  flex: 1;
-  padding: 8px 10px 9px 0;
-}
-.la-card .tp-face img {
-  object-fit: cover;
-}
-.la-name {
-  display: block;
-  font-size: 15px;
-  overflow-wrap: break-word;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.12;
-}
-.la-call {
-  display: block;
-  margin-top: 2px;
-  color: rgb(24 29 98 / 0.7);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  line-height: 1.15;
-}
-.la-value {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  margin-top: 3px;
-  color: var(--lit);
-  gap: 0 5px;
-}
-.la-value b {
-  font-size: 25px;
-  font-variant-numeric: tabular-nums;
-  font-weight: 800;
-  letter-spacing: -0.045em;
-  line-height: 1.05;
-}
-.la-value small {
-  font-size: 13px;
-  font-weight: 600;
-}
-.la-more {
-  display: grid;
-  padding: 10px 12px 12px;
-  animation: la-come 0.2s ease both;
-  font-size: 13px;
-  gap: 7px;
-  line-height: 1.25;
-}
-.la-more p:first-child {
-  font-weight: 700;
-}
-.la-all {
-  height: 34px;
-  padding: 0 15px;
-  margin-top: 9px;
-  border-radius: 99px;
-  background: var(--glass);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-/* So many that each is only the photo and the number. */
-.la-block[data-dense='true'] ul {
-  gap: 8px;
-  grid-template-columns: repeat(4, 84px);
-}
-[data-dense='true'] .la-card {
-  border-radius: 14px;
-}
-[data-dense='true'] .la-card > button {
-  display: block;
-  min-height: 0;
-  text-align: center;
-}
-[data-dense='true'] .la-said {
-  padding: 0;
-}
-[data-dense='true'] .la-card .tp-face {
-  display: block;
-  width: 100%;
-  height: 74px;
-}
-[data-dense='true'] .la-name {
-  overflow: hidden;
-  max-width: 100%;
-  padding: 5px 5px 0;
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-[data-dense='true'] .la-call {
-  margin: 0;
-  font-size: 12px;
-}
-[data-dense='true'] .la-value {
-  justify-content: center;
-  padding-bottom: 6px;
-  margin: 0;
-}
-[data-dense='true'] .la-value b {
-  font-size: 16px;
-}
-[data-dense='true'] .la-value small {
-  display: none;
-}
-
-/* One student alone: a white tile of each thing there is to know of them. */
-.la-tiles {
-  display: flex;
-  width: 100%;
-  max-width: 1240px;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-.la-tile {
-  --lit: var(--navy);
-
-  display: flex;
-  min-width: 0;
-  flex: 1 1 250px;
-  flex-direction: column;
-  padding: 14px 16px 15px;
-  animation: la-deal 0.36s calc(0.12s + var(--at) * 0.045s) cubic-bezier(0.25, 0.9, 0.35, 1) both;
-  border-radius: 20px;
-  background: #fff;
-  box-shadow: 0 12px 22px -14px rgb(5 8 40 / 0.8);
-  color: var(--navy);
-}
-.la-tile[data-tile='marks'] {
-  flex-basis: 360px;
-}
-.la-tile[data-tile='absences'] {
-  flex: 0 1 190px;
-}
-.la-tile h3 {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 9px;
-  font-size: 17px;
-  font-weight: 800;
-  gap: 0 10px;
-  letter-spacing: -0.035em;
-}
-.la-tile :is(h3 small, p) {
-  color: rgb(24 29 98 / 0.74);
-  font-size: 13.5px;
-  font-weight: 500;
-  letter-spacing: 0;
-  line-height: 1.3;
-}
-.la-tile > strong {
-  display: block;
-  color: var(--lit);
-  font-size: 52px;
-  font-variant-numeric: tabular-nums;
-  font-weight: 900;
-  letter-spacing: -0.06em;
-  line-height: 0.92;
-}
-:is(.la-tile, .la-marks li, .la-year li, .la-line i)[data-level='below'] {
-  --lit: var(--crimson);
-}
-:is(.la-marks li, .la-year li, .la-line i)[data-level='passing'] {
-  --lit: #0f8a59;
-}
-.la-tile :is(ul, ol) {
-  padding: 0;
-  margin: 0;
-  list-style: none;
-}
-.la-marks li {
-  position: relative;
-  display: grid;
-  align-items: baseline;
-  padding: 5px 0 7px;
-  column-gap: 7px;
-  grid-template-columns: minmax(0, 1fr) auto 46px;
-}
-.la-marks span {
-  overflow: hidden;
-  font-size: 15px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.la-marks b {
-  color: var(--lit);
-  font-size: 21px;
-  font-variant-numeric: tabular-nums;
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  line-height: 1;
-}
-.la-marks b[data-blank='true'] {
-  color: rgb(24 29 98 / 0.4);
-}
-.la-marks small {
-  color: rgb(24 29 98 / 0.7);
-  font-size: 13px;
-}
-/* How much of it was got, along the foot of its line. */
-.la-marks i {
-  height: 5px;
-  margin-top: 6px;
-  border-radius: 99px;
-  background:
-    linear-gradient(var(--lit) 0 0) 0 0 / calc(var(--share) * 100%) 100% no-repeat,
-    rgb(24 29 98 / 0.1);
-  grid-column: 1 / -1;
-}
-.la-year {
-  display: grid;
-  flex: 1;
-  gap: 10px;
-  grid-template-columns: repeat(3, 1fr);
-}
-.la-year li {
-  display: grid;
-  grid-template-rows: auto minmax(62px, 1fr) auto;
-  justify-items: center;
-  gap: 5px;
-}
-.la-year li[data-ahead='true'] {
-  opacity: 0.45;
-}
-.la-year b {
-  color: var(--lit);
-  font-size: 19px;
-  font-variant-numeric: tabular-nums;
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  line-height: 1;
-}
-.la-year i {
-  position: relative;
-  overflow: hidden;
-  width: 100%;
-  border-radius: 10px;
-  background: rgb(24 29 98 / 0.09);
-}
-.la-year i::before {
-  position: absolute;
-  animation: la-rise 0.5s 0.3s cubic-bezier(0.25, 0.9, 0.3, 1) both;
-  background: var(--lit);
-  content: '';
-  inset: calc(100% - var(--share) * 100%) 0 0;
-  transform-origin: 50% 100%;
-}
-.la-year i::after {
-  position: absolute;
-  right: 0;
-  bottom: calc(var(--least) * 100%);
-  left: 0;
-  border-top: 2px dashed rgb(24 29 98 / 0.5);
-  content: '';
-}
-.la-year span {
-  font-size: 13px;
-  font-weight: 600;
-}
-.la-year + p,
-.la-line + p {
-  margin-top: 9px;
-}
-.la-line {
-  display: flex;
-  min-height: 62px;
-  flex: 1;
-  align-items: flex-end;
-  gap: 2px;
-}
-.la-line i {
-  min-width: 2px;
-  height: max(4px, calc(var(--share) * 100%));
-  flex: 1;
-  border-radius: 3px;
-  background: rgb(24 29 98 / 0.16);
-}
-.la-line i[data-own='true'] {
-  flex: 2.4;
-  background: var(--lit);
-}
 .la-ways {
   display: flex;
-  width: 100%;
+  grid-column: 1 / -1;
   animation: la-come 0.3s 0.4s ease both;
   flex-wrap: wrap;
   gap: 8px;
@@ -634,7 +932,7 @@
       .la-tile,
       .la-ways,
       .la-way i,
-      .la-year i::before,
+      :is(.la-year, .la-columns, .la-bars) i::before,
       .la-more
     ) {
     animation: none;
@@ -656,11 +954,11 @@
 
     padding: 112px 16px 14px;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: calc(62 * var(--vw)) auto;
+    grid-template-rows: calc(67 * var(--vw)) auto;
   }
   .la .th-set .th-big {
     top: 0;
-    font-size: min(58cqh, 92cqw / var(--ems));
+    font-size: min(51cqh, 92cqw / var(--ems));
   }
   .la .th-info {
     padding: 12px 0 0;
@@ -684,52 +982,39 @@
     --size: 19cqw;
   }
   .la-group[data-many='1'] > span {
-    --size: 37cqw;
-  }
-  .la-tiles {
-    gap: 10px;
-    grid-column: 1 / -1;
-  }
-  .la-tile[data-tile='absences'] {
-    flex: 0 0 36%;
-  }
-  .la-tile[data-tile='line'] {
-    flex-basis: 50%;
+    --size: 36cqw;
   }
   .la .th-school {
     bottom: 0;
-    left: 10%;
-    width: 80%;
+    left: 14%;
+    width: 72%;
     height: auto;
   }
-  .la-ways {
-    grid-column: 1 / -1;
-  }
-  /* Two classes of one student each share a line. */
+  /* One under the other, and what was asked first. */
   .la-blocks {
-    display: grid;
     /* The box of the robot has its own place under it (`.th-page`). */
     padding: 8px 16px 0;
-    gap: 20px 10px;
-    grid-auto-flow: dense;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .la-block,
-  .la-block:not([data-dense='true']):has(.la-card + .la-card) {
-    min-width: 0;
-    grid-column: span 2;
-  }
-  .la-block[data-alone='true'] {
-    grid-column: span 1;
-  }
-  .la-block[data-alone='true'] ul {
+    gap: 10px;
     grid-template-columns: minmax(0, 1fr);
   }
-  .la-block:not([data-alone='true']) ul {
+  .la :is(.la-tile, .la-block) {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+  .la-parts {
+    gap: 20px;
+  }
+  .la-block:not([data-size='line'], [data-alone='true']) ul {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .la-block[data-dense='true'] ul {
+  .la-block[data-size='photo']:not([data-alone='true']) ul {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  [data-size='line'] .la-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-size='line'] .la-card > button {
+    min-height: 84px;
   }
   .la-card > button {
     gap: 9px;
@@ -738,7 +1023,17 @@
   .la-card .tp-face {
     width: clamp(56px, 15.5 * var(--vw), 72px);
   }
-  .la-block:not([data-dense='true']) .la-name {
+  .la-block[data-size='card'] .la-name {
     font-size: 14px;
+  }
+}
+@media (min-width: 760px) and (max-width: 1099px) {
+  .la :is(.la-tile, .la-block[data-size='line']) {
+    grid-column: span 6;
+    grid-row: auto;
+  }
+  .la .la-block[data-size='line'],
+  .la .la-tile:last-of-type:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 }
