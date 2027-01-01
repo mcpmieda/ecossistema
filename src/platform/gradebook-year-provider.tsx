@@ -13,21 +13,19 @@ import {
   isInTestYearV1,
   openTestYearV1,
   requestTestYearV1,
+  TEST_WEEKS_V1,
 } from '../shared/test-year/test-year-v1';
-import { readSessionViewV1, storedIdV1, writeSessionViewV1 } from '../shared/ui/session-view-v1';
+import { keepYearChoiceV1, readYearChoiceV1 } from '../shared/ui/year-choice-v1';
 
 /**
- * The year somebody chose, kept with this tab's views (session-view-v1): a reload keeps it (asked by
- * the responsável on 07/12/2026), while a new tab, or another person in the same tab, starts on the
- * year in course. A tab where nobody chose one follows the year in course, so it turns with it. Not
- * saved to the account, so another day never opens on an old year unnoticed.
+ * The year somebody chose, other than the one in course: this device opens the Centro on it until another is
+ * chosen or the person signs out. Whoever is in the year in course follows it, and turns with it.
  */
-const YEAR_VIEW_KEY_V1 = 'gradebook-year';
 let chosenYearV1: number | null = null;
-const keptYearV1 = () => chosenYearV1 ?? readSessionViewV1(YEAR_VIEW_KEY_V1, storedIdV1);
+const keptYearV1 = () => chosenYearV1 ?? (Number(readYearChoiceV1('ano-escolhido')) || null);
 function keepYearV1(year: number | null) {
   chosenYearV1 = year;
-  writeSessionViewV1(YEAR_VIEW_KEY_V1, year, false);
+  keepYearChoiceV1('ano-escolhido', year === null ? null : String(year));
 }
 
 /** The first wanted year that exists; with none, the year in course. */
@@ -81,15 +79,20 @@ export function GradebookYearProvider({
     setFailure(null);
     setEpoch((current) => current + 1);
   }, []);
-  const applyYear = useCallback((nextYear: number | null, chosen: boolean) => {
-    const previous = yearRef.current;
-    if (chosen) keepYearV1(nextYear);
-    else if (keptYearV1() !== nextYear) keepYearV1(null);
-    yearRef.current = nextYear;
-    publishBancoYearV1(nextYear);
-    setYear(nextYear);
-    if (nextYear !== previous) setEpoch((value) => value + 1);
-  }, []);
+  const applyYear = useCallback(
+    (nextYear: number | null, chosen: boolean, inCourse: number | null) => {
+      const previous = yearRef.current;
+      const kept = keptYearV1();
+      const choice = nextYear !== inCourse && (chosen || kept === nextYear) ? nextYear : null;
+      // Where nobody chose anything, what another tab chose is left alone.
+      if (chosen || choice !== kept) keepYearV1(choice);
+      yearRef.current = nextYear;
+      publishBancoYearV1(nextYear);
+      setYear(nextYear);
+      if (nextYear !== previous) setEpoch((value) => value + 1);
+    },
+    [],
+  );
   const selectYear = useCallback(
     (nextYear: number) => {
       // Reject a stale selection callback once access was withdrawn, before the next render.
@@ -97,11 +100,11 @@ export function GradebookYearProvider({
       if (!years.some((item) => item.year === nextYear)) return;
       // An edit still open is asked about, as by the links of the areas.
       if (!allowLeavingToV1(window.location.href)) return;
-      applyYear(nextYear, true);
+      applyYear(nextYear, true, currentYear);
       // The years of the list are the school's: the test year is left.
       if (isInTestYearV1) openTestYearV1(null);
     },
-    [years, applyYear],
+    [years, currentYear, applyYear],
   );
   const refreshYears = useCallback(
     async (preferredYear?: number) => {
@@ -135,12 +138,17 @@ export function GradebookYearProvider({
       setFailure(null);
       setYears(response.years);
       setCurrentYear(response.currentYear);
-      void requestTestYearV1().then((found) => setTestYear(found ?? null));
+      void requestTestYearV1().then((found) => {
+        // The copy was made again since this device opened it, and its day is another.
+        if (isInTestYearV1 && found && found.weeks !== TEST_WEEKS_V1)
+          return openTestYearV1(found.weeks);
+        setTestYear(found ?? null);
+      });
       // An edit still open in another area keeps the tab in its year.
       const wanted = preferredYear !== undefined && allowDraftNavigationV1() ? preferredYear : null;
       const kept = isInTestYearV1 ? null : keptYearV1();
       const opening = openingYearV1(response, wanted, yearRef.current ?? kept);
-      applyYear(opening, opening !== null && opening === wanted);
+      applyYear(opening, opening !== null && opening === wanted, response.currentYear);
       setLoading(false);
     },
     [applyYear, forgetAuthorization],

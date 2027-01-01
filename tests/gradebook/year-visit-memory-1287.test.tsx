@@ -10,6 +10,7 @@ import {
   useGradebookYear,
   type GradebookYearContextValue,
 } from '../../src/platform/gradebook-year-context';
+import { forgetYearChoicesV1 } from '../../src/shared/ui/year-choice-v1';
 
 const year = (value: number) => ({
   year: value,
@@ -50,31 +51,60 @@ afterEach(() => {
   cleanup();
   forgetGradebookYearV1();
   window.sessionStorage.clear();
+  window.localStorage.clear();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
-it('keeps a manual choice in the tab across a reload, and not in the account', async () => {
-  const first = mount();
-  await expectYear(2026);
-  act(() => scope.selectYear(2025));
-  first.unmount();
-  mount();
-  await expectYear(2025);
-  // A reload: the page's memory is gone, the tab's is not.
+/** A reload: the page's memory is gone, and the tab's is not. */
+const reload = () => {
   cleanup();
   forgetGradebookYearV1();
   mount();
+};
+/** The browser was closed, as Android does by itself: what was of the tab is gone too. */
+const comeBack = () => {
+  window.sessionStorage.clear();
+  reload();
+};
+it('keeps the chosen year until another is chosen, also once the browser was closed', async () => {
+  mount();
+  await expectYear(2026);
+  act(() => scope.selectYear(2025));
+  reload();
+  await expectYear(2025);
+  comeBack();
   await expectYear(2025);
   expect(fetcher.mock.calls.some(([path]) => String(path).includes('view-preferences'))).toBe(
     false,
   );
-  // A new tab (nothing kept) starts on the year in course.
-  cleanup();
-  forgetGradebookYearV1();
-  window.sessionStorage.clear();
+  act(() => scope.selectYear(2026));
+  comeBack();
+  await expectYear(2026);
+});
+
+it('leaves a tab in its year while another one chooses, and forgets it as the person signs out', async () => {
   mount();
   await expectYear(2026);
+  // Another tab, of the same device.
+  window.localStorage.setItem('ano-escolhido', '2025');
+  reload();
+  await expectYear(2026);
+  comeBack();
+  await expectYear(2025);
+  forgetYearChoicesV1();
+  reload();
+  await expectYear(2026);
+});
+
+it('turns to the next year in course, also where somebody had gone back to the one before it', async () => {
+  mount();
+  await expectYear(2026);
+  act(() => scope.selectYear(2025));
+  act(() => scope.selectYear(2026));
+  fetcher.mockImplementation(async () => Response.json(catalogue([2027, 2026, 2025])));
+  comeBack();
+  await expectYear(2027);
 });
 
 it('starts on the year in course while the next one, already open, waits for its classes', async () => {
