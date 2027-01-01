@@ -1,5 +1,5 @@
 import '../student-portal-admin/accounts/account-detail-v1.css';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Button, Drawer, Tabs } from '@heroui/react';
 import {
   Bot,
@@ -316,15 +316,21 @@ function RecordOf({ teacher, tab }: Readonly<{ teacher: TeacherV1; tab: RecordTa
   const { account, groups, why } = useAccount(teacher.oid);
   const [shown, setShown] = useState(tab);
   const [notice, setNotice] = useState<Notice>(null);
-  const panel = usePanel();
+  const page = usePanel();
   /** What is changed from here says here that it was not saved: on a phone the record hides the page. */
-  const change: PanelValue['change'] = async (asked) => {
-    setNotice(null);
-    const isKept = await panel.change(asked);
-    if (!isKept)
-      setNotice({ tone: 'danger', text: 'A mudança não foi salva. Confira e tente de novo.' });
-    return isKept;
-  };
+  const here = useMemo<PanelValue>(
+    () => ({
+      ...page,
+      change: async (asked) => {
+        setNotice(null);
+        const isKept = await page.change(asked);
+        if (!isKept)
+          setNotice({ tone: 'danger', text: 'A mudança não foi salva. Confira e tente de novo.' });
+        return isKept;
+      },
+    }),
+    [page],
+  );
   /** What was left of the MFA just redone. */
   const [left, setLeft] = useState<AccountMethodV1[] | null>(null);
   const changes = useAccountChangesV1({
@@ -335,7 +341,7 @@ function RecordOf({ teacher, tab }: Readonly<{ teacher: TeacherV1; tab: RecordTa
   /** The account, once read, when it is one to be changed here. */
   const changeable = why ? undefined : account;
   return (
-    <PanelContext value={{ ...panel, change }}>
+    <PanelContext value={here}>
       <RecordHead teacher={teacher} />
       <RecordStanding teacher={teacher} account={account} />
       <RecordActions

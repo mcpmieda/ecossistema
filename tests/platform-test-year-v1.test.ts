@@ -2,6 +2,7 @@
 import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { RuntimeEnv } from '../server/env';
+import { paidSqlV1, payAskV1 } from '../server/gradebook/application/teachers/asks-v1';
 import { changeTeachersPortalV1 } from '../server/gradebook/application/teachers/portal-changes-v1';
 import {
   readTeachersPortalV1,
@@ -73,6 +74,17 @@ describe('a statement of the school on the copy', () => {
       'SELECT 2 FROM teste_library.copy',
     ]);
   });
+});
+
+it('pays Claude on the account of the school, also in the test year: the key is one', async () => {
+  const said: string[] = [paidSqlV1('AND paid.oid=$1::uuid')];
+  const executeNative = async (sql: string) => {
+    said.push(sql);
+    return { changes: 1 };
+  };
+  await payAskV1({ executeNative }, ADMIN, 2600);
+  expect(said).toHaveLength(2);
+  expect(said.map(testYearSqlV1)).toEqual(said);
 });
 
 describe('the environment of a page', () => {

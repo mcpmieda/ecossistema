@@ -304,7 +304,7 @@ it('has the godparents of a class chosen among its teachers, three at most, all 
   expect((await screen.findByText(/^Não salvo/u)).closest('li')!.textContent).toMatch(
     /^6A.*Bruno/u,
   );
-  expect(screen.getByText(/outra pessoa mudou isto antes/u)).toBeTruthy();
+  expect(screen.getByText(/Outra pessoa pode ter mudado/u)).toBeTruthy();
 });
 
 it('has no deadlines in a year of workbooks: they would do nothing', async () => {
@@ -484,7 +484,7 @@ describe('what the school teaches the robot', () => {
     await user.type(box(), 'AV2 é o Simulado.');
     await user.click(screen.getByRole('button', { name: 'Ensinar' }));
     answers.shift()!();
-    expect(await screen.findByText(/outra pessoa mudou isto antes/u)).toBeTruthy();
+    expect(await screen.findByText(/Outra pessoa pode ter mudado/u)).toBeTruthy();
     expect(rules()).toEqual([CARD, PROVA]);
     await user.click(screen.getByRole('button', { name: 'Ensinar' }));
     answers.shift()!();

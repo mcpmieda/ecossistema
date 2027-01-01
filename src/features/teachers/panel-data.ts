@@ -13,7 +13,7 @@ import {
   type TermIdV1,
 } from '../../../shared/teachers/panel-v1';
 
-/** The school has it in another way by now: somebody else changed it first. */
+/** It does not fit what the school has: most of the times, somebody else changed it first. */
 export class LateChange extends Error {}
 /** Longer than this, on a phone, it will not come. */
 const PATIENCE_MS = 30_000;

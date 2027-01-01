@@ -29,7 +29,7 @@ const FAILED = {
   read: { text: 'Não foi possível ler os professores.', again: 'Tentar de novo' },
   save: { text: 'A mudança não foi salva.', again: 'Atualizar' },
   late: {
-    text: 'A mudança não foi salva: outra pessoa mudou isto antes. Veja como ficou e tente de novo.',
+    text: 'A mudança não foi salva. Outra pessoa pode ter mudado isto antes: veja como ficou e tente de novo.',
     again: 'Atualizar',
   },
 } as const;
