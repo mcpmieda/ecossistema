@@ -1328,6 +1328,11 @@ body:has(.ta-answer[data-on='true']) .nv-told {
   }
 }
 @media (max-width: 759px) {
+  /* In a folder, only the picture of where the way begins: the name of the folder has the room. */
+  .nv-way .nv-steps li:first-child:not(:last-child) button {
+    font-size: 0;
+    gap: 0;
+  }
   .nv {
     padding: 0 0 calc(150px + var(--under));
   }

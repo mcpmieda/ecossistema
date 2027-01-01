@@ -769,7 +769,6 @@ export function CloudSection() {
         />
       }
     >
-      {problem ? <div className="tcloud-problem">{problem}</div> : null}
       <Stats lists={lists} loose={cloud.loose.length} />
       <Teachers
         {...value}
@@ -808,6 +807,7 @@ export function CloudSection() {
           enviou pelo portal.
         </Confirm>
       ) : null}
+      {problem ? <div className="tcloud-problem">{problem}</div> : null}
     </DeskV1>
   );
 }

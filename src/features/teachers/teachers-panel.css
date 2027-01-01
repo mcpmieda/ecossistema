@@ -60,6 +60,12 @@
   font-size: 0.75rem;
 }
 
+.tpanel-lines small > svg {
+  display: inline;
+  margin-inline-end: 0.3rem;
+  vertical-align: -0.15em;
+}
+
 .tpanel-lines .tpanel-pick {
   width: 20rem;
   max-width: 55%;
@@ -415,16 +421,15 @@
   animation: var(--animate-pulse);
 }
 
-/* Why a change was not made, wherever the page is: over it, and without moving it. */
+/* Why a change was not made: it is the last thing of the page, and stays in sight wherever the page is. */
 .tcloud-problem {
-  position: fixed;
+  position: sticky;
   z-index: 30;
   inset-block-end: 1rem;
-  inset-inline: 1rem;
-  max-width: 32rem;
+  width: min(32rem, 100%);
+  border-radius: var(--radius-3xl);
   margin-inline: auto;
   box-shadow: var(--overlay-shadow);
-  border-radius: var(--radius-3xl);
 }
 
 .tcloud-folders {
