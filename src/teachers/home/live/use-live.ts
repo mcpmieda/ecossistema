@@ -1,0 +1,169 @@
+import { useEffect, useRef, useState } from 'react';
+import type { AssistantEarsV1 } from '../../../../shared/teachers/assistant-v1';
+import type { Heard, LiveEars, Lost } from './ears';
+import type { LiveRead } from './take';
+import { ownPace, waitFor } from './turn';
+
+/*
+ * The live voice: touched once, it hears one request after another until it is told to stop. A request ends at a
+ * silence, which is as long as what was said looks unfinished (`turn.ts`); who goes on before it ends goes on with
+ * the same request.
+ */
+/** With nothing asked for this long it stops by itself, and says so before. */
+export const LIVE_ENDS_MS = 120_000;
+export const LIVE_WARNS_MS = 90_000;
+const TICK_MS = 100;
+/** Between two words nobody rests for this long. */
+const RESTS_MS = 300;
+/** What is heard and has no word by now is of the room. */
+const NOISE_MS = 1000;
+/** Whoever speaks again this soon after a request was taken may be still saying it. */
+const SAME_MS = 2500;
+
+export type LiveSpoken = {
+  ears: AssistantEarsV1;
+  cost: number;
+  others: readonly string[];
+  spoken: number;
+};
+type Told = {
+  words: () => string;
+  read: (text: string) => LiveRead;
+  /** What is done with a request: whether it was one for the robot. */
+  take: (
+    text: string,
+    spoken: LiveSpoken,
+    now: { before: string | null; sinceLast: number },
+  ) => Promise<boolean>;
+  lost: (why: Lost | 'silence') => void;
+};
+/** What it is doing, for it to be seen. */
+export type LiveStep = 'off' | 'opening' | 'listening' | 'hearing' | 'paused';
+
+export function useLive(ears: LiveEars | null, told: Told) {
+  const [step, setStep] = useState<LiveStep>('off');
+  const [text, setText] = useState('');
+  /** In how long what was said goes, while nobody speaks. */
+  const [goesIn, setGoesIn] = useState<number | null>(null);
+  const [isEnding, setIsEnding] = useState(false);
+  const last = useRef(told);
+  last.current = told;
+  const pace = useRef(ownPace());
+  const now = useRef({
+    heard: null as Heard | null,
+    voice: 0,
+    began: 0,
+    asked: 0,
+    taken: { text: '', at: 0 },
+  });
+  const queue = useRef(Promise.resolve());
+
+  const stop = (why?: Lost | 'silence') => {
+    ears?.stop();
+    setStep('off');
+    setText('');
+    setGoesIn(null);
+    setIsEnding(false);
+    if (why) last.current.lost(why);
+  };
+  const close = ({ text: said, others, cost }: Heard) => {
+    const at = performance.now();
+    const { taken, began, voice } = now.current;
+    const before = taken.text && began - taken.at < SAME_MS ? taken.text : null;
+    const sinceLast = began - now.current.asked;
+    now.current.heard = null;
+    now.current.taken = { text: said, at };
+    ears!.next();
+    setText('');
+    setGoesIn(null);
+    setStep('listening');
+    const spoken = { ears: ears!.ears, cost, others, spoken: Math.round(voice - began) };
+    queue.current = queue.current.then(async () => {
+      if (await last.current.take(said, spoken, { before, sinceLast }))
+        now.current.asked = performance.now();
+    });
+  };
+  /** Read once for each thing that is heard: it takes the whole school to know whether it is understood. */
+  const read = useRef({ text: '', wait: 0 });
+  const waitOf = (said: string): number => {
+    if (read.current.text !== said) {
+      const { hearing } = last.current.read(said);
+      read.current = { text: said, wait: waitFor(said, hearing, pace.current.factor()) };
+    }
+    return read.current.wait;
+  };
+  const tick = () => {
+    const at = performance.now();
+    const { heard, voice, asked } = now.current;
+    const quiet = at - voice;
+    if (!heard?.text) {
+      // The noise of the room, with no word in it.
+      if (quiet > NOISE_MS) {
+        if (heard?.isWhole) ears!.next();
+        now.current.heard = null;
+        setStep('listening');
+      }
+      // From the last request on, for a noisy room not to keep it open.
+      const idle = at - asked;
+      setIsEnding(idle > LIVE_WARNS_MS);
+      if (idle > LIVE_ENDS_MS) stop('silence');
+      return;
+    }
+    if (!heard.isWhole) return setGoesIn(null);
+    if (quiet >= waitOf(heard.text)) return close(heard);
+    setGoesIn(waitOf(heard.text));
+  };
+  const latest = useRef(tick);
+  latest.current = tick;
+  const isOn = step !== 'off' && step !== 'paused';
+  useEffect(() => {
+    if (!ears) return;
+    ears.on({
+      open: () => setStep((before) => (before === 'opening' ? 'listening' : before)),
+      voice: () => {
+        const at = performance.now();
+        const { heard, voice } = now.current;
+        // A pause in the middle of a request is of whoever speaks: their own pace.
+        if (heard?.text && at - voice > RESTS_MS) pace.current.paused(at - voice);
+        if (!heard?.text && at - voice > RESTS_MS) now.current.began = at;
+        now.current.voice = at;
+        setStep('hearing');
+        setGoesIn(null);
+      },
+      heard: (heard) => {
+        now.current.heard = heard;
+        setText(heard.text);
+      },
+      lost: (why) => stop(why),
+    });
+    return () => ears.stop();
+  }, [ears]);
+  useEffect(() => {
+    if (!isOn) return;
+    const timer = setInterval(() => latest.current(), TICK_MS);
+    const hidden = () => document.hidden && pause();
+    document.addEventListener('visibilitychange', hidden);
+    const awake = navigator.wakeLock?.request('screen').catch(() => null);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', hidden);
+      void awake?.then((screen) => screen?.release());
+    };
+  }, [isOn]);
+  const start = () => {
+    if (!ears) return;
+    const at = performance.now();
+    now.current = { heard: null, voice: at, began: at, asked: at, taken: { text: '', at: 0 } };
+    setStep('opening');
+    void ears.start(() => last.current.words());
+  };
+  const pause = () => {
+    ears?.stop();
+    now.current.heard = null;
+    setText('');
+    setGoesIn(null);
+    setStep('paused');
+  };
+  return { offered: ears !== null, step, text, goesIn, isEnding, start, pause, stop };
+}
+export type Live = ReturnType<typeof useLive>;

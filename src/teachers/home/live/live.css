@@ -1,0 +1,29 @@
+/* The live voice. The field is edged in red while it listens, brighter while somebody speaks, and fills up from the
+   left in the silence after which what was said goes. */
+.ta textarea:is([data-live='listening'], [data-live='hearing']) {
+  box-shadow: inset 0 0 0 1.5px rgb(255 90 98 / 0.6);
+}
+.ta textarea[data-live='hearing'] {
+  box-shadow: inset 0 0 0 2px #ff5a62;
+}
+.ta textarea[data-goes='true'] {
+  background-image: linear-gradient(rgb(255 90 98 / 0.45), rgb(255 90 98 / 0.45));
+  background-repeat: no-repeat;
+  animation: ta-goes var(--goes) linear both;
+}
+@keyframes ta-goes {
+  from {
+    background-size: 0 100%;
+  }
+  to {
+    background-size: 100% 100%;
+  }
+}
+.ta form .ta-live-hold[data-hears='true'] {
+  background: #d32f3e;
+  color: #fff;
+}
+.ta form .ta-live-stop {
+  background: #3d4288;
+  color: #fff;
+}

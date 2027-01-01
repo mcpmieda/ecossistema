@@ -1,0 +1,128 @@
+import { GUESSES, listenerOf, microphone, REFUSED, type Recognition } from '../dictation';
+import type { Heard, LiveEars, Lost } from './ears';
+
+/*
+ * The browser's own recognition, for one request after another. It is started as few times as it can be: on a
+ * phone each start is heard, and nothing turns that sound off.
+ */
+const LOST: Record<string, Lost> = {
+  not_granted: 'refused',
+  unavailable: 'unavailable',
+  taken: 'taken',
+  offline: 'offline',
+};
+/** Ended without a word, it begins again a little later each time, for a browser that cannot go on not to be asked
+ * all the time. */
+const AGAIN_MS = [0, 300, 1000, 3000];
+
+type Result = { text: string; others: string[] };
+/** On Android each result may bring the ones before it again, grown: the last of those is all of them. */
+export function joined(results: readonly Result[]): Result[] {
+  const kept: Result[] = [];
+  for (const one of results) {
+    const last = kept.at(-1);
+    const isGrown = last && one.text.toLowerCase().startsWith(last.text.toLowerCase());
+    if (isGrown) kept.pop();
+    if (one.text) kept.push(one);
+  }
+  return kept;
+}
+/** What was said after what was already taken of the same piece. */
+const beyond = (text: string, taken: string) =>
+  text.toLowerCase().startsWith(taken.toLowerCase()) ? text.slice(taken.length).trim() : '';
+
+export function browserEars(): LiveEars | null {
+  const Listener = listenerOf();
+  if (!Listener) return null;
+  let told: Parameters<LiveEars['on']>[0] | null = null;
+  let listener: Recognition | null = null;
+  let timer = 0;
+  /** What was heard in the sessions before this one of the request that is being said. */
+  let said = '';
+  let now: Result[] = [];
+  /** How many results this session has, with what the last one is until now; and as they were when the request
+   * before was taken. */
+  let seen = { many: 0, last: '' };
+  let taken = seen;
+  const tell = () => {
+    const pieces = joined(now);
+    const last = pieces.at(-1);
+    const text = [said, ...pieces.map((one) => one.text)].join(' ').trim();
+    const before = [said, ...pieces.slice(0, -1).map((one) => one.text)].join(' ').trim();
+    const heard: Heard = {
+      text,
+      others: (last?.others ?? []).map((other) => `${before} ${other}`.trim()),
+      isWhole: true,
+      cost: 0,
+    };
+    told?.heard(heard);
+  };
+  const begin = (silent: number) => {
+    const own = new Listener();
+    let refused: string | undefined;
+    let hasHeard = false;
+    now = [];
+    seen = { many: 0, last: '' };
+    taken = seen;
+    own.lang = 'pt-BR';
+    own.interimResults = true;
+    own.maxAlternatives = GUESSES;
+    own.continuous = true;
+    own.onaudiostart = () => listener === own && told?.open();
+    own.onresult = ({ results }) => {
+      if (listener !== own) return;
+      hasHeard = true;
+      now = Array.from(results, (result, at): Result => {
+        const [text = '', ...others] = Array.from(result, (one) => one.transcript.trim());
+        if (at === results.length - 1) seen = { many: results.length, last: text };
+        if (at >= taken.many) return { text, others };
+        // The piece the request before ended in may go on with the next one.
+        const isLast = at === taken.many - 1;
+        return { text: isLast ? beyond(text, taken.last) : '', others: [] };
+      });
+      if (!now.some(({ text }) => text)) return;
+      told?.voice();
+      tell();
+    };
+    own.onerror = ({ error }) => {
+      refused = REFUSED[error] ?? refused;
+    };
+    own.onend = () => {
+      if (listener !== own) return;
+      if (refused) {
+        listener = null;
+        void microphone().then((status) =>
+          told?.lost(status?.state === 'denied' ? 'blocked' : (LOST[refused!] ?? 'unavailable')),
+        );
+        return;
+      }
+      said = [said, ...joined(now).map(({ text }) => text)].join(' ').trim();
+      const times = hasHeard ? 0 : silent + 1;
+      const wait = AGAIN_MS[Math.min(times, AGAIN_MS.length - 1)]!;
+      timer = window.setTimeout(() => listener === own && begin(times), wait);
+    };
+    listener = own;
+    own.start();
+  };
+  return {
+    ears: 'browser',
+    start: async () => {
+      said = '';
+      begin(0);
+    },
+    next: () => {
+      said = '';
+      now = [];
+      taken = seen;
+    },
+    stop: () => {
+      clearTimeout(timer);
+      const own = listener;
+      listener = null;
+      own?.abort();
+    },
+    on: (handlers) => {
+      told = handlers;
+    },
+  };
+}
