@@ -31,7 +31,7 @@ export function titleOf({ kind, way, number, term, year }: Made, of: Of): string
 }
 export const fileNameOf = (title: string) =>
   title
-    .replace(/\s*–\s*/gu, ' - ')
+    .replaceAll('–', '-')
     .replace(/[\\/:*?"<>|\s]+/gu, ' ')
     .trim();
 
@@ -86,20 +86,20 @@ export function titleSaid(text: string, kind: Graded, of: Of): string | null {
   const said = plainV1(text)
     .replace(/[^a-z0-9ªº°]+/gu, ' ')
     .trim();
-  const alone = new RegExp(String.raw`^(?:e )?(?:a )?(${ORDINAL})$`, 'u').exec(said)?.[1];
+  const alone = new RegExp(`^(?:e )?(?:a )?(${ORDINAL})$`, 'u').exec(said)?.[1];
   if (alone && kind === 'activity') return titleOf({ kind, number: numberOf(alone) }, of);
   if (/\b(?:tanto faz|qualquer um|voce (?:escolhe|decide)|sem titulo|pode escolher)\b/u.test(said))
     return null;
   return text.trim().replace(/^(?:(?:o t[ií]tulo )?[eé] |pode ser |coloca |bota |p[oõ]e )/iu, '');
 }
 /** Which is the next activity, by the names of the files that are there. */
-export function nextActivity(names: readonly string[], of: Of): number {
-  const ends = plainV1(titleOf({ kind: 'activity' }, of)).replace(/^atividade|\s*–\s*/gu, ' ');
-  const [subject, year] = ends.split(/ do [ivx]+ trimestre /u).map((one) => one.trim());
+export function nextActivity(names: readonly string[], { group }: Of): number {
+  const subject = ` de ${plainV1(subjectName(group.subject))} `;
+  const year = new RegExp(String.raw`\b${group.label[0]} ?[ºª°]? ?ano\b`, 'u');
   const numbers = names.flatMap((name) => {
     const plain = plainV1(name);
     const number = /^([ivx]+) atividade\b/u.exec(plain)?.[1];
-    return number && plain.includes(subject!) && plain.includes(year!) ? [numberOf(number)] : [];
+    return number && plain.includes(subject) && year.test(plain) ? [numberOf(number)] : [];
   });
   return Math.max(0, ...numbers) + 1;
 }

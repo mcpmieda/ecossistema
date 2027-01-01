@@ -12,15 +12,33 @@ import { subjectName } from '../../src/teachers/subjects';
 const [group] = SCHOOL.classes as [(typeof SCHOOL.classes)[number]];
 const termOf = (id: string) =>
   classTerm(SCHOOL.terms[0]!, SCHOOL.classes.find((one) => one.id === id)!.parts);
+/** What the Nuvem answers of a folder. */
+let cloud: () => Response | Promise<Response>;
+const folder = (...names: string[]) =>
+  Response.json({
+    state: 'folder',
+    name: '',
+    way: [],
+    isCut: false,
+    isReadOnly: false,
+    web: null,
+    items: names.map((name) => ({
+      id: name,
+      name,
+      kind: name.endsWith('.docx') ? 'file' : 'folder',
+    })),
+  });
 /** What was asked to be written. */
 let asked: LessonAskV1[] = [];
 beforeEach(() => {
   localStorage.clear();
   location.hash = '#notas';
   asked = [];
+  cloud = () => new Response(null, { status: 503 });
   vi.stubGlobal('fetch', async (address: string, options?: RequestInit) => {
-    // What else is told to the school, and the folders of a Nuvem that is away.
-    if (!address.includes('folha=1')) return Response.json({ state: 'closed' });
+    if (address.includes('teachers-cloud')) return cloud();
+    // What else is told to the school.
+    if (!address.includes('folha=1')) return Response.json({});
     asked.push(JSON.parse(String(options!.body)) as LessonAskV1);
     const lines = [
       {
@@ -84,7 +102,7 @@ describe('what the robot writes for a lesson', () => {
     expect(answer().line).toBe('Qual é o título?');
     expect(answer().cards!.map(({ label }) => label)).toEqual([
       'Avaliação do I trimestre',
-      'I atividade do I trimestre',
+      'Próxima atividade',
     ]);
     await act(async () => void (await answer().cards![0]!.act!()));
     expect(asked).toEqual([
@@ -98,6 +116,28 @@ describe('what the robot writes for a lesson', () => {
     expect(title()).toBe(`AVALIAÇÃO ${ENDS}`);
     expect(location.hash).toBe('#folha');
     expect(answer()).toMatchObject({ kind: 'said', line: 'Confira as contas.' });
+  });
+  it('has the number of the next activity when the folder of the trimester tells it', async () => {
+    const levels = [
+      folder(`ATIVIDADES ${SCHOOL.year}`),
+      folder('I TRIMESTRE'),
+      folder(`II ATIVIDADE ${ENDS}.docx`, 'Lista de livros.docx'),
+    ];
+    cloud = () => levels.shift()!;
+    const { ask, title, answer } = robot();
+    await ask('faz uma atividade de crase, quatro questões');
+    await vi.waitFor(() => expect(answer().cards![0]!.label).toBe('III atividade do I trimestre'));
+    await act(async () => void (await answer().cards![0]!.act!()));
+    expect(title()).toBe(`III ATIVIDADE ${ENDS}`);
+  });
+  it('asks for the number when it cannot be counted, and never guesses it', async () => {
+    const { ask, title, answer } = robot();
+    await ask('faz uma atividade de crase, quatro questões');
+    await act(async () => void (await answer().cards![0]!.act!()));
+    expect(answer().line).toBe('Qual é o número da atividade?');
+    expect(asked).toEqual([]);
+    await ask('é a quarta');
+    expect(title()).toBe(`IV ATIVIDADE ${ENDS}`);
   });
   it('takes the title as it is answered', async () => {
     const { ask, title } = robot();

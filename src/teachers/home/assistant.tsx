@@ -99,12 +99,11 @@ import { isInFront, Pointing, usePointing } from './pointing';
 import { headlineOf, type Draws } from './living/drawn';
 import { actionNow, openAnswer, shownNow, useAnswer } from './living/steps';
 import { goToHashV1 } from '../../platform/back-closes-overlay-v1';
-import { folderOf } from './lesson/folder';
+import { nextIn } from './lesson/folder';
 import { laidOut } from './lesson/paper';
 import { isLesson, keyIn, lookIn } from './lesson/said';
 import {
   gradedIn,
-  nextActivity,
   roman,
   titleIn,
   titleOf,
@@ -508,15 +507,7 @@ type Untitled = {
   of: Of;
 };
 const WHICH_TITLE = 'Qual é o título?';
-/** Nobody waits for the Nuvem longer than this to know which activity is the next. */
-const COUNTS_MS = 2000;
-const nextHere = (of: Of): Promise<number> =>
-  Promise.race([
-    folderOf(SCHOOL.year, of.term).then((found) =>
-      nextActivity(found?.items.map(({ name }) => name) ?? [], of),
-    ),
-    soon(COUNTS_MS).then(() => 1),
-  ]).catch(() => 1);
+const WHICH_NUMBER = 'Qual é o número da atividade?';
 const UNREAD: Read = { reading: null, did: null, asked: null, cost: 0 };
 /** How a request was made: out loud, or by choosing a card (`isCard`), which may say how it is to be read. */
 type Made = Pick<Card, 'act' | 'first' | 'how' | 'others' | 'refused' | 'teaches'> & {
@@ -1982,33 +1973,49 @@ export function useAssistant({
     const of = { group: isOf ?? group, term: termOf(group.id).id };
     const title = kind && titleIn(text, of);
     if (!kind || title) return writeLesson(text, { ...how, title });
-    setAnswer({ kind: 'reading', line: 'Vendo', of: 'o título' });
-    const next = await nextHere(of);
-    const when = `do ${roman(of.term)} trimestre`;
-    const titles = [
-      [`Avaliação ${when}`, titleOf({ kind: 'test' }, of)],
-      [`${roman(next)} atividade ${when}`, titleOf({ kind: 'activity', number: next }, of)],
-    ] as const;
-    setAnswer({
+    const own = { text, how, kind, of };
+    const counting = nextIn(of);
+    const asked = (line: string, cards?: readonly Card[]): Answer => ({
       kind: 'said',
-      line: WHICH_TITLE,
+      line,
       mood: 'ask',
       read: true,
-      // First the one of what was asked.
-      cards: (kind === 'test' ? titles : [...titles].reverse()).map(([label, title]) => ({
-        label,
-        action: null,
-        act: () => writeLesson(text, { ...how, title }),
-      })),
+      cards,
     });
-    untitled.current = { text, how, kind, of };
+    /** The next activity has its number from the folder of the trimester or, without it, from the teacher. */
+    const writeNext = async (): Promise<Came> => {
+      setAnswer({ kind: 'reading', line: 'Vendo', of: 'as atividades da pasta' });
+      const number = await counting;
+      if (number)
+        return writeLesson(text, { ...how, title: titleOf({ kind: 'activity', number }, of) });
+      untitled.current = { ...own, kind: 'activity' };
+      setAnswer(asked(WHICH_NUMBER));
+      return cameOf(WHICH_NUMBER, UNREAD, true);
+    };
+    const when = `do ${roman(of.term)} trimestre`;
+    const ask = (next: number | null) => {
+      const test = {
+        label: `Avaliação ${when}`,
+        action: null,
+        act: () => writeLesson(text, { ...how, title: titleOf({ kind: 'test' }, of) }),
+      };
+      const label = next ? `${roman(next)} atividade ${when}` : 'Próxima atividade';
+      const activity = { label, action: null, act: writeNext };
+      // First the one of what was asked.
+      return asked(WHICH_TITLE, kind === 'test' ? [test, activity] : [activity, test]);
+    };
+    setAnswer(ask(null));
+    untitled.current = own;
+    void counting.then((next) =>
+      setAnswer((now) => (now.line === WHICH_TITLE && untitled.current === own ? ask(next) : now)),
+    );
     return cameOf(WHICH_TITLE, UNREAD, true);
   };
   /** The title that was asked for; null when it is not asked any more, or is not what was said. */
   const titled = (text: string, made: Made): Promise<Came> | null => {
     const waiting = untitled.current;
-    if (!waiting || answer.line !== WHICH_TITLE || made.action || made.isCard || isLesson(text))
-      return null;
+    const isAsked = answer.line === WHICH_TITLE || answer.line === WHICH_NUMBER;
+    if (!waiting || !isAsked || made.action || made.isCard || isLesson(text)) return null;
     const wanted = bare(fluent(text));
     if (says([...NO, ...DROP, ...SHUT, ...BACK], wanted)) return null;
     return writeLesson(waiting.text, {
