@@ -57,7 +57,7 @@ function Godparents({ group }: Readonly<{ group: SchoolClassV1 }>) {
   const { panel, busy, change } = usePanel();
   /** What is marked, from the list opening until the school has it. */
   const [marked, setMarked] = useState<readonly string[] | null>(null);
-  const [hasFailed, setFailed] = useState(false);
+  const [hasFailed, setHasFailed] = useState(false);
   const chosen = marked ?? group.godparents;
   const codes = new Set(group.offers.flatMap(({ teachers }) => teachers));
   const accounts = new Set(
@@ -66,13 +66,13 @@ function Godparents({ group }: Readonly<{ group: SchoolClassV1 }>) {
   const teachers = panel.teachers.filter(({ oid }) => accounts.has(oid)).sort(byName);
   const names = chosen.flatMap((oid) => teachers.find((one) => one.oid === oid)?.name ?? []);
   const open = () => {
-    setFailed(false);
+    setHasFailed(false);
     setMarked(group.godparents);
   };
   const close = async () => {
     const { id: classId, godparents: before } = group;
     if (chosen.join() !== before.join())
-      setFailed(!(await change({ operation: 'godparents', classId, before, oids: chosen })));
+      setHasFailed(!(await change({ operation: 'godparents', classId, before, oids: chosen })));
     setMarked(null);
   };
   return (

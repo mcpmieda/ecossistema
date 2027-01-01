@@ -42,14 +42,11 @@ function robotOf(change?: TeachersPanelChangeV1): Partial<TeachersPanelV1['assis
   return now;
 }
 
-/** The Painel dos Professores: everything their portal needs from the school, in one place. */
-export function TeachersPage({ section }: Readonly<{ section: string }>) {
-  const scope = useGradebookYear();
-  const year = scope?.year ?? null;
+/** The panel of a year, as the school has it after each change, and why the last one is not there. */
+function usePanelOf(year: number | null) {
   const [panel, setPanel] = useState<TeachersPanelV1 | null>(null);
   const [failed, setFailed] = useState<keyof typeof FAILED | null>(null);
   const [busy, setBusy] = useState(false);
-  const [record, setRecord] = useState<{ oid: string; tab: RecordTab } | null>(null);
   /** An answer of a year no longer on screen is left out. */
   const asked = useRef(0);
   /** What the school has, as it last said, and what it was asked: one thing after the other. */
@@ -93,6 +90,15 @@ export function TeachersPage({ section }: Readonly<{ section: string }>) {
   useEffect(() => {
     void ask();
   }, [ask]);
+  return { panel, failed, busy, ask };
+}
+
+/** The Painel dos Professores: everything their portal needs from the school, in one place. */
+export function TeachersPage({ section }: Readonly<{ section: string }>) {
+  const scope = useGradebookYear();
+  const year = scope?.year ?? null;
+  const { panel, failed, busy, ask } = usePanelOf(year);
+  const [record, setRecord] = useState<{ oid: string; tab: RecordTab } | null>(null);
   const shown = panel?.year === year ? panel : null;
   const openRecord = useCallback<PanelValue['openRecord']>(
     (oid, tab = 'qr') => setRecord({ oid, tab }),

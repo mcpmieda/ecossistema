@@ -472,13 +472,13 @@ describe('what is asked of the robot', () => {
     await ask('quem vai bem?');
     const { assistant } = await openTeachersPanelV1(database(), YEAR, null);
     expect(assistant.used).toEqual([
-      { oid: person.oid, free: 1, claude: 1, nobody: 1, spent: 0.006 },
+      { oid: person.oid, name: HELENA.name, free: 1, claude: 1, nobody: 1, spent: 0.006 },
     ]);
     // What is kept of the months before is still there to be looked at.
     await school.exec(`DELETE FROM gradebook.assistente_uso;
       UPDATE gradebook.assistente_pedido SET em=now()-interval '40 days'`);
     expect((await openTeachersPanelV1(database(), YEAR, null)).assistant.used).toEqual([
-      { oid: person.oid, free: 0, claude: 0, nobody: 0, spent: 0 },
+      { oid: person.oid, name: HELENA.name, free: 0, claude: 0, nobody: 0, spent: 0 },
     ]);
   });
   it('is not kept when the school says so, nor with the robot turned off', async () => {

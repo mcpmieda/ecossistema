@@ -78,11 +78,8 @@ describe('a statement of the school on the copy', () => {
 
 it('pays Claude on the account of the school, also in the test year: the key is one', async () => {
   const said: string[] = [paidSqlV1('AND paid.oid=$1::uuid')];
-  const executeNative = async (sql: string) => {
-    said.push(sql);
-    return { changes: 1 };
-  };
-  await payAskV1({ executeNative }, ADMIN, 2600);
+  const executeNative = vi.fn(async (sql: string) => void said.push(sql));
+  await payAskV1({ executeNative } as never, ADMIN, 2600);
   expect(said).toHaveLength(2);
   expect(said.map(testYearSqlV1)).toEqual(said);
 });

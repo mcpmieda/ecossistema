@@ -509,9 +509,8 @@ describe('what the school teaches the robot', () => {
   });
 });
 
-const [OFFICE, LEFT] = ['9', '8'].map((digit) =>
-  '99999999-9999-4999-8999-999999999999'.replaceAll('9', digit),
-);
+const OFFICE = '99999999-9999-4999-8999-999999999999';
+const LEFT = '88888888-8888-4888-8888-888888888888';
 it('shows what a teacher asked of the robot, who understood it and for how much', async () => {
   panel = {
     ...panel,
