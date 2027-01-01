@@ -31,6 +31,7 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **Agendamento do GitHub atrasa até 7 horas.** Não conte com a hora, só com o dia.
 - **`student-photo-codec-provenance-mismatch` no CI** é outra PR que entrou na `main` no mesmo minuto, não defeito: traga a `main` e envie de novo.
 - **Papel do PostgreSQL é do servidor inteiro, não do banco:** nas suítes do Portal, ele nasce em `tests/student-portal/admin/server-roles-v1.ts`, e não em cada teste.
+- **Medir tempo na prévia: alterne as versões** (antes, depois, antes, depois), cada uma numa porta. A mesma versão deu 130 e 430 ms em minutos diferentes, só por causa da máquina.
 - **A prévia engana:** nomes curtos, turmas pequenas, banco rápido. Antes de dar uma tela por pronta, use nome comprido, sete avaliações, 33 alunos, três com o mesmo nome e semana sem aula.
 - **Confira no site depois de publicar,** no ano de teste, no computador e com a largura de um celular.
 
@@ -47,4 +48,5 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 
 - **Recurso novo nasce com o robô sabendo usar,** do jeito que uma pessoa comum pediria, no chat e no ao vivo ([guia](teachers/README.md)).
 - **Expressão regular grande custa na primeira vez que é usada,** e o robô tem centenas: as de um assunto só podem rodar quando a frase tem uma palavra dele (`OF_IT`, em `seats/said.ts`). Sem isso, o primeiro pedido do professor esperava mais de um segundo.
+- **Antes de ensinar uma frase ao robô, veja "O que melhorar"** (Painel › Assistente): o motivo já está calculado, e quase sempre é uma palavra que serve para dez frases ([guia](teachers/README.md#o-que-melhorar-bn-dec-210)).
 - **Função escondida é função que não existe:** se ele perguntou onde fica, o lugar está errado.

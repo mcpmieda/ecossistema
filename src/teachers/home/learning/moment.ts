@@ -16,7 +16,7 @@ const SYSTEMS: Named = [
   ['iPhone', /iPhone(?:.* OS (\d+_\d+))?/u],
   ['iPad', /iPad(?:.* OS (\d+_\d+))?/u],
   // What Chrome says of a phone is always "Android 10; K".
-  ['Android', /Android(?: (\d+)(?!; K\)))?/u],
+  ['Android', /Android(?: (\d+)(?!\d|; K\)))?/u],
   ['Windows', /Windows/u],
   ['Chromebook', /CrOS/u],
   ['Mac', /Macintosh/u],

@@ -18,7 +18,7 @@ import { plainly } from '../wordings';
 /*
  * Why the page did not understand a request by itself (BN-DEC-210): the words it does not know, and the ones that were
  * too many. For these the request is read again without some of its words, the fewest first, until the page knows what
- * to do. Nothing of it is done, and nobody waits for it: it begins after the answer and stops when the page is left.
+ * to do. Nothing of it is done, and nobody waits for it: it begins after the answer, and stops when the next request does.
  */
 type Talk = { last: AssistantActionV1 | null; isGoingOn: boolean; isNobody: boolean };
 /** How the page was when the request was made. */
@@ -134,8 +134,9 @@ const idle = () =>
     if ('requestIdleCallback' in window) requestIdleCallback(() => next(), { timeout: 200 });
     else setTimeout(next, 16);
   });
-/** Why a request was not understood, in the time that nobody uses. */
-export async function whyNot(text: string, then: Then): Promise<Why> {
+/** Why a request was not understood, in the time that nobody uses: what is known of it by the time it has to stop. */
+export async function whyNot(text: string, then: Then, signal: AbortSignal): Promise<Why> {
+  await idle();
   const unknown = unknownIn(text, then.known);
   const { said } = listener(then.known, false).listen(text);
   const why: Why = { as: null, extra: null, unknown, several: said.isOfSeveral };
@@ -146,7 +147,7 @@ export async function whyNot(text: string, then: Then): Promise<Why> {
   const lost = run(0, words.length).filter((at) => isUnknown(words[at]!));
   for (const cut of cutsOf(words.length, lost)) {
     await idle();
-    if (document.hidden) return why;
+    if (signal.aborted) return why;
     const act = actIn(words.filter((_, at) => !cut.has(at)).join(' '), then);
     if (act) return { ...why, as: act, extra: leftOut(words, cut) };
   }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, Chip, Label, TextArea, TextField } from '@heroui/react';
 import {
   Bot,
@@ -29,6 +29,7 @@ import {
   DeskV1,
 } from '../../shared/ui/desk-v1';
 import { askerOf, EarsTried, manyOf } from './asked';
+import { Improve } from './improve';
 import { Confirm, Line, NumberBox, numberIn, TeacherAvatar, Toggle } from './parts';
 import { usePanel } from './panel-data';
 import { RobotVoice } from './robot-voice';
@@ -106,16 +107,24 @@ const KEPT = {
   saving: { label: 'Salvando…', color: 'warning' },
   failed: { label: 'Não salvo', color: 'danger' },
 } as const;
-/** What the school teaches the robot, in its own words, a rule at a time. */
-function Lessons() {
+/** What the school teaches the robot, in its own words, a rule at a time; `begun` is how the next one begins, when it is
+ * asked for somewhere else on the page. */
+function Lessons({ begun }: Readonly<{ begun: { text: string } | null }>) {
   const { panel, change } = usePanel();
   const { lessons } = panel.assistant;
   const rules = rulesIn(lessons);
   const [text, setText] = useState('');
+  const field = useRef<HTMLTextAreaElement>(null);
   /** The rule that is being written again, and the one to be taken away. */
   const [old, setOld] = useState<string | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
   const [kept, setKept] = useState<keyof typeof KEPT>('saved');
+  useEffect(() => {
+    if (!begun) return;
+    setText(begun.text);
+    setOld(null);
+    field.current?.focus();
+  }, [begun]);
   const keep = async (next: readonly string[]) => {
     setKept('saving');
     const isKept = await change({
@@ -156,6 +165,7 @@ function Lessons() {
             pedido que for à IA.
           </Label>
           <TextArea
+            ref={field}
             rows={2}
             maxLength={Math.max(0, room)}
             placeholder="AV1 é a Prova e AV2 é o Simulado."
@@ -211,6 +221,7 @@ function Lessons() {
 export function AssistantSection() {
   const { panel, busy, change, openRecord } = usePanel();
   const { assistant } = panel;
+  const [begun, setBegun] = useState<{ text: string } | null>(null);
   const requests = assistant.used.reduce((sum, one) => sum + manyOf(one), 0);
   const free = assistant.used.reduce((sum, one) => sum + one.free, 0) / Math.max(1, requests);
   const rule = (label: string, key: 'grades' | 'bookings' | 'voice' | 'keeps') => (
@@ -288,8 +299,9 @@ export function AssistantSection() {
           share={assistant.spent / Math.max(1, assistant.monthLimit)}
         />
       </DeskStatsV1>
+      <Improve onTeach={(text) => setBegun({ text })} />
+      <Lessons begun={begun} />
       <RobotVoice />
-      <Lessons />
       <Limits key={`${assistant.perDay} ${assistant.monthLimit}`} />
       {assistant.tried.length ? <EarsTried tried={assistant.tried} /> : null}
       <DeskCardV1 icon={MessagesSquare} title="Quem usou" count={assistant.used.length}>

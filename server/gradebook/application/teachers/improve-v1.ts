@@ -31,7 +31,7 @@ const POINTS_AT =
   /\b(?:(?:[nd]?ess[ea]|[nd]est[ea]|este|[nd]?aquel[ea])s?(?! (?:turma|sala|semana|mes|ano|tri|trimestre|dia|aula)s?\b)|[nd]?iss?o|[nd]?isto|aquilo)\b/u;
 /** "Não, era a do Davi", after an answer. */
 const PUTS_RIGHT =
-  /^(?:(?:robo|ei|opa|calma|errado|errou|mas) )*(?:nao (?:e|era|foi|eu|o|a|os|as|no|na|do|da|quis|falei|pedi|disse|isso)\b(?! (?:fez|fizeram|tem)\b)|errado\b|nada disso\b)/u;
+  /^(?:(?:robo|ei|opa|calma|errado|errou|mas) )*(?:nao (?:e|era|eram|foi|foram|sao|eu|o|a|os|as|no|na|do|da|quis|falei|pedi|disse|isso)\b(?! (?:fez|fizeram|tem)\b)|errado\b|nada disso\b)/u;
 /** Nobody waits for longer than this without noticing, for the page and for Claude, in ms. */
 const SLOW = { page: 2000, claude: 8000, nobody: 8000 } as const;
 
@@ -96,7 +96,7 @@ export function reasonOfV1(one: KeptV1): ReasonV1 | null {
   return answered > SLOW[by] ? 'slow' : null;
 }
 
-/** What makes two requests of the same reason the same one; without it, what they say. */
+/** What makes two requests of the same reason the same one, whatever they say. */
 const KINDS: Partial<Record<ReasonV1, (one: KeptV1) => string>> = {
   denied: ({ moment }) => moment!.read!.as!,
   screen: pageOf,
@@ -104,12 +104,12 @@ const KINDS: Partial<Record<ReasonV1, (one: KeptV1) => string>> = {
 };
 const BY_WORD: ReadonlySet<ReasonV1> = new Set(['name', 'unknown']);
 function isSameV1(reason: ReasonV1, one: KeptV1, other: KeptV1): boolean {
-  const kindOf = KINDS[reason];
-  if (kindOf) return kindOf(one) === kindOf(other);
   if (BY_WORD.has(reason)) {
     const own = new Set(one.words.unknown.map(plainV1));
     return other.words.unknown.some((word) => own.has(plainV1(word)));
   }
+  const kindOf = KINDS[reason];
+  if (kindOf && kindOf(one) === kindOf(other)) return true;
   return sharedBy(gistOf(one.safe.text), gistOf(other.safe.text)) >= ALIKE;
 }
 /** The words that most of them have. */

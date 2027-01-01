@@ -221,7 +221,7 @@ describe('the requests that are the same', () => {
     await keep(basement('eu tenho aula no porão?'), { secondsAgo: 300 });
     await keep(basement('abre a sala do porão'), { secondsAgo: 200 });
     const solve = async (isSolved: boolean) => {
-      const [{ ids }] = (await read()) as [{ ids: string[] }];
+      const { ids } = (await read())[0]!;
       await database().transaction((tx) => solveCasesV1(tx, { ids, isSolved }));
     };
     await solve(true);

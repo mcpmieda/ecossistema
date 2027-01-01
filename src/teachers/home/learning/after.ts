@@ -44,8 +44,10 @@ export function useAfter(where: string) {
     if (performance.now() - touched.current < OPENS_MS) note('went', where);
   }, [where]);
   useEffect(() => () => end(), []);
-  const begin = (kept: Promise<string | null>) => {
+  /** `tell` tells the school of the request, and is asked to hurry when the next one begins. */
+  const begin = (tell: (signal: AbortSignal) => Promise<string | null>) => {
     end();
+    const control = new AbortController();
     touched.current = -Infinity;
     const touch = ({ target }: Event) => {
       const at = target as Element;
@@ -62,11 +64,12 @@ export function useAfter(where: string) {
     document.addEventListener('visibilitychange', left);
     const timer = setTimeout(end, AFTER_SECONDS_V1 * 1000);
     const stop = () => {
+      control.abort();
       for (const way of ways) document.removeEventListener(way, touch, true);
       document.removeEventListener('visibilitychange', left);
       clearTimeout(timer);
     };
-    now.current = { kept, from: performance.now(), after: null, stop };
+    now.current = { kept: tell(control.signal), from: performance.now(), after: null, stop };
   };
   return { begin, end };
 }

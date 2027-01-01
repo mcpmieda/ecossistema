@@ -6,6 +6,7 @@ import { ACCOUNTS_PATH_V1, type AccountViewV1 } from '../../../shared/platform-a
 import { LOCK_PATH_V1 } from '../../../shared/platform-lock-v1';
 import type { AloudReadyV1, AloudSampleV1 } from '../../../shared/teachers/aloud-v1';
 import type { AskedLineV1 } from '../../../shared/teachers/assistant-v1';
+import type { CaseGroupV1, CaseWordsV1 } from '../../../shared/teachers/improve-v1';
 import type {
   MarkHistoryV1,
   TeachersPanelChangeV1,
@@ -49,12 +50,14 @@ let wanted: URLSearchParams[];
 /** How many times the phrases it says the most were asked to be made. */
 let readied: number;
 let pages: AskedLineV1[][];
+/** What there is to make better in the robot. */
+let groups: CaseGroupV1[];
 
 beforeEach(() => {
   scope.now = { year: 2027, failure: null };
   sent = [];
   history = [];
-  [wanted, pages, readied, refusesWith] = [[], [], 0, null];
+  [wanted, pages, readied, refusesWith, groups] = [[], [], 0, null, []];
   panel = {
     year: 2027,
     open: true,
@@ -134,6 +137,7 @@ beforeEach(() => {
       const left = 12 - readied * 6;
       return Response.json({ left, isAway: false, letters: 14_066 } satisfies AloudReadyV1);
     }
+    if (asked.has('melhorar')) return Response.json(groups);
     if (asked.has('pedidos')) {
       wanted.push(asked);
       return Response.json(pages.shift() ?? []);
@@ -771,4 +775,125 @@ it('says when the school year could not be read', async () => {
   render(<TeachersPage section="professores" />);
   expect(await screen.findByText('Não foi possível ler os anos letivos.')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeTruthy();
+});
+
+describe('what to make better in the robot', () => {
+  const words: CaseWordsV1 = {
+    text: 'a Camila tem aula no porão com o Zoroastro?',
+    said: 'Não sei qual é essa sala.',
+    before: 'e a Camila?',
+    next: null,
+    others: ['a Camila tem aula no pulmão'],
+    unknown: ['porão', 'Zoroastro'],
+    extra: 'no porão com o Zoroastro',
+    did: '{"do":"ask","line":"Qual sala?"}',
+  };
+  const group: CaseGroupV1 = {
+    reason: 'unknown',
+    words: ['porão'],
+    as: 'lessons',
+    many: 3,
+    people: 2,
+    cost: 7500,
+    solvedAt: null,
+    isBack: false,
+    ids: ['12', '9', '4'],
+    cases: [
+      {
+        id: '12',
+        oid: HELENA,
+        at: '2027-03-01T12:00:00Z',
+        from: 'voice',
+        by: 'claude',
+        where: '6A, notas',
+        cost: 2500,
+        answered: 2400,
+        words,
+        safe: {
+          ...words,
+          text: 'a {6A:3} tem aula no porão com o (palavra)?',
+          before: 'e a {6A:3}?',
+          others: ['a {6A:3} tem aula no pulmão'],
+          unknown: ['porão', '(palavra)'],
+          extra: 'no porão com o (palavra)',
+        },
+        sinceBefore: 40,
+        untilNext: null,
+        moment: {
+          v: 1,
+          at: {
+            ...{ page: 'notas', class: '6A', subject: 'Português', term: 1, student: '6A:3' },
+            ...{ window: null, file: null, waits: 'grades' },
+          },
+          read: { as: 'lessons', extra: null, unknown: [], several: false },
+          voice: { others: [], quiet: 900 },
+          device: { kind: 'phone', system: 'Android', browser: 'Chrome 143', version: 'abc12345' },
+          after: { did: 'went', to: '6A, mapa', in: 7 },
+        },
+      },
+    ],
+  };
+  const card = async () => {
+    const title = await screen.findByRole('heading', { name: 'O que melhorar' });
+    return within(title.closest('section')!);
+  };
+  const begin = async () => {
+    const user = await open('assistente', 'O que melhorar');
+    const box = await card();
+    await user.click(await box.findByRole('button', { name: /^Palavra/u }));
+    return { user, box };
+  };
+
+  it('has each case with what there was around it, in plain words', async () => {
+    groups = [group];
+    const { box } = await begin();
+    const told = box.getByRole('button', { name: /^Palavra/u }).textContent;
+    expect(told).toMatch(/^Palavra desconhecida“porão”3 vezes · 2 pessoas · US\$\s0,0075$/u);
+    const lines = box.getAllByRole('definition').map(({ textContent }) => textContent);
+    expect(lines.map((line) => line!.replace(/\s/gu, ' '))).toEqual([
+      '6A, notas · Português · 1º trimestre · aluno 6A:3 aberto · notas esperando o sim',
+      '“e a Camila?”, há 40 s',
+      'Não conhece “porão”, “Zoroastro” · Sem “no porão com o Zoroastro”, ia mostrar as aulas',
+      'Escolheu perguntar · US$ 0,0025',
+      'Também ouviu “a Camila tem aula no pulmão”',
+      '0,9 s até responder',
+      'Foi pela mão a 6A, mapa, em 7 s',
+      'Celular · Android · Chrome 143 · site abc12345',
+    ]);
+  });
+  it('is copied for an AI with nobody in it, and says how many words were left out', async () => {
+    groups = [group];
+    const { user, box } = await begin();
+    await user.click(box.getByRole('button', { name: 'Copiar para a IA' }));
+    await box.findByText('Copiado. 3 palavras que pareciam nome saíram.');
+    const copied = await navigator.clipboard.readText();
+    expect(copied).toContain('1. Pedido: “a {6A:3} tem aula no porão com o (palavra)?”');
+    expect(copied).toContain('A IA: {"do":"ask","line":"Qual sala?"}');
+    expect(copied).toContain('docs/teachers/README.md');
+    expect(copied).not.toMatch(/camila|zoroastro|helena/iu);
+  });
+  it('begins a rule of the school with the word', async () => {
+    groups = [group];
+    const { user, box } = await begin();
+    await user.click(box.getByRole('button', { name: 'Ensinar ao robô' }));
+    const field = screen.getByRole<HTMLTextAreaElement>('textbox', { name: /Regra nova/u });
+    expect(field.value).toBe('“porão” é ');
+    expect(document.activeElement).toBe(field);
+  });
+  it('is solved, and opened again, and says when it came back', async () => {
+    groups = [
+      group,
+      { ...group, reason: 'nobody', words: [], ids: ['2'], solvedAt: 'x', isBack: true },
+    ];
+    const { user, box } = await begin();
+    expect(box.getByText('Voltou')).toBeTruthy();
+    await user.click(box.getByRole('button', { name: 'Resolvido' }));
+    await waitFor(() => expect(box.queryByRole('button', { name: /^Palavra/u })).toBeNull());
+    expect(sent).toEqual([{ operation: 'solved', ids: ['12', '9', '4'], isSolved: true }]);
+    await user.click(box.getByRole('tab', { name: 'Resolvidos' }));
+    await user.click(await box.findByRole('button', { name: /^Palavra/u }));
+    await user.click(box.getByRole('button', { name: 'Reabrir' }));
+    await box.findByText('Nada resolvido ainda.');
+    expect(sent.at(-1)).toMatchObject({ operation: 'solved', isSolved: false });
+  });
 });

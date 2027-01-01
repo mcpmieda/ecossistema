@@ -357,6 +357,82 @@
   font-size: 0.75rem;
 }
 
+/* What to make better: each group says what happened until it is opened, and then what there was around it. */
+.tpanel-cases {
+  font-size: 0.85rem;
+}
+
+.tpanel-case + .tpanel-case {
+  border-top: 1px solid var(--separator);
+}
+
+.tpanel-case .disclosure__trigger {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.4rem;
+  border-radius: var(--radius-xl);
+  text-align: start;
+}
+
+.tpanel-case .disclosure__trigger > span:first-child {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 0.25rem;
+}
+
+.tpanel-case .disclosure__trigger > span > span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.tpanel-case strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tpanel-case small {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.tpanel-case .disclosure__body {
+  padding: 0 0 0.6rem;
+}
+
+.tpanel-case-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0 0.4rem;
+}
+
+.tpanel-case dl {
+  display: grid;
+  gap: 0.15rem;
+  margin-top: 0.25rem;
+  font-size: 0.78rem;
+}
+
+.tpanel-case dl > div {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+.tpanel-case dt {
+  color: var(--muted);
+}
+
+.tpanel-case dd {
+  overflow-wrap: anywhere;
+}
+
 /* OneDrive: the folder of a teacher, the one that has them all and the way to choose one. */
 .tcloud-folder,
 .tcloud-open {

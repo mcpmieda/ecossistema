@@ -4462,3 +4462,22 @@ você coloca lá pra gente mexer. Tipo, velocidade da voz, estilo, essas coisas 
     chave. O jeito de falar muda com a voz escolhida. Trocar é decisão do responsável, com o custo na frente.
   - *Lista "fala assim"* (CAED se fala "kaedi"): hoje nenhuma frase da lista tem sigla nem nome, e a opção não mudaria nada ao ouvir. Entra
     junto com os nomes.
+
+## BN-DEC-210 - O robô aprende com o que não entendeu
+
+**Responsável, 01/01/2027:** "Deixar mais inteligente essa questão de captar a resposta do professor, captar os detalhes. Por exemplo, faz um
+pedido, aí às vezes ele não entende. Por que ele não entende? O que estava na tela na hora que ele não entendeu? Nós precisamos pegar o
+máximo de dados que a gente consegue para ajudar a entender a situação, entender por que ele não entendeu e assim aplicar uma correção, assim
+deixar as respostas grátis. Pode até colocar isso no repositório como regra também, para IA."
+
+- **Cada pedido guarda o retrato do momento:** a tela, as palavras que a página não conhecia ou que sobraram, como foi falado, o aparelho e o
+  que o professor fez depois. O som nunca é guardado.
+- **O retrato não tem nome:** o aluno aberto é a turma e o número. Fica na linha do pedido, some com ela aos 90 dias, e não é gravado com
+  "Guardar os pedidos" desligado. Nada dele vai à inteligência artificial sozinho.
+- **Ninguém espera por ele:** a resposta grátis continua igual, e o porquê é procurado depois dela.
+- **Painel dos Professores › Assistente › "O que melhorar":** os casos parecidos juntos, um motivo para cada grupo, quantas vezes e quanto
+  custaram. O que foi à IA aparece mesmo quando deu certo, porque podia ser grátis.
+- **"Copiar para a IA"** é da Secretaria, com os alunos trocados por turma e número. O que parece nome e não é de ninguém sai como "(palavra)",
+  e a tela diz quantas saíram.
+- **"Resolvido"** tira o grupo da lista. Se acontecer de novo, ele volta sozinho.
+- **A regra para quem mexe no robô** está no `AGENTS.md`.

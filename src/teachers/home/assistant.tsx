@@ -1481,11 +1481,10 @@ export function useAssistant({
     } as const;
     // The answer is there already: why the page did not know it is looked into while nobody waits. The files are not its.
     const isToLearn = told.by !== 'page' && !file && page !== 'nuvem';
-    const tell = async () => {
-      const read = isToLearn ? await whyNot(text, then).catch(() => null) : null;
+    after.begin(async (signal) => {
+      const read = isToLearn ? await whyNot(text, then, signal).catch(() => null) : null;
       return tellAsked({ ...kept, moment: { ...moment, read } }, isForeign ? undefined : file);
-    };
-    after.begin(tell());
+    });
   };
   /** What came of a request in the Nuvem, whose page has the files at hand. */
   const landFiles = (asked: string, answer: FilesAnswer): Came => {
