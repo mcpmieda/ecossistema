@@ -268,15 +268,6 @@ async function shut() {
   await waitFor(() => expect(document.querySelector('.nv-viewer')).toBeNull());
 }
 afterEach(() => shut().finally(cleanup));
-  if (document.querySelector('.nv-viewer') && shut) {
-    fireEvent.click(shut);
-    await act(async () => undefined);
-    const sure = screen.queryByRole('button', { name: 'Sair sem salvar' });
-    if (sure) fireEvent.click(sure);
-    await waitFor(() => expect(document.querySelector('.nv-viewer')).toBeNull());
-  }
-  cleanup();
-});
 
 const names = () =>
   [...document.querySelectorAll('.nv-things strong')].map((one) => one.textContent);
