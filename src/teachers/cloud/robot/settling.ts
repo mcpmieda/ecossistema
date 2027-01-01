@@ -2,7 +2,6 @@ import { cardAgain, cardsIn } from './card';
 import { examIn, type Exam, type Question } from './exam';
 import { sumOf } from './mistakes';
 import { toldAgain } from './notices';
-import { around } from './nodes';
 import { countFrom, marksOf } from './numbering';
 import { bothOf, linesIn, paragraphsOf, replace, rewrite, textOf, type Line } from './pages';
 

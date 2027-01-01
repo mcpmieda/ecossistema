@@ -192,6 +192,7 @@ it('changes each thing only while it is what was read, and says why one was not'
     { kind: 'folder', into: 'DESTINO01', name: 'Nova', clash: 'fail' },
     { kind: 'version', id: 'ARQUIVO01', version: '2.0' },
     { kind: 'remove', id: 'ARQUIVO01', tag: '"1"' },
+    { kind: 'erase', id: 'ARQUIVO01' },
   ]);
   expect(trips[1]!.map(({ method, url }) => `${method} ${url.replace(/^.*\/items/u, '')}`)).toEqual(
     [
@@ -199,6 +200,7 @@ it('changes each thing only while it is what was read, and says why one was not'
       'POST /DESTINO01/children',
       'POST /ARQUIVO01/versions/2.0/restoreVersion',
       'DELETE /ARQUIVO01',
+      'POST /ARQUIVO01/permanentDelete',
     ],
   );
 });

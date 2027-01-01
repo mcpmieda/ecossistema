@@ -14,8 +14,8 @@ export function toldOf(
   { numbers, notices, card, total, cleaned }: Changed,
 ): string {
   const also = [
-    numbers.length > 0 && 'o número das outras',
-    notices > 0 && 'o que o texto diz delas',
+    numbers.length > 0 && 'os números',
+    notices > 0 && 'o que o texto diz das questões',
     card === 'right' && 'o cartão de respostas',
   ].filter((one) => one !== false);
   const isNumbered = orders.every((one) => one.do === 'number');

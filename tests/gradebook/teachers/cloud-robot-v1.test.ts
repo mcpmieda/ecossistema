@@ -114,7 +114,8 @@ beforeAll(async () => {
   });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 }, 60_000);
-beforeEach(() => {
+beforeEach(async () => {
+  await school.exec('DELETE FROM gradebook.assistente_uso');
   out.length = 0;
   back = { do: 'say', line: 'Pronto.' };
   whole = null;
@@ -313,6 +314,47 @@ it('tells Claude the number Word draws before a line, apart from what is written
   expect(sent().text).not.toContain('sem "read"');
 });
 
+it('takes what is more than words in a Word document, with each name put back, and only as it may be', async () => {
+  const arrange = (orders: object[], more = {}) => {
+    back = { do: 'arrange', n: 1, orders, line: 'Feito.', ...more };
+    return order({ read: DIARY('Aluna: THESSALYA MOURA', '1) Um?', '____') });
+  };
+  expect(
+    await arrange(
+      [
+        { do: 'take', questions: ['2'] },
+        { do: 'head', name: 'student', value: '{P1-2}' },
+        { do: 'put-figure', figure: 1, of: '2', to: 'beside', side: null },
+        { do: 'dress', lines: ['1'], words: '', looks: { bold: true, color: '#c00000' } },
+        { do: 'dress', lines: ['1'], words: '{P1-2}', looks: { color: '', size: null } },
+        { do: 'list', lines: ['3'], kind: '' },
+        { do: 'edges', edges: { top: 15 } },
+      ],
+      { ends: [{ first: '2', last: '3' }] },
+    ),
+  ).toEqual({
+    do: 'arrange',
+    n: 1,
+    orders: [
+      { do: 'take', questions: ['2'] },
+      { do: 'head', name: 'student', value: 'THESSALYA MOURA' },
+      { do: 'put-figure', figure: 1, of: '2', to: 'beside' },
+      { do: 'dress', lines: ['1'], looks: { bold: true, color: 'c00000' } },
+      { do: 'dress', lines: ['1'], words: 'THESSALYA MOURA', looks: { color: null } },
+      { do: 'list', lines: ['3'], kind: null },
+      { do: 'edges', edges: { top: 15 } },
+    ],
+    ends: [{ first: '2', last: '3' }],
+    line: 'Feito.',
+  });
+  // One that may not be leaves all of them out.
+  for (const wrong of [
+    { do: 'edges', edges: { left: 0 } },
+    { do: 'dress', lines: ['1'], looks: { color: 'red;x' } },
+  ])
+    expect(await arrange([{ do: 'number' }, wrong]), wrong.do).toBe('away');
+});
+
 it('takes nothing out of its form', async () => {
   for (const wanted of [
     { do: 'erase', n: [1] },
@@ -328,7 +370,6 @@ it('takes nothing out of its form', async () => {
 });
 
 it('counts as a request of the day, and stops with the school and with the money', async () => {
-  await school.exec('DELETE FROM gradebook.assistente_uso');
   expect(await ask()).toMatchObject({ state: 'read', cost: 6000 });
   const used = await school.query(
     'SELECT pedidos,custo_micros::int AS cost FROM gradebook.assistente_uso',
