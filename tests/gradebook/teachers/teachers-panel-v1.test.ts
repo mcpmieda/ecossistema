@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { PGlite } from '@electric-sql/pglite';
 import {
   bringTeachersV1,
@@ -92,6 +92,8 @@ describe('the subjects of a class, from the grid of the Smecel', () => {
     expect(holderOfV1([], '101')).toBeNull();
   });
 });
+// Each one is some 100 MB, kept until the file ends.
+afterEach(() => school.close());
 
 describe('opening the panel', () => {
   it('brings the accounts and says who each teacher of the Smecel is, when the names agree', async () => {

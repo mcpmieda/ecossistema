@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { PGlite } from '@electric-sql/pglite';
 import { changeTeachersPortalV1 } from '../../../server/gradebook/application/teachers/portal-changes-v1';
 import {
@@ -197,6 +197,8 @@ describe('who comes in', () => {
     expect(portal.lessons).toEqual([{ weekday: 1, shift: 'M', lesson: 1, id: subject!.id }]);
   });
 });
+// Each one is some 100 MB, kept until the file ends.
+afterEach(() => school.close());
 
 describe('the years', () => {
   const NEXT = YEAR + 1;
