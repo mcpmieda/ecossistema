@@ -367,7 +367,7 @@ describe('several classes at once', () => {
     hear([said], 'typed', known, { last, isGoingOn: last !== null }).alone;
   const asked = (said: string, last: AssistantActionV1 | null = null) => {
     const { did } = alone(said, last);
-    return did && 'classes' in did ? `${did.do} ${did.classes.join(' ')}` : did;
+    return did && 'classes' in did ? `${did.do} ${(did.classes ?? []).join(' ')}` : did;
   };
   it.each([
     ['onde ficam o 7A e o 7B?', 'rooms 7A 7B'],

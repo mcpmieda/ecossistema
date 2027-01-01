@@ -102,6 +102,8 @@ export const actionSchemaV1 = z.union([
     all: flag,
     except: list(z.string()),
     doubt: words,
+    classes: z.array(z.string()).optional(),
+    exact: z.boolean().optional(),
   }),
   z.object({
     do: z.literal('activity'),
