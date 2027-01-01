@@ -2353,12 +2353,18 @@ type Assistant = ReturnType<typeof useAssistant>;
 
 /** Keeps in sight what the robot has on the page: the room while it reads or answers there, and in the
  * sheet the grade that cannot go in. What it said goes when the teacher goes on to something else. */
-export function useInSight({ shown, answer, close }: Assistant, page: string, phone: boolean) {
+export function useInSight(
+  { shown, answer, close }: Assistant,
+  page: string,
+  phone: boolean,
+  /** Whose card is open: under it, and as it closes, the room stays where it is. */
+  student: string | null,
+) {
   const isOpened = answer.kind === 'said' && !answer.read && !answer.stays;
   /** While the request is read or its answer is on the page. A page that only opened is seen from its top. */
   const held = shown !== null || (answer.kind !== 'rest' && !answer.tip && !isOpened);
   useEffect(() => {
-    if (phone && page === 'sala' && held)
+    if (phone && page === 'sala' && held && student === null)
       document
         .querySelector('.tr-room, .tp-paper')
         ?.scrollIntoView({ behavior: 'smooth', block: 'start' });

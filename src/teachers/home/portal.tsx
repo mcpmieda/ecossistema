@@ -192,7 +192,7 @@ function StudentDrawer({
   /** Whoever it is open on. */
   student: string | null;
   phone: boolean;
-  /** The robot is over it, and needs a place to stand. */
+  /** On a phone it is over it, and needs a place to stand. */
   hasRobot: boolean;
   children: ReactNode;
   onClose: () => void;
@@ -216,7 +216,7 @@ function StudentDrawer({
       <Drawer.Content placement={phone ? 'bottom' : 'right'}>
         <Drawer.Dialog
           className="desk tr-drawer"
-          data-robot={hasRobot}
+          data-robot={phone && hasRobot}
           aria-label="Ficha do aluno"
           style={from as CSSProperties}
         >
@@ -407,8 +407,7 @@ export function HomePortal({
     (portal) => !assistant.isWaiting && marks.renew(portal) && bookings.renew(),
     tab,
   );
-  // Under a card the room stays where it is.
-  useInSight(assistant, tab, phone && studentId === null);
+  useInSight(assistant, tab, phone, studentId);
 
   /** With the grades that wait already in their places. */
   const grades = withShown(saved, asked);
@@ -886,7 +885,7 @@ export function HomePortal({
         <StudentDrawer
           student={!besideRoom && !typing && studentPanel ? openId : null}
           phone={phone}
-          hasRobot={phone && hasRobot}
+          hasRobot={hasRobot}
           onClose={() => setStudentId(null)}
         >
           {studentPanel}
