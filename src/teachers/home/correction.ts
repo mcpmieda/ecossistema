@@ -166,7 +166,7 @@ function goes(
   { marks, nameOf }: Waiting,
   from: number,
   to: string,
-  value = marks.get(from)!,
+  value: Mark = marks.get(from)!,
 ): Fix | Doubt {
   const who = numbersIn(to);
   const [one] = who;
