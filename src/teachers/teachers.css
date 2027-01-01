@@ -595,6 +595,8 @@ body {
 }
 .tp-one > header .button--ghost {
   --default-foreground: #fff;
+  --button-bg-hover: rgb(255 255 255 / 0.18);
+  --button-bg-pressed: var(--button-bg-hover);
 
   color: #fff;
 }
