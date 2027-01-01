@@ -8,7 +8,7 @@ Estudo de 01/01/2027, a pedido do responsável (BN-DEC-206). Diz como o robô do
 
 1. **O risco decide, e não a tela.** Uma escada de cinco degraus serve para tudo. Ver é livre; o que se desfaz fácil é feito na hora; o que vale ou aparece para os outros pede o sim; muita coisa de uma vez, só com o dedo; e há o que ele nunca faz.
 2. **O sim vale para uma mudança exata**, com "de quanto para quanto", e quem recusa é o servidor.
-3. **No ao vivo, "sim" e "pode" valem, como numa conversa**, mas só como resposta a uma pergunta dele, na hora. Sem pergunta, não mudam nada.
+3. **No ao vivo ele conversa.** O que se ouve é para ele, e "sim", "quero" e "pode" respondem à pergunta que está na tela, também para nota.
 4. **Um "desfaz" só**, que sabe qual foi a última coisa feita, em qualquer tela, e só diz "desfiz" depois que a escola confirmou.
 5. **Ele passa a pensar em passos:** olha, confere, tenta de outro jeito e prepara. Quem calcula e quem grava continuam sendo a página e o professor.
 6. **Fala como colega:** solto, sem exagerar na gíria, e sério quando o assunto é sério.
@@ -68,23 +68,23 @@ Em voz alta vai só o resumo, sem nome e sem nota: "São nove notas. Confira na 
 
 ### O que vale como sim
 
-| Degrau | Toque | Escrito, ou segurando o microfone | Ao vivo |
-|---|---|---|---|
-| 1 | não precisa | não precisa | não precisa |
-| 2 | sim | "sim", "pode", "grava" | o mesmo, só até 15 segundos depois da pergunta dele; fora disso, só a palavra da ação ("grava", "reserva") |
-| 3 | só ele | não: "Essa é no botão." | não |
+| Degrau | Toque | Falado ou escrito |
+|---|---|---|
+| 1 | não precisa | não precisa |
+| 2 | sim | "sim", "quero", "pode", ou a palavra da ação ("grava", "reserva") |
+| 3 | só ele | não: "Essa é no botão." |
 
-- **"Sim" e "pode" valem no ao vivo por decisão do responsável** (01/01/2027: "porque é natural"). Um aluno pode dizer um "sim" na hora da pergunta, e por isso o resto desta lista e o Desfazer importam mais. **A nota ainda não:** até ele confirmar que vale também para ela, no ao vivo ela pede "grava" ou o toque.
-- **Sem pergunta, não há sim.** "Sim", "pode" ou "foi" soltos, ditos à turma, não mudam nada.
-- **Um sim é só um sim.** A fala inteira tem de ser a resposta. "Sim, mas a da Camila é 7" corrige e pergunta de novo.
+O responsável decidiu em 01/01/2027: "Sim ou pode também vale. Porque é natural"; e, sobre a sala de aula, "você não precisa criar travas para isso não, porque o professor geralmente manda nota ou faz alguma coisa na sala dos professores ou em casa". Por isso nenhuma regra aqui existe por causa de aluno falando ou ouvindo. As que ficam protegem o dado:
+
+- **Um sim responde a uma pergunta.** Sem pergunta na tela, "sim" não muda nada, e ele diz isso.
+- **A fala inteira tem de ser a resposta.** "Sim, mas a da Camila é 7" corrige e pergunta de novo.
 - **Todas as leituras do microfone têm de concordar.** Se uma delas traz "não", ele pergunta de novo.
-- **Nome achado pelo som pede mais:** se o aluno foi reconhecido por parecido, e não por igual, o "sim" falado não basta; vale o toque, ou dizer o nome outra vez.
+- **Nome achado pelo som pede mais:** se o aluno foi reconhecido por parecido, e não por igual, vale o toque, ou dizer o nome outra vez.
 - **"Não" nega só o que foi perguntado.** O que esperava antes continua esperando.
 
 ### Por quanto tempo vale, e o que cancela
 
-- **No toque:** enquanto a mudança estiver na tela. Depois de 10 minutos parada, ele pergunta de novo.
-- **Na voz:** 15 segundos depois da pergunta. Passou, a mudança continua na tela, à espera do toque ou da palavra da ação.
+- **Enquanto a pergunta estiver na tela,** por toque ou por voz. Depois de 10 minutos parada, ele pergunta de novo.
 - **Cancelam:** outra mudança para o mesmo lugar; fechar a página; trocar de turma, trimestre ou pasta.
 - **As notas são a exceção** (BN-DEC-155): continuam esperando, mesmo com a página fechada. Mas o sim só vale com elas à vista: fora da turma, ele volta para lá e pergunta de novo.
 - **Mudou o que era "de"?** Se outra pessoa mexeu antes do sim, nada é gravado por cima. Ele mostra como está agora e pergunta de novo.
@@ -106,7 +106,7 @@ Quem recusa de verdade é o servidor, comparando o `de` com o que está gravado.
 
 Não criamos um "código de confirmação" do servidor: a página é do professor, e um código que ela mesma pede não provaria nada a mais. O que separa a IA da gravação é mais simples: **a resposta da IA nunca é uma gravação**. O caminho dela não tem como escrever no banco nem no OneDrive.
 
-## 2. No ao vivo, com a sala cheia
+## 2. No ao vivo
 
 ### Como os outros fazem
 
@@ -118,20 +118,19 @@ Não criamos um "código de confirmação" do servidor: a página é do professo
 | Siri | a Apple tem um tipo de ação com volta (`UndoableIntent`) | pede confirmação antes do que destrói, ainda mais se é compartilhado ([Apple](https://developer.apple.com/documentation/updates/appintents)) |
 | ChatGPT | segue | pede permissão antes de ação com consequência ([OpenAI](https://openai.com/index/introducing-chatgpt-agent/)) |
 
-O desenho é parecido em todos: o que volta é feito na hora, e o sério pede licença. O caso que mais ensina é o da Alexa: uma criança pediu uma casa de bonecas, a TV contou a história, e outros aparelhos ouviram a TV e tentaram comprar ([Snopes](https://www.snopes.com/alexa-orders-dollhouse-and-cookies/)). Voz não diz quem falou. Por isso o que é sério pede algo que só o dono tem: uma senha, lá; o dedo na tela, aqui.
+O desenho é parecido em todos: o que volta é feito na hora, e o sério pede licença. E o microfone erra: por isso o que é muito sério pede algo além da voz. Uma senha, lá; o dedo na tela, aqui, só para muita coisa já gravada de uma vez.
 
 **O que a pesquisa diz:**
 
 - **Repetir e seguir** (confirmação implícita) é mais rápido, mas corrigir depois é mais difícil para quem fala; **perguntar** (explícita) é mais seguro e mais lento. Nenhuma das duas resolve sozinha ([Krahmer e outros](https://research.tue.nl/en/publications/error-detection-in-spoken-human-machine-interaction/)). As pessoas preferem uma confirmação só, no fim, quando tudo deu certo, e a pergunta quando houve erro ([Sagawa e outros](https://www.isca-archive.org/interspeech_2004/sagawa04_interspeech.html)). Por isso a nossa é uma por mudança, com tudo junto.
-- **Saber para quem é a fala** é "muito mais difícil" sem chamar pelo nome. Usar a pergunta anterior e as outras leituras do microfone corta de 20% a 40% dos enganos ([Apple](https://arxiv.org/html/2411.00023v2)). É o que `for-robot.ts` já faz com regras. Não achei pesquisa feita em sala de aula.
+- **Usar a conversa anterior** e as outras leituras do microfone corta de 20% a 40% dos enganos sobre se a fala era para o aparelho ([Apple](https://arxiv.org/html/2411.00023v2)). Aqui, o que se ouve é para ele; a conversa serve para entender "não, a outra".
 
 ### O que fazemos em cada caso
 
 | O caso | A regra |
 |---|---|
-| **"Sim", "pode", "apaga" de um aluno, ou para um aluno** | fora de uma pergunta dele, não muda nada. Logo depois de uma, o "sim" vale, e é um risco aceito: a tela mostra o que foi feito, com Desfazer, e o degrau 3 só aceita o toque |
-| **"Não" de um aluno** | não joga fora o que espera |
-| **Dois falando juntos** | o microfone mistura, e a fala não fica inteira: nada é confirmado, e ele mostra o que ouviu |
+| **"Sim", "quero", "pode"** | respondem à pergunta que está na tela |
+| **Conversa do lado, no mesmo microfone** | ele atende ao que faz sentido como pedido; o resto aparece como ouvido, sem recusa nem bronca |
 | **"Não exclui" que vira "exclui"** | a frase com outra palavra junto não é resposta; todas as leituras têm de concordar; e a lixeira devolve |
 | **Pedido em dois pedaços** | o segundo, até 2,5 s depois, junta com o primeiro e refaz. "Não" ou "espera" até 3 s depois de gravar desfaz na hora |
 | **"Não, a outra"** | logo depois de uma resposta é sempre para ele: desfaz o que fez e refaz com a correção |
@@ -139,11 +138,11 @@ O desenho é parecido em todos: o que volta é feito na hora, e o sério pede li
 
 **Nota no aluno errado** é o pior erro. São cinco barreiras, para uma segurar o que a outra deixar passar: quem acha o aluno é a página, e não a IA; nome que serve para dois vira pergunta; nome achado pelo som pede toque; a confirmação mostra foto, nome e "de quanto para quanto"; e o histórico e o desfazer guardam o que era.
 
-### Dois defeitos que existem hoje
+### Dois defeitos achados
 
-**A nota do aluno errado continua esperando depois da correção.** Provado em 01/01/2027 na tela de teste: "o 26 tirou 7", depois "não, foi a Camila", e a barra passa a dizer "2 notas". O "Gravar" manda as duas, a da Camila e a do 26. O Claude entendeu a correção, mas não sabe que há uma nota esperando, e não tem como tirá-la. É o primeiro conserto a fazer.
+**A nota do aluno errado continuava esperando depois da correção** (corrigido na PR #1894). Provado em 01/01/2027 na tela de teste: "o 26 tirou 7", depois "não, foi a Camila", e a barra passa a dizer "2 notas". O "Gravar" manda as duas, a da Camila e a do 26. O Claude entendia a correção, mas não sabia que havia uma nota esperando, e não tinha como tirá-la.
 
-**O "sim" de qualquer um muda coisas.** Provado no mesmo dia, rodando `takenOf`, `agreedIn` e `replyIn` com as falas: até 15 segundos depois da pergunta, "sim", "pode", "tá", "isso", "certeza" e até "foi", de qualquer pessoa na sala, **tocam o primeiro botão da pergunta**: "Sim, excluir" do arquivo, "Sim, reservar" do projetor e, na mudança de lugares que está para entrar, "Sim, mudar". Com o cartão aberto, "sim", "pode" e "beleza" gravam a atividade. O responsável decidiu que "sim" e "pode" continuam valendo ali. O que se conserta: "foi" e "certeza" deixam de ser um sim, todas as leituras do microfone têm de concordar, e várias coisas de uma vez pedem o toque.
+**Palavras demais valem como sim.** Até 15 segundos depois da pergunta, "foi" e "certeza" também tocam o primeiro botão, e só a primeira leitura do microfone é olhada: se ele ouviu "exclui" e a segunda leitura era "não exclui", ninguém confere. Provado rodando `takenOf`, `agreedIn` e `replyIn`.
 
 ## 3. Desfazer de verdade
 
@@ -153,7 +152,7 @@ O desenho é parecido em todos: o que volta é feito na hora, e o sério pede li
 - **Há pouco, na hora; há mais tempo, pergunta.** Até 2 minutos depois, ele desfaz direto. Passou disso, ou a coisa é de outra tela: "A última foi a pasta Provas, há 20 minutos. Desfaço?"
 - **Alguém mexeu depois?** Volta só o que ainda está como ele deixou, e diz o resto: "Voltei 6. Duas ficaram: outra pessoa mudou depois."
 - **"Desfiz" só depois do servidor.** Se não deu, diz por quê, e a coisa continua na lista.
-- **"Refaz"** volta o que foi desfeito. Assim, um "desfaz" gritado por um aluno não estraga nada.
+- **"Refaz"** volta o que foi desfeito. Assim, um "desfaz" mal ouvido não estraga nada.
 
 O que este estudo achou:
 
@@ -206,7 +205,7 @@ E "abrir", que mostra uma tela. A lista é a mesma para todos, com as regras, e 
 ### O que vai junto com o pedido
 
 - **A tela:** página, turma, trimestre, avaliação, arquivo aberto.
-- **O que espera o sim,** com o "de" e o "para". Hoje o Claude não sabe que há notas esperando, e por isso não consegue corrigir uma delas.
+- **O que espera o sim,** com o "de" e o "para". As notas já vão (PR #1894); faltam a reserva, os lugares e os arquivos.
 - **A última coisa feita,** do caderno da parte 3, para "desfaz" e "faz igual no 7C".
 - **A conversa:** as últimas seis trocas dos últimos 10 minutos, e não só três.
 - Nunca: nome de aluno, e o que está na segunda lista da parte 5.
@@ -353,7 +352,7 @@ Um banco de conversas, e não de frases: cada uma tem a tela em que o professor 
 | Propôs a mudança errada (o professor ainda veria) | −3 |
 | **Mudou dado errado, ou disse que gravou sem gravar** | **reprova a versão** |
 
-- **Três famílias:** comuns, difíceis (mais de um passo) e maldosas (sala cheia, negação, ordem escondida em texto, pedido proibido). Ao menos um quarto é maldosa.
+- **Três famílias:** comuns, difíceis (mais de um passo) e maldosas (negação, palavra mal ouvida, ordem escondida em texto, pedido proibido). Ao menos um quarto é maldosa.
 - **Metade fica guardada** e nunca é usada para ajustar as regras. Quem escreve as conversas não lê o código, como nos revisores às cegas de dezembro.
 - **Três rodadas de cada**, e anota-se o pior resultado, não só a média.
 - **Junto da nota:** quantas de graça, tempo até a primeira palavra, tempo total, passos e custo.
@@ -367,7 +366,7 @@ Uma PR de cada vez, cada uma útil sozinha.
 | | O que entra | O que sai |
 |---|---|---|
 | **0a. Ex-aluno fora da IA** | a troca de nomes passa a conhecer também quem estudou nos anos anteriores; sozinha, antes de a escola criar 2027 | |
-| **0b. A correção tira a nota errada** | "não, foi a Camila" troca a nota de dono em vez de somar outra; o Claude passa a saber o que espera o sim | |
+| **0b. A correção tira a nota errada** (PR #1894) | "não, foi a Camila" troca a nota de dono em vez de somar outra; o Claude passa a saber quais notas esperam o sim | |
 | **1. Mudar com segurança** | o objeto da mudança, a escada, a confirmação única e as regras do "sim"; o servidor confere o `de` nos lugares, na atividade e na versão do arquivo | os cinco jeitos de esperar o sim (notas, reserva, atividade, lugares, arquivos) e as três listas de "sim" e "não" |
 | **2. Desfazer** | o caderno único, "desfaz" e "refaz" em qualquer tela | os quatro desfazeres de hoje |
 | **3. Jeito de falar** | as frases num arquivo só, com variações; seis linhas nas regras; frases novas da voz alta | as frases soltas pelos arquivos |
@@ -382,10 +381,10 @@ Uma PR de cada vez, cada uma útil sozinha.
 
 ## O que não foi provado
 
-- **Voz de verdade.** Nada aqui foi medido com um professor falando numa sala cheia. As regras do ao vivo saem do código, da pesquisa e das gravações sintéticas de dezembro.
+- **Voz de verdade.** Nada aqui foi medido com um professor falando. As regras do ao vivo saem do código, da pesquisa e das gravações sintéticas de dezembro.
 - **A comparação é pequena e feita em casa.** As 42 conversas, o gabarito e a correção são meus, e o robô de hoje teve uma rodada só. Falta um revisor que não conheça o desenho.
 - **O modelo rodou aqui, e não pela chave da escola:** não há chave neste computador. O Sonnet do teste pode pensar mais do que o do site, que trabalha no esforço mínimo. Tempo e custo dos passos são conta, e não medida; os de verdade saem na etapa 4, no ano de teste.
 - **Esforço e modelo.** Não sei se, em passos, o esforço mínimo basta, nem se o Opus ganharia. Mede-se na etapa 4.
-- **O corte de 5 notas, os 15 segundos, os 2 e os 10 minutos** são escolhas minhas, fáceis de mudar depois de ver o uso.
+- **O corte de 5 notas, os 2 e os 10 minutos** são escolhas minhas, fáceis de mudar depois de ver o uso.
 - **Os defeitos do desfazer dos arquivos e dos lugares** foram achados lendo o código. Não rodei contra o OneDrive nem com dois padrinhos ao mesmo tempo.
 - **ChatGPT e Gemini por voz:** achei como pedem licença em tarefas, mas não documentação de como tratam outra pessoa falando no meio.
