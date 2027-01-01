@@ -76,7 +76,8 @@ const QUESTION = new RegExp(
 /** What goes with a question and not with the end of the page: the ways to answer and the lines for it. */
 const OF_QUESTION = new RegExp(
   String.raw`^\s*${any(
-    String.raw`\(?\s*(?:[a-e]\s*[).–-]|[f-j]\s*\))`,
+    // "B    A Argentina", with only a space after the letter.
+    String.raw`\(?\s*(?:[a-e](?:\s*[).–-]|\s{2})|[f-j]\s*\))`,
     String.raw`\(\s*\)`,
     String.raw`(?:.*_{4}|[_.\s-]{4,}$)`,
     String.raw`[ivx]+\s*[).-]`,
