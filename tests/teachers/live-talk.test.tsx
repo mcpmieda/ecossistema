@@ -170,3 +170,25 @@ it('does what was asked in the first video, one thing after another, at once and
   expect(await say('abre arte', () => subjectNow() === 'Arte')).toBeLessThan(SOON_MS);
   expect(asked).toEqual([]);
 });
+it('goes on from what was told, one after the other', async () => {
+  await say('quem mais faltou no 6A');
+  await say('abre a primeira');
+  const first = title();
+  expect(first).not.toBe('');
+  await say('o próximo');
+  expect([title() === first, title() === '']).toEqual([false, false]);
+  await say('fecha isso');
+  expect(asked).toEqual([]);
+});
+it('opens what it hears among words of no use, and what was said last', async () => {
+  await say('ô meu rei abre aí o oitavo ano pra eu dar uma olhada', () => classNow() === '8A');
+  expect(classNow()).toBe('8A');
+  await say('abre o sexto a não o nono a');
+  expect(classNow()).toBe('9A');
+  expect(asked).toEqual([]);
+});
+it('asks Claude, and not the teacher, what it does not understand in a conversation', async () => {
+  await say('abre o 6A');
+  await say('faz um carinho nessa lista');
+  expect(asked.map(({ text }) => text)).toEqual(['faz um carinho nessa lista']);
+});
