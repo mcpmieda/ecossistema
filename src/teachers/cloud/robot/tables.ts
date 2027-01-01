@@ -102,11 +102,13 @@ const putBeside = (place: Element, fresh: Element, to: To) =>
 function changeCell(cell: Element, column: number, to: To): void {
   const [from, span] = [columnOf(cell), spanOf(cell)];
   const isInside = to === 'before' ? from < column : column < from + span - 1;
-  if (span > 1 && (to === 'out' || isInside)) return widen(cell, to === 'out' ? -1 : 1);
-  if (to === 'out') return cell.remove();
-  const blank = blankOf(cell);
-  inside(inside(blank, 'tcPr'), 'gridSpan')?.remove();
-  putBeside(cell, blank, to);
+  if (span > 1 && (to === 'out' || isInside)) widen(cell, to === 'out' ? -1 : 1);
+  else if (to === 'out') cell.remove();
+  else {
+    const blank = blankOf(cell);
+    inside(inside(blank, 'tcPr'), 'gridSpan')?.remove();
+    putBeside(cell, blank, to);
+  }
 }
 function changeColumn(cell: Element, to: To): void {
   const table = around(cell, 'tbl')!;

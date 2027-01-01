@@ -28,7 +28,7 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 
 ## Testes, CI e publicação
 
-- **Tipos: `npm run typecheck`.** `npx tsc --noEmit -p .` e `-p tsconfig.app.json` saem limpos mesmo com erro.
+- **Tipos: `npm run typecheck`.** `npx tsc --noEmit -p .` e `-p tsconfig.app.json` saem limpos mesmo com erro. Antes da bateria final, refaça do zero (`npx tsc -b tsconfig.server.json --force`): o que ele guarda de uma vez para a outra já deixou passar um erro que só o CI viu.
 - **Sonar com zero apontamento antes de a análise terminar não prova nada.** Espere "SonarCloud Code Analysis" aparecer como aprovado.
 - **Teste que não fecha o banco de mentira** come vários GB: feche no `afterEach`.
 - **Teste que depende do dia: prove com `scripts/ci/clock-ahead.sh <dias>`,** e não lendo o código. Um conserto revisado e com CI verde continuou falhando em 01/01/2028, porque ninguém o rodou naquela data.
