@@ -20,6 +20,8 @@ npm run verify
 
 O `verify` confere lint, tipos, testes e build. Roda na etapa final da entrega, não a cada mudança. PRs passam pelo workflow de qualidade; publicação oficial ocorre pela `main`, após autorização de integração.
 
+Todo dia 17, às 3h17, a bateria roda sozinha com o relógio 45 dias à frente (`.github/workflows/clock-ahead.yml`), para achar antes o teste que só falha em certos dias; a rodada de novembro cai em 1º de janeiro. Falhou: diga se é armadilha do teste ou defeito do sistema e conserte a causa. Para outra data, `scripts/ci/clock-ahead.sh <dias> unit tests/...`, no Linux.
+
 ## Forma de entrega e validação
 
 Diretriz do responsável em 23/09/2026 (#1128): **estratégia e escopo final → implementação completa → produto integrado e pronto → teste de uso no ambiente real**. Quando o escopo for toda a escola, não criar uma versão limitada a uma turma ou um modo piloto que depois precise ser ampliado/refeito. O responsável controla externamente os participantes e o momento do teste real, após receber o produto completo; não se exige validação manual de cada etapa intermediária.
