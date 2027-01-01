@@ -7,6 +7,7 @@ import type {
   CloudPersonV1,
   CloudTrailV1,
 } from '../../../shared/teachers/cloud-v1';
+import { isInTestYearV1 } from '../../shared/test-year/test-year-v1';
 import { deviceStore, keepIn } from '../home/device';
 import { usePageMenu } from '../home/page-menu';
 import { Choices } from '../ui';
@@ -540,6 +541,9 @@ export function CloudPage({
         onSend={() => hands.onChoose('files')}
       />
       <div className="nv-folder" aria-busy={state.isReading}>
+        {isInTestYearV1 ? (
+          <p className="nv-rule">Estes arquivos são os de verdade, também no ano de teste.</p>
+        ) : null}
         {sheet()}
       </div>
       {landing.over === 'page' ? (
