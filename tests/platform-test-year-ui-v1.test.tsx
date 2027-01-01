@@ -17,6 +17,7 @@ async function open(address: string) {
 beforeEach(() => {
   asked.length = 0;
   sessionStorage.clear();
+  localStorage.clear();
   answer = async () => ({ testYear: null });
   window.fetch = async (input, init) => {
     const request = new Request(new URL(String(input), location.href), init);
@@ -30,7 +31,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it('is of the tab: an address opens it, a reload keeps it, and every request of the page says so', async () => {
+it('is of the page: an address opens it, a reload keeps it, and every request of the page says so', async () => {
   const school = await open('/?r=1#/banco-de-notas');
   expect(school.isInTestYearV1).toBe(false);
   await fetch('/api/me');
@@ -56,6 +57,34 @@ it('is of the tab: an address opens it, a reload keeps it, and every request of 
   expect((await open('/?teste=amanha')).isInTestYearV1).toBe(false);
 });
 
+/** The browser was closed, as Android does by itself, and opens the same address again. */
+const comeBack = () => {
+  sessionStorage.clear();
+  return open(location.href);
+};
+it('is kept by the Centro as any other year, and not by the page of a teacher', async () => {
+  (await open('/')).openTestYearV1(15);
+  expect((await comeBack()).TEST_WEEKS_V1).toBe(15);
+  // Opened from a tab that is in the school: its address says nothing of the test.
+  sessionStorage.clear();
+  expect((await open('/professores?ano=2026')).TEST_WEEKS_V1).toBeNull();
+  (await open('/')).openTestYearV1(null);
+  expect((await comeBack()).TEST_WEEKS_V1).toBeNull();
+});
+
+it('goes on in the address of the page of a teacher, until they leave it', async () => {
+  await open('/professores?professor=pessoa&teste=15#notas');
+  const again = await comeBack();
+  expect(again.TEST_WEEKS_V1).toBe(15);
+  again.openTestYearV1(null);
+  expect(location.href).toMatch(/\/professores\?professor=pessoa#notas$/u);
+  const school = await comeBack();
+  expect(school.isInTestYearV1).toBe(false);
+  // Who is only let in the test: the door sends them to it.
+  school.openTestYearV1(15);
+  expect((await comeBack()).TEST_WEEKS_V1).toBe(15);
+});
+
 it('says on every page where one is, and leaves only when asked to', async () => {
   await open('/?teste=15');
   const { TestYearBarV1 } = await import('../src/shared/test-year/test-year-bar-v1');
@@ -64,7 +93,7 @@ it('says on every page where one is, and leaves only when asked to', async () =>
   await userEvent.click(screen.getByRole('button', { name: 'Ano de teste' }));
   expect(sessionStorage.getItem('ano-teste')).toBe('15');
   await userEvent.click(screen.getByRole('button', { name: 'Sair do teste' }));
-  expect(sessionStorage.getItem('ano-teste')).toBeNull();
+  expect((await open('/')).isInTestYearV1).toBe(false);
 });
 
 async function openSetting() {
@@ -139,4 +168,8 @@ it('is one more in the list of the years, and the one chosen while the page is i
   expect(options.map(({ textContent }) => textContent)).toEqual(['2026 teste', '2026', '2025']);
   cleanup();
   expect((await openSelector('/?teste=15')).textContent).toContain('2026 teste');
+});
+it('opens again on the day of the copy, when it was made again since', async () => {
+  await openSelector('/?teste=14');
+  await waitFor(() => expect(sessionStorage.getItem('ano-teste')).toBe('15'));
 });
