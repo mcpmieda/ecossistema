@@ -176,12 +176,10 @@ export async function enterPortalV1(
   const asked = offer === undefined ? person.year : row!.of_offer;
   const found = (person.admin ? all : come).filter(({ year }) => year === asked);
   if (offer !== undefined && !found.length) refuse(asked === null ? 'not-yours' : 'closed');
-  const entered =
-    newest && (found[0]?.year ?? newest.year) === newest.year
-      ? newest
-      : await firstTaughtV1(tx, found.length ? found : come, oid);
+  const years = found.length ? found : come;
+  const isNewest = newest !== null && (found[0]?.year ?? newest.year) === newest.year;
   return {
-    ...entered,
+    ...(isNewest ? newest : await firstTaughtV1(tx, years, oid)),
     oid,
     name: textOrNullV1(row!.nome ?? null) ?? person.name,
     come,
