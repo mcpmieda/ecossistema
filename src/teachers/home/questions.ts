@@ -47,7 +47,7 @@ const OF_SOMEBODY = setOf(
   `como vai indo situacao resumo falta faltam faltas faltando faltado faltosos presenca sumiu passar passando passou nao ou
   precisa pontos ponto nota notas media abaixo quase subiu caiu soma tudo ficha cartao boletim abre abra abrir
   aluna bem mal fica ficar passaram aprovado aprovada aprovados reprovado reprovada reprovados reprovou
-  reprovaram ja sobre`,
+  reprovaram ja sobre desempenho rendimento aproveitamento`,
 );
 const TO_SEE = /\b(?:abr\w+|ficha|cartao|boletim|ver|veja|mostr\w+)\b/u;
 /** Unless it says that they did not, which may be the grade: "a Ana não fez a prova". */
@@ -624,6 +624,18 @@ function againIn(said: string, at: At): AssistantActionV1 | null {
   const changed = changedBy(last, { end, part, when });
   return changed && { ...changed, classes: withMore(last, classes, said) };
 }
+/** "Mesmo se tirar 40 no terceiro": who is further than that from the least of the year. */
+const EVEN_WITH =
+  /\bmesmo (?:que |se )(?:el[ea]s? )?(?:tir(?:ar|arem|em|e)|faz(?:er|erem)|ganh(?:ar|arem)) (\d{1,3}(?:[.,]\d+)?)(?: pontos?)?(?: n?o (?:ultimo|terceiro|3[ºo°]?)(?: tri(?:mestre)?)?)?/u;
+const NOT_PASSING = asWords(
+  '(?:vao|vai|fica[mr]?|ficarao) (?:(?:ficar )?(?:de|pra|para|em|na|a) )*recuperac(?:ao|oes)|(?:nao|vao nao) passa[mr]?|(?:vao |vai )?reprova[mr]?|nao (?:vao|vai) passar',
+);
+function evenWith(text: Pieces): OfStudents | null {
+  if (!text.has(EVEN_WITH) || !text.has(NOT_PASSING)) return null;
+  const points = Number(text.take(EVEN_WITH)![1]!.replace(',', '.'));
+  text.take(NOT_PASSING);
+  return by('missing', 'most', is('missing', points, '>'));
+}
 /** Who has more, or less, than a number that was said. */
 function countedIn(text: Pieces): OfStudents | null {
   const absent = text.take(ABSENT)?.[1];
@@ -1028,7 +1040,8 @@ function askedIn(request: string, at: At): AssistantActionV1 | null {
   if (at.last?.do === 'student' && alone !== rest) return ofSomebody(alone, at.last.who, at);
   if (at.isOfSeveral && !at.all) return comparedIn(rest, at);
   // "Essa turma", with none in sight, nor just talked about.
-  if (!at.named && !at.inSight && THIS_CLASS_SAID.test(rest) && !spokenOf(at.last)) return null;
+  if (!at.named && !at.inSight && THIS_CLASS_SAID.test(rest) && !spokenOf(at.last))
+    return whichOf(rest, at);
   const plain = plainIn(rest, at);
   if (plain) return plain;
   const rooms = roomsIn(rest, at);
@@ -1048,6 +1061,15 @@ function askedIn(request: string, at: At): AssistantActionV1 | null {
     goesOnIn(rest, at) ??
     studentsIn(rest, at)
   );
+}
+/** "Quantas faltas tem nessa turma?", on a page of all of them: the page asks of which one, when that is all it has to
+ * know. */
+function whichOf(rest: string, at: At): AssistantActionV1 | null {
+  const labels = [...new Set(SCHOOL.classes.map(({ label }) => label))];
+  const isKnown = askedIn(rest.replace(THIS_CLASS_SAID, '    '), { ...at, named: labels[0]! });
+  if (!isKnown || rest.includes('{')) return null;
+  const choices = labels.map((label) => capital(rest.replace(THIS_CLASS_SAID, `no ${label}`).trim()));
+  return { do: 'ask', line: 'De qual turma?', choices };
 }
 /** "Deixa eu ver as notas dos alunos, quais turmas eu tenho?" asks only for what comes last. */
 const TO_LOOK =
