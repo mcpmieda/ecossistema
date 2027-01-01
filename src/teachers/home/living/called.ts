@@ -1,7 +1,7 @@
 import { plainV1 } from '../../../../shared/teachers/names-v1';
 import type { SchoolClass } from '../../school';
 import { refOf } from '../measures';
-import { setOf } from '../question-text';
+import { setOf } from '../wordings';
 import { fluent } from '../speech';
 import { classIn } from '../understand';
 import { drawn, type Draws } from './drawn';
