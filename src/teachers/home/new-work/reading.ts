@@ -7,7 +7,7 @@ import { nameOf } from '../measures';
 import { setOf } from '../question-text';
 import { fluent } from '../speech';
 import { asWords } from '../wordings';
-import { lacksIn, NO_NAME, NOTHING_SAID, weekendsIn, type Draft } from './draft';
+import { daysOffIn, lacksIn, NO_NAME, NOTHING_SAID, weekendsIn, type Draft } from './draft';
 import { asWritten, calledIn, leftIn, LINKS, ofIn, plainWord, wordsOf } from './names';
 import {
   either,
@@ -190,7 +190,7 @@ function bareNumber(text: Sentence, now: Draft): Partial<Said> | null {
   const isOfSomebody = /(?:^|\s)(?:[dn]?o|pro|ao) \|/u.test(plain) && !/\bvalor\b/u.test(plain);
   if (more.length || !number || isOfSomebody) return null;
   if (isOfDay) {
-    const day = nearDay(number, plain);
+    const day = nearDay(number, plain, now.from ?? null);
     return day && { from: isoOf(day) };
   }
   return lacks.has('worth') || isChange ? { max: number } : null;
@@ -315,11 +315,19 @@ const DROP = new RegExp(
 );
 const NOT_SO = /^(?:nao|negativo|(?:(?:es)?ta )?errado|nao e isso|nao (?:es)?ta certo)$/u;
 const AGREES = asWords('sim|isso|mesmo|pode|certo|exato|claro|letivo');
-/** "É sábado mesmo", "no sábado", "isso, dia 13": what is there already, said again. */
+/** "No feriado mesmo" is a yes; "no feriado", or "é feriado mesmo", may be who only now saw it. */
+const MEANS_IT = asWords('sim|isso|pode|gravar?|mesmo (?:no|sem|sendo)|no .*mesmo');
+/** "É sábado mesmo", "no feriado mesmo", "isso, dia 13": what is there already, said again. */
 function isSaidAgain(text: string, wanted: string, known: Known, now: Draft): boolean {
-  const isOfIt = weekendsIn(now).some(({ name }) =>
+  if (text.includes('?')) return false;
+  const isOff = daysOffIn(now).length > 0 && MEANS_IT.test(wanted);
+  const names = [
+    ...weekendsIn(now).map(({ name }) => plainV1(name)),
+    ...(isOff ? ['feriado', 'recesso', 'sem aula', 'tem aula', 'ter aula'] : []),
+  ];
+  const isOfIt = names.some((name) =>
     new RegExp(
-      `^(?:(?:sim|isso|pode|ser|vai|e|no|num|um|ta|certo|ok|esse|mesmo|gravar|grava) )*${plainV1(name)}(?: (?:mesmo|letivo|sim|pode|gravar|grava|isso|e|certo|ok|ai))*$`,
+      `^(?:(?:sim|isso|pode|ser|sendo|vai|e|no|num|um|dia|ta|certo|ok|esse|mesmo|gravar|grava) )*${name}(?: (?:mesmo|letivo|sim|pode|gravar|grava|isso|e|certo|ok|ai))*$`,
       'u',
     ).test(wanted),
   );

@@ -45,6 +45,12 @@ import { readAction } from './actions';
 import { Unread, type Known } from './answers';
 import { askedOf, LONGEST, numbersFor, withNames } from './asked';
 import { browserDictation } from './dictation';
+import { browserEars } from './live/browser-ears';
+import type { Lost } from './live/ears';
+import { LiveEnd, liveLook, livePlaceholder } from './live/live-field';
+import { recordedEars } from './live/recorded-ears';
+import { takenOf, type LiveRead } from './live/take';
+import { useLive, type Live } from './live/use-live';
 import { expectedWords } from './expected';
 import { aimAt, hear, type Aim, type Hearing } from './hearing';
 import { capital, nameOf, refOf, together } from './measures';
@@ -60,7 +66,7 @@ import type { Choices, Sheet, Unsure } from './papers/paper';
 import type { Picture } from './papers/photo';
 import type { Place } from './papers/where';
 import { isInFront, Pointing, usePointing } from './pointing';
-import { moves } from './moves';
+import { isMove, moves } from './moves';
 import { asAsked } from './question-mark';
 import { recordedDictation } from './recording';
 import { agreedIn, chosenIn } from './replies';
@@ -251,6 +257,9 @@ const HELLO = [new RegExp(`^(?:(?:${GREETINGS})(?: |$))+$`, 'u')];
 const THANKS = [
   /^(muito )?(obrigad[oa]|valeu|brigad[oa]|show|otimo|perfeito|legal|beleza)( robo)?$/u,
 ];
+/** With nothing else to be known. */
+const ANSWERED: LiveRead = { hearing: null, isClear: true };
+const SHORTS = [...YES, ...NO, ...BACK, ...SHUT, ...HELLO, ...THANKS];
 const says = (answers: readonly RegExp[], text: string) => answers.some((one) => one.test(text));
 /** "Pode gravar as notas", when it is asked what comes first. */
 const FIRST = {
@@ -658,6 +667,17 @@ export function useAssistant({
   /** Something the robot has to say of itself. */
   const note = (line: string, mood: Mood, read = false) =>
     setAnswer({ kind: 'said', line, mood, tip: true, read });
+  /** What was said near it, and not to it: it is only shown, for whoever did say it to the robot. */
+  const overheard = (text: string, act: () => void) => {
+    const said = text.length > SHORT ? `${text.slice(0, SHORT)}…` : text;
+    setAnswer({
+      kind: 'said',
+      line: `Ouvi “${said}”, mas não pareceu para mim.`,
+      mood: 'hear',
+      tip: true,
+      action: { label: 'Era para você', act },
+    });
+  };
   /** An answer is on the page, and not something the robot told by itself. */
   const isTold = answer.kind === 'said' && !answer.tip;
 
@@ -1090,6 +1110,27 @@ export function useAssistant({
     const action = workIn([text, ...(made.spoken?.others ?? [])], known, work.draft);
     return action ? { ...made, action, how: 'typed' } : made;
   };
+  /** How the page reads what was heard while it is live, without doing any of it. */
+  const readLive = (text: string): LiveRead => {
+    const wanted = bare(fluent(text));
+    if (says(SHORTS, wanted) || isMove(wanted)) return ANSWERED;
+    const { did: last = null, said: answered = '' } = talk.current.at(-1) ?? {};
+    const before = { last, isGoingOn: isTold, isNobody: answered.startsWith('Ninguém') };
+    try {
+      const hearing = hear([text], 'heard', known, before);
+      const { is, alone, heard } = hearing;
+      // Of a new activity: to begin one, or of the one that waits.
+      const isOfWork =
+        (work.draft && replyIn(text, known, work.draft) !== null) ||
+        workIn([text], known, work.draft) !== null;
+      const isSure = is === 'sure' && !heard.isLost && alone.isRead;
+      return { hearing, isClear: isOfWork || isSure };
+    } catch (cause) {
+      // It is of how the year ended, which is only read when it is asked.
+      if (cause instanceof Unread) return ANSWERED;
+      throw cause;
+    }
+  };
   /** What came of a request goes to the school, to train the robot with, and so does the paper it was about. */
   const report = (text: string, came: Came, from: number, made: Made = {}) => {
     if (!came.said || !SCHOOL.assistant.keeps) return;
@@ -1312,6 +1353,7 @@ export function useAssistant({
     seeIn,
     answer,
     ask,
+    readLive,
     save,
     drop,
     close,
@@ -1323,6 +1365,7 @@ export function useAssistant({
     finished,
     tell,
     note,
+    overheard,
     left,
   };
 }
@@ -1684,7 +1727,7 @@ const UNHEARD: Record<Unheard, string> = {
   touch: 'Segure o microfone enquanto fala e solte para enviar.',
   silence: 'Não ouvi nada. Segure o microfone e fale de novo.',
   dropped: 'Áudio cancelado. Nada foi enviado.',
-  let: 'Microfone liberado. Segure de novo para falar.',
+  let: 'Microfone liberado. Toque nele para falar ao vivo, ou segure.',
   refused: 'Sem a permissão não dá para ouvir. Segure o microfone para pedir de novo.',
   blocked:
     'O navegador bloqueou o microfone. Libere no ícone ao lado do endereço do site e segure de novo.',
@@ -1724,6 +1767,23 @@ const dictationOf = ({ voice, ears }: typeof SCHOOL.assistant) => {
   return (ears === 'cloudflare' ? recordedDictation() : null) ?? browserDictation();
 };
 const DICTATION = dictationOf(SCHOOL.assistant);
+const liveEarsOf = ({ voice, ears }: typeof SCHOOL.assistant) => {
+  if (!voice) return null;
+  return (ears === 'cloudflare' ? recordedEars() : null) ?? browserEars();
+};
+const LIVE_EARS = liveEarsOf(SCHOOL.assistant);
+/** Why it listens no more. */
+const LIVE_LOST: Record<Lost | 'silence', string> = {
+  asking: 'Microfone liberado. Toque de novo para falar ao vivo.',
+  silence: 'Parei de ouvir: foram 2 minutos sem pedido. Toque no microfone para voltar.',
+  refused: UNHEARD.refused,
+  blocked: UNHEARD.blocked,
+  unavailable: UNHEARD.unavailable,
+  offline: UNHEARD.offline,
+  taken: UNHEARD.taken,
+  over: UNHEARD.over,
+  away: UNHEARD.away,
+};
 
 /** What is worth asking, over the field while it is touched, and how much may still be asked. */
 function Suggestions({
@@ -1750,7 +1810,8 @@ function Suggestions({
 }
 
 /** What is in the empty field: that it is where to ask, or that it listens. */
-function placeholderOf({ listening, open }: Voice): string {
+function placeholderOf({ listening, open }: Voice, live: Live): string {
+  if (live.step !== 'off') return livePlaceholder(live);
   if (listening) return open ? 'Ouvindo…' : 'Abrindo o microfone…';
   return 'Peça algo aqui';
 }
@@ -1849,8 +1910,46 @@ export function AssistantBar({
       void send(asked, { spoken: { ...spoken, others: others.map((one) => asAsked(one)) } });
     },
     words: () => expectedWords(assistant.known),
-    unheard: (why) => assistant.note(UNHEARD[why], UNHEARD_MOODS[why], TO_READ.has(why)),
+    unheard: (why) => {
+      if (why === 'touch' && live.offered) return live.start();
+      assistant.note(UNHEARD[why], UNHEARD_MOODS[why], TO_READ.has(why));
+    },
   });
+  const live = useLive(LIVE_EARS, {
+    words: () => expectedWords(assistant.known),
+    read: (said) => assistant.readLive(asAsked(said)),
+    take: async (said, { spoken, ears, cost, others }, now) => {
+      const { readLive, isWaiting, note, overheard } = assistant;
+      const isAsked = (answer.cards?.length ?? 0) > 0 || work.draft !== null;
+      const taken = takenOf(said, { ...now, read: readLive, isWaiting, isAsked });
+      const ask = (request: string) => {
+        const heard = { ears, cost, others: others.map((one) => asAsked(one)) };
+        return assistant.ask(request, { spoken: { ...heard, opened: 0, spoken, written: 0 } });
+      };
+      switch (taken.do) {
+        case 'nothing':
+          return false;
+        case 'show':
+          overheard(taken.text, () => void ask(taken.text));
+          return false;
+        case 'end':
+          live.stop();
+          note('Parei de ouvir. Até logo!', 'greet');
+          return true;
+        case 'hold':
+          note('Sem pressa: continuo aqui.', 'hear');
+          return true;
+        case 'confirm':
+          note('Para gravar, diga “grava”.', 'ask');
+          return true;
+        case 'ask':
+          await ask(taken.text);
+          return true;
+      }
+    },
+    lost: (why) => assistant.note(LIVE_LOST[why], why === 'silence' ? 'rest' : 'sorry', true),
+  });
+  const isLive = live.step !== 'off';
   const submit = () => (voice.listening ? voice.finish('send') : void send(text));
   /** A suggestion is written as the teacher would, and then goes by itself. */
   const show = (example: Example) => {
@@ -1885,6 +1984,7 @@ export function AssistantBar({
     if (event.key === 'Escape') {
       setOpen(false);
       if (voice.listening) return voice.finish('drop');
+      if (isLive) return live.stop();
       close();
     }
     if (event.key !== 'Enter' || event.shiftKey) return;
@@ -1896,7 +1996,7 @@ export function AssistantBar({
   const lit = usePointing(answer.at);
   const [mood, word] = lit.length
     ? (['light'] as const)
-    : moodOf(assistant, open, voice.listening || voice.asking);
+    : moodOf(assistant, open, voice.listening || voice.asking || live.step === 'hearing');
 
   let row = rowOf({ ...assistant, close }, grades);
   let step: string = row ? answer.kind : 'nada';
@@ -1938,10 +2038,11 @@ export function AssistantBar({
               ref={field}
               rows={1}
               maxLength={LONGEST}
-              value={text}
-              readOnly={reading || voice.listening}
+              value={isLive ? live.text : text}
+              readOnly={reading || voice.listening || isLive}
               aria-label="Peça ao portal"
-              placeholder={placeholderOf(voice)}
+              placeholder={placeholderOf(voice, live)}
+              {...liveLook(live)}
               onFocus={() => {
                 setOpen(true);
                 voice.warm();
@@ -1953,12 +2054,16 @@ export function AssistantBar({
               }}
               onKeyDown={onKey}
             />
-            <FieldEnd
-              voice={voice}
-              isEmpty={!text.trim()}
-              isReading={reading}
-              onFile={(file) => void assistant.attach(file)}
-            />
+            {isLive ? (
+              <LiveEnd live={live} />
+            ) : (
+              <FieldEnd
+                voice={voice}
+                isEmpty={!text.trim()}
+                isReading={reading}
+                onFile={(file) => void assistant.attach(file)}
+              />
+            )}
           </form>
           <Robot
             mood={mood}

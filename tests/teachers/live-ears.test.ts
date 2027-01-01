@@ -1,0 +1,112 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { browserEars, joined } from '../../src/teachers/home/live/browser-ears';
+import type { Heard } from '../../src/teachers/home/live/ears';
+
+type Result = { isFinal: boolean } & { transcript: string }[];
+const listeners: Listener[] = [];
+class Listener {
+  continuous = false;
+  onaudiostart: (() => void) | null = null;
+  onresult: ((event: object) => void) | null = null;
+  onerror: ((event: { error: string }) => void) | null = null;
+  onend: (() => void) | null = null;
+  readonly start = vi.fn(() => this.onaudiostart?.());
+  readonly abort = vi.fn(() => this.onend?.());
+  constructor() {
+    listeners.push(this);
+  }
+  /** Every result of this session until now, as the browser gives them. */
+  say(...said: string[]) {
+    const results = said.map((transcript): Result =>
+      Object.assign([{ transcript }], { isFinal: true }),
+    );
+    this.onresult?.({ resultIndex: 0, results });
+  }
+}
+const heard: string[] = [];
+const told: string[] = [];
+const begin = async () => {
+  const ears = browserEars()!;
+  ears.on({
+    open: () => told.push('open'),
+    voice: () => undefined,
+    heard: ({ text }: Heard) => heard.push(text),
+    lost: (why) => told.push(why),
+  });
+  await ears.start(() => '');
+  return ears;
+};
+beforeEach(() => {
+  vi.useFakeTimers();
+  listeners.length = heard.length = told.length = 0;
+  vi.stubGlobal('SpeechRecognition', Listener);
+  Object.assign(navigator, { permissions: { query: async () => ({ state: 'granted' }) } });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+it('is once all of it where each result brings the ones before it again', () => {
+  const as = (...said: string[]) => joined(said.map((text) => ({ text, others: [] })));
+  expect(as('quem', 'quem está', 'quem está abaixo').map(({ text }) => text)).toEqual([
+    'quem está abaixo',
+  ]);
+  expect(as('o 1 tirou 8', 'o 2 tirou 7').map(({ text }) => text)).toEqual([
+    'o 1 tirou 8',
+    'o 2 tirou 7',
+  ]);
+});
+describe('one request after another, by the browser', () => {
+  it('goes on in the same session, and the next one begins where the last ended', async () => {
+    const ears = await begin();
+    expect(told).toEqual(['open']);
+    listeners[0]!.say('quem está abaixo');
+    ears.next();
+    listeners[0]!.say('quem está abaixo', 'abre o 7A');
+    expect(heard).toEqual(['quem está abaixo', 'abre o 7A']);
+    expect(listeners).toHaveLength(1);
+  });
+  it('takes only what is new of a piece that went on after the request was taken', async () => {
+    const ears = await begin();
+    listeners[0]!.say('quem está abaixo');
+    ears.next();
+    listeners[0]!.say('quem está abaixo e no 7B');
+    expect(heard.at(-1)).toBe('e no 7B');
+    // Said again, as it was, there is nothing new.
+    ears.next();
+    listeners[0]!.say('quem está abaixo e no 7B');
+    expect(heard).toHaveLength(2);
+  });
+  it('keeps what was being said when the browser stops by itself', async () => {
+    await begin();
+    listeners[0]!.say('o 1 tirou 8');
+    listeners[0]!.onend!();
+    await vi.advanceTimersByTimeAsync(0);
+    listeners[1]!.say('o 2 tirou 7');
+    expect(heard.at(-1)).toBe('o 1 tirou 8 o 2 tirou 7');
+  });
+  it('begins again less and less often in the silence, for each time is heard', async () => {
+    await begin();
+    for (const wait of [300, 1000, 3000, 3000]) {
+      const before = listeners.length;
+      listeners.at(-1)!.onend!();
+      await vi.advanceTimersByTimeAsync(wait - 1);
+      expect(listeners).toHaveLength(before);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(listeners).toHaveLength(before + 1);
+    }
+  });
+  it('stops when told to, and says why it cannot go on', async () => {
+    const ears = await begin();
+    ears.stop();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(listeners).toHaveLength(1);
+    await ears.start(() => '');
+    listeners.at(-1)!.onerror!({ error: 'network' });
+    listeners.at(-1)!.onend!();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(told.at(-1)).toBe('offline');
+  });
+});
