@@ -1,6 +1,7 @@
 /* The Mapa de Sala: the seats over the picture of the room, and the students over the seats. */
 .tm-stage {
   --face: clamp(24px, 34px * var(--scale), 32px);
+  --desk: calc(106px * var(--scale));
 }
 .tm-actions {
   display: flex;
@@ -29,7 +30,7 @@
 }
 .tm-seats button {
   position: absolute;
-  width: calc(106px * var(--scale));
+  width: var(--desk);
   height: calc(58px * var(--scale));
   border-radius: 16px;
   cursor: pointer;
@@ -57,38 +58,73 @@
 .tm-seats button[aria-pressed='true'] {
   background: rgb(68 75 187 / 0.6);
 }
+/* Two or three for one desk, until each has their own: the map waits for it. */
+.tm-stage .tm-seats button[data-shared='true'][data-kept='false'] {
+  background: rgb(255 212 0 / 0.72);
+  box-shadow:
+    inset 0 0 0 2px #fff3a8,
+    0 0 0 3px rgb(255 212 0 / 0.35);
+}
 .tm-seats button:focus-visible {
   outline: 3px solid #17193f;
   outline-offset: 1px;
   box-shadow: inset 0 0 0 3px #fff;
 }
 .tm-students li {
+  --head: var(--face);
+
   display: flex;
   flex-direction: column;
   align-items: center;
   transition:
     left 0.55s var(--ease),
-    top 0.55s var(--ease);
+    top 0.55s var(--ease),
+    translate 0.3s var(--ease);
+}
+/* Side by side, all of them over their own desk, and their names together under them. */
+.tm-students li[data-shares='true'] {
+  --room: calc(var(--desk) / var(--among));
+  --head: min(var(--face), var(--room));
+
+  translate: calc(min(var(--room), var(--face) * 1.15) * var(--from-middle)) 0;
+}
+.tm-students li[data-shares='true'] > span + span {
+  display: none;
+}
+.tr-caption[data-shared='true']::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border-radius: 4px;
+  margin-top: 2px;
+  background: #ffd400;
+}
+.tr-caption[data-shared='true'] {
+  flex-wrap: nowrap;
+  gap: 8px;
+  font-weight: 600;
 }
 .tm-students .avatar {
-  --size: var(--face);
-  width: var(--face);
-  height: var(--face);
+  --size: var(--head);
+  width: var(--head);
+  height: var(--head);
   flex: none;
-  margin-top: calc(var(--face) * -0.62);
+  margin-top: calc(var(--face) * -0.24 - var(--head) * 0.38);
   border-radius: 50%;
   box-shadow:
     0 0 0 2.5px #fff,
     0 7px 10px 1px rgb(0 0 0 / 0.34);
-  font-size: calc(var(--face) * 0.37);
+  font-size: calc(var(--head) * 0.37);
   transition:
     scale 0.25s var(--ease),
     box-shadow 0.25s;
 }
 .tm-students .avatar__fallback {
-  font-size: min(12px, var(--face) * 0.42);
+  font-size: min(12px, var(--head) * 0.42);
 }
-.tm-students li > span + span {
+.tm-students li > span + span,
+.tm-students .tm-together > span {
   position: relative;
   flex: none;
   padding: 0 8px 1px;
@@ -100,6 +136,12 @@
   font-weight: 500;
   line-height: 1.35;
   white-space: nowrap;
+}
+.tm-students .tm-together > span {
+  margin-top: calc(var(--face) * 0.38 - 2px);
+  background: #ffd400;
+  color: #17193f;
+  font-weight: 650;
 }
 .tm-students li[data-moving='true'] .avatar {
   scale: 1.2;
@@ -128,7 +170,7 @@
   }
   /* As high as from one row to the next: over the name of who is behind, it would take the finger. */
   .tm-seats button {
-    width: calc(138px * var(--scale));
+    width: var(--desk);
     height: calc(10px * var(--row) * var(--scale) / var(--ratio));
     border-radius: 12px;
     translate: -50% -41%;
@@ -136,13 +178,18 @@
   /* A face and its name take what there is from one row to the next. */
   .tm-stage {
     --face: clamp(16px, 6.6px * var(--row) * var(--scale) / var(--ratio), 25px);
+    --desk: calc(138px * var(--scale));
   }
-  .tm-students li > span + span {
+  .tm-students li > span + span,
+  .tm-students .tm-together > span {
     max-width: 58px;
     overflow: hidden;
     padding: 0 5px;
     margin-top: -5px;
     font-size: clamp(8.5px, var(--face) * 0.42, 10px);
     text-overflow: ellipsis;
+  }
+  .tm-students .tm-together > span {
+    margin-top: calc(var(--face) * 0.38 - 5px);
   }
 }
