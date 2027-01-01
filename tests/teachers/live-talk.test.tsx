@@ -290,6 +290,18 @@ it('asks by itself which class of a year is meant, and only of theirs', async ()
   const offered = [...document.querySelectorAll('.ta-answer button')].map((one) => one.textContent);
   expect(offered.filter((label) => label?.startsWith('Abre'))).toEqual(['Abre o 8A']);
 });
+it('is written to where it is touched, with what was heard until then', async () => {
+  const field = screen.getByLabelText<HTMLTextAreaElement>('Peça ao portal');
+  act(() => Listener.now!.hear('abre o', false));
+  expect([field.readOnly, field.value]).toEqual([true, 'abre o']);
+  fireEvent.click(field);
+  expect([field.readOnly, field.value, document.activeElement]).toEqual([false, 'abre o', field]);
+  expect(screen.queryByLabelText('Desligar o ao vivo')).toBeNull();
+  fireEvent.change(field, { target: { value: 'abre o 8A' } });
+  await act(async () => fireEvent.submit(field.closest('form')!));
+  await pass(700);
+  expect(classNow()).toBe('8A');
+});
 it('hears who speaks over its voice, and is never deaf after it', async () => {
   const spoken: string[] = [];
   const cancel = vi.fn();
@@ -328,8 +340,14 @@ it('hears who speaks over its voice, and is never deaf after it', async () => {
   // All of the phrase, and nobody says that it is over.
   await pass(4000);
   expect(field().placeholder).toBe('Pode falar');
+  const deaf = Listener.now!;
   await say('abre o 6A');
   expect(classNow()).toBe('6A');
+  // The phone gives the sound to the voice and takes the microphone away, and says nothing of it.
+  await pass(6000);
+  expect(Listener.now).not.toBe(deaf);
+  await say('abre o 8A');
+  expect(classNow()).toBe('8A');
   expect(asked).toEqual([]);
   vi.stubGlobal('speechSynthesis', undefined);
 });

@@ -25,8 +25,9 @@ export type LiveEars = {
   start: (words: () => string) => Promise<void>;
   /** What was heard is a request: what comes is of the next one. */
   next: () => void;
-  /** Somebody is about to speak: resting between two times it listens, it begins the next one now. */
-  awake?: () => void;
+  /** Somebody is about to speak: resting between two times it listens, it begins the next one now. It may have gone deaf
+   * (`isDeaf`) when something loud was not heard. */
+  awake?: (isDeaf?: boolean) => void;
   /** Deaf for a while, with the microphone closed. */
   stop: () => void;
   on: (told: {

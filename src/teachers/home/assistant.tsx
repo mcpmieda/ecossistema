@@ -3243,9 +3243,15 @@ export function AssistantBar({
   };
   /** The keyboard of a phone only opens in the touch itself. */
   const write = () => {
-    // Who writes is not going to speak.
-    if (isLive) live.stop();
-    flushSync(() => setWriting(true));
+    // While it listens the field takes no keyboard, which comes only with the focus.
+    if (isLive) field.current?.blur();
+    flushSync(() => {
+      setWriting(true);
+      if (!isLive) return;
+      // Who writes is not going to speak; what was heard until now stays, to be put right.
+      setText(live.isGone ? '' : live.text);
+      live.stop();
+    });
     field.current?.focus({ preventScroll: true });
   };
   /** Closed, the answer goes with what was written for it. */
@@ -3330,6 +3336,7 @@ export function AssistantBar({
                   readOnly={reading || voice.listening || isLive}
                   aria-label="Peça ao portal"
                   placeholder={placeholderOf(voice, live, aloud)}
+                  onClick={isLive ? write : undefined}
                   onFocus={() => {
                     setOpen(true);
                     voice.warm();
