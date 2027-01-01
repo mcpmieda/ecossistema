@@ -478,7 +478,7 @@ describe('the history of a class', () => {
     // What is of the whole class is in every subject of it; what is of a subject, only there.
     const [mathematics] = (await read(teacher(MARCOS))).classes;
     const theirs = await readClassHistoryV1(database(), teacher(MARCOS), mathematics!.id);
-    expect(theirs.map(({ kind }) => kind)).toEqual(['room', 'seats', 'seats']);
+    expect(theirs.map(({ kind }) => kind)).toEqual(['room', 'seats', 'seats', 'godparents']);
     expect(part('primeira').id).toBeTruthy();
   });
   it('has what the teacher says the assessments are worth', async () => {
