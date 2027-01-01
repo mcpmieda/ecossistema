@@ -18,12 +18,13 @@ const OPENS_MS = 1500;
 const nameOf = (button: Element | null) =>
   (button?.getAttribute('aria-label') ?? button?.textContent ?? '').trim();
 
-/** `where` is the page in sight, with the class and who is open. */
-export function useAfter(where: string) {
+/** What is in sight: the page, the class and who is open. */
+type Where = { page: string; class: string | null; student: string | null };
+export function useAfter({ page, class: label, student }: Where) {
   const now = useRef<Watch | null>(null);
   /** When something out of the robot was last touched. */
   const touched = useRef(-Infinity);
-  const note = (did: AfterV1['did'], to: string | null = null) => {
+  const note = (did: AfterV1['did'], to: AfterV1['to'] = null) => {
     const { current: watch } = now;
     // What was undone was wrong, whatever comes after it.
     if (!watch || watch.after?.did === 'undid') return;
@@ -40,9 +41,14 @@ export function useAfter(where: string) {
     const { after, kept } = watch;
     if (after) void kept.then((id) => id && tellAfter(id, after));
   };
+  const before = useRef({ page, label });
   useEffect(() => {
-    if (performance.now() - touched.current < OPENS_MS) note('went', where);
-  }, [where]);
+    const isHere = before.current.page === page && before.current.label === label;
+    before.current = { page, label };
+    // Who closes a student goes nowhere.
+    if (performance.now() - touched.current > OPENS_MS || (isHere && !student)) return;
+    note('went', { page, class: label, student: student !== null });
+  }, [page, label, student]);
   useEffect(() => () => end(), []);
   /** `tell` tells the school of the request, and is asked to hurry when the next one begins. */
   const begin = (tell: (signal: AbortSignal) => Promise<string | null>) => {

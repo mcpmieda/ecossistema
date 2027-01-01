@@ -828,7 +828,7 @@ describe('what to make better in the robot', () => {
           read: { as: 'lessons', extra: null, unknown: [], several: false },
           voice: { others: [], quiet: 900 },
           device: { kind: 'phone', system: 'Android', browser: 'Chrome 143', version: 'abc12345' },
-          after: { did: 'went', to: '6A, mapa', in: 7 },
+          after: { did: 'went', to: { page: 'mapa', class: '6A', student: false }, in: 7 },
         },
       },
     ],
@@ -851,13 +851,13 @@ describe('what to make better in the robot', () => {
     expect(told).toMatch(/^Palavra desconhecida“porão”3 vezes · 2 pessoas · US\$\s0,0075$/u);
     const lines = box.getAllByRole('definition').map(({ textContent }) => textContent);
     expect(lines.map((line) => line!.replace(/\s/gu, ' '))).toEqual([
-      '6A, notas · Português · 1º trimestre · aluno 6A:3 aberto · notas esperando o sim',
+      'Notas do 6A · Português · 1º trimestre · aluno 6A:3 aberto · notas esperando o sim',
       '“e a Camila?”, há 40 s',
       'Não conhece “porão”, “Zoroastro” · Sem “no porão com o Zoroastro”, ia mostrar as aulas',
       'Escolheu perguntar · US$ 0,0025',
       'Também ouviu “a Camila tem aula no pulmão”',
       '0,9 s até responder',
-      'Foi pela mão a 6A, mapa, em 7 s',
+      'Abriu o Mapa de Sala do 6A com o dedo, 7 s depois',
       'Celular · Android · Chrome 143 · site abc12345',
     ]);
   });

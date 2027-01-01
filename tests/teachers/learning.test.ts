@@ -145,10 +145,12 @@ describe('the page as a request finds it', () => {
 });
 
 describe('what the teacher does after an answer', () => {
-  const start = (where = '6A, notas') => {
-    const { result, rerender } = renderHook(useAfter, { initialProps: where });
+  const HERE = { page: 'notas', class: '6A', student: null as string | null };
+  const start = (from = HERE) => {
+    const { result, rerender } = renderHook(useAfter, { initialProps: from });
     result.current.begin(async () => '7');
-    return { end: (did?: AfterV1['did']) => result.current.end(did), goes: rerender };
+    const goes = (to: Partial<typeof HERE>) => rerender({ ...HERE, ...to });
+    return { end: (did?: AfterV1['did']) => result.current.end(did), goes };
   };
   const touch = (html: string) => {
     document.body.innerHTML = html;
@@ -168,16 +170,28 @@ describe('what the teacher does after an answer', () => {
     touch('<div class="ta"><button aria-label="Fechar"></button></div>');
     expect(await told()).toEqual([]);
     touch('<nav><button>Mapa de Sala</button></nav>');
-    goes('6A, mapa');
+    goes({ page: 'mapa' });
     end();
     end();
-    expect(await told()).toEqual([['7', 'went', '6A, mapa']]);
+    expect(await told()).toEqual([['7', 'went', { page: 'mapa', class: '6A', student: false }]]);
+  });
+  it('is to see a student, and not to close the one that was open', async () => {
+    const closes = start({ ...HERE, student: '10004' });
+    touch('<button aria-label="Fechar"></button>');
+    closes.goes({ student: null });
+    closes.end();
+    expect(await told()).toEqual([]);
+    const opens = start();
+    touch('<button>Davi</button>');
+    opens.goes({ student: '10004' });
+    opens.end();
+    expect(await told()).toEqual([['7', 'went', { page: 'notas', class: '6A', student: true }]]);
   });
   it('is that it was wrong, when they undo it, by a button or by saying so', async () => {
     const first = start();
     touch('<button>Desfazer</button>');
     touch('<nav><button>Sala</button></nav>');
-    first.goes('6A, sala');
+    first.goes({ page: 'sala' });
     first.end();
     start().end('undid');
     expect(await told()).toEqual([
@@ -187,7 +201,7 @@ describe('what the teacher does after an answer', () => {
   });
   it('is nothing when it is the robot that goes, nor after its time', async () => {
     const { goes, end } = start();
-    goes('8A, sala');
+    goes({ page: 'sala', class: '8A' });
     end();
     const late = start();
     vi.advanceTimersByTime(30_000);
@@ -196,7 +210,7 @@ describe('what the teacher does after an answer', () => {
     expect(await told()).toEqual([]);
   });
   it('is not told of a request that the school did not keep', async () => {
-    const { result } = renderHook(useAfter, { initialProps: '6A, notas' });
+    const { result } = renderHook(useAfter, { initialProps: HERE });
     result.current.begin(async () => null);
     result.current.end('undid');
     expect(await told()).toEqual([]);

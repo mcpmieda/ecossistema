@@ -218,6 +218,34 @@ describe('the requests that are the same', () => {
     ]);
     expect(second).toMatchObject({ reason: 'way', many: 1 });
   });
+  it('are one case for the same words, of the reason that explains it the most', async () => {
+    const text = 'desce um pouco para mim ver o restante';
+    const moment = reads({ as: 'move', extra: 'ver o restante', unknown: ['restante'] });
+    // With Claude away nobody understood it, and there is only the word.
+    await keep({ text, by: 'nobody', did: null, cost: 0, moment }, { secondsAgo: 200 });
+    await keep({ text, said: 'Não consigo rolar a tela.', moment }, { secondsAgo: 100 });
+    expect(await read()).toMatchObject([{ reason: 'denied', many: 2, cost: 1000 }]);
+    const screen = 'esse três é do terceiro trimestre mesmo';
+    for (const page of ['notas', 'mapa'])
+      await keep({ text: screen, moment: reads({}, { page }) }, { secondsAgo: 50 });
+    expect((await read()).map(({ reason, many }) => [reason, many])).toEqual([
+      ['screen', 2],
+      ['denied', 2],
+    ]);
+  });
+  it('have what was asked before only when it was a moment before', async () => {
+    await keep({ text: 'quem passou' }, { secondsAgo: 800 });
+    await keep(basement('onde fica o porão'), { secondsAgo: 100 });
+    await keep({ text: 'qual aluno é mais participativo' });
+    const before = (await read()).map(({ cases: [one] }) => [one!.words.text, one!.words.before]);
+    expect(new Map(before as [string, string | null][])).toEqual(
+      new Map([
+        ['quem passou', null],
+        ['onde fica o porão', null],
+        ['qual aluno é mais participativo', 'onde fica o porão'],
+      ]),
+    );
+  });
   it('are solved until it happens again', async () => {
     await keep(basement('eu tenho aula no porão?'), { secondsAgo: 300 });
     await keep(basement('abre a sala do porão'), { secondsAgo: 200 });
@@ -305,11 +333,12 @@ describe('what there was around a request', () => {
   });
   it('gets what the teacher did next only once, of their own request and while the school keeps them', async () => {
     const id = await keep();
+    const MAP = { page: 'mapa', class: '6A', student: false };
     const then = (after: object, oid = HELENA) =>
       keepAfterV1(
         database(),
         personOf(oid),
-        afterSchemaV1.parse({ id, after: { did: 'went', to: '6A, mapa', in: 9, ...after } }),
+        afterSchemaV1.parse({ id, after: { did: 'went', to: MAP, in: 9, ...after } }),
       );
     await then({}, MARCOS);
     await school.exec('UPDATE gradebook.painel_professores SET assistente_registro=false');
@@ -321,9 +350,9 @@ describe('what there was around a request', () => {
     await then({ did: 'closed' });
     expect(await momentOf(id)).toEqual({
       ...MOMENT,
-      after: { did: 'went', to: '6A, mapa', in: 9 },
+      after: { did: 'went', to: MAP, in: 9 },
     });
-    for (const wrong of [{ did: 'sumiu' }, { in: 31 }, { to: 'a'.repeat(81) }])
+    for (const wrong of [{ did: 'sumiu' }, { in: 31 }, { to: 'a Sala' }])
       expect(() => then(wrong)).toThrow();
   });
 });

@@ -878,8 +878,7 @@ export function useAssistant({
     const { did: last = null, said: answered = '' } = talk.current.at(-1) ?? {};
     return { last, isGoingOn: isTold, isNobody: answered.startsWith('Ninguém') };
   };
-  const whereNow = capital([inSight && nameOf(group), page].filter(Boolean).join(', '));
-  const after = useAfter(student ? `${whereNow}, com um aluno aberto` : whereNow);
+  const after = useAfter({ page, class: inSight ? nameOf(group) : null, student });
   /** When a request began, and how the page was then. */
   const beginning = (spoken?: Spoken) => {
     const isAsked = (answer.cards?.length ?? 0) > 0 && answer.line.endsWith('?');
@@ -1473,7 +1472,7 @@ export function useAssistant({
       from: file ? 'paper' : way,
       text: asked.trim().slice(0, LONGEST),
       said: withNames(came.said, grades).slice(0, LONGEST),
-      where: whereNow,
+      where: capital([inSight && nameOf(group), page].filter(Boolean).join(', ')),
       opened,
       spoken,
       written,

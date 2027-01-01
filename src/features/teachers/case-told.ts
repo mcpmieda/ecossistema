@@ -60,15 +60,30 @@ const WAITS: Readonly<Record<NonNullable<MomentV1['at']['waits']>, string>> = {
 const joined = (some: readonly (string | false | null | undefined)[], by = ' · ') =>
   some.filter(Boolean).join(by);
 const quoted = (text: string) => `“${text}”`;
-/** "40 s", "12 min", "3 h": how long ago what was asked before it was. */
-function agoOf(time: number): string {
-  if (time < 90) return `${time} s`;
-  const minutes = Math.round(time / 60);
-  return minutes < 60 ? `${minutes} min` : `${Math.round(minutes / 60)} h`;
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+/** "40 s", "3 min". */
+const agoOf = (time: number) => (time < 90 ? `${time} s` : `${Math.round(time / 60)} min`);
+/** Each page with its article. */
+const PAGES: Readonly<Record<string, readonly [the: 'a' | 'o' | 'as', name: string]>> = {
+  hoje: ['a', 'página Hoje'],
+  sala: ['a', 'Sala'],
+  mapa: ['o', 'Mapa de Sala'],
+  notas: ['as', 'Notas'],
+  semana: ['a', 'Agenda'],
+  calendario: ['o', 'calendário do ano'],
+  nuvem: ['a', 'Nuvem'],
+  escola: ['a', 'escola em 3D'],
+  resposta: ['a', 'resposta do robô'],
+};
+/** "Notas do 6A", and "as Notas do 6A" or "nas Notas do 6A" with what goes before it. */
+function placeOf(page: string, label: string | null, before: '' | 'the' | 'in' = ''): string {
+  const [the, name] = PAGES[page] ?? ['a', page];
+  const article = { '': '', the: `${the} `, in: `n${the} ` }[before];
+  return `${article}${name}${label ? ` do ${label}` : ''}`;
 }
 const screenOf = (where: string, at: MomentV1['at'] | undefined) =>
   joined([
-    where,
+    at ? capital(placeOf(at.page, at.class)) : where,
     at?.subject,
     at && (at.term === 'year' ? 'ano todo' : `${at.term}º trimestre`),
     at?.student && `aluno ${at.student} aberto`,
@@ -81,16 +96,20 @@ const readOf = (read: MomentV1['read'], { unknown, extra }: CaseWordsV1) =>
     read?.as && extra && `Sem ${quoted(extra)}, ia ${ACTS[read.as]}`,
     read?.several && 'Citava mais de uma turma',
   ]);
-const AFTERS: Readonly<Record<AfterV1['did'], string>> = {
-  undid: 'Desfez',
-  closed: 'Fechou',
-  went: 'Foi pela mão a',
-};
+/** "Abriu a Sala do 6A com o dedo". */
+function didOf({ did, to }: AfterV1, kind: MomentV1['device']['kind']): string {
+  if (did === 'undid') return 'Desfez';
+  if (!to) return 'Fechou a resposta';
+  const what = to.student
+    ? `um aluno ${placeOf(to.page, to.class, 'in')}`
+    : placeOf(to.page, to.class, 'the');
+  return `Abriu ${what} com o ${kind === 'phone' ? 'dedo' : 'mouse'}`;
+}
 const nextOf = ({ untilNext, moment }: CaseV1, { next }: CaseWordsV1) => {
   const after = moment?.after;
   return joined([
-    after && `${joined([AFTERS[after.did], after.to], ' ')}, em ${after.in} s`,
-    next && untilNext !== null && untilNext < 60 && `Em ${untilNext} s, pediu ${quoted(next)}`,
+    after && `${didOf(after, moment!.device.kind)}, ${after.in} s depois`,
+    next && untilNext !== null && untilNext < 60 && `Pediu ${quoted(next)}, ${untilNext} s depois`,
   ]);
 };
 /** How it was made. */

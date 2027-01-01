@@ -384,7 +384,7 @@ const PORTAL_GRADES_SEED = `
     FROM (VALUES
       ('Helena Duarte','voz','navegador','desce um pouco para mim ver o restante','Não consigo rolar a tela. Deslize com o dedo.','ia','{"do":"say","line":"Não consigo rolar a tela."}',
         '6A, notas',2600,2900,'5 hours','notas','6A',NULL,'{"as":"move","extra":"ver o restante","unknown":["restante"],"several":false}',
-        '{"others":["desce um pouco para mim ver restante"],"quiet":900}','{"after":{"did":"went","to":"6A, sala","in":7}}'),
+        '{"others":["desce um pouco para mim ver restante"],"quiet":900}','{"after":{"did":"went","to":{"page":"sala","class":"6A","student":false},"in":7}}'),
       ('Helena Duarte','voz','navegador','eu tenho alguma aula na sala do porão?','Não sei qual é essa sala.','ia','{"do":"ask","line":"Qual sala?","choices":[]}',
         'Hoje',2500,2400,'4 hours','hoje',NULL,NULL,'{"as":null,"extra":null,"unknown":["porão"],"several":false}','{"others":["eu tenho alguma aula na sala do pulmão"],"quiet":null}',NULL),
       ('Marcos Tavares','texto',NULL,'abre a turma do porão','Não entendi qual turma.','ia','{"do":"ask","line":"Qual turma?","choices":[]}',

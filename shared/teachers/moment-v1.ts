@@ -70,8 +70,8 @@ export type MomentV1 = {
 /** What the teacher did right after the answer, by hand: undid it, closed it or went somewhere else. */
 export type AfterV1 = {
   did: (typeof AFTERS_V1)[number];
-  /** The class and the page they went to. */
-  to: string | null;
+  /** Where they went, and whether it was to see a student there. */
+  to: { page: string; class: string | null; student: boolean } | null;
   /** In seconds. */
   in: number;
 };

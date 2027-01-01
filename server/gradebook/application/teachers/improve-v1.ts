@@ -1,5 +1,6 @@
 import type { AssistantActionV1 } from '../../../../shared/teachers/assistant-v1';
 import {
+  REASONS_V1,
   CASES_MOST_V1,
   CASES_SHOWN_V1,
   HIDDEN_WORD_V1,
@@ -126,6 +127,8 @@ export function reasonOfV1(one: KeptV1): ReasonV1 | null {
   return answered > SLOW[by] ? 'slow' : null;
 }
 
+/** Word by word, whoever it is of. */
+const sayingOf = ({ safe }: KeptV1) => wordsIn(safe.text.replace(/\{[^}]*\}/gu, ' ')).join(' ');
 /** What makes two requests of the same reason the same one, whatever they say. */
 const KINDS: Partial<Record<ReasonV1, (one: KeptV1) => string>> = {
   denied: ({ moment }) => moment!.read!.as!,
@@ -153,20 +156,29 @@ function mostSaid(cases: readonly KeptV1[]): string[] {
 const sent = ({ did: _, solvedAt: _solved, ...one }: KeptV1): CaseV1 => one;
 
 /** The requests that did not go well, from the newest, each with the ones that are the same: what happens the most
- * first. One that is solved stays so until it happens again. */
+ * first. The same words are one case, of the reason that explains it the most. One that is solved stays so until it
+ * happens again. */
 export function groupCasesV1(kept: readonly KeptV1[]): CaseGroupV1[] {
-  const groups: { reason: ReasonV1; cases: KeptV1[] }[] = [];
-  for (const one of kept) {
+  const found = kept.flatMap((one, at) => {
     const reason = reasonOfV1(one);
-    if (!reason) continue;
+    return reason ? [{ one, at, reason, saying: sayingOf(one) }] : [];
+  });
+  found.sort((a, b) => REASONS_V1.indexOf(a.reason) - REASONS_V1.indexOf(b.reason) || a.at - b.at);
+  const groups: { reason: ReasonV1; sayings: Set<string>; all: typeof found }[] = [];
+  for (const next of found) {
     const same = groups.find(
-      (group) => group.reason === reason && isSameV1(reason, group.cases[0]!, one),
+      ({ reason, sayings, all }) =>
+        sayings.has(next.saying) ||
+        (reason === next.reason && isSameV1(reason, all[0]!.one, next.one)),
     );
-    if (same) same.cases.push(one);
-    else groups.push({ reason, cases: [one] });
+    if (same) {
+      same.all.push(next);
+      same.sayings.add(next.saying);
+    } else groups.push({ reason: next.reason, sayings: new Set([next.saying]), all: [next] });
   }
   return groups
-    .map(({ reason, cases }): CaseGroupV1 => {
+    .map(({ reason, all }): CaseGroupV1 => {
+      const cases = all.sort((a, b) => a.at - b.at).map(({ one }) => one);
       const open = cases.filter(({ solvedAt }) => solvedAt === null);
       const shown = open.length ? open : cases;
       const solvedAt = cases.find((one) => one.solvedAt !== null)?.solvedAt ?? null;
@@ -186,6 +198,8 @@ export function groupCasesV1(kept: readonly KeptV1[]): CaseGroupV1[] {
     .sort((one, other) => other.many - one.many || other.cost - one.cost);
 }
 
+/** Longer before it than this, what was asked explains nothing of it. */
+const BEFORE_SECONDS = 600;
 /** What was said, and the same with nobody's name. */
 function wordsOfV1(
   row: Record<string, unknown>,
@@ -199,7 +213,7 @@ function wordsOfV1(
   const words: CaseWordsV1 = {
     text: String(row.texto),
     said: String(row.resposta),
-    before: textOrNullV1(row.antes),
+    before: Number(row.desde_antes) <= BEFORE_SECONDS ? textOrNullV1(row.antes) : null,
     next: textOrNullV1(row.depois),
     others: moment?.voice?.others ?? [],
     unknown: (moment?.read?.unknown ?? []).filter((word) => !title.includes(plainV1(word))),

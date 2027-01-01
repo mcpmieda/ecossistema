@@ -163,7 +163,10 @@ export const afterSchemaV1 = z
     after: z
       .object({
         did: z.enum(AFTERS_V1),
-        to: some(80).nullable(),
+        to: z
+          .object({ page: some(20), class: some(60).nullable(), student: z.boolean() })
+          .strict()
+          .nullable(),
         in: z.number().int().min(0).max(AFTER_SECONDS_V1),
       })
       .strict() satisfies z.ZodType<AfterV1>,
