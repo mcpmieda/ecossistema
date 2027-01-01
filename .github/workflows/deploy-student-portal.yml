@@ -115,7 +115,7 @@ jobs:
           POSTGRES_USER: gradebook_test_admin
           POSTGRES_DB: gradebook_recovery_ci
           POSTGRES_HOST_AUTH_METHOD: trust
-        ports: ['55432:5432']
+        ports: ['15432:5432']
         options: >-
           --health-cmd "pg_isready -U gradebook_test_admin -d gradebook_recovery_ci"
           --health-interval 5s --health-timeout 5s --health-retries 10
@@ -133,11 +133,11 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Replay current Gradebook schema and validate isolation
         env:
-          GRADEBOOK_RECOVERY_DATABASE_URL: postgres://gradebook_test_admin@127.0.0.1:55432/gradebook_recovery_ci
+          GRADEBOOK_RECOVERY_DATABASE_URL: postgres://gradebook_test_admin@127.0.0.1:15432/gradebook_recovery_ci
         run: node --experimental-strip-types scripts/ci/gradebook-postgres-gate-v1.ts
       - name: Run Gradebook recovery contention without skip
         env:
-          GRADEBOOK_RECOVERY_DATABASE_URL: postgres://gradebook_test_admin@127.0.0.1:55432/gradebook_recovery_ci
+          GRADEBOOK_RECOVERY_DATABASE_URL: postgres://gradebook_test_admin@127.0.0.1:15432/gradebook_recovery_ci
         run: npm run gradebook:recovery-contention
 
   native-frequency:
