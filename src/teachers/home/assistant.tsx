@@ -3631,7 +3631,7 @@ export function AssistantBar({
                   readOnly={reading || voice.listening || isLive}
                   aria-label="Peça ao portal"
                   placeholder={placeholderOf(voice, live, aloud)}
-                  onClick={isLive ? write : undefined}
+                  onClick={() => isLive && write()}
                   onFocus={() => {
                     setOpen(true);
                     voice.warm();
