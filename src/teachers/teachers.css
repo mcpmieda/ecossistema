@@ -63,6 +63,9 @@
   font-family: 'Geist Variable', system-ui, sans-serif;
   /* The page is the wall from side to side, and so is where it slides. */
   scrollbar-color: rgb(255 255 255 / 0.45) #1c2170;
+  /* A page that opens at 0.9 makes an Android wait 0.3 s after each touch for a second one, which would zoom. Two
+     fingers still do. */
+  touch-action: manipulation;
   -webkit-text-size-adjust: 100%;
 }
 @media (hover: hover) {
@@ -88,10 +91,6 @@ body {
   /* What slides inside the page is on white. */
   scrollbar-color: auto;
   -webkit-tap-highlight-color: transparent;
-}
-/* What a finger drags says so in its own rule, and any of them is over this one. */
-:where(.tp-app, .tp-door) button {
-  touch-action: manipulation;
 }
 .tp-app button:not(:disabled) {
   cursor: pointer;

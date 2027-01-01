@@ -355,6 +355,20 @@ describe('several classes at once', () => {
     const second = alone('quem tá abaixo no 7A e no 7B no 2º trimestre?').did;
     expect(alone('e a média?', second).did).toMatchObject({ when: '2', of: 'share' });
   });
+  it.each([
+    ['compara o 7A, o 7B e o 7E', '7E'],
+    ['faz um resumo do 7B e do 9D pra reunião', '9D'],
+    ['do 6A ao 6D quem está abaixo', '6D'],
+    ['o 7A tá melhor que o 6D?', '6D'],
+    ['o sexto d e o 7A', '6D'],
+    ['7A: o 3 tirou 8 e o 9 faltou', null],
+    ['quem faltou na 8a aula', null],
+  ])('is of none when one of them is not theirs, and says which: %s', (text, label) => {
+    for (const how of ['typed', 'heard'] as const) {
+      const { heard } = hear([text], how, known, { last: null });
+      expect(heard.isLost ? heard.label : null).toBe(label);
+    }
+  });
   it('is no grade and no page after them, but for whom it is said', () => {
     const { did } = alone('quantos alunos tem o 7A e o 7B?');
     expect(alone('todo mundo tirou dez', did)).toMatchObject({ isRead: false });

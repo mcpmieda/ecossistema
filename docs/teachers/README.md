@@ -41,7 +41,7 @@ Tocar num professor, em Painel › Professores, ou em alguém de Assistente › 
 ## Quem vê e lança o quê
 
 - **Turmas e matérias** vêm da grade do Smecel (BN-DEC-149). `professor_smecel` diz qual conta é cada professor; o nome igual liga sozinho, e o resto a Secretaria escolhe. Toda leitura e gravação do portal parte de `MINE_SQL_V1`: só as matérias de quem está na sessão, que `enterPortalV1` resolve na entrada.
-- **A sala da turma** vem da mesma turma do ano anterior, no mesmo turno, quando a lista de alunos a cria (BN-DEC-158); a Secretaria muda em Painel › Turmas e salas, que abre em "Todos": a manhã e depois a tarde, cada turno com a sua faixa. Duas turmas na mesma sala só contam como juntas no mesmo turno.
+- **A sala da turma** vem da mesma turma do ano anterior, no mesmo turno, quando a lista de alunos a cria (BN-DEC-158); a Secretaria muda em Painel › Turmas e salas, que abre em "Todos": a manhã e depois a tarde, cada turno com a sua faixa. Duas turmas na mesma sala só contam como juntas no mesmo turno. No celular, o nome da turma fica parado à esquerda enquanto a tabela desliza.
 - **Padrinhos da turma (BN-DEC-196):** em Painel › Turmas e salas, até três dos professores que dão aula na turma (`gradebook.padrinho`, `godparents-v1.ts`). **Só eles mudam os alunos de lugar no Mapa de Sala**; sem padrinho, ninguém muda.
   - Quem recusa é o servidor, a cada mudança, também no Desfazer do histórico (`mustBeGodparentV1`). Quem deixa de dar aula na turma deixa de ser padrinho sozinho. A Secretaria, no lugar de um professor, pode o que ele pode.
   - **A ordem:** sem nenhuma mudança gravada, os alunos ficam em ordem alfabética, e quem entra na turma entra nela. Da primeira mudança em diante, ninguém mais sai do lugar sozinho: quem chega fica com a primeira carteira livre (`seated`, em `seating.ts`). O botão "Ordem alfabética" volta a ela, como mais uma mudança.
@@ -71,12 +71,21 @@ O ano é um período como os outros: `classYear` (`school.ts`) tem o formato de 
 - **Ano que acabou:** trimestre sem dia em "Lançar até" fecha em 31 de dezembro. Para lançar depois, a Secretaria marca o dia ou libera a correção.
 - A nota é do ano da turma dela, em qualquer ano que a página esteja: a que esperava no aparelho durante a virada vai para o ano certo.
 
+## Recurso novo nasce com o robô
+
+Regra do responsável em 01/01/2027: "cada nova adaptação ou recurso novo tem que ser feito pensando também em como o agente de IA vai interagir com eles. Pensando como uma pessoa comum pediria". Em toda entrega do portal:
+
+- Escreva as frases que uma pessoa comum diria para usar aquilo: abrir, perguntar, mudar, desfazer e "como faço". Elas entram no teste, no chat e no ao vivo.
+- O que a página sabe, ela responde na hora, sem IA. O que grava pede confirmação.
+- O Claude fica sabendo que o recurso existe (`assistant-rules-v1.ts`, "Como se faz no portal").
+
 ## O ano de teste (BN-DEC-187)
 
 - **Para treinar com os alunos de verdade:** Configurações › Ano de teste faz uma cópia da escola em que o 3º trimestre está aberto e vazio. Escolha "2026 teste" no ano, no alto do Centro, abra o portal e libere os professores no Painel **de dentro do teste**. Quem não tem acesso ao portal de verdade entra direto no teste; fechado ou excluído o teste, volta à porta.
 - **Cada página está num ano só** (`src/shared/test-year/test-year-v1.ts`): cada pedido dela leva o cabeçalho `x-ano-teste`, e o que o aparelho guarda (nota por enviar, conversa com o robô) fica separado. A tira laranja na borda diz que é teste; tocada, mostra o botão de sair. O que abre em outra aba leva o teste no endereço (`inThisYearV1`), e continua com ele: o Android apaga o que é da aba ao reabrir o navegador. No Centro, o ano escolhido fica no aparelho até escolher outro ou sair da conta (`year-choice-v1.ts`).
 - **O dia** é o da escola algumas semanas atrás. O servidor dá o dia; a tela que precisa da hora usa `schoolNowV1`, nunca `new Date()`.
 - **Mudou o sistema depois de criar o teste?** Se veio migration, crie o teste de novo.
+- **Os arquivos da Nuvem são os de verdade,** também no teste: o que se muda ou exclui ali muda para todos. A tela avisa.
 
 ## Como a nota é gravada
 
@@ -131,7 +140,7 @@ Como o do WhatsApp: segurar grava, soltar envia, arrastar para a esquerda cancel
 
 | Situação | O que acontece |
 |---|---|
-| Toque rápido | abre a voz ao vivo (abaixo) |
+| Toque rápido | ensina a segurar, e onde fica a voz ao vivo (abaixo) |
 | Solta no meio da última palavra | ouve mais 0,3 s antes de parar |
 | Pausa longa, no Android | o navegador para sozinho; o botão fica branco até ele voltar a ouvir |
 | Arrasta para a esquerda até o fim | cancela na hora, sem esperar o navegador |
@@ -147,7 +156,7 @@ Como o do WhatsApp: segurar grava, soltar envia, arrastar para a esquerda cancel
 
 ### A voz ao vivo (BN-DEC-193)
 
-Um toque no microfone abre a conversa contínua: o professor fala um pedido atrás do outro, sem apertar nada, e a página responde na tela. Segurar continua como sempre. A pasta é `src/teachers/home/live/`.
+No menu do clipe, "Voz ao vivo" abre a conversa contínua: o professor fala um pedido atrás do outro, sem apertar nada, e a página responde na tela. Pedir "voz ao vivo", escrito ou falado, também abre. O microfone é só de segurar: um toque nele ligava o reconhecimento duas vezes seguidas, e o Android respondia que estava ocupado. A pasta é `src/teachers/home/live/`.
 
 | Peça | O que faz |
 |---|---|
@@ -155,6 +164,7 @@ Um toque no microfone abre a conversa contínua: o professor fala um pedido atr�
 | `turn.ts` | quanto silêncio encerra o pedido, conforme o que foi dito: 1 s para o que já se entende inteiro, 3 s para o que não pode acabar ali ("quem está abaixo no"), 3,5 s para notas em lista, nunca mais de 5 s; ajusta-se ao ritmo de quem fala |
 | `for-robot.ts` | se a fala é para o robô, para a sala, ou é invenção do Whisper; "espera aí" e "desligar" |
 | `take.ts` | o que se faz com cada fala |
+| `chime.ts` | o som único de quando liga |
 | `use-live.ts` | o relógio: uma fala por vez, na ordem; 2 minutos sem pedido encerram, com aviso aos 90 segundos |
 | `live-field.tsx` | a linha vermelha no campo, que se enche enquanto o silêncio corre, e os botões Pausar e Desligar |
 
@@ -162,7 +172,8 @@ Um toque no microfone abre a conversa contínua: o professor fala um pedido atr�
 - **"Sim" solto não grava nota:** numa sala cheia, qualquer um diz "sim". Gravar pede a palavra ("grava") ou o toque. Um "sim" vale só até 15 segundos depois de uma pergunta do robô. Tocar num botão não encerra a voz ao vivo.
 - **Voltou a falar logo depois** (2,5 s) e o pedaço sozinho não faz sentido: junta com o pedido anterior e responde de novo ("quem está abaixo" … "no 7B").
 - **Na Cloudflare, silêncio não é enviado nem pago.** A gravação recomeça a cada 4 segundos de silêncio, para a primeira palavra não se perder; a cada pausa, tudo o que foi dito do pedido é escrito de novo. Sala barulhenta, sem pausa nenhuma, escreve a cada 5 segundos.
-- **No navegador, o menor número de reinícios:** cada um faz um som no Android, e nada desliga isso. Parado em silêncio, ele volta cada vez mais devagar (0,3 s, 1 s, 3 s).
+- **Um som só, quando liga (BN-DEC-201):** dura 0,16 s, e o microfone só abre quando ele acaba; por isso não é gravado nem ouvido como fala. Voltar da pausa e desligar não tocam nada. No Android com a escuta do navegador, a página não toca (`rings`, em `dictation.ts`): o som é o do próprio celular.
+- **No navegador, o menor número de reinícios:** cada um faz um som no Android, e nenhuma página desliga isso; só com a escuta da Cloudflare ele não existe. Pelo código do Chromium, lido em 01/01/2027, do Android 13 em diante a escuta contínua dura uns 5 minutos sem recomeçar; antes dele, recomeça a cada fala. Parado em silêncio, ele volta cada vez mais devagar (0,3 s, 1 s, 3 s).
 - **Só "desligar" encerra por voz** ("desliga", "desligar ao vivo", "desliga o microfone", "para de ouvir"). "Pode parar", "encerra" ou "tchau, robô" não dizem parar o quê: ele continua ouvindo e ensina a palavra. "Desliga o celular" é conversa da sala.
 - **Pausar e Desligar fecham o microfone na hora,** e a luz do celular apaga. Aba escondida pausa sozinha.
 - **Só o celular de verdade prova:** quantos sons o Android faz em 2 minutos de silêncio; se ele repete o que já disse; o iPhone com iOS 27, em que o reconhecimento do navegador pode ficar surdo depois da primeira vez (nele, prefira a Cloudflare); alunos falando perto.
@@ -224,6 +235,7 @@ Mais da metade das erradas é letra de turma que se perdeu. Uma foi nota: "nove 
 - **O professor pede e a página mostra (BN-DEC-175):** a resposta de um aluno, de uma lista de uma turma, de uma turma ou das aulas leva à página onde aquilo está, e o texto fica no balão. Na sala, quem responde ganha a luz de cima, com o valor sobre a cabeça. Na tabela, no cartão do aluno e na agenda, o robô ergue a lanterna (`pointing.tsx`): a luz sai da ponta dela, passeia por até cinco lugares na ordem da resposta e apaga em 4,6 s ou com um clique. Nada disso recebe toque nem prende a rolagem. O lugar é achado pelas marcas da própria página (`pointsOf`, em `assistant.tsx`: `data-student`, `data-mark-column`, `data-part`, `data-at`), e a coluna vem da conta (`columnOf`, em `answers.ts`). Pergunta de outro trimestre não troca o da tela, para nenhuma nota ir ao trimestre errado: a luz fica no nome. As medidas da lanterna estão em `robot/sizes.ts`, que não carrega o 3D.
 - **Resposta ao que ele pergunta (BN-DEC-174):** "Qual Davi tirou 8,0?" e "De quem você fala?" se respondem com um toque ou em poucas palavras (`replies.ts`): pela ordem que está na tela ("o segundo", "a última"), pelo nome, pelo número da chamada ou com "nenhum". Na sala, cada aluno da dúvida traz a ordem dele, "1º", "2º". Só vale quando não se diz mais nada: com outra palavra, é outro pedido. "O 2" é sempre o da chamada; se a ordem apontar para outro aluno, o robô continua perguntando. "No segundo" é o trimestre. A IA não escolhe entre dois do mesmo nome, porque só o professor sabe qual é. Medido com 170 falas de um revisor que não viu o código, metade delas para derrubar ("foi o segundo não", "o primeiro o Davi Rocha", "foi seis"): 113 entendidas, nenhum aluno errado, e as outras seguem como pedido comum. Os casos ficaram em `tests/teachers/replies.test.ts`.
   - **"Sim", "não" ou o nome (BN-DEC-178):** "Você quis dizer?" também se responde com "sim" ("isso mesmo", "é"), "não" ("nada disso") ou o que está no cartão ("nono A", "a Jhenny"). Havendo mais de um cartão, o "sim" não escolhe, e ele continua perguntando. "Não" é "Outra coisa" e, sem esse cartão, encerra a pergunta. Em "Abri o 9A. Era outra?", o "não" deixa como está. Com notas esperando o "Gravar", o "sim" é da pergunta que está na tela, e nunca grava.
+- **Turma que não é do professor (BN-DEC-201):** "Você não dá aula no 7º B", na hora e sem IA, no campo, no microfone e no ao vivo, também quando ela vem no meio de outras ("compara o 7A e o 7B": `strangerIn`, em `understand.ts`; a frase é `notTheirs`, em `answers.ts`). Falado, se alguma turma dele tem som parecido, a frase termina em "Você quis dizer?", com ela num toque. No ao vivo, conversa da sala que só cita a turma continua sendo só mostrada.
 - **O que o som nunca faz:** trocar um número (nota é a que foi dita), dar segunda nota a quem já tem uma no pedido, ver turma onde nenhuma foi dita ("bom dia robô", "mostra o número 6"), fazer de uma palavra comum um aluno ("ele", "caiu": `COMMON`, em `names-v1.ts`), ou decidir por uma turma que não é do professor. Um nome só é procurado onde se diz um nome: depois de "o", "como está", ou antes de "tirou" (`isName`).
 - **Nota com interrogação é pergunta:** "o Davi não fez a prova?" responde a nota dele. "O Davi tirou 8?" diz a nota que há ("Sim, Davi tem 8,0 em Prova." ou "Não, Davi tem 6,5", com o botão "Mudar para 8,0") e não lança nada; "o Davi tirou 8", de quem já tem 8, também só avisa (`heldLine`, em `assistant.tsx`, BN-DEC-188). Quando a nota muda, o cartão diz de quanto para quanto. Dois valores para o mesmo aluno num pedido só: o robô diz isso e não lança nada. As distâncias (`sure`, `UNSURE`) e a lista `SAYINGS`, em `soundalikes.ts`, saíram de 288 gravações com duas vozes, em fala normal, rápida, enrolada e com barulho, e de 170 pedidos bem escritos que não podiam mudar. Com 256 gravações de frases novas, que não entraram no ajuste, 227 saíram sem IA (189 na hora e 38 com um toque), contra 56 antes; em 6, o microfone perdeu a letra da turma e a resposta veio de todas daquele ano. De 588 pedidos que o microfone ouviu certo, nenhum abriu outra turma. Mexeu nelas, meça de novo com erros de verdade: os exemplos estão em `tests/teachers/hearing.test.ts`. Os nomes foram medidos com 126 nomes públicos, ditos por duas vozes, postos nas turmas de verdade, fora do repositório: 448 de 504 no aluno certo (37 com um toque), contra 300; 50 foram para a IA e 5 saíram no aluno errado: quatro de nome quase igual e um em que o microfone escreveu um número. A nota só entra depois de o professor confirmar quem é.
 - **Dito só o ano, o robô pergunta qual turma:** em "nota 8 pra todo mundo do sétimo na prova", "da sétima série" e "pro sexto amanhã", a letra não foi dita. A palavra seguinte ("na", "pra", "tem", "série", "amanhã") não vira letra (`NO_LETTER`, em `soundalikes.ts`), e vêm os cartões 7A, 7B, 7C e 7D. "Sétimo a" é só o 7A: se o aluno não é de lá, o robô não procura outra turma parecida.
@@ -375,7 +387,7 @@ O aplicativo alcança o OneDrive **inteiro** da Secretaria, também as planilhas
 **Compartilhados com você, do próprio OneDrive** (`cloud-index-v1.ts`): a Microsoft não responde a um aplicativo o que está compartilhado com uma conta. Por isso o OneDrive inteiro é lido uma vez, no Centro ("Ler agora"), e depois só o que mudou, quando alguém abre a guia (`delta`). O índice (`nuvem_indice`) só tem ids, nunca nome de arquivo, e **não autoriza nada**: em cada pedido a Microsoft diz de novo com quem o item está compartilhado. A trilha começa no item (`onedrive.<id>`). A leitura vai em partes, com descanso entre elas, e para quando a Microsoft diz que é demais: o limite por minuto é o mesmo da leitura das planilhas de notas.
 
 - No portal, esses itens são só para ver, baixar e copiar, mesmo para quem pode gravar: para mudar, a pessoa abre no Word ou no Excel, com a própria conta. As planilhas de notas aparecem aí, e um "excluir" pelo portal quebraria a leitura delas.
-- Ficam de fora a pasta do próprio professor, o que está numa lixeira do portal, o que foi compartilhado com um grupo que não é o dos professores ou só por link aberto a todos da escola, e o que outra pessoa compartilhou do OneDrive dela (o botão leva à página da Microsoft). O ano de teste não tem essa lista.
+- Ficam de fora a pasta do próprio professor, o que está numa lixeira do portal, o que foi compartilhado com um grupo que não é o dos professores ou só por link aberto a todos da escola, e o que outra pessoa compartilhou do OneDrive dela (o botão leva à página da Microsoft).
 - Se alguém só compartilhou um arquivo, sem mexer nele, a Microsoft pode não avisar: "Ler de novo", no Centro, lê tudo outra vez. Tirar o compartilhamento vale na hora, com ou sem aviso.
 - Quando a Microsoft não diz com quem uma pasta está compartilhada, o Centro mostra "Não sei" e avisa acima da lista; o código da resposta fica no `data-answer` dessa linha.
 
@@ -396,7 +408,7 @@ Com a guia aberta, o pedido de arquivo fica nela (`robot/`): `orders.ts` entende
 ### Conferir
 
 - **Prévia:** tem um OneDrive inventado (`memory-drive-v1.ts`), que some ao fechar.
-- **No site, sem tocar em arquivo de ninguém:** pelo ano de teste. Nele a raiz é sempre a pasta "TESTE DO PORTAL", no começo do OneDrive, criada na primeira vez.
+- **No site, sem tocar em arquivo de ninguém:** com a conta "Teste do Centro" e uma pasta só dela. **O ano de teste não serve para isso:** nele os arquivos são os de verdade (`asksTestYearV1` deixa a rota da Nuvem na escola), também para quem só tem o portal do teste aberto.
 
 ## Prévia
 

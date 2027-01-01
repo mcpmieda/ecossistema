@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { invented, NOW } from './invented-school';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { Blob } from 'node:buffer';
 import type { ComponentType } from 'react';
@@ -504,7 +505,7 @@ describe('the robot’s field', () => {
   const finger = (type: string, clientX = 0, clientY = 0) =>
     Object.assign(new MouseEvent(type, { bubbles: true, clientX, clientY }), { pointerId: 1 });
   const hold = async () => {
-    const microphone = await screen.findByLabelText('Toque para falar ao vivo, ou segure');
+    const microphone = await screen.findByLabelText('Segure para falar');
     await act(async () => void fireEvent(microphone, finger('pointerdown')));
   };
   const drag = (clientX: number, clientY: number) =>
@@ -538,6 +539,24 @@ describe('the robot’s field', () => {
     const card = await screen.findByRole('button', { name }, { timeout: 3000 });
     await act(async () => void fireEvent.click(card));
   };
+  it('talks live from the clip, or when it is asked to', async () => {
+    vi.stubGlobal('AudioContext', class {});
+    open('notas');
+    const field = screen.getByLabelText<HTMLTextAreaElement>('Peça ao portal');
+    await userEvent.click(screen.getByRole('button', { name: 'Voz ao vivo, foto ou documento' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Voz ao vivo' }));
+    expect(field.placeholder).toBe('Pode falar');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Desligar o ao vivo' }));
+    });
+    expect(field.placeholder).toBe('Peça algo aqui');
+
+    await ask('liga o modo ao vivo');
+    expect(field.placeholder).toBe('Pode falar');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Desligar o ao vivo' }));
+    });
+  });
   it('does what the microphone was not sure of, when only that makes sense', async () => {
     open('notas');
     await speak('abrir a cimeira', 'abrir a semana');
@@ -552,6 +571,42 @@ describe('the robot’s field', () => {
     expect(await screen.findByText(/no 9A/u, {}, { timeout: 3000 })).toBeTruthy();
     expect(asked).toHaveLength(0);
   });
+  it('says that a class is not of the teacher, and asks nobody', async () => {
+    asked.length = 0;
+    open('hoje');
+    for (const request of ['me fala do 7B', 'faz um resumo do 6A e do 7B pra reunião']) {
+      await ask(request);
+      await screen.findByText('Você não dá aula no 7º B.', {}, { timeout: 3000 });
+      fireEvent.click(screen.getByLabelText('Fechar'));
+    }
+    // Out loud, it may have been another one.
+    await speak('quem está abaixo da média no nono b');
+    await screen.findByText('Você não dá aula no 9º B. Você quis dizer?', {}, { timeout: 3000 });
+    await touch('9A');
+    expect(await screen.findByText(/no 9A/u, {}, { timeout: 3000 })).toBeTruthy();
+    expect(asked).toHaveLength(0);
+  });
+  it('says it live too, when nothing but the class was said, and not of the talk of the room', async () => {
+    asked.length = 0;
+    vi.stubGlobal('AudioContext', class {});
+    open('hoje');
+    await ask('voz ao vivo');
+    await screen.findByLabelText('Pausar');
+    /** All that was said until now comes again each time. */
+    const hears = (...said: string[]) =>
+      act(async () => {
+        const results = said.map((transcript) =>
+          Object.assign([{ transcript }], { isFinal: true }),
+        );
+        ears.onresult({ resultIndex: said.length - 1, results });
+      });
+    await hears('abre o 7B');
+    await screen.findByText(/^Você não dá aula no 7º B\./u, {}, { timeout: 5000 });
+    await hears('abre o 7B', 'o pessoal do 7B está fazendo barulho no corredor');
+    await screen.findByText(/^Ouvi “.*mas não pareceu para mim/u, {}, { timeout: 6000 });
+    await act(async () => void fireEvent.click(screen.getByLabelText('Desligar o ao vivo')));
+    expect(asked).toHaveLength(0);
+  }, 20_000);
   it('takes out loud a yes, a no or the name of what it asks about', async () => {
     asked.length = 0;
     open('hoje');
@@ -693,7 +748,7 @@ describe('the robot’s field', () => {
   });
   it('sends by itself what was said when its two minutes are over', async () => {
     open('notas');
-    const microphone = await screen.findByLabelText('Toque para falar ao vivo, ou segure');
+    const microphone = await screen.findByLabelText('Segure para falar');
     vi.useFakeTimers();
     try {
       await act(async () => void fireEvent(microphone, finger('pointerdown')));
@@ -1089,7 +1144,7 @@ describe('the robot’s field', () => {
     it('never puts them in the open class when another one was named', async () => {
       open('notas');
       await ask('7B: o 26 tirou 8');
-      expect(await screen.findByText(/7B não é uma turma sua/u)).toBeTruthy();
+      expect(await screen.findByText('Você não dá aula no 7º B.')).toBeTruthy();
       expect(document.querySelector('.tr-field[data-waiting]')).toBeNull();
     });
     it('takes a yes for what it asks, and not for the grades that wait', async () => {

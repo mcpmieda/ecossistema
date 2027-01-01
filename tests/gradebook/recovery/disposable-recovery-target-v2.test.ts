@@ -19,7 +19,7 @@ describe('disposable recovery target guard', () => {
 
   it('accepts only an explicitly named disposable loopback database', () => {
     expect(
-      assertDisposableRecoveryTargetV2('postgres://owner@127.0.0.1:55432/gradebook_recovery_662'),
+      assertDisposableRecoveryTargetV2('postgres://owner@127.0.0.1:15432/gradebook_recovery_662'),
     ).toMatchObject({
       host: '127.0.0.1',
       databaseName: 'gradebook_recovery_662',

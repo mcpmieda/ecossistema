@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import type { ActionV1, AssistantActionV1 } from '../../shared/teachers/assistant-v1';
 import type { FinalV1, TeachersPortalV1 } from '../../shared/teachers/portal-v1';
 import { readAction } from '../../src/teachers/home/actions';
-import { termsTold, Unread, type Known } from '../../src/teachers/home/answers';
+import { notTheirs, termsTold, Unread, type Known } from '../../src/teachers/home/answers';
 import { numbersFor, withNames } from '../../src/teachers/home/asked';
 import { partToType, standingOf } from '../../src/teachers/home/standing';
 import type { Reading } from '../../src/teachers/home/understand';
@@ -172,7 +172,7 @@ describe('who is in some way', () => {
       'Não achei “maquete” no 1º trimestre.',
     );
     expect(readAction({ ...STUDENTS, when: '2' }, at)).toBe('O 2º trimestre ainda não começou.');
-    expect(readAction({ ...STUDENTS, classes: ['7C'] }, at)).toBe('7C não é uma turma sua.');
+    expect(readAction({ ...STUDENTS, classes: ['7C'] }, at)).toBe('Você não dá aula no 7º C.');
     for (const one of Object.values(at.grades).flat()) one.absences = null;
     expect(readAction({ ...STUDENTS, of: 'absences' }, at)).toBe(
       'As faltas do mês ainda não chegaram.',
@@ -281,8 +281,9 @@ describe('what is counted, and of whom', () => {
       'Ainda não há dois trimestres para comparar.',
     );
     expect(readAction({ ...STUDENTS, classes: ['6º ano'] }, at)).toBe(
-      '6º ano não é uma turma sua.',
+      'Você não dá aula no 6º ano.',
     );
+    expect(notTheirs('7A de Redação')).toBe('Você não dá aula de Redação no 7º A.');
     expect(
       readAction({ do: 'student', who: [], when: '', part: '', of: '', open: false }, at),
     ).toMatch(/^Diga o nome/u);

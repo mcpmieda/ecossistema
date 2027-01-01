@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import type { AssistantEarsV1 } from '../../../shared/teachers/assistant-v1';
 import type { Dictation } from './dictation';
 
-/** Less than this is a touch and not a held button. */
+/** Less than this is a touch and not a held button. With nothing said, it still is one for as long again: nobody
+ * touches a phone that fast. */
 const HELD_MS = 350;
 /** Until the finger goes this far, in px, the button stays where it is. */
 const SLACK = 12;
@@ -165,7 +166,7 @@ export function useVoice(dictation: Dictation | null, told: Told) {
           spoken: Math.round(over - heard),
           written: Math.round(performance.now() - over),
         });
-      return unheard(performance.now() - from < HELD_MS * 2 ? 'touch' : 'silence');
+      return unheard((over || performance.now()) - from < HELD_MS * 2 ? 'touch' : 'silence');
     };
     const isHeard = () => {
       clearTimeout(timers.current.silence);
@@ -368,8 +369,8 @@ export function MicButton({
         ref={button}
         type="button"
         className="ta-mic"
-        aria-label={listening ? 'Solte para enviar' : 'Toque para falar ao vivo, ou segure'}
-        title={`${ready ? 'Microfone pronto: t' : 'T'}oque para falar ao vivo, ou segure e solte para enviar`}
+        aria-label={listening ? 'Solte para enviar' : 'Segure para falar'}
+        title={`${ready ? 'Microfone pronto: s' : 'S'}egure para falar, solte para enviar`}
         aria-pressed={listening}
         data-open={open}
         data-ready={ready}
