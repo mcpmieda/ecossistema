@@ -9,6 +9,7 @@ import {
   longDay,
   SCHOOL,
   takesGrades,
+  whyOff,
   type ClassTerm,
   type SchoolClass,
   type Term,
@@ -216,6 +217,12 @@ export const weekendsIn = ({ from, to }: Pick<Draft, 'from' | 'to'>) =>
     const name = day && weekendOf(day);
     return day && name ? [{ day, name }] : [];
   });
+/** The ones of the week without lessons, with what the calendar says of them: the teacher is asked too. */
+export const daysOffIn = ({ from, to }: Pick<Draft, 'from' | 'to'>) =>
+  [...new Set([from, to])].flatMap((day) => {
+    const why = day && !weekendOf(day) ? whyOff(day) : null;
+    return day && why !== null ? [{ day, why }] : [];
+  });
 /** What the robot says while it waits: what is wrong, what is missing or whether it may go. */
 export function lineOf(draft: Draft): string {
   const wrong = wrongIn(draft);
@@ -224,9 +231,14 @@ export function lineOf(draft: Draft): string {
   if (lacks.length) return `${capital(together.format(lacks))}?`;
   const told = draft.isTyped ? '' : `${toldOf(draft).join(', ')}. `;
   const weekends = weekendsIn(draft).map(({ name }) => `num ${name}`);
-  return weekends.length
-    ? `${told}Cai ${together.format(weekends)}. Gravo assim mesmo?`
-    : `${told}Posso gravar?`;
+  const { from, to } = draft;
+  const isPeriod = from && to && from !== to;
+  const onDay = (day: string) => (isPeriod ? `Dia ${longDay(dateOf(day))}` : 'Nesse dia');
+  const doubts = [
+    ...(weekends.length ? [`Cai ${together.format(weekends)}.`] : []),
+    ...daysOffIn(draft).map(({ day, why }) => `${onDay(day)} não tem aula${why}.`),
+  ];
+  return told + (doubts.length ? `${doubts.join(' ')} Gravo assim mesmo?` : 'Posso gravar?');
 }
 /** Whether the school may take it as it is. */
 export const isReady = (draft: Draft): boolean =>
