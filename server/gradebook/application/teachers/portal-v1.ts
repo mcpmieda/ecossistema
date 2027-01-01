@@ -169,12 +169,19 @@ export async function enterPortalV1(
     throw new TeachersPortalClosedV1(test?.semanas);
   }
   const all = JSON.parse(row!.years as string) as (YearTaughtV1 & { come: boolean })[];
-  const come = all.filter((one) => one.come).slice(0, yesV1(row!.past) ? undefined : 1);
+  const reached = all.filter((one) => one.come);
+  // Without the years before, only the newest in which the teacher has a class: a year just made does not hide it.
+  const newest = yesV1(row!.past) || !reached.length ? null : await firstTaughtV1(tx, reached, oid);
+  const come = newest ? reached.filter(({ year }) => year === newest.year) : reached;
   const asked = offer === undefined ? person.year : row!.of_offer;
   const found = (person.admin ? all : come).filter(({ year }) => year === asked);
   if (offer !== undefined && !found.length) refuse(asked === null ? 'not-yours' : 'closed');
+  const entered =
+    newest && (found[0]?.year ?? newest.year) === newest.year
+      ? newest
+      : await firstTaughtV1(tx, found.length ? found : come, oid);
   return {
-    ...(await firstTaughtV1(tx, found.length ? found : come, oid)),
+    ...entered,
     oid,
     name: textOrNullV1(row!.nome ?? null) ?? person.name,
     come,

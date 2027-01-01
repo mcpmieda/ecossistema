@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { PGlite } from '@electric-sql/pglite';
 import { changeTeachersPortalV1 } from '../../../server/gradebook/application/teachers/portal-changes-v1';
 import {
@@ -209,6 +209,8 @@ describe('who comes in', () => {
     expect(portal.lessons).toEqual([{ weekday: 1, shift: 'M', lesson: 1, id: subject!.id }]);
   });
 });
+// Each one is some 100 MB, kept until the file ends.
+afterEach(() => school.close());
 
 describe('the years', () => {
   const NEXT = YEAR + 1;
@@ -262,6 +264,11 @@ describe('the years', () => {
     await openNext(schoolDayV1(0), { id: '102', name: 'MARCOS TAVARES' });
     expect(await read()).toMatchObject({ year: YEAR, years: [YEAR], current: YEAR });
     expect(await read(teacher(MARCOS))).toMatchObject({ year: NEXT, years: [NEXT, YEAR] });
+    // Also where the years before are not to be seen: each has one.
+    await changeTeachersPanelV1(database(), NEXT, { operation: 'past-years', on: false }, OFFICE);
+    expect(await read()).toMatchObject({ year: YEAR, years: [YEAR], current: YEAR });
+    expect((await read()).classes).not.toHaveLength(0);
+    expect(await read(teacher(MARCOS))).toMatchObject({ year: NEXT, years: [NEXT] });
   });
   it('have each its own grades, whichever the page is on', async () => {
     await openNext(schoolDayV1(0));
