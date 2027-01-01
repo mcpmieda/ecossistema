@@ -66,6 +66,17 @@
   pointer-events: none;
   transition: opacity 0.25s;
 }
+/* The ones that are not seen take no memory of the phone, once they are where they go. */
+.sc-card:is([data-at='-2'], [data-at='3']) {
+  transition: visibility 0s 0.4s;
+  visibility: hidden;
+}
+.sc-card[data-at='now']::before {
+  transition:
+    opacity 0.25s,
+    visibility 0s 0.25s;
+  visibility: hidden;
+}
 [data-held] > .sc-card[data-at='1']::before {
   opacity: 0;
 }
