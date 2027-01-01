@@ -84,7 +84,8 @@ const WAYS: readonly (readonly [read: string, ...said: string[]])[] = [
     'me (?:da|dar|de|passa|passe|passar|manda|mande|mandar|informa|informe|informar|traz|traga|conta|conte|contar)(?! (?:(?:muito|tanto|bastante) )?trabalho)|me lembr[ae](?= (?:o que|quem|quais|qual) )',
     '(?<=(?:prova|teste|simulado) )de (?:ontem|hoje|anteontem)|(?<=notas?(?: mais [a-z]+)? )de tod[oa]s(?! [oa]s)|ou (?:ta |esta |ainda )*falt(?:a|ando) (?:alguma|alguma coisa|algo)',
     '(?:puxa|busca|procura|confere|confira|olha)(?: ai)?(?: (?:para|pra) mim)?(?= (?:quem|quais|qual|quantos|os|as|a lista|o nome|se|como) )|a relacao(?= d(?:os|as|e) )',
-    '(?:para|pra) mim|me (?:diz|diga|fala) uma coisa',
+    '(?:para|pra) mim|me (?:diz|diga|fala) uma coisa|(?:(?:me tira|tira|eu tenho|tenho) )?(?:so )?(?:uma|outra) (?:pergunta|duvida)|deixa eu (?:te )?perguntar(?: uma coisa)?',
+    'deixa eu ver(?= (?:quem|quais|qual|quant[oa]s) )',
     'tod[oa]s?(?= (?:os que|os nomes|quem|os alunos que) )|so(?= (?:os|as|quem) )',
   ],
   // What changed is from the trimester before to this one. Nothing else is.

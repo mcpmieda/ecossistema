@@ -56,6 +56,8 @@ import type { Choices, Sheet, Unsure } from './papers/paper';
 import type { Picture } from './papers/photo';
 import type { Place } from './papers/where';
 import { isInFront, Pointing, usePointing } from './pointing';
+import { moves } from './moves';
+import { asAsked } from './question-mark';
 import { recordedDictation } from './recording';
 import { agreedIn, chosenIn } from './replies';
 import type { Mood } from './robot/moods';
@@ -234,6 +236,7 @@ const NO = [
   /^(nao |pode )?(descart|cancel|apag)\w*( tudo)?$/u,
 ];
 const BACK = [/^(desfa\w*|volta atras)( tudo| isso)?$/u];
+const SHUT = [/^(?:pode )?(?:fech(?:a|ar|e)|tira)(?: (?:isso|a resposta|daqui|da tela))?$/u];
 /** Good manners, answered at once: they ask for nothing. */
 const GREETINGS = 'oi+|ola|opa|e ai|alo|bom dia|boa tarde|boa noite|tudo bem|tudo bom|robo';
 const HELLO = [new RegExp(`^(?:(?:${GREETINGS})(?: |$))+$`, 'u')];
@@ -382,10 +385,8 @@ async function readIn(
   if (asked.state !== 'read') return { reading: null, did, asked, cost };
   return { reading: await doing(asked.action), did, asked, cost: cost + asked.cost };
 }
-/** An answer that comes at once is not seen to be one. */
-const unhurried = (ms = 500) => soon(reducedMotion() ? 0 : ms);
-/** The robot takes a paper and goes once down it. */
-const ONCE_DOWN = 1500;
+/** The robot takes a paper and goes once down it, however fast it is read. */
+const onceDown = () => soon(reducedMotion() ? 0 : 1500);
 /** What to say when nothing can be done with a request, for now or as it was said. */
 function lostLine({ reading, asked }: Read, text: string): string | null {
   if (typeof reading === 'string') return reading;
@@ -406,6 +407,18 @@ const classFor = ({ target, booking, open }: Reading): SchoolClass | undefined =
   const chosen = booking?.class ?? open?.class;
   return target ?? SCHOOL.classes.find(({ id }) => id === chosen);
 };
+/** What only answers, and changes nothing. */
+const TELLS: ReadonlySet<AssistantActionV1['do'] | undefined> = new Set([
+  'students',
+  'student',
+  'classes',
+  'lessons',
+  'rooms',
+  'study',
+  'say',
+]);
+/** As many as are told by their faces. Of more the grades are seen in the sheet, each beside the others. */
+const FACES = 5;
 /** As many lines of the grades as the light goes round at once. */
 const LIT_LINES = 12;
 /** Where on the page an answer is, as the page marks it: in the week, in the card of whoever it opens or in the
@@ -451,6 +464,40 @@ function refusalOf(given: Given, { target, term, part, students }: Aim): string 
   }
   if (!part) return `O ${term.name} do ${target.label} ainda não tem avaliação.`;
   return part.max === null ? `Diga antes, na tabela, quanto vale ${part.name}.` : null;
+}
+type Held = { who: string; value: Mark; held: Mark };
+/** A line of what there is, and what to touch for it to be another. */
+type HeldLine = { line: string; label: string | null };
+/** Of one: what they have, and whether it is what was said. */
+function heldBy({ who, value, held }: Held, there: string, isAsked: boolean): HeldLine {
+  if (held === null)
+    return { line: `${who} ainda não tem nota ${there}.`, label: `Lançar ${written(value)}` };
+  const has = held === 'NF' ? 'está como não fez' : `tem ${written(held)}`;
+  if (held !== value)
+    return { line: `Não, ${who} ${has} ${there}.`, label: `Mudar para ${written(value)}` };
+  const line = isAsked ? `Sim, ${who} ${has} ${there}.` : `${who} já ${has} ${there}.`;
+  return { line, label: null };
+}
+/** And of several: those who have another one. */
+function heldByAll(others: readonly Held[], there: string, isAsked: boolean): HeldLine {
+  if (!others.length)
+    return { line: `${isAsked ? 'Sim, essas' : 'Essas'} notas já estão lançadas.`, label: null };
+  const each = others.slice(0, FACES).map(({ who, held }) => `${who} ${written(held)}`);
+  const more = others.length - each.length;
+  const list = together.format(more ? [...each, `mais ${more}`] : each);
+  return { line: `Não. Está diferente ${there}: ${list}.`, label: 'Lançar essas notas' };
+}
+/** "A Ana tirou 8?", and "a Ana tirou 8" of who has it already: what there is, and nothing goes in. To put in what
+ * was asked about is a touch away. Nothing when it is another grade that is told. */
+function heldLine(given: Given, { part, students }: Aim, isAsked: boolean): HeldLine | null {
+  const own = given.map(({ students: [id], value }): Held => {
+    const student = students.find((one) => one.id === id)!;
+    return { who: firstName(student), value, held: markOf(student, part!.id) };
+  });
+  const others = own.filter(({ value, held }) => held !== value);
+  if (others.length && !isAsked) return null;
+  const there = `em ${part!.name}`;
+  return own.length > 1 ? heldByAll(others, there, isAsked) : heldBy(own[0]!, there, isAsked);
 }
 /** The grades that wait in another class or assessment come first. */
 function firstLine(before: Shown | null, given: Given, isLit: boolean, aim: Aim) {
@@ -608,8 +655,9 @@ export function useAssistant({
     if (current?.marks.size && says(YES, wanted)) save();
     else if (waits(current) && says(NO, wanted)) drop();
     else if (says(BACK, wanted)) undo();
+    else if (says(SHUT, wanted)) close();
     else if (says(THANKS, wanted)) setAnswer({ kind: 'said', line: 'De nada!', mood: 'cheer' });
-    else return false;
+    else return moves(wanted);
     return true;
   };
   /** The assessment of a request that does not say it: of the grades that wait, the one on the page or,
@@ -713,10 +761,39 @@ export function useAssistant({
     const its = reading as Reading;
     const isElsewhere = its.rooms !== undefined && page !== 'escola';
     if (did && isElsewhere && waits(latest.current)) return askFirst(text, did, its, read);
+    const told = tellHeld(its, aim, heard.clean);
+    if (told !== null) {
+      remember(text, did, told);
+      return cameOf(told, read, true);
+    }
     const done = put(its, aim, said.named !== null);
     if ('why' in done) return fail(done.why, read, true);
     remember(text, did, done.said);
     return cameOf(done.said, read, true);
+  };
+  /** Says what somebody has, when that is what was asked, or what was told is there already. */
+  const tellHeld = (reading: Reading, aim: Aim, text: string): string | null => {
+    const other = classFor(reading);
+    const at = other && other !== aim.target ? aimAt(other, known) : aim;
+    const there = reading.part ? { ...at, part: reading.part } : at;
+    const given = givenIn(reading, there.students);
+    const isClear = given.length > 0 && given.every(({ students }) => students.length === 1);
+    const isAsked = text.includes('?');
+    // While grades wait, what is told is of them, and what is asked changes none.
+    if (!isClear || !there.part || (waits(latest.current) && !isAsked)) return null;
+    const held = heldLine(given, there, isAsked);
+    if (!held) return null;
+    const { line, label } = held;
+    const says = text.replaceAll('?', '').trim();
+    const isOpen = label && refusalOf(given, there) === null;
+    setAnswer({
+      kind: 'said',
+      line,
+      mood: label ? 'ask' : 'show',
+      read: true,
+      cards: isOpen ? [{ label, says: capital(says), action: null, how: 'heard' }] : [],
+    });
+    return line;
   };
   /** Reads a request and does it: what came of it, or nothing when it was given up on. */
   const take = async (
@@ -740,7 +817,6 @@ export function useAssistant({
     const control = new AbortController();
     const { signal } = control;
     call.current = control;
-    const paused = unhurried();
     // The robot is seen to think before it does: with every class to look into, a phone takes its time.
     await soon(30);
     if (signal.aborted) return null;
@@ -759,14 +835,11 @@ export function useAssistant({
       if (heard.isLost) return { ...UNREAD, reading: `${heard.label} não é uma turma sua.` };
       return readIn(hearing, { known, page, before: talk.current, others, refused }, signal);
     };
-    const [found] = await Promise.all([
-      read().catch((cause: unknown) => {
-        // The robot does not stay at a request it cannot get through.
-        fail('Não consegui ler o pedido agora. Tente de novo.');
-        throw cause;
-      }),
-      paused,
-    ]);
+    const found = await read().catch((cause: unknown) => {
+      // The robot does not stay at a request it cannot get through.
+      fail('Não consegui ler o pedido agora. Tente de novo.');
+      throw cause;
+    });
     if (signal.aborted) return null;
     if (found.asked && 'left' in found.asked) setLeft(found.asked.left);
     const ways = { ...hearing, others };
@@ -881,7 +954,7 @@ export function useAssistant({
     const from = performance.now();
     let came: Came;
     try {
-      const paused = unhurried(ONCE_DOWN);
+      const paused = onceDown();
       const { readFile } = await import('./papers/open');
       const paper = await readFile(file, signal);
       await paused;
@@ -944,7 +1017,9 @@ export function useAssistant({
     const { opened = null, spoken = null, written = null, ears = null } = made.spoken ?? {};
     const isTouched = made.isCard ?? made.action !== undefined;
     const way = made.spoken ? 'voice' : (isTouched && 'card') || 'typed';
-    const name = file?.name ?? text;
+    // What was said out loud and answered was a question.
+    const isAnswered = made.spoken !== undefined && came.isDone && TELLS.has(came.did?.do);
+    const name = file?.name ?? (isAnswered ? asAsked(text, true) : text);
     // Of what may be private, only what kind of file it was.
     const asked = isForeign ? `Arquivo ${/\.\w+$/u.exec(name)?.[0] ?? ''}` : name;
     tellAsked(
@@ -1053,7 +1128,7 @@ export function useAssistant({
         from: list.length ? start.marks.size : 0,
       });
     else show(before && { ...before, found: EMPTY.found });
-    const goes = pageFor(reading, inPlace);
+    const goes = pageFor(reading, inPlace, given.length);
     if (inPlace || goes || reading.open || reading.lens)
       onOpen({
         group: target.id,
@@ -1068,12 +1143,24 @@ export function useAssistant({
     rest();
     return { said: `${count(given.length)} de ${at!.name} do ${nameOf(target)} para gravar.` };
   };
-  /** The page asked for or, without one, where it is seen: grades in the room or in the sheet, and a
-   * class, or a student beside it, in the room when no page of a class is open. */
-  const pageFor = ({ page: asked, lens, open }: Reading, inPlace: boolean): Page | undefined => {
+  /** The page asked for or, without one, where it is seen: a class, or a student beside it, in the room when no
+   * page of a class is open; and grades, as `many` as they are, in whichever of the room and the sheet is there
+   * or, with neither, a few of them by their faces and the others in the sheet. */
+  const pageFor = (
+    { page: asked, lens, open }: Reading,
+    inPlace: boolean,
+    many = 0,
+  ): Page | undefined => {
+    if (asked) return asked;
     const opens = (open?.class ?? open?.student ?? null) !== null;
-    const isInRoom = lens !== null || (opens && !inSight) || (inPlace && page !== 'notas');
-    return asked ?? (isInRoom ? 'sala' : undefined);
+    if (lens !== null || (opens && !inSight)) return 'sala';
+    if (!inPlace || page === 'notas') return undefined;
+    return many > FACES && page !== 'sala' ? 'notas' : 'sala';
+  };
+  /** The grades that wait, where they are not now: in the sheet or in the room. */
+  const seeIn = (where: 'notas' | 'sala') => {
+    const { group: at, part: of } = latest.current!;
+    onOpen({ group: at, part: of, page: where });
   };
   /** Says what was found, or that the page or the lens asked for is there. */
   const tellFound = (
@@ -1136,6 +1223,8 @@ export function useAssistant({
     shown,
     /** Grades wait: the class may not change under them. */
     isWaiting: waits(shown),
+    isInSheet: page === 'notas',
+    seeIn,
     answer,
     ask,
     save,
@@ -1411,7 +1500,21 @@ const savedRow = ({ shown, answer, undo, rest }: Assistant): Row => {
     </>
   );
 };
-const waitingRow = ({ drop, save }: Assistant, { group, part, marks, wrong }: Shown): Row => {
+/** What goes in, in a few words: as many as they are, or whose the only one is and what it was before. */
+function goingIn({ group, part, marks }: Shown, students: readonly Student[]): string {
+  const [[id, mark] = ['', null]] = marks;
+  const before = students.find((one) => one.id === id)!;
+  const old = marks.size === 1 ? markOf(before, part) : null;
+  return old === null || mark === null || old === mark
+    ? `${count(marks.size)} do ${nameOf(classOf(group))}`
+    : `Mudar ${firstName(before)} de ${written(old)} para ${written(mark)}?`;
+}
+const waitingRow = (
+  { drop, save, isInSheet, seeIn }: Assistant,
+  shown: Shown,
+  students: readonly Student[],
+): Row => {
+  const { group, part, marks, wrong } = shown;
   const { name, term } = partOf(group, part)!;
   let next = `${name}, ${term}º tri`;
   if (wrong.size)
@@ -1420,12 +1523,15 @@ const waitingRow = ({ drop, save }: Assistant, { group, part, marks, wrong }: Sh
     <>
       <p>
         <strong>
-          {marks.size
-            ? `${count(marks.size)} do ${nameOf(classOf(group))}`
-            : `${count(wrong.size)} para corrigir`}
+          {marks.size ? goingIn(shown, students) : `${count(wrong.size)} para corrigir`}
         </strong>{' '}
         {next}
       </p>
+      <div className="ta-cards ta-elsewhere">
+        <Button onPress={() => seeIn(isInSheet ? 'sala' : 'notas')}>
+          {isInSheet ? 'Ver na sala' : 'Ver na tabela'}
+        </Button>
+      </div>
       <Button size="sm" variant="ghost" onPress={drop}>
         Descartar
       </Button>
@@ -1478,7 +1584,9 @@ function rowOf(assistant: Assistant, grades: Grades): Row {
   if (answer.kind !== 'rest') return saidRow(assistant);
   const [doubt] = shown?.doubts ?? [];
   if (doubt) return doubtRow(assistant, grades[shown!.group]!, doubt);
-  return shown && assistant.isWaiting ? waitingRow(assistant, shown) : null;
+  return shown && assistant.isWaiting
+    ? waitingRow(assistant, shown, assistant.known.grades[shown.group]!)
+    : null;
 }
 
 const UNHEARD: Record<Unheard, string> = {
@@ -1644,7 +1752,11 @@ export function AssistantBar({
   }, [answer]);
   const voice = useVoice(DICTATION, {
     write: setText,
-    send: (said, spoken) => void send(said, { spoken }),
+    send: (said, { others, ...spoken }) => {
+      const asked = asAsked(said);
+      setText(asked);
+      void send(asked, { spoken: { ...spoken, others: others.map((one) => asAsked(one)) } });
+    },
     words: () => expectedWords(assistant.known),
     unheard: (why) => assistant.note(UNHEARD[why], UNHEARD_MOODS[why], TO_READ.has(why)),
   });
@@ -1737,8 +1849,15 @@ export function AssistantBar({
             readOnly={reading || voice.listening}
             aria-label="Peça ao portal"
             placeholder={placeholderOf(voice)}
-            onFocus={() => setOpen(true)}
-            onChange={(event) => setText(event.target.value)}
+            onFocus={() => {
+              setOpen(true);
+              voice.warm();
+            }}
+            onChange={(event) => {
+              setText(event.target.value);
+              // Who writes is not going to speak.
+              voice.rest();
+            }}
             onKeyDown={onKey}
           />
           <FieldEnd
@@ -1752,7 +1871,10 @@ export function AssistantBar({
           mood={mood}
           word={word}
           label="Robô da turma: toque para ele contar algo"
-          onTouch={() => busy || tellNext()}
+          onTouch={() => {
+            voice.warm();
+            if (!busy) tellNext();
+          }}
         />
       </div>
       <Pointing places={lit} />

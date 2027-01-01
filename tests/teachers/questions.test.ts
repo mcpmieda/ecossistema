@@ -415,6 +415,9 @@ describe('the room', () => {
     'em que sala eu dou aula no  ?',
     'em que sala o   tem aula agora?',
     'onde é a aula do  ?',
+    // Whether it is that one or not, where it is tells.
+    'o   é a sala 1',
+    'o   fica na sala 3?',
   ])('of a class: %s', (text) => expect(said(text, null, '8A')).toBe('salas 8A'));
   it.each([
     ['qual é a sala dessa turma?', 'salas da turma da tela'],
@@ -519,6 +522,27 @@ describe('the room', () => {
 });
 
 describe('what the page knows by heart', () => {
+  const line = (text: string, named = '') => {
+    const action = asked(fluent(text), null, named);
+    return action?.do === 'say' ? action.line : (action?.do ?? null);
+  };
+  it.each([
+    ['que data é hoje', /^Hoje é quarta-feira, .+ de 2027\.$/u],
+    ['hoje é que dia', /^Hoje é quarta-feira/u],
+    ['que dia da semana é amanhã?', /^Amanhã é quinta-feira/u],
+    ['que dia foi ontem', /^Ontem foi terça-feira/u],
+    ['você aprende o que eu ensino', /^Aprendo o que a Secretaria/u],
+    ['se eu te ensinar uma coisa você aprende também', /^Aprendo/u],
+  ])('the date, and itself: %s', (text, told) => expect(line(text)).toMatch(told));
+  it.each(['que dia é a prova', 'que dia é a aula de amanhã', 'eles aprendem rápido'])(
+    'and not what only sounds like it: %s',
+    (text) => expect(String(line(text))).not.toMatch(/^(?:Hoje|Amanhã|Aprendo)/u),
+  );
+  it.each([
+    'uma pergunta, quantas turmas eu tenho?',
+    'deixa eu te perguntar uma coisa, quantas turmas eu tenho',
+    'deixa eu ver as notas dos alunos quais turmas eu tenho',
+  ])('whatever is said before it: %s', (text) => expect(line(text)).toBe('classes'));
   it.each([
     ['quantas turmas eu tenho?', 'todas'],
     ['qtas turma eu tenho', 'todas'],

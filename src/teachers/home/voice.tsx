@@ -117,6 +117,7 @@ export function useVoice(dictation: Dictation | null, told: Told) {
   /** It heard something already, or could have. */
   const [began, setBegan] = useState(false);
   const [silent, setSilent] = useState(false);
+  const [ready, setReady] = useState(false);
   const now = useRef<Now>({ ...NOTHING_SAID });
   /** Ends it once, whoever says so first: the browser or the clock. */
   const end = useRef<(reason?: string) => void>(() => undefined);
@@ -171,6 +172,7 @@ export function useVoice(dictation: Dictation | null, told: Told) {
       setSilent(false);
     };
     const off = [
+      dictation.onReady(({ isReady }) => setReady(isReady)),
       dictation.onSound(isHeard),
       dictation.onPartial(({ text }) => {
         isHeard();
@@ -214,6 +216,7 @@ export function useVoice(dictation: Dictation | null, told: Told) {
     ];
     return () => {
       dictation.abort();
+      dictation.rest();
       for (const stop of off) stop();
     };
   }, [dictation]);
@@ -268,6 +271,10 @@ export function useVoice(dictation: Dictation | null, told: Told) {
   }, [listening]);
   return {
     offered: voice !== null,
+    /** The microphone is open, and what is said next loses none of its beginning. */
+    ready,
+    warm: () => voice?.warm(),
+    rest: () => voice?.rest(),
     asking,
     listening,
     /** What is said now is heard. */
@@ -284,7 +291,7 @@ export function useVoice(dictation: Dictation | null, told: Told) {
 export type Voice = ReturnType<typeof useVoice>;
 
 export function MicButton({
-  voice: { listening, open, ending, locked, lock, start, finish },
+  voice: { ready, listening, open, ending, locked, lock, start, finish },
 }: Readonly<{ voice: Voice }>) {
   /** The finger that holds it: another one that touches the screen says nothing. */
   const finger = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -355,9 +362,10 @@ export function MicButton({
         type="button"
         className="ta-mic"
         aria-label={listening ? 'Solte para enviar' : 'Segure para falar'}
-        title="Segure para falar, solte para enviar"
+        title={`${ready ? 'Microfone pronto: s' : 'S'}egure para falar, solte para enviar`}
         aria-pressed={listening}
         data-open={open}
+        data-ready={ready}
         onPointerDown={down}
         onPointerMove={drag}
         onPointerUp={letGo}
