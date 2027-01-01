@@ -13,6 +13,8 @@ import {
   type TermIdV1,
 } from '../../../shared/teachers/panel-v1';
 
+/** It does not fit what the school has: most of the times, somebody else changed it first. */
+export class LateChange extends Error {}
 /** Longer than this, on a phone, it will not come. */
 const PATIENCE_MS = 30_000;
 /** The whole panel comes in one answer, and so does what it became after each change. */
@@ -29,6 +31,7 @@ export async function askPanel(
       body: JSON.stringify(change),
     }),
   });
+  if (response.status === 409) throw new LateChange();
   if (!response.ok) throw new Error(`teachers-panel ${response.status}`);
   return (await response.json()) as TeachersPanelV1;
 }

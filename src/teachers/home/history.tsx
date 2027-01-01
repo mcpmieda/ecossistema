@@ -1,5 +1,6 @@
 import { Avatar, Button, Drawer } from '@heroui/react';
 import {
+  Armchair,
   ArrowRight,
   CalendarClock,
   ChevronDown,
@@ -103,6 +104,7 @@ const AREAS = {
   settled: LogOut,
   seats: LayoutGrid,
   room: DoorOpen,
+  godparents: Armchair,
 };
 
 type Shared = Readonly<{

@@ -117,7 +117,11 @@ function Lessons() {
   const [kept, setKept] = useState<keyof typeof KEPT>('saved');
   const keep = async (next: readonly string[]) => {
     setKept('saving');
-    const isKept = await change({ operation: 'assistant', lessons: next.join('\n') });
+    const isKept = await change({
+      operation: 'lessons',
+      before: lessons,
+      lessons: next.join('\n'),
+    });
     setKept(isKept ? 'saved' : 'failed');
     return isKept;
   };
@@ -290,7 +294,7 @@ export function AssistantSection() {
         {assistant.used.length ? (
           <ul className="tpanel-users">
             {assistant.used.map((one) => {
-              const [name, many] = [askerOf(panel.teachers, one.oid), manyOf(one)];
+              const [name, many] = [askerOf(panel, one.oid), manyOf(one)];
               const asked = `${many} ${many === 1 ? 'pedido' : 'pedidos'}`;
               return (
                 <li key={one.oid}>

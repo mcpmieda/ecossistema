@@ -227,6 +227,8 @@ export type ClassChangeV1 = {
   /** Who sat where before; null while nobody had arranged the class. */
   | { kind: 'seats'; before: readonly (string | null)[] | null }
   | { kind: 'room'; before: number | null; after: number | null }
+  /** By their names. */
+  | { kind: 'godparents'; before: readonly string[] | null; after: readonly string[] | null }
 );
 /** Of one class of the teacher in the subject, from the newest (`?historico=<id>`). */
 export type ClassHistoryV1 = readonly ClassChangeV1[];

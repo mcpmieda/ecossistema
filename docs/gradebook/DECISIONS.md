@@ -4154,6 +4154,8 @@ no mesmo dia: "preciso que seja alunos reais [...]. Todas as funções do centro
   (`server/platform/test-year-v1.ts`). Tela, conta ou regra nova já vale nos dois, sem fazer nada.
 - **Cada aba está num ano só.** A página diz em cada pedido em que ano está; nunca é o navegador que diz sozinho. Assim, uma aba em
   teste nunca grava na escola, nem o contrário.
+- **O que é pago é da escola:** a chave da IA é uma só. O custo de cada pedido feito no teste entra no mesmo teto do mês e no mesmo "Gasto
+  no mês", no dia de verdade, e não some quando o teste é refeito. A contagem de pedidos continua separada.
 - **O ano escolhido no Centro fica** (responsável, 01/01/2027: "sempre que eu atualizo a tela ele volta ao ano normal. Veja essa
   persistência pra não ficar mudando assim. Em todo centro"). Vale para o de teste e para um ano anterior, naquele aparelho, até escolher
   outro ou sair da conta. Ficava só na aba, e o Chrome do Android apaga o que é da aba sempre que abre de novo. Quem está no ano em curso
@@ -4333,6 +4335,7 @@ vem em ordem alfabética na sala 3d. A partir do primeiro reposicionamento, já 
 - **A ordem** é a alfabética, e não mais a da chamada, até a primeira mudança. Depois dela, aluno novo ocupa a primeira carteira livre, e
   ninguém sai do lugar.
 - Escolher outros padrinhos não mexe no mapa.
+- **Cada troca fica no histórico da turma,** com quem trocou e quando (`gradebook-simplified/0053`).
 
 ## BN-DEC-197 - O robô muda aluno de cadeira, com o sim do padrinho
 

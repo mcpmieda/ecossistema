@@ -908,13 +908,6 @@
   }
 }
 
-/* An iPhone zooms in on a field whose text is smaller than this. */
-@media (pointer: coarse) {
-  .desk-panel .input {
-    font-size: 1rem;
-  }
-}
-
 /* ---- Wide: the card at the right, its groups apart by a line, their tabs in even columns ---- */
 @container desk (width >= 52rem) {
   .desk__body {
