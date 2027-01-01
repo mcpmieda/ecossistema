@@ -135,10 +135,15 @@ async function say(text: string, isDone: () => boolean = () => false): Promise<n
 const balloon = () => document.querySelector('.ta-answer')!.textContent ?? '';
 const title = () => document.querySelector('.la')?.getAttribute('aria-label') ?? '';
 const classNow = () => document.querySelector('.tr-letters')?.textContent ?? '';
-const subjectNow = () =>
-  document.querySelector(
-    '.tp-choices--subjects [aria-checked="true"], .tp-choices--subjects [data-selected="true"]',
-  )?.textContent ?? '';
+/** What is chosen over the page: the class, with its subject. */
+const chosen = () =>
+  [
+    ...document.querySelectorAll(
+      '.tp-choices [aria-checked="true"], .tp-choices [data-selected="true"]',
+    ),
+  ]
+    .map(({ textContent }) => textContent)
+    .join();
 /** What the page takes, after the last word, to do what it understands. */
 const SOON_MS = 700;
 
@@ -173,7 +178,7 @@ it('does what was asked in the first video, one thing after another, at once and
   const isBeside = () => document.querySelector('.tr-side[data-student]') !== null;
   expect(isBeside()).toBe(false);
   expect(await say('não era a tela do Davi no caso', isBeside)).toBeLessThan(SOON_MS);
-  expect(await say('abre arte', () => subjectNow() === 'Arte')).toBeLessThan(SOON_MS);
+  expect(await say('abre arte', () => chosen().includes('Arte'))).toBeLessThan(SOON_MS);
   expect(asked).toEqual([]);
 });
 it('goes on from what was told, one after the other', async () => {

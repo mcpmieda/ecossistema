@@ -81,7 +81,8 @@ export function takenOf(said: string, now: Now): Taken {
   const text = asAsked(said);
   const { isClear } = now.read(text);
   const whole = now.before && asAsked(`${withoutEnd(now.before)} ${said}`);
-  // "No 7C", alone, would only open the class.
-  const isWhole = whole && (!isClear || goesOn(said)) && now.read(whole).isClear;
-  return { do: 'ask', text: isWhole ? whole : text };
+  // "No 7C", alone, would only open the class. What is read as if it had not been said is a request of its own.
+  const both = whole && (!isClear || goesOn(said)) ? now.read(whole) : null;
+  const isWhole = both?.isClear && both.what !== now.read(asAsked(now.before!)).what;
+  return { do: 'ask', text: isWhole ? whole! : text };
 }

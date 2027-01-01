@@ -12,6 +12,7 @@ import {
   hasSchool,
   isMissing,
   isoOf,
+  lessonsOn,
   lessonsToday,
   longDay,
   markOf,
@@ -1299,8 +1300,11 @@ export function studentsInDay(said: string, { grades }: Known): string | null {
   if (!/\bquantos alunos\b/u.test(plain) || !OF_DAY.test(plain) || !/\baulas?\b/u.test(plain))
     return null;
   const isNext = /\bamanha\b/u.test(plain);
-  const lessons = lessonsOn((SCHOOL.today.weekday + Number(isNext)) % 7);
-  const groups = roomsOf(lessons.map(({ group }) => group));
+  const { date } = SCHOOL.today;
+  const that = new Date(date.getFullYear(), date.getMonth(), date.getDate() + Number(isNext));
+  const groups = roomsOf(
+    hasSchool(isoOf(that)) ? lessonsOn(isoOf(that)).map(({ group }) => group) : [],
+  );
   const day = isNext ? 'amanhã' : 'hoje';
   if (!groups.length) return `Você não tem aula ${day}.`;
   const manyIn = ({ id }: SchoolClass) => grades[id]!.length;
