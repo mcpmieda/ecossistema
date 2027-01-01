@@ -6,6 +6,9 @@ const NEAR = 10;
 const ONE_DAY = 60;
 const DRAGS = 6;
 const SETTLES_MS = 400;
+/** Without a move for as long, it is at rest: older iPhones do not tell when it stops. */
+const STILL_MS = 150;
+const TELLS_REST = 'onscrollend' in globalThis;
 
 /**
  * A line of days that does not stop at the end of a week. A finger slides it as the browser does, and it stops at
@@ -59,16 +62,20 @@ export function useDayLine(
     const width = () => element.scrollWidth / element.childElementCount;
     /** By the hand it goes where it is taken, and not where it was going. */
     let isTaken = false;
-    const scrolled = () => {
-      if (width()) see(Math.round(element.scrollLeft / width()));
-      if (isTaken) goal.current = seen.current;
-    };
-    const taken = () => {
-      isTaken = true;
-    };
     const settled = () => {
       isTaken = false;
       own.current.rest();
+    };
+    let still: ReturnType<typeof setTimeout> | undefined;
+    const scrolled = () => {
+      if (width()) see(Math.round(element.scrollLeft / width()));
+      if (isTaken) goal.current = seen.current;
+      if (TELLS_REST) return;
+      clearTimeout(still);
+      still = setTimeout(settled, STILL_MS);
+    };
+    const taken = () => {
+      isTaken = true;
     };
     // It opens where it is asked to, and is still there with the days wider or narrower.
     const resized = new ResizeObserver(() => {
@@ -130,6 +137,7 @@ export function useDayLine(
     element.addEventListener('dragstart', held);
     return () => {
       resized.disconnect();
+      clearTimeout(still);
       element.removeEventListener('scroll', scrolled);
       element.removeEventListener('scrollend', settled);
       element.removeEventListener('wheel', wheel);

@@ -180,7 +180,7 @@ function LessonButton({
       data-at={`${day} ${lesson.id}`}
       style={toneOf(group.subject)}
       aria-pressed={picked}
-      aria-label={`${group.label}, ${subjectName(group.subject)}, ${dayName(weekday)}, ${clock(start)} às ${clock(end)}`}
+      aria-label={`${group.label}, ${subjectName(group.subject)}, ${dayName(weekday)} ${dateNumber(day)}, ${clock(start)} às ${clock(end)}`}
       data-now={isNow(place, now)}
       data-over={isOver(place, now) || !hasSchool(day)}
       onClick={() => onPick(place)}
@@ -545,7 +545,7 @@ function Agenda({
   const many = sight.filter(hasSchool).flatMap((one) => lessonsOn(weekdayOf(one))).length;
   const held = bookings.mine.filter((one) => sight.includes(one.day)).length;
   const told = [
-    counted(many, 'aula'),
+    many ? counted(many, 'aula') : 'Sem aula',
     // Of the weeks gone by, and of the ones far ahead, it is not known here.
     ...(sight.some(lendsOn) ? [counted(held, 'reserva')] : []),
   ].join(', ');

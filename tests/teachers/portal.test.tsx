@@ -2169,7 +2169,7 @@ describe('the week', () => {
   });
   it('leaves what is another teacher’s', () => {
     open('semana');
-    fireEvent.click(screen.getByRole('button', { name: /8A.*quarta, 10:15/u }));
+    fireEvent.click(screen.getByRole('button', { name: /8A.*quarta 10, 10:15/u }));
     expect((book(/Projetor 1/u) as HTMLButtonElement).disabled).toBe(true);
     expect(book(/Projetor 1/u).textContent).toContain('Marcos');
   });
@@ -2186,7 +2186,7 @@ describe('the week', () => {
     try {
       open('semana');
       expect(screen.getByText(/^Sem aula, 0 reservas$/u)).toBeTruthy();
-      expect(document.querySelectorAll('.tw-lesson')).toHaveLength(7);
+      expect(document.querySelectorAll('.tw-lesson[data-over="false"]')).toHaveLength(0);
       expect(document.querySelector('.tw-lesson[data-now="true"], .tw-panel')).toBeNull();
       const grades = Object.fromEntries(SCHOOL.classes.map(({ id, students }) => [id, students]));
       const nothing = () => undefined;
@@ -2228,8 +2228,10 @@ describe('the week', () => {
         })),
       ],
     };
-    const days = () =>
-      [...document.querySelectorAll('.tw-days button')].map((day) => day.textContent);
+    const dayOn = (date: string) => document.querySelector(`.tw-line [data-date="${date}"]`);
+    const chosen = () =>
+      document.querySelector('.tw-date[aria-pressed="true"]')?.getAttribute('data-date');
+    const span = () => document.querySelector('.tw-span > span')!.textContent;
     const linesOf = (month: string) =>
       within(screen.getByRole('region', { name: month }))
         .queryAllByRole('listitem')
@@ -2240,21 +2242,67 @@ describe('the week', () => {
         window.dispatchEvent(new HashChangeEvent('hashchange'));
       });
 
-    it('has the Saturday of its week alone, and makes up no lesson for it', async () => {
+    it('has the Saturday of its week whole, and makes up no lesson for it', async () => {
       inYear(CALENDAR);
       open('semana');
-      expect(days()).toHaveLength(6);
-      expect(days().at(-1)).toBe('sábado13letivo');
-      expect(screen.getByText(/^8 a 13 de março/u)).toBeTruthy();
+      expect(span()).toBe('8 a 13 de março');
+      expect(dayOn('2027-03-13')!.textContent).toBe('sábado13letivo');
       expect(document.querySelector('.tw-saturday')!.textContent).toBe(
         'Sábado letivo O horário deste dia não está aqui.',
       );
+      // A common one is not in the line, nor is a Sunday.
+      expect(dayOn('2027-03-20') ?? dayOn('2027-03-14')).toBeNull();
       await press(/^sábado/u);
       expect(screen.queryByText('Projetores e sala de vídeo')).toBeNull();
       await press('Próxima semana');
-      expect(screen.getByText(/^15 a 19 de março/u)).toBeTruthy();
-      expect(days()).toHaveLength(5);
-      expect(document.querySelector('.tw-saturday')).toBeNull();
+      expect(span()).toBe('15 a 19 de março');
+      // From the Saturday, the nearest there is in the next week.
+      expect(chosen()).toBe('2027-03-19');
+    });
+    it('goes on past the week, back to before it, and to today in one press', async () => {
+      inYear(CALENDAR);
+      open('semana');
+      const today = screen.getByRole<HTMLButtonElement>('button', { name: 'Hoje' });
+      expect(today.disabled).toBe(true);
+      await press('Semana anterior');
+      expect(span()).toBe('1 a 5 de março');
+      expect(chosen()).toBe('2027-03-03');
+      // What was booked in a week gone by is not known here, and nothing can be.
+      expect(document.querySelector('.tw-span small')!.textContent).toBe('7 aulas');
+      expect(screen.queryByText('Projetores e sala de vídeo')).toBeNull();
+      expect(today.disabled).toBe(false);
+      await press('Hoje');
+      expect([span(), chosen()]).toEqual(['8 a 13 de março', '2027-03-10']);
+      expect(today.disabled).toBe(true);
+      const line = screen.getByRole('group', { name: 'Dias' });
+      act(() => (dayOn('2027-03-10') as HTMLElement).focus());
+      for (const [key, day] of [
+        ['ArrowRight', '2027-03-11'],
+        ['ArrowLeft', '2027-03-10'],
+        ['ArrowLeft', '2027-03-09'],
+      ]) {
+        fireEvent.keyDown(document.activeElement!, { key });
+        expect([chosen(), document.activeElement!.getAttribute('data-date')]).toEqual([day, day]);
+      }
+      // Only what is near is drawn of the whole year.
+      expect(line.childElementCount).toBeGreaterThan(250);
+      expect(line.querySelectorAll('[data-date]').length).toBeLessThan(30);
+    });
+    it('goes to the day chosen in the month that the date opens', async () => {
+      inYear(CALENDAR);
+      open('semana');
+      await press(/^8 a 13 de março/u);
+      const month = () => within(screen.getByRole('dialog', { name: 'Escolher o dia' }));
+      expect(month().getByRole('heading').textContent).toBe('Março de 2027');
+      fireEvent.click(month().getByRole('button', { name: 'Próximo mês' }));
+      expect(month().getByRole('heading').textContent).toBe('Abril de 2027');
+      await act(async () => {
+        fireEvent.click(
+          month().getByRole('button', { name: /21 de abril: Feriado · Tiradentes/u }),
+        );
+      });
+      expect([span(), chosen()]).toEqual(['19 a 23 de abril', '2027-04-21']);
+      expect(screen.queryByRole('dialog', { name: 'Escolher o dia' })).toBeNull();
     });
     it('has the year one press away, each day with its name, and opens the week of a day', async () => {
       inYear(CALENDAR);
@@ -2284,8 +2332,10 @@ describe('the week', () => {
       ]);
       await press('quarta-feira, 21 de abril: Feriado · Tiradentes');
       expect(location.hash).toBe('#semana');
-      expect(screen.getByText(/^19 a 23 de abril/u)).toBeTruthy();
-      expect(document.querySelector('.tw-why')!.textContent).toBe('Feriado · Tiradentes');
+      expect(span()).toBe('19 a 23 de abril');
+      expect(document.querySelector('.tw-told')!.textContent).toBe(
+        'quarta, 21 de abril Feriado · Tiradentes',
+      );
       // Too far ahead to have anything booked.
       expect(screen.queryByText('Projetores e sala de vídeo')).toBeNull();
     });
