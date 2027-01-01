@@ -102,7 +102,7 @@ export function mouthOf(): Mouth {
       away = performance.now();
       return null;
     }
-    const bytes = Uint8Array.from(atob(answer.audio), (one) => one.charCodeAt(0));
+    const bytes = Uint8Array.from(atob(answer.audio), (one) => one.codePointAt(0)!);
     const sound = await context.decodeAudioData(bytes.buffer).catch(() => null);
     if (sound) sounds.set(text, sound);
     return sound;

@@ -57,7 +57,7 @@ const keptV1 = (
     await enterPortalV1(tx, person);
     const [row] = await tx.query<Record<string, unknown>>(
       `SELECT p.assistente::int AS "on",
-        (SELECT translate(encode(f.audio,'base64'),E'\\n','') FROM robo_voz.frase f WHERE f.voz=$1 AND f.texto=$2) AS audio
+        (SELECT translate(encode(f.audio,'base64'),chr(10),'') FROM robo_voz.frase f WHERE f.voz=$1 AND f.texto=$2) AS audio
       FROM gradebook.painel_professores p`,
       [VOICE, text],
     );

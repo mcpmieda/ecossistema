@@ -14,8 +14,10 @@ export function echoOf(phrase: AloudV1): ReadonlySet<string> {
   const digits = 'many' in phrase ? [String(phrase.many)] : [];
   if ('at' in phrase) {
     const [hour, minute] = [Math.floor(phrase.at / 60), phrase.at % 60];
-    digits.push(...wordsIn(`${phrase.class} ${phrase.class[0]} ${phrase.class[1]}`).split(' '));
-    digits.push(String(hour), String(minute), `${hour}h${minute}`, `${hour}h`);
+    digits.push(
+      ...wordsIn(`${phrase.class} ${phrase.class[0]} ${phrase.class[1]}`).split(' '),
+      ...[hour, minute, `${hour}h${minute}`, `${hour}h`].map(String),
+    );
   }
   return new Set([...words, ...digits]);
 }
