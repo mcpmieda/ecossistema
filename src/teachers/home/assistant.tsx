@@ -192,15 +192,22 @@ const withGrades = (
   return { ...before, marks, wrong };
 };
 
-/** Without the grades that waited for some of them. */
-const withoutWaiting = (before: Shown, students: readonly string[]): Shown => {
-  const [marks, wrong] = [new Map(before.marks), new Map(before.wrong)];
-  for (const student of students) {
-    marks.delete(student);
-    wrong.delete(student);
-  }
-  return { ...before, marks, wrong };
-};
+/** What goes on waiting once some of them wait no more (`outs`), as it was read; null when a name is of two that wait, and it
+ * is not known which. */
+function leftAfter({ outs = [] }: Reading, before: Shown | null, { target, students }: Aim) {
+  if (before?.group !== target.id) return { left: before, outs: [] };
+  const { marks, wrong } = before;
+  const each = outs.map((numbers) =>
+    numbers
+      .flatMap((number) => idsOf(students, number))
+      .filter((id) => marks.has(id) || wrong.has(id)),
+  );
+  if (each.some(({ length }) => length > 1)) return null;
+  const gone = new Set(each.flat());
+  const without = <Value,>(all: ReadonlyMap<string, Value>) =>
+    new Map([...all].filter(([id]) => !gone.has(id)));
+  return { left: { ...before, marks: without(marks), wrong: without(wrong) }, outs: [...gone] };
+}
 
 /** The grades that wait stay on this device through a page that closes. */
 type Kept = { group: string; part: string; grades: [student: string, value: Mark][] };
@@ -363,6 +370,24 @@ const givenIn = ({ marks, doubts }: Reading, students: readonly Student[]) => [
   })),
 ];
 type Given = ReturnType<typeof givenIn>;
+/** With the grades of a request among the ones that wait: each in its place or, of a name that is of more than one, asked. */
+function withGiven(before: Shown, given: Given): Shown {
+  const list = given.flatMap(({ students: who, value }) =>
+    who.length === 1 ? [[who[0]!, value] as const] : [],
+  );
+  /** "O Davi Rocha tirou 8", after "qual Davi tirou 8?": it is of him, and nobody else is asked about. */
+  const isSettled = ({ students: who, value }: Shown['doubts'][number]) =>
+    list.some(([student, mark]) => mark === value && who.includes(student));
+  return {
+    ...withGrades(before, list),
+    doubts: [
+      ...before.doubts.filter((one) => !isSettled(one)),
+      ...given.filter(({ students: who }) => who.length > 1),
+    ],
+    from: list.length ? before.marks.size : 0,
+    last: list.length ? list.map(([student]) => student) : before.last,
+  };
+}
 /** When what is over comes back. */
 function backAt({ until }: AsksLeftV1): string {
   if (until === 'day') return 'à meia-noite';
@@ -761,13 +786,16 @@ export function useAssistant({
     choose([]);
     rest();
   };
+  /** Saves the grades that wait; but whose one is, or which, when that is asked, comes before any of them. */
+  const agree = () => {
+    const isOfGrades = isTold && answer.cards?.some(({ action }) => action?.do === 'grade');
+    if (isOfGrades) setAnswer({ ...answer });
+    else save();
+  };
   /** Whether it was one of the short answers, already obeyed. */
   const answers = (wanted: string): boolean => {
     const { current } = latest;
-    // Whose a grade is, or which, comes before any of them is saved.
-    const isOfGrades = isTold && answer.cards?.some(({ action }) => action?.do === 'grade');
-    if (current?.marks.size && isOfGrades && says(YES, wanted)) setAnswer({ ...answer });
-    else if (current?.marks.size && says(YES, wanted)) save();
+    if (current?.marks.size && says(YES, wanted)) agree();
     else if (waits(current) && says([...DROP, ...NO], wanted)) decline(current, wanted);
     else if (says(BACK, wanted) && work.isOpen()) fail(WORK_FIRST);
     // What is in sight is undone first: it may not be a grade.
@@ -1422,25 +1450,15 @@ export function useAssistant({
     const { target, part: at, students } = aim;
     const given = givenIn(reading, students);
     const all = waits(latest.current) ? latest.current : null;
-    // By the name or the number, and only who waits there: of two that wait it is not known which.
-    const outs = (all?.group === target.id ? (reading.outs ?? []) : []).map((numbers) =>
-      numbers
-        .flatMap((number) => idsOf(students, number))
-        .filter((id) => all!.marks.has(id) || all!.wrong.has(id)),
-    );
-    if (outs.some(({ length }) => length > 1))
-      return { why: 'Há mais de uma nota com esse nome. Diga o nome inteiro de quem sai.' };
-    const before = all && withoutWaiting(all, outs.flat());
+    const now = leftAfter(reading, all, aim);
+    if (!now) return { why: 'Há mais de uma nota com esse nome. Diga o nome inteiro de quem sai.' };
+    const { left: before, outs } = now;
     // Whoever answers a question is lit where the class is in sight, or opens.
     const lit = reading.target ? reading.found : [];
     const why =
       shutLine(reading) ?? refusalOf(given, aim) ?? firstLine(before, given, lit.length > 0, aim);
     if (why !== null) return { why };
 
-    const list = given.flatMap(({ students: who, value }) =>
-      who.length === 1 ? [[who[0]!, value] as const] : [],
-    );
-    const doubts = given.filter(({ students: who }) => who.length > 1);
     const found = new Map(
       lit.flatMap(({ number, text: detail }) =>
         idsOf(students, number).map((id) => [id, detail] as const),
@@ -1448,37 +1466,35 @@ export function useAssistant({
     );
     const inPlace = given.length + found.size > 0;
     const start: Shown = before ?? { ...EMPTY, group: target.id, part: at?.id ?? '' };
-    /** "O Davi Rocha tirou 8", after "qual Davi tirou 8?": it is of him, and nobody else is asked about. */
-    const isSettled = ({ students: who, value }: Shown['doubts'][number]) =>
-      list.some(([student, mark]) => mark === value && who.includes(student));
-    if (inPlace)
-      show({
-        ...withGrades(start, list),
-        doubts: [...start.doubts.filter((one) => !isSettled(one)), ...doubts],
-        found,
-        from: list.length ? start.marks.size : 0,
-        last: list.length ? list.map(([student]) => student) : start.last,
-      });
-    else show(before && waits(before) ? { ...before, found: EMPTY.found } : null);
+    if (inPlace) show({ ...withGiven(start, given), found });
+    else show(waits(before) ? { ...before, found: EMPTY.found } : null);
     const goes = pageFor(reading, inPlace, given.length);
     if (inPlace || goes || reading.open || reading.lens)
       onOpen({
         group: target.id,
         page: goes,
         lens: reading.lens ?? undefined,
-        part: list.length ? at?.id : undefined,
+        part: given.some(({ students: who }) => who.length === 1) ? at?.id : undefined,
         student: idsOf(students, reading.open?.student ?? 0)[0],
         // No grade is typed in the year: they wait in their trimester.
         term: reading.open?.term ?? (isYear && given.length > 0 ? aim.term.id : undefined),
         lessons: reading.lessons,
       });
-    if (!given.length && all && outs.flat().length) return leave(all, outs.flat(), students);
-    if (!given.length) return { said: tellFound(reading, aim, { found: [...found.keys()], goes }) };
+    if (!given.length)
+      return {
+        said:
+          leave(all, outs, students) ?? tellFound(reading, aim, { found: [...found.keys()], goes }),
+      };
     rest();
     return { said: `${count(given.length)} de ${at!.name} do ${nameOf(target)} para gravar.` };
   };
-  /** Says who waits for a grade no more, and how to have it back. */
-  const leave = (all: Shown, outs: readonly string[], students: readonly Student[]): Done => {
+  /** Says who waits for a grade no more, and how to have it back; null when nobody left. */
+  const leave = (
+    all: Shown | null,
+    outs: readonly string[],
+    students: readonly Student[],
+  ): string | null => {
+    if (!outs.length) return null;
     const who = students.filter(({ id }) => outs.includes(id)).map((one) => nameIn(one, students));
     const line = `Tirei ${outs.length === 1 ? 'a nota' : 'as notas'} de ${together.format(who)}.`;
     const act = () => {
@@ -1486,7 +1502,7 @@ export function useAssistant({
       rest();
     };
     setAnswer({ kind: 'said', line, mood: 'back', action: { label: UNDO, act } });
-    return { said: line };
+    return line;
   };
   /** The page asked for or, without one, where it is seen: a class, or a student beside it, in the room when no
    * page of a class is open; and grades, as `many` as they are, in whichever of the room and the sheet is there

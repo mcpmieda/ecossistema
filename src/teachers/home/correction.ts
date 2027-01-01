@@ -155,89 +155,112 @@ function wordsOf(masked: string, { label, isThere }: Waiting): string | null {
   );
 }
 
+const fits = (value: Mark, { max }: Waiting) => typeof value !== 'number' || value <= max;
+/** The one of these that waits, when it is only one. */
+function waitingOf(who: string | undefined, { marks }: Waiting): number | null {
+  const [one, ...more] = who ? numbersIn(who).filter((number) => marks.has(number)) : [];
+  return one === undefined || more.length ? null : one;
+}
+/** The grade goes from one to the other, who may have another one waiting already. */
+function goes(
+  { marks, nameOf }: Waiting,
+  from: number,
+  to: string,
+  value = marks.get(from)!,
+): Fix | Doubt {
+  const who = numbersIn(to);
+  const [one] = who;
+  const own = who.length === 1 ? marks.get(one!) : undefined;
+  const fixTo = (mark: Mark) => ({ outs: [from], puts: [{ who, value: mark }] });
+  if (own === undefined || own === value) return fixTo(value);
+  return {
+    line: `Qual é a nota de ${nameOf(one!)}?`,
+    ways: [value, own].map((mark) => ({ label: capital(written(mark)), fix: fixTo(mark) })),
+  };
+}
+/** Of the last one that was said; of several, it is asked. */
+function ofLast(
+  { last, nameOf }: Waiting,
+  line: string,
+  fixOf: (of: number) => Fix | Doubt,
+): Fix | Doubt | null {
+  const [one, ...more] = last;
+  if (one === undefined) return null;
+  if (!more.length) return fixOf(one);
+  const ways = last.flatMap((of) => {
+    const fix = fixOf(of);
+    return 'ways' in fix ? [] : [{ label: nameOf(of), of, fix }];
+  });
+  return ways.length === last.length ? { line, ways } : null;
+}
+
+/** What was said, without the words that deny what was there before (`isWrong`). */
+type Said = { said: string; isWrong: boolean };
+/** Each way to put it right: nothing when it is not said so, and null when it is, and is not sure. */
+type Way = (said: Said, waiting: Waiting) => Fix | Doubt | null | undefined;
+const fromOneToOther: Way = ({ said, isWrong }, waiting) => {
+  const [, moved, to] = MOVES.exec(said) ?? [];
+  const [, not, but] = (isWrong && NOT_THIS.exec(said)) || [];
+  const [, one, other] = THIS_NOT.exec(said) ?? [];
+  const [wrong, right] = waitingOf(other, waiting) === null ? [one, other] : [other, one];
+  const into = to ?? but ?? right;
+  if (!into) return undefined;
+  const from = waitingOf(moved ?? not ?? wrong, waiting);
+  return from === null || numbersIn(into).includes(from) ? null : goes(waiting, from, into);
+};
+const leaving: Way = ({ said }, waiting) => {
+  const out = waitingOf(LEAVES.map((one) => one.exec(said)?.[1]).find(Boolean), waiting);
+  return out === null ? undefined : { outs: [out], puts: [] };
+};
+const coming: Way = ({ said }, waiting) => {
+  const too = TOO.map((one) => one.exec(said)?.[1]).find(Boolean);
+  if (!too) return undefined;
+  const [value, ...others] = new Set(waiting.last.map((number) => waiting.marks.get(number)!));
+  if (value === undefined || others.length || waitingOf(too, waiting) !== null) return null;
+  return { outs: [], puts: [{ who: numbersIn(too), value }] };
+};
+const ofWhoIsNamed: Way = ({ said }, waiting) => {
+  const [, who, grade = ''] = OF_ONE.exec(said) ?? [];
+  const own = waitingOf(who, waiting);
+  if (own === null) return undefined;
+  const value = gradeOf(grade);
+  return fits(value, waiting) ? { outs: [], puts: [{ who: [own], value }] } : null;
+};
+const anotherGrade: Way = ({ said, isWrong }, waiting) => {
+  const grade = TURNS.exec(said)?.[1] ?? VALUE.exec(said)?.[1];
+  if (!grade || !(isWrong || IS_SAID.test(said) || TURNS.test(said))) return undefined;
+  const value = gradeOf(grade);
+  if (!fits(value, waiting)) return null;
+  return ofLast(waiting, `De quem é ${written(value)}?`, (of) => ({
+    outs: [],
+    puts: [{ who: [of], value }],
+  }));
+};
+const ofSomebodyElse: Way = ({ said, isWrong }, waiting) => {
+  const { marks, last, nameOf } = waiting;
+  const [, who, grade] = ONE.exec(said) ?? [];
+  const isSaid = IS_SAID.test(said);
+  if (!who || !(isWrong || isSaid)) return undefined;
+  if (last.some((number) => numbersIn(who).includes(number))) return null;
+  const value = grade === undefined ? undefined : gradeOf(grade);
+  // "Não, a Camila tirou 5", with another grade and nobody denied, is one more.
+  const isOneMore = !isSaid && last.some((number) => marks.get(number) !== value);
+  if (value !== undefined && (isOneMore || !fits(value, waiting))) return null;
+  const line = `Quem sai, para ${nameOf(numbersIn(who)[0]!)} entrar?`;
+  return ofLast(waiting, line, (of) => goes(waiting, of, who, value));
+};
+const WAYS = [fromOneToOther, leaving, coming, ofWhoIsNamed, anotherGrade, ofSomebodyElse];
+
 /** What a request puts right of the grades that wait; null when it does not, or not all of it is understood. `masked` has
  * each name as "{6A:4}". */
 export function fixIn(masked: string, waiting: Waiting): Fix | Doubt | null {
-  const { marks, last, max, nameOf } = waiting;
   const words = wordsOf(masked, waiting);
   if (!words) return null;
   const isWrong = BEGINS.test(`${words} `);
   const said = `${words} `.replace(isWrong ? BEGINS : STARTS, '').trim();
-  const fits = (value: Mark) => typeof value !== 'number' || value <= max;
-  /** The one of these that waits, when it is only one. */
-  const waitingOf = (who: string | undefined): number | null => {
-    const [one, ...more] = who ? numbersIn(who).filter((number) => marks.has(number)) : [];
-    return one === undefined || more.length ? null : one;
-  };
-  /** The grade goes from one to the other, who may have another one waiting already. */
-  const goes = (from: number, to: string, value = marks.get(from)!): Fix | Doubt => {
-    const who = numbersIn(to);
-    const [one] = who;
-    const own = who.length === 1 && marks.has(one!) ? marks.get(one!)! : undefined;
-    const fix = { outs: [from], puts: [{ who, value }] };
-    if (own === undefined || own === value) return fix;
-    return {
-      line: `Qual é a nota de ${nameOf(one!)}?`,
-      ways: [value, own].map((mark) => ({
-        label: capital(written(mark)),
-        fix: { outs: [from], puts: [{ who, value: mark }] },
-      })),
-    };
-  };
-  /** Of the last one that was said; of several, it is asked. */
-  const ofLast = (line: string, fixOf: (of: number) => Fix | Doubt): Fix | Doubt | null => {
-    const [one, ...more] = last;
-    if (one === undefined) return null;
-    if (!more.length) return fixOf(one);
-    const ways = last.flatMap((of) => {
-      const fix = fixOf(of);
-      return 'ways' in fix ? [] : [{ label: nameOf(of), of, fix }];
-    });
-    return ways.length === last.length ? { line, ways } : null;
-  };
-
-  const [, moved, to] = MOVES.exec(said) ?? [];
-  const [, not, but] = (isWrong && NOT_THIS.exec(said)) || [];
-  const [, one, other] = THIS_NOT.exec(said) ?? [];
-  const isOther = waitingOf(other) !== null;
-  const from = waitingOf(moved ?? not ?? (isOther ? other : one));
-  const into = to ?? but ?? (isOther ? one : other);
-  if (into) return from === null || numbersIn(into).includes(from) ? null : goes(from, into);
-
-  const out = waitingOf(LEAVES.map((one) => one.exec(said)?.[1]).find(Boolean));
-  if (out !== null) return { outs: [out], puts: [] };
-
-  const too = TOO.map((one) => one.exec(said)?.[1]).find(Boolean);
-  if (too) {
-    const [value, ...others] = new Set(last.map((number) => marks.get(number)!));
-    const isOne = value !== undefined && !others.length && waitingOf(too) === null;
-    return isOne ? { outs: [], puts: [{ who: numbersIn(too), value }] } : null;
+  for (const one of WAYS) {
+    const found = one({ said, isWrong }, waiting);
+    if (found !== undefined) return found;
   }
-
-  const [, whose, given] = OF_ONE.exec(said) ?? [];
-  const own = waitingOf(whose);
-  if (own !== null)
-    return fits(gradeOf(given!))
-      ? { outs: [], puts: [{ who: [own], value: gradeOf(given!) }] }
-      : null;
-
-  const isCleft = IS_SAID.test(said);
-  const turned = TURNS.exec(said)?.[1];
-  if (!isWrong && !isCleft && !turned) return null;
-  const value = turned ?? VALUE.exec(said)?.[1];
-  if (value) {
-    const mark = gradeOf(value);
-    const fixOf = (of: number): Fix => ({ outs: [], puts: [{ who: [of], value: mark }] });
-    return fits(mark) ? ofLast(`De quem é ${written(mark)}?`, fixOf) : null;
-  }
-  const [, who, mark] = ONE.exec(said) ?? [];
-  if (!who || last.some((number) => numbersIn(who).includes(number))) return null;
-  const told = mark === undefined ? undefined : gradeOf(mark);
-  if (told !== undefined) {
-    // "Não, a Camila tirou 5", with another grade and nobody denied, is one more.
-    const isSame = last.every((number) => marks.get(number) === told);
-    if (!fits(told) || !(isCleft || isSame)) return null;
-  }
-  const called = numbersIn(who).map(nameOf)[0]!;
-  return ofLast(`Quem sai, para ${called} entrar?`, (of) => goes(of, who, told));
+  return null;
 }
