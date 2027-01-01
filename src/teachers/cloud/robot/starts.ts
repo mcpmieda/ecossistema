@@ -1,4 +1,5 @@
-import { hasFigure, type Blocks } from './blocks';
+import type { Blocks } from './blocks';
+import { hasFigure } from './drawn';
 import { all, around, inside, valueOf } from './nodes';
 
 /*

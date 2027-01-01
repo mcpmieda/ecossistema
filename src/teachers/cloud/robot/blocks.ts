@@ -1,3 +1,4 @@
+import { drawnIn, hasFigure, isLine } from './drawn';
 import { all, around, inside, own, valueOf } from './nodes';
 import { textOf } from './pages';
 import { any } from './ways';
@@ -6,8 +7,6 @@ import { any } from './ways';
  * What a document has, one thing under the other: paragraphs, tables and the rows of a table, and what each of them is for
  * in an exam.
  */
-const FIGURES = ['drawing', 'pict', 'object'];
-export const hasFigure = (block: Element) => FIGURES.some((name) => all(block, name).length > 0);
 /** Of an answer: "a)", "B    ", "( )", "II –", and the lines to write on. */
 const ANSWERS = new RegExp(
   String.raw`^\s*${any(
@@ -34,14 +33,17 @@ const isRuled = (paragraph: Element) =>
     const run = valueOf(line) === 'none' ? null : around(line, 'r');
     return run !== null && (run.textContent!.length > 3 || all(run, 'tab').length > 0);
   });
-/** What a page or a column ends at, or what tells how the pages before it are. */
+/** What is of the page and of no question: where it, or a column, ends, how the pages are, what is behind them. */
 const isBreak = (block: Element) =>
   all(block, 'sectPr').length > 0 ||
+  drawnIn(block).length > 0 ||
   all(block, 'br').some((one) => ['page', 'column'].includes(own(one, 'type') ?? ''));
 
 export type Block = {
   readonly node: Element;
   readonly text: string;
+  /** The number, or the letter, that Word draws before it. */
+  readonly mark: string;
   readonly kind: 'blank' | 'break' | 'answer' | 'figure' | 'text';
 };
 /** How many of the cells of a table are to be written in, for it to be where a question is answered. */
@@ -82,7 +84,7 @@ export class Blocks {
     const within = node.localName === 'p' ? [node] : all(node, 'p');
     const text = within.map(this.wordsOf).join('\n');
     const kind = node.localName === 'p' ? this.kindOf(node, text) : this.kindOfTable(node);
-    const block = { node, text, kind };
+    const block = { node, text, mark: this.markOf(node), kind };
     this.known.set(node, block);
     return block;
   };
@@ -93,7 +95,7 @@ export class Blocks {
     if (LINES.test(text) && !ABOUT.test(text)) return 'answer';
     if (text.trim()) return 'text';
     if (hasFigure(paragraph)) return 'figure';
-    if (isRuled(paragraph)) return 'answer';
+    if (isRuled(paragraph) || drawnIn(paragraph).some(isLine)) return 'answer';
     return isBreak(paragraph) ? 'break' : 'blank';
   }
   private kindOfTable(table: Element): Block['kind'] {

@@ -12,7 +12,9 @@ import {
   type WordOrder,
 } from '../../src/teachers/cloud/robot/word';
 import {
+  behind,
   box,
+  drawnLine,
   faultsIn,
   figure,
   floating,
@@ -296,6 +298,81 @@ describe('a question, with all that is of it', () => {
     );
     expect(await changeWord(file, await ordersFor(file, [{ take: [1] }]))).toBe('tied');
     expect(await changeWord(file, [{ do: 'take', questions: ['40'] }])).toBe('gone');
+  });
+  it('has the lines to write on that are drawn, and none of what is behind the page', async () => {
+    const exam = await wordOf(
+      [
+        text('1) Um?', '____', '', '2) Dois?', 'a) Por quê?'),
+        line(drawnLine('Linha', 150)) + line(drawnLine('Outra linha', 150)),
+        text(''),
+        line(run('3) Três?') + behind('Fundo')) + text('____', '', '4) Quatro?', '____'),
+      ].join(''),
+    );
+    const all = await questionsOfWord(exam);
+    expect(all.map(({ hasFigure, isSure }) => [hasFigure, isSure])).toEqual(
+      Array.from({ length: 4 }, () => [false, true]),
+    );
+    // The lines go with the question they are for, and the page stays as it is.
+    expect(await figuresIn((await change(exam, { take: [3] })).file)).toEqual([
+      'Linha',
+      'Outra linha',
+      'Fundo',
+    ]);
+    expect(await figuresIn((await change(exam, { take: [2] })).file)).toEqual(['Fundo']);
+    const moved = await change(exam, { move: 3, before: 1 });
+    const xml = await partOf(moved.file, DOCUMENT);
+    expect(xml.indexOf('name="Fundo"')).toBeGreaterThan(xml.indexOf('Dois?'));
+  });
+  it('has the figure over it that it looks at, and not one that others look at too', async () => {
+    const over = (...lines: readonly string[]) =>
+      wordOf(
+        [
+          text('ESCOLA', 'Boa leitura a todos.', '', 'Observe a tirinha a seguir.'),
+          line(figure('Tirinha')) + text('', ...lines),
+        ].join(''),
+      );
+    const alone = await over('1) O que a tirinha critica?', '____', '', '2) Dois?', '____');
+    expect((await questionsOfWord(alone))[0]).toMatchObject({ hasFigure: true, isSure: true });
+    const { file, words } = await change(alone, { take: [1] });
+    expect([await figuresIn(file), words]).toEqual([
+      [],
+      ['ESCOLA', 'Boa leitura a todos.', '1) Dois?', '____'],
+    ]);
+    const shared = await over('1) Quem fala na tirinha?', '____', '', '2) E no texto?', '____');
+    expect(await figuresIn((await change(shared, { take: [1] })).file)).toEqual(['Tirinha']);
+    expect(await figuresIn((await change(shared, { take: [1, 2] })).file)).toEqual([]);
+  });
+  it('goes on after its ways to answer, with what more is to be done', async () => {
+    const exam = await wordOf(
+      [
+        text('1) Qual é o maior?', 'a) Sol', 'b) Lua', 'Justifique sua resposta.', ''),
+        text('Pinte o maior:') + line(figure('Astros')),
+        text('', '2) Dois?', 'a) Sim', 'b) Não') + line(floating('Ao lado', -30, 40, 25)),
+        text('', 'Boa prova!') + line(figure('Enfeite')),
+      ].join(''),
+    );
+    const all = await questionsOfWord(exam);
+    expect(all.map(({ lines, hasFigure, isSure }) => [lines.length, hasFigure, isSure])).toEqual([
+      [5, true, true],
+      [3, true, true],
+    ]);
+    expect(await figuresIn((await change(exam, { take: [2] })).file)).toEqual([
+      'Astros',
+      'Enfeite',
+    ]);
+  });
+  it('is not sure beside a figure that may be of any of them, nor of two that seem to be one', async () => {
+    const lost = await wordOf(
+      [
+        text('1) Um?', '____', '', 'A feira', 'Havia peixe e fruta.') + line(figure('Feira')),
+        text('2) Dois?', '____', '', '3) Três?', 'a) x', 'b) y', 'E o rio?', 'a) z', 'b) w'),
+      ].join(''),
+    );
+    expect((await questionsOfWord(lost)).map(({ isSure }) => isSure)).toEqual([
+      false,
+      false,
+      false,
+    ]);
   });
   it('is found in tables: one in each, one in each row, or one side by the other', async () => {
     const each = (number: number, worth: string, more = '') =>

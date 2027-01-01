@@ -1,4 +1,5 @@
-import { besideOf, Blocks, hasFigure } from './blocks';
+import { besideOf, Blocks } from './blocks';
+import { hasFigure } from './drawn';
 import type { Question } from './exam';
 import { bringHome } from './figures';
 import { isTied, lift, mayBeBeside } from './lifting';

@@ -1,3 +1,4 @@
+import { isFigure } from './drawn';
 import type { Question } from './exam';
 import { all, around, inside, made, own, putAfter, putFirst } from './nodes';
 import { textOf } from './pages';
@@ -40,7 +41,8 @@ const floatingIn = (block: Element): Floating[] =>
   all(block, 'anchor').flatMap((node) => {
     const place = inside(node, 'positionV');
     const offset = inside(place, 'posOffset');
-    if (!offset || own(place, 'relativeFrom') !== 'paragraph') return [];
+    const isOfPage = !isFigure(around(node, 'drawing') ?? node);
+    if (!offset || isOfPage || own(place, 'relativeFrom') !== 'paragraph') return [];
     return [
       {
         node,
@@ -49,8 +51,8 @@ const floatingIn = (block: Element): Floating[] =>
       },
     ];
   });
-/** Has another paragraph hold it, so much under its top. */
-function hold(paragraph: Element, { node, offset }: Floating, under: number): void {
+/** Takes it out of among the words, for it to go to another paragraph. */
+export function takenOut(node: Element): Element {
   const run = around(node, 'r')!;
   let figure = node;
   while (figure.parentElement !== run) figure = figure.parentElement!;
@@ -58,10 +60,15 @@ function hold(paragraph: Element, { node, offset }: Floating, under: number): vo
   const looks = inside(run, 'rPr');
   if (looks) putFirst(alone, looks.cloneNode(true));
   if ([...run.children].every((one) => one === looks)) run.remove();
+  return alone;
+}
+/** Has another paragraph hold it, so much under its top. */
+function hold(paragraph: Element, { node, offset }: Floating, under: number): void {
   offset.textContent = String(Math.max(0, Math.round(under)));
+  const run = takenOut(node);
   const after = inside(paragraph, 'pPr');
-  if (after) putAfter(after, [alone]);
-  else putFirst(paragraph, alone);
+  if (after) putAfter(after, [run]);
+  else putFirst(paragraph, run);
 }
 
 /** Gives each floating figure of two questions, one after the other, to the one it is beside. */
