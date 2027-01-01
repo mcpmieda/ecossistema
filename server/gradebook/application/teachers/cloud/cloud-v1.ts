@@ -37,14 +37,9 @@ const shareBaseV1 = (folder: string, way: readonly string[], root: string): Clou
   // The account of another may not open it.
   opens: false,
 });
-/** A folder the school shows to every teacher, and where all of them put things. In the test year it is one of the
- * folder of the test: nothing is written in those of the school. */
-const everybodysBaseV1 = (
-  { env, root }: CloudEntryV1,
-  only: string,
-  opens: boolean,
-): CloudBaseV1 => ({
-  ids: env.TEACHERS_CLOUD_TEST ? [root] : [],
+/** A folder the school shows to every teacher, and where all of them put things. */
+const everybodysBaseV1 = (only: string, opens: boolean): CloudBaseV1 => ({
+  ids: [],
   within: null,
   only,
   changes: 'own',
@@ -54,14 +49,13 @@ const everybodysBaseV1 = (
  * lets them do: to change it they open it there, with their own account. */
 async function onDriveBaseV1(entry: CloudEntryV1, from: string): Promise<CloudBaseV1> {
   const only = from.slice(CLOUD_ONEDRIVE_V1.length);
-  const [told] = entry.env.TEACHERS_CLOUD_TEST ? [] : await entry.drive.sharedWith([only]);
+  const [told] = await entry.drive.sharedWith([only]);
   if (!told || !isWithV1(told.people, entry)) throw new CloudRefusedV1('gone');
   return { ids: [], within: null, only, changes: 'none', opens: true };
 }
 /** Whether the OneDrive itself also shares it with the person. It only says if there is where to open it, and Microsoft
- * asks again there. The test year has no index. */
+ * asks again there. */
 async function isSharedTooV1(entry: CloudEntryV1, item: string): Promise<boolean> {
-  if (entry.env.TEACHERS_CLOUD_TEST) return false;
   const rows = await entry.database.query<Row>(
     `SELECT 1 AS one FROM gradebook.nuvem_indice
     WHERE item=$1 AND contas && ARRAY(SELECT jsonb_array_elements_text($2::text::jsonb))`,
@@ -87,7 +81,7 @@ export async function inBaseV1<Done>(
   );
   if (!row) throw new CloudRefusedV1('gone');
   const item = String(row.item);
-  if (row.de === null) return work(everybodysBaseV1(entry, item, await isSharedTooV1(entry, item)));
+  if (row.de === null) return work(everybodysBaseV1(item, await isSharedTooV1(entry, item)));
   const folder = textOrNullV1(row.folder);
   if (folder === null) throw new CloudRefusedV1('gone');
   const written = String(row.trilha);

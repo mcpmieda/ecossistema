@@ -4,8 +4,7 @@ import type { DriveItemV1, TeachersDriveV1 } from './drive-v1';
 
 /*
  * The bin of the portal. What was deleted in it waits at the beginning of the drive, in a folder of each teacher: out
- * of any folder shared with one, and in that of the test in the test year. The name of this one is in the OneDrive of
- * the school.
+ * of any folder shared with one. The name of this one is in the OneDrive of the school.
  */
 export const CLOUD_BIN_V1 = 'LIXEIRA DO PORTAL DO PROFESSOR';
 

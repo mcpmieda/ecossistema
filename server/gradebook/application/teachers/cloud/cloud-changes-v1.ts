@@ -141,9 +141,9 @@ const shownInV1 = ({ base, way }: PlacedV1): string | null =>
   base.changes === 'own' ? way[0]!.name : null;
 
 /** The teacher's own bin. It is of the folder: whoever gets another folder gets another bin. */
-async function binV1({ env, drive, database, root, folder, bin, oid }: CloudEntryV1) {
+async function binV1({ drive, database, folder, bin, oid }: CloudEntryV1) {
   if (bin) return bin;
-  const all = await drive.ensure(env.TEACHERS_CLOUD_TEST ? root : null, CLOUD_BIN_V1);
+  const all = await drive.ensure(null, CLOUD_BIN_V1);
   const { items } = await drive.look([folder]);
   const { id } = await drive.ensure(all.id, `${items[0]!.name} ${folder.slice(-6)}`);
   await database.executeNative(

@@ -183,7 +183,8 @@ export function lacksIn({ name, worth, from, to, classes }: Draft): Lack[] {
 }
 const dayTold = (day: string) => {
   const date = dateOf(day);
-  return `${DAY_NAMES[date.getDay()]!.replace('-feira', '')}, ${longDay(date)}`;
+  const letivo = SCHOOL.saturdays.has(day) ? ' letivo' : '';
+  return `${DAY_NAMES[date.getDay()]!.replace('-feira', '')}${letivo}, ${longDay(date)}`;
 };
 /** What is in it, in words. */
 export function toldOf({ name, worth, from, to, classes }: Draft): string[] {
@@ -211,7 +212,7 @@ function wrongIn(draft: Draft): string | null {
     return `${where} só tem ${POINTS.format(free)} para distribuir. Quanto vale?`;
   return period.problem ?? null;
 }
-/** The days of it that are of a weekend: they seldom are the right ones, and the teacher is asked. */
+/** The days of it that are of a weekend, without lessons: they seldom are the right ones, and the teacher is asked. */
 export const weekendsIn = ({ from, to }: Pick<Draft, 'from' | 'to'>) =>
   [...new Set([from, to])].flatMap((day) => {
     const name = day && weekendOf(day);

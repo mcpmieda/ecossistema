@@ -32,6 +32,7 @@ import {
   zipEntryNamesV1,
 } from '../../../server/gradebook/onedrive-sync/links/zip-package-v1';
 import { GraphError } from '../../../server/graph/client';
+import type { TeacherAccountV1 } from '../../../server/platform/groups/teachers-group-v1';
 import { adminSessionCookieV1, testEnv } from '../../fixtures';
 import {
   gradebookDatabaseV1,
@@ -59,6 +60,11 @@ const text = (words: string) => new TextEncoder().encode(words);
 
 let school: PGlite;
 let drive: MemoryDriveV1;
+/** The group of the teachers, as Microsoft tells it; null when it does not. */
+let staff: TeacherAccountV1[] | null;
+vi.mock('../../../server/platform/groups/teachers-group-v1', () => ({
+  teachersGroupV1: async () => staff,
+}));
 /** What is in the invented OneDrive, by a name of its own. */
 let at: Record<
   | 'root'
@@ -75,12 +81,10 @@ let at: Record<
   | 'workbook',
   string
 >;
-let isTest = false;
 const env = () =>
   ({
     ...testEnv,
     TEACHERS_DRIVE: drive,
-    ...(isTest && { TEACHERS_CLOUD_TEST: true }),
     GRADEBOOK_DATABASE: gradebookDatabaseV1(school),
   }) as never;
 
@@ -130,8 +134,8 @@ const content = async (who: Who, trail: CloudTrailV1, how = 'file', headers = {}
 beforeEach(async () => {
   school = await schoolDatabaseV1();
   await seedSchoolYearV1(school, YEAR, schoolDayV1(-30));
-  isTest = false;
   drive = memoryDriveV1();
+  staff = [HELENA, PAULO, PAULA].map((id) => ({ id, name: id, email: null, enabled: true }));
   const root = drive.add(null, 'PASTA DOS PROFESSORES');
   const helena = drive.add(root, 'HELENA');
   const paulo = drive.add(root, 'PAULO');
@@ -283,6 +287,15 @@ describe("a teacher's own folder", () => {
     expect(
       (await ask({ oid: HELENA, name: 'H', roles: ['ALUNO'] }, TEACHERS_CLOUD_PATH_V1)).status,
     ).toBe(403);
+  });
+
+  it('is the same for who has only the portal of the test year open', async () => {
+    await school.exec(`UPDATE gradebook.painel_professores SET portal_aberto=false;
+      INSERT INTO ano_teste.estado(ano,semanas,feitos,passos,por) VALUES (${YEAR},15,1,1,'${IS.office.oid}');
+      CREATE OR REPLACE FUNCTION ano_teste.aberto_v1(quem uuid) RETURNS boolean LANGUAGE sql AS $$ SELECT quem='${HELENA}'::uuid $$`);
+    expect(names(await open(IS.helena))).toEqual(['Passeio.jpg', 'Provas']);
+    expect(await open(IS.helena, mine(at.grades))).toEqual(REFUSED);
+    expect((await ask(IS.paulo, TEACHERS_CLOUD_PATH_V1)).status).toBe(403);
   });
 });
 
@@ -820,73 +833,86 @@ describe('the panel of the Centro', () => {
   const folderOf = (value: CloudPanelV1, oid: string) =>
     value.teachers.find((one) => one.oid === oid)!;
 
-  it('links by itself only what the sharing says, and the rest waits for somebody', async () => {
-    await school.exec('DELETE FROM gradebook.nuvem_professor');
-    drive.things.get(at.helena)!.people = ['helena@example.invalid'];
+  it('links by itself the folder called as one teacher, by the name or the account, and says so', async () => {
+    await school.exec(`DELETE FROM gradebook.nuvem_professor;
+      UPDATE gradebook.professor_conta SET nome='Juvenal Costa',email='ZÉCA@example.invalid' WHERE oid='${PAULA}'`);
+    // Who coordinates has every one of them, and it is shared with nobody else yet.
+    drive.things.get(at.helena)!.people = ['coordena@example.invalid'];
+    const nick = drive.add(at.root, 'Zeca');
     const first = await panel();
-    expect(folderOf(first, HELENA)).toMatchObject({
-      folder: { name: 'HELENA' },
-      isShared: true,
-      by: null,
+    expect([HELENA, PAULO, PAULA].map((oid) => folderOf(first, oid).folder?.name)).toEqual([
+      'HELENA',
+      'PAULO',
+      'Zeca',
+    ]);
+    expect(folderOf(first, PAULA)).toMatchObject({ by: null, suggested: null });
+    expect(first.changes.filter(({ kind }) => kind === 'found')).toHaveLength(3);
+    expect(first.changes.find(({ name }) => name === 'Zeca')).toMatchObject({
+      by: 'Portal',
+      oid: PAULA,
     });
-    expect(folderOf(first, PAULO)).toMatchObject({
+    // It was not theirs: what the Secretaria does stays.
+    await panel({ operation: 'link', oid: PAULA, folder: null });
+    expect(folderOf(await panel(), PAULA)).toMatchObject({
       folder: null,
-      suggested: at.paulo,
-      isShared: null,
+      suggested: { id: nick, isOnly: true },
     });
-    // Microsoft did not say it of that one.
-    expect(first.unread).toBe(200);
-    expect(folderOf(first, PAULA)).toMatchObject({ folder: null, suggested: null });
-    // Without a yes, nothing of it opens.
-    expect(await open(IS.paulo)).toEqual({ state: 'closed', reason: 'no-folder' });
-    expect(first.loose.map(({ name }) => name)).toEqual(['PAULO']);
-    const second = await panel({ operation: 'link-suggested' });
-    expect(folderOf(second, PAULO)).toMatchObject({
-      folder: { name: 'PAULO' },
-      by: 'Secretaria Inventada',
-    });
-    expect(names(await open(IS.paulo))).toEqual(['Diário do Paulo.docx']);
-    const made = await panel({ operation: 'create', oid: PAULA, name: 'PAULA' });
-    expect(folderOf(made, PAULA)).toMatchObject({ folder: { name: 'PAULA' }, suggested: null });
-    expect(names(await open(IS.paula))).toEqual([]);
+    expect(await open(IS.paula)).toEqual({ state: 'closed', reason: 'no-folder' });
+    await panel({ operation: 'link-suggested' });
+    expect(folderOf(await panel(), PAULA)).toMatchObject({ by: 'Secretaria Inventada' });
   });
 
-  it('opens the folder of a new teacher as soon as it is shared with them, whoever else has it', async () => {
-    // Who coordinates has every folder, and this one is not of them.
-    const shared = ['paula@example.invalid', 'paulo@example.invalid', 'helena@example.invalid'];
+  it('opens the folder of a new teacher as soon as there is one', async () => {
     expect(await open(IS.paula)).toEqual({ state: 'closed', reason: 'no-folder' });
     const folder = drive.add(at.root, 'PAULA');
     drive.add(folder, 'Boas-vindas.txt', { bytes: text('oi') });
-    drive.things.get(folder)!.people = shared.slice(1);
-    expect(await open(IS.paula)).toEqual({ state: 'closed', reason: 'no-folder' });
-    drive.things.get(folder)!.people = shared;
     expect(names(await open(IS.paula))).toEqual(['Boas-vindas.txt']);
+    // Theirs by now, whatever it is called after.
+    drive.things.get(folder)!.name = 'PAULO NUNES';
+    expect(names(await open(IS.paula))).toEqual(['Boas-vindas.txt']);
+    expect(folderOf(await panel(), PAULO).folder?.name).toBe('PAULO');
   });
 
-  it('only suggests by the name of the account', async () => {
-    await school.exec(
-      `UPDATE gradebook.professor_conta SET nome='Juvenal Costa',email='zeca@example.invalid' WHERE oid='${PAULA}'`,
-    );
-    const folder = drive.add(at.root, 'ZECA');
-    drive.things.get(folder)!.people = ['zeca@example.invalid', 'helena@example.invalid'];
-    expect(await open(IS.paula)).toEqual({ state: 'closed', reason: 'no-folder' });
-    expect(folderOf(await panel(), PAULA)).toMatchObject({ folder: null, suggested: folder });
-  });
-
-  it('links nothing when a folder may be of two, or is shared with another', async () => {
+  it('links nothing by itself to an account that is off or out of the group, nor without knowing', async () => {
     await school.exec('DELETE FROM gradebook.nuvem_professor');
-    drive.add(at.root, 'PAUL');
-    await school.exec(
-      `INSERT INTO gradebook.professor_conta(oid,nome,acesso) VALUES ('${ID(4)}','Helena Prado',true)`,
-    );
-    drive.things.get(at.paulo)!.people = ['paula@example.invalid'];
+    staff = [
+      { id: HELENA, name: 'Helena Duarte', email: null, enabled: false },
+      { id: PAULA, name: 'Paula Reis', email: null, enabled: true },
+    ];
     const value = await panel();
-    expect(value.teachers.map(({ folder, suggested }) => folder ?? suggested)).toEqual([
-      null,
-      null,
-      null,
-      null,
+    expect(value.teachers.map(({ folder }) => folder)).toEqual([null, null, null]);
+    expect(folderOf(value, HELENA).suggested).toEqual({ id: at.helena, isOnly: true });
+    staff = null;
+    expect((await panel()).teachers.every(({ folder }) => folder === null)).toBe(true);
+  });
+
+  it('leaves to somebody the folder that may be of two, or the two that may be of one', async () => {
+    await school.exec(`DELETE FROM gradebook.nuvem_professor;
+      INSERT INTO gradebook.professor_conta(oid,nome,email,acesso) VALUES ('${ID(4)}','Helena Prado','hprado@example.invalid',true)`);
+    staff!.push({ id: ID(4), name: 'Helena Prado', email: null, enabled: true });
+    const other = drive.add(at.root, 'PAULO NUNES');
+    const value = await panel();
+    expect(value.teachers.every(({ folder }) => folder === null)).toBe(true);
+    expect([HELENA, ID(4)].map((oid) => folderOf(value, oid).suggested)).toEqual([
+      { id: at.helena, isOnly: false },
+      { id: at.helena, isOnly: false },
     ]);
+    expect(folderOf(value, PAULO).suggested).toMatchObject({ isOnly: false });
+    expect(await open(IS.helena)).toEqual({ state: 'closed', reason: 'no-folder' });
+    expect(await open(IS.paulo)).toEqual({ state: 'closed', reason: 'no-folder' });
+    const still = await panel({ operation: 'link-suggested' });
+    expect(still.teachers.every(({ folder }) => folder === null)).toBe(true);
+    // With whom it is shared says which of the two.
+    drive.things.get(at.helena)!.people = ['hprado@example.invalid', 'paulo@example.invalid'];
+    drive.things.get(other)!.name = 'DIVERSOS';
+    const clear = await panel();
+    expect(folderOf(clear, ID(4)).suggested).toEqual({ id: at.helena, isOnly: true });
+    expect(folderOf(clear, HELENA).suggested).toBeNull();
+    expect(folderOf(clear, PAULO).folder?.name).toBe('PAULO');
+    // Of a name in the middle, there is only a guess.
+    await panel({ operation: 'link', oid: PAULO, folder: null });
+    drive.things.get(at.paulo)!.name = 'NUNES';
+    expect(folderOf(await panel(), PAULO).suggested).toEqual({ id: at.paulo, isOnly: true });
   });
 
   it('takes a folder from one teacher when it goes to another, with its bin', async () => {
@@ -1070,36 +1096,5 @@ describe('what the OneDrive itself shares', () => {
     );
     const { onDrive } = await shared(IS.paula);
     expect([onDrive.items.length > 20, onDrive.isCut]).toEqual([true, true]);
-  });
-
-  it('is not there in the test year', async () => {
-    isTest = true;
-    await school.exec('DELETE FROM gradebook.nuvem_professor');
-    expect(await seen(IS.helena)).toEqual([]);
-    expect(await open(IS.helena, from(books))).toEqual(REFUSED);
-    expect((await panel()).index).toBeNull();
-    expect(await panel({ operation: 'index' })).toMatchObject({ reason: 'off' });
-  });
-});
-
-describe('the test year', () => {
-  it('has a folder of its own, and never touches the ones of the teachers', async () => {
-    isTest = true;
-    expect(names(await open(IS.paula))).toEqual([]);
-    // The links of the school came along with the copy, and do not hold here.
-    expect(await open(IS.helena)).toEqual(REFUSED);
-    await school.exec('DELETE FROM gradebook.nuvem_professor');
-    expect(names(await open(IS.helena))).toEqual([]);
-    await put(IS.helena, 'nome=Teste.txt', text('teste'));
-    const file = [...drive.things.values()].find(({ name }) => name === 'Teste.txt')!;
-    await change(IS.helena, { operation: 'drop', items: [mine(file.id)] });
-    const above: string[] = [];
-    for (let id = file.parent; id; id = drive.things.get(id)!.parent)
-      above.push(drive.things.get(id)!.name);
-    expect(above.slice(1)).toEqual(['LIXEIRA DO PORTAL DO PROFESSOR', 'TESTE DO PORTAL']);
-    expect(await panel({ operation: 'root', id: at.root })).toMatchObject({ state: 'refused' });
-    // Another with the very same name does not get in the folder of the first.
-    await school.exec("UPDATE gradebook.professor_conta SET nome='Helena Duarte'");
-    expect(await open(IS.paulo)).toEqual({ state: 'closed', reason: 'no-folder' });
   });
 });

@@ -192,8 +192,8 @@ export type CloudTeacherV1 = {
   /** Whether the folder is shared with the person's account, so that the files open in Office; null when
    * Microsoft does not say. */
   readonly isShared: boolean | null;
-  /** The only folder that could be theirs, for somebody to say yes. */
-  readonly suggested: string | null;
+  /** A folder that may be theirs, for somebody to say yes, and whether it is the only one for them and they for it. */
+  readonly suggested: { readonly id: string; readonly isOnly: boolean } | null;
   readonly dropped: number;
 };
 export type CloudChangeLineV1 = {
@@ -221,7 +221,9 @@ export type CloudKindOfChangeV1 =
   | 'version'
   | 'write'
   | 'link'
-  | 'unlink';
+  | 'unlink'
+  /** The folder of a teacher linked by itself. */
+  | 'found';
 export type CloudIndexV1 = {
   /** How many things were looked at, and how many are shared with somebody. */
   readonly read: number;
@@ -237,8 +239,6 @@ export type CloudPanelV1 = {
     /** Whether the robot may read and change files, always with the teacher's yes. */
     readonly robot: boolean;
   };
-  /** In the test year the files are of a folder of their own. */
-  readonly isTest: boolean;
   /** The folder that has those of the teachers; null while nobody chose it, or when it is gone. */
   readonly root: CloudFolderOfV1 | null;
   readonly teachers: readonly CloudTeacherV1[];
@@ -248,15 +248,15 @@ export type CloudPanelV1 = {
   readonly unread: number | null;
   /** What the school gives to every teacher. */
   readonly school: readonly CloudSentV1[];
-  /** How far the search of what the OneDrive shares went; null in the test year, which has none. */
-  readonly index: CloudIndexV1 | null;
+  /** How far the search of what the OneDrive shares went. */
+  readonly index: CloudIndexV1;
   readonly changes: readonly CloudChangeLineV1[];
 };
 export type CloudPanelChangeV1 =
   | { operation: 'settings'; on?: boolean; sends?: boolean; robot?: boolean }
   | { operation: 'root'; id: string }
   | { operation: 'link'; oid: string; folder: string | null }
-  /** Every folder that could only be of one teacher. */
+  /** Every folder that may be of one teacher only. */
   | { operation: 'link-suggested' }
   /** A new folder with this name, for the teacher. */
   | { operation: 'create'; oid: string; name: string }

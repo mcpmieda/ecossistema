@@ -258,6 +258,9 @@ export function schoolDaysOffOfV1(days: readonly SchoolCalendarDayV1[]): SchoolD
   }
   return [...named, ...unmarked].sort((left, right) => left.date.localeCompare(right.date));
 }
+/** The Saturdays with lessons: no school day is a Sunday. */
+export const schoolSaturdaysOfV1 = (days: readonly SchoolCalendarDayV1[]) =>
+  schoolDaysOfV1(days).filter((date) => !isWeekdayV1(date));
 const DAY_OFF_NAMES_V1: Record<SchoolDayOffV1['kind'], string> = {
   feriado: 'Feriado',
   recesso: 'Recesso',

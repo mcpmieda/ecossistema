@@ -132,6 +132,8 @@ describe('what is said of an answer', () => {
       said(page({ cards: [{}] })),
       said(page({ kind: 'saved' })),
       said(page({ kind: 'failed', line: 'Não ouvi um pedido. Pode repetir?' })),
+      // Claude heard no request either.
+      said(page({ line: 'Não ouvi um pedido. Pode repetir?' })),
       said(page({ kind: 'failed', line: 'Ainda não há nota no 3º trimestre.' })),
       said(page({ kind: 'rest' }, { marks: 2 })),
       said(
@@ -148,6 +150,7 @@ describe('what is said of an answer', () => {
       'Ninguém.',
       'Escolha na tela.',
       'Tudo guardado.',
+      'Repita, por favor.',
       'Repita, por favor.',
       'Está na tela.',
       'São duas notas. Estão na tela.',

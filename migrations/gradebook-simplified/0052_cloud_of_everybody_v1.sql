@@ -3,38 +3,33 @@
 --   or delete it there; what is not here is of nobody in the portal, and is only seen and copied.
 -- - `nuvem_lixeira.inicio`: where the way back (`de`) begins, as in the address of the page: the teacher's own folder
 --   ('minha') or the `nuvem_envio` of the one of everybody.
--- The copy of the test year (0047), when there is one, gets the same, empty. A copy made from now on starts with the
--- first empty, and without the index of the school's OneDrive (0051), which the test year never uses.
+-- The Nuvem is the school's also in the test year (0047), which does not use these: a copy made from now on starts with
+-- them empty, and without the index of the OneDrive (0051).
 -- Additive. Apply BEFORE the deploy, after 0051.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '30s';
 
 DO $$
-DECLARE escola text;
 BEGIN
   -- A copy being made counts its tables from the start: one more in the middle would leave another out.
   IF EXISTS (SELECT 1 FROM ano_teste.estado WHERE feitos < passos) THEN
     RAISE EXCEPTION 'ano-teste-em-andamento';
   END IF;
-  FOREACH escola IN ARRAY ARRAY['gradebook', 'teste_gradebook'] LOOP
-    CONTINUE WHEN to_regclass(escola || '.nuvem_lixeira') IS NULL;
-    EXECUTE format($sql$
-      ALTER TABLE %1$I.nuvem_lixeira ADD COLUMN inicio text NOT NULL DEFAULT 'minha';
-      CREATE TABLE %1$I.nuvem_de_todos (
-        item text PRIMARY KEY CHECK (item ~ '^[A-Za-z0-9!_-]{8,120}$'),
-        oid uuid NOT NULL REFERENCES %1$I.professor_conta(oid),
-        em timestamptz NOT NULL DEFAULT now()
-      );
-      CREATE INDEX nuvem_de_todos_oid_idx ON %1$I.nuvem_de_todos (oid);
-      ALTER TABLE %1$I.nuvem_de_todos ENABLE ROW LEVEL SECURITY;
-      CREATE POLICY gradebook_app_backend_v1 ON %1$I.nuvem_de_todos FOR ALL TO gradebook_app USING (true) WITH CHECK (true);
-      REVOKE ALL ON %1$I.nuvem_de_todos FROM PUBLIC;
-      GRANT SELECT, INSERT, UPDATE, DELETE ON %1$I.nuvem_de_todos TO gradebook_app;
-    $sql$, escola);
-  END LOOP;
 END
 $$;
+
+ALTER TABLE gradebook.nuvem_lixeira ADD COLUMN inicio text NOT NULL DEFAULT 'minha';
+CREATE TABLE gradebook.nuvem_de_todos (
+  item text PRIMARY KEY CHECK (item ~ '^[A-Za-z0-9!_-]{8,120}$'),
+  oid uuid NOT NULL REFERENCES gradebook.professor_conta(oid),
+  em timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX nuvem_de_todos_oid_idx ON gradebook.nuvem_de_todos (oid);
+ALTER TABLE gradebook.nuvem_de_todos ENABLE ROW LEVEL SECURITY;
+CREATE POLICY gradebook_app_backend_v1 ON gradebook.nuvem_de_todos FOR ALL TO gradebook_app USING (true) WITH CHECK (true);
+REVOKE ALL ON gradebook.nuvem_de_todos FROM PUBLIC;
+GRANT SELECT, INSERT, UPDATE, DELETE ON gradebook.nuvem_de_todos TO gradebook_app;
 
 -- As in 0048, and without what came after it.
 CREATE OR REPLACE FUNCTION ano_teste.copiar_tabela_v1(qual ano_teste.tabela_v1) RETURNS void LANGUAGE plpgsql

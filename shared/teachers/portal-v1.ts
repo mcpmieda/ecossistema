@@ -162,6 +162,8 @@ export type TeachersPortalV1 = {
   bells: SchoolBellsDaysV1 | null;
   /** The weekdays without lessons in the school's calendar, each with its reason when it has one. */
   daysOff: readonly { day: string; text: string | null }[];
+  /** The Saturdays it has lessons on. */
+  saturdays: readonly string[];
   /** The classes of the teacher open again after a trimester closed. */
   releases: readonly ReleaseV1[];
   resources: readonly ResourceV1[];

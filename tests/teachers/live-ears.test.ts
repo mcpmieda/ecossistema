@@ -11,10 +11,14 @@ class Listener {
   onresult: ((event: object) => void) | null = null;
   onerror: ((event: { error: string }) => void) | null = null;
   onend: (() => void) | null = null;
-  readonly start = vi.fn(() => this.onaudiostart?.());
+  readonly start = vi.fn(() => this.begin());
   readonly abort = vi.fn(() => this.onend?.());
   constructor() {
     listeners.push(this);
+  }
+  /** The microphone is open. */
+  begin() {
+    this.onaudiostart?.();
   }
   /** Every result of this session until now, as the browser gives them. */
   say(...said: string[]) {
@@ -104,9 +108,44 @@ describe('one request after another, by the browser', () => {
     await vi.advanceTimersByTimeAsync(5000);
     expect(listeners).toHaveLength(1);
     await ears.start(() => '');
-    listeners.at(-1)!.onerror!({ error: 'network' });
-    listeners.at(-1)!.onend!();
-    await vi.advanceTimersByTimeAsync(0);
+    const refuse = (error: string) => {
+      listeners.at(-1)!.onerror!({ error });
+      listeners.at(-1)!.onend!();
+      return vi.advanceTimersByTimeAsync(1500);
+    };
+    for (let times = 0; times < 4; times++) await refuse('network');
     expect(told.at(-1)).toBe('offline');
+    await ears.start(() => '');
+    await refuse('service-not-allowed');
+    expect(told.at(-1)).toBe('unavailable');
+  });
+  it.each(['audio-capture', 'not-allowed', 'network'])(
+    'waits for Android to close what listened before, which it says as %s',
+    async (error) => {
+      const ears = browserEars()!;
+      ears.on({
+        open: () => told.push('open'),
+        voice: () => undefined,
+        heard: ({ text }: Heard) => heard.push(text),
+        lost: (why) => told.push(why),
+      });
+      vi.spyOn(Listener.prototype, 'begin').mockImplementationOnce(() => undefined);
+      await ears.start(() => '');
+      listeners[0]!.onerror!({ error });
+      listeners[0]!.onend!();
+      await vi.advanceTimersByTimeAsync(300);
+      expect(told).toEqual(['open']);
+      listeners[1]!.say('abre o 7A');
+      expect(heard).toEqual(['abre o 7A']);
+    },
+  );
+  it('does not come back after it was told to stop while it waited', async () => {
+    const ears = await begin();
+    listeners[0]!.onerror!({ error: 'audio-capture' });
+    listeners[0]!.onend!();
+    await vi.advanceTimersByTimeAsync(0);
+    ears.stop();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(listeners).toHaveLength(1);
   });
 });

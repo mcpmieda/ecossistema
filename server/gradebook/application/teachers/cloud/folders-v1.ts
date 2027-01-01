@@ -4,7 +4,7 @@ import type { RuntimeEnv } from '../../../../env';
 import { HttpError } from '../../../../http/security';
 import type { GradebookPostgresTransactionalPortV1 } from '../../../persistence/postgres/postgres-database-v1';
 import { textOrNullV1, yesV1 } from '../agenda-v1';
-import { mustBeOpenV1, type PortalPersonV1 } from '../portal-v1';
+import { mustBeOpenV1, TeachersPortalClosedV1, type PortalPersonV1 } from '../portal-v1';
 import { graphDriveV1, type DriveItemV1, type SharingV1, type TeachersDriveV1 } from './drive-v1';
 import type { CloudBaseV1 } from './trail-v1';
 
@@ -15,21 +15,10 @@ import type { CloudBaseV1 } from './trail-v1';
 type DatabaseV1 = GradebookPostgresTransactionalPortV1;
 type Row = Record<string, unknown>;
 
-/** The one of the test year, at the beginning of the drive: in it the real ones are never touched. */
-const TEST_ROOT = 'TESTE DO PORTAL';
-
 export function teachersDriveV1(env: RuntimeEnv): TeachersDriveV1 {
   if (env.TEACHERS_DRIVE) return env.TEACHERS_DRIVE as TeachersDriveV1;
   if (!env.NOTAS_SITE_ID) throw new HttpError(503, 'Unavailable');
   return graphDriveV1(env, env.NOTAS_SITE_ID);
-}
-/** The folder that has those of the teachers; null while the school did not choose it. */
-export async function rootOfV1(
-  env: RuntimeEnv,
-  drive: TeachersDriveV1,
-  chosen: string | null,
-): Promise<string | null> {
-  return env.TEACHERS_CLOUD_TEST ? (await drive.ensure(null, TEST_ROOT)).id : chosen;
 }
 
 export type AccountV1 = {
@@ -38,78 +27,82 @@ export type AccountV1 = {
   readonly email: string | null;
   /** The folder of theirs; null while there is none. */
   readonly folder: string | null;
+  /** Nobody gave them one nor took it away: what the Secretaria did is worth more than the rule. */
+  readonly isNew: boolean;
 };
 type NamedV1 = Pick<DriveItemV1, 'id' | 'name'>;
 export type PairV1 = { readonly oid: string; readonly folder: string };
+/** Of each folder, the accounts it is shared with, when Microsoft says it. */
+type PeopleV1 = ReadonlyMap<string, readonly string[] | null>;
 
 /** A folder of a teacher, and not the one that keeps those of who left. */
 export const isPersonsV1 = (name: string) => !normalizeStudentNameV1(name).startsWith('PROFESSOR');
-const beginsV1 = (name: string, wanted: string) =>
-  `${normalizeStudentNameV1(name)} `.startsWith(`${wanted} `);
-/** Whoever a folder may be of, by its name: the ones it is the beginning of the name of or, without any, those
- * with all of its words in their names. */
-function calledV1(accounts: readonly AccountV1[], wanted: string): AccountV1[] {
-  const begun = accounts.filter(({ name }) => beginsV1(name, wanted));
-  if (begun.length) return begun;
-  const words = wanted.split(' ');
-  return accounts.filter(({ name }) => {
-    const has = new Set(normalizeStudentNameV1(name).split(' '));
-    return words.every((word) => has.has(word));
-  });
-}
-/** Whoever has it in the name of the account: some go by another than their first. */
-const signedV1 = (accounts: readonly AccountV1[], wanted: string): AccountV1[] =>
-  accounts.filter(({ email }) =>
-    beginsV1((email ?? '').split('@')[0]!.replaceAll(/[._-]+/gu, ' '), wanted),
+const wordsV1 = (text: string) =>
+  normalizeStudentNameV1(text.replaceAll(/[._-]+/gu, ' ')).split(' ');
+const beginsV1 = (text: string, wanted: readonly string[]) => {
+  const words = wordsV1(text);
+  return wanted.every((word, index) => word === words[index]);
+};
+/** Whoever a folder is called as: by their first name, with or without the others, or by the name of their account,
+ * which is how everybody calls some of them. */
+const calledV1 = (accounts: readonly AccountV1[], wanted: readonly string[]) =>
+  accounts.filter(
+    ({ name, email }) =>
+      beginsV1(name, wanted) || (email !== null && beginsV1(email.split('@')[0]!, wanted)),
   );
+/** The only one with all of these words somewhere in their name. */
+function withWordsV1(accounts: readonly AccountV1[], wanted: readonly string[]): AccountV1[] {
+  const some = accounts.filter(({ name }) => {
+    const words = new Set(wordsV1(name));
+    return wanted.every((word) => words.has(word));
+  });
+  return some.length === 1 ? some : [];
+}
 
 /**
- * Pairs the folders of nobody with the accounts without one. `sure`: the folder is shared with that teacher, and
- * they are the only one of those it is shared with who has its name; with whom else it is shared, as whoever
- * coordinates, says nothing. `likely`: the name, or that of the account, leaves one pair only, and somebody has to
- * say yes: a teacher who left may have had the same one.
+ * Whose the folders of nobody may be. `sure`: called as one teacher and no other, who was never given one; they are
+ * linked by themselves (responsável, 01/01/2027), and the Secretaria changes what came out wrong. `likely`: there is a
+ * doubt, and somebody has to say yes. Of two, whoever it is shared with.
  */
 export function pairsV1(
   folders: readonly NamedV1[],
   accounts: readonly AccountV1[],
-  /** Of each folder, the accounts it is shared with, when Microsoft says it. */
-  shared: ReadonlyMap<string, readonly string[] | null>,
+  shared: PeopleV1,
 ): { sure: PairV1[]; likely: PairV1[] } {
   const found = folders
     .filter(({ name }) => isPersonsV1(name))
     .map(({ id, name }) => {
-      const wanted = normalizeStudentNameV1(name);
+      const wanted = wordsV1(name);
+      const called = calledV1(accounts, wanted);
+      const may = (called.length ? called : withWordsV1(accounts, wanted)).filter(
+        ({ folder }) => folder === null,
+      );
       const people = shared.get(id) ?? [];
-      const sharers = accounts.filter(
+      const told = may.filter(
         ({ oid, email }) =>
           people.includes(oid) || (email !== null && people.includes(email.toLowerCase())),
       );
-      const named = calledV1(accounts, wanted);
-      const theirs = named.filter((one) => sharers.includes(one));
-      const guessed = named.length ? named : signedV1(accounts, wanted);
-      return {
-        folder: id,
-        isSure: theirs.length === 1,
-        // Shared with others, and not with whoever has the name: it is not theirs.
-        may: guessed.filter(
-          (one) => one.folder === null && (!sharers.length || sharers.includes(one)),
-        ),
-      };
+      return { folder: id, isOne: called.length === 1, may: told.length ? told : may };
     });
-  const alone = found.flatMap(({ folder, isSure, may }) => {
-    const [one] = may;
-    if (!one || may.length > 1) return [];
-    const isOnly = found.every((other) => other.folder === folder || !other.may.includes(one));
-    return isOnly ? [{ oid: one.oid, folder, isSure }] : [];
-  });
-  const pairs = (sure: boolean) =>
-    alone.filter((one) => one.isSure === sure).map(({ oid, folder }) => ({ oid, folder }));
-  return { sure: pairs(true), likely: pairs(false) };
+  const pairs = found.flatMap(({ folder, isOne, may }) =>
+    may.map((one) => {
+      const isOnly = found.every((other) => other.folder === folder || !other.may.includes(one));
+      return { oid: one.oid, folder, isSure: isOne && one.isNew && isOnly };
+    }),
+  );
+  const which = (sure: boolean) =>
+    pairs.filter(({ isSure }) => isSure === sure).map(({ oid, folder }) => ({ oid, folder }));
+  return { sure: which(true), likely: which(false) };
 }
+/** The ones with no other teacher for the folder nor other folder for the teacher. */
+export const onlyPairsV1 = (pairs: readonly PairV1[]): PairV1[] =>
+  pairs.filter((one) =>
+    pairs.every((other) => other === one || (other.oid !== one.oid && other.folder !== one.folder)),
+  );
 
 export async function accountsV1(database: DatabaseV1): Promise<AccountV1[]> {
   const rows = await database.query<Row>(
-    `SELECT c.oid::text,c.nome,c.email,n.pasta FROM gradebook.professor_conta c
+    `SELECT c.oid::text,c.nome,c.email,n.pasta,(n.oid IS NULL)::int AS is_new FROM gradebook.professor_conta c
     LEFT JOIN gradebook.nuvem_professor n ON n.oid=c.oid WHERE c.no_grupo ORDER BY c.nome`,
     [],
   );
@@ -118,39 +111,33 @@ export async function accountsV1(database: DatabaseV1): Promise<AccountV1[]> {
     name: String(row.nome),
     email: textOrNullV1(row.email),
     folder: textOrNullV1(row.pasta),
+    isNew: yesV1(row.is_new),
   }));
 }
-type PairsV1 = ReturnType<typeof pairsV1> & {
-  /** Of the folders of nobody, as Microsoft told it. */
-  readonly shared: ReadonlyMap<string, SharingV1>;
-};
-/** The pairs there are to make among these folders. */
-export async function pairsOfV1(
-  drive: TeachersDriveV1,
+/** The folders of nobody. */
+export function looseOfV1(
   folders: readonly DriveItemV1[],
   accounts: readonly AccountV1[],
-): Promise<PairsV1> {
+): DriveItemV1[] {
   const taken = new Set(accounts.map(({ folder }) => folder));
-  const loose = folders.filter(({ id, kind }) => kind === 'folder' && !taken.has(id));
-  if (!loose.length || accounts.every(({ folder }) => folder !== null))
-    return { sure: [], likely: [], shared: new Map() };
-  const told = await drive.sharedWith(loose.map(({ id }) => id));
-  const shared = new Map(loose.map(({ id }, index) => [id, told[index]!]));
-  const people = new Map([...shared].map(([id, one]) => [id, one.people]));
-  return { ...pairsV1(loose, accounts, people), shared };
+  return folders.filter(({ id, kind }) => kind === 'folder' && !taken.has(id));
 }
 /** Links what is not linked: a teacher whose folder the Secretaria took away stays without one, and a folder that
- * is of somebody stays theirs. */
-export async function linkPairsV1(
+ * is of somebody stays theirs. It is told in what changed. */
+export async function linkAloneV1(
   database: DatabaseV1,
   pairs: readonly PairV1[],
-  by: string | null,
+  folders: readonly NamedV1[],
 ): Promise<void> {
   if (!pairs.length) return;
+  const names = new Map(folders.map(({ id, name }) => [id, name]));
   await database.executeNative(
-    `INSERT INTO gradebook.nuvem_professor(oid,pasta,por) SELECT x.oid,x.folder,$2::text
-    FROM jsonb_to_recordset($1::text::jsonb) AS x(oid uuid,folder text) ON CONFLICT DO NOTHING`,
-    [JSON.stringify(pairs), by],
+    `WITH x AS (SELECT * FROM jsonb_to_recordset($1::text::jsonb) AS x(oid uuid,folder text,name text)),
+      linked AS (INSERT INTO gradebook.nuvem_professor(oid,pasta) SELECT oid,folder FROM x
+        ON CONFLICT DO NOTHING RETURNING oid)
+    INSERT INTO gradebook.nuvem_mudanca(oid,por,quem,tipo,nome)
+      SELECT x.oid,x.oid,'Portal','found',x.name FROM x JOIN linked USING(oid)`,
+    [JSON.stringify(pairs.map((pair) => ({ ...pair, name: names.get(pair.folder)! })))],
   );
 }
 
@@ -174,23 +161,21 @@ export type CloudEntryV1 = {
 /** Of whom something sealed is: whoever gets another folder does not go on in the one before. */
 export const ownerOfV1 = ({ oid, folder }: CloudEntryV1) => `${oid} ${folder}`;
 
-/** The folder of who has none yet: the one that can only be theirs or, in the test year, a new one. */
+/** The folder of who has none yet: the one that can only be theirs, as soon as it is there. */
 async function findFolderV1(
-  env: RuntimeEnv,
   drive: TeachersDriveV1,
   database: DatabaseV1,
-  { oid, name, root, isNew }: { oid: string; name: string; root: string; isNew: boolean },
+  oid: string,
+  root: string,
 ): Promise<string | null> {
-  if (env.TEACHERS_CLOUD_TEST) {
-    const { id } = await drive.ensure(root, normalizeStudentNameV1(name));
-    await linkPairsV1(database, [{ oid, folder: id }], null);
-  } else {
-    // The Secretaria took it away: only they give another.
-    if (!isNew) return null;
-    const { inside } = await drive.look([], root);
-    const { sure } = await pairsOfV1(drive, inside, await accountsV1(database));
-    await linkPairsV1(database, sure, null);
-  }
+  const [{ inside }, accounts] = await Promise.all([drive.look([], root), accountsV1(database)]);
+  const { sure } = pairsV1(looseOfV1(inside, accounts), accounts, new Map());
+  // Of the others it is not known here whether their accounts are on.
+  await linkAloneV1(
+    database,
+    sure.filter((pair) => pair.oid === oid),
+    inside,
+  );
   // What was linked, and not what was asked for: the folder may have become of somebody else meanwhile.
   const [linked] = await database.query<Row>(
     'SELECT pasta FROM gradebook.nuvem_professor WHERE oid=$1::uuid',
@@ -215,23 +200,22 @@ export async function enterCloudV1(
       LEFT JOIN gradebook.nuvem_professor n ON n.oid=c.oid`,
       [oid],
     );
-    await mustBeOpenV1(tx, person, oid, found);
+    await mustBeOpenV1(tx, person, oid, found).catch((cause: unknown) => {
+      // The files are the same in the test year: who has only that portal open has them too.
+      if (!(cause instanceof TeachersPortalClosedV1) || cause.testWeeks === null) throw cause;
+    });
     return found!;
   });
   const name = textOrNullV1(row.nome);
   if (name === null) return { state: 'closed', reason: 'no-folder' };
   if (!yesV1(row.is_on) && !person.admin) return { state: 'closed', reason: 'off' };
   const drive = teachersDriveV1(env);
-  const root = await rootOfV1(env, drive, textOrNullV1(row.root));
+  const root = textOrNullV1(row.root);
   if (!root) return { state: 'closed', reason: 'off' };
+  // One the Secretaria took away, only they give back.
   const folder =
     textOrNullV1(row.folder) ??
-    (await findFolderV1(env, drive, database, {
-      oid,
-      name,
-      root,
-      isNew: yesV1(row.is_new),
-    }));
+    (yesV1(row.is_new) ? await findFolderV1(drive, database, oid, root) : null);
   if (!folder) return { state: 'closed', reason: 'no-folder' };
   return {
     env,

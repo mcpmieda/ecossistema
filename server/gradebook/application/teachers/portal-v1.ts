@@ -19,6 +19,7 @@ import { schoolBellsDaysV1 } from '../../../../shared/student-portal-contracts/s
 import {
   schoolCalendarDaysV1,
   schoolDaysOffOfV1,
+  schoolSaturdaysOfV1,
 } from '../../../../shared/student-portal-contracts/school-calendar-v1';
 import { readTermRangesV2 } from '../../../attendance/student-years-v2';
 import type {
@@ -396,13 +397,15 @@ export async function readTeachersPortalV1(
     const [school] = await tx.query<
       Row & Record<'bells' | 'calendar' | 'reminders', string | null>
     >(
-      `SELECT ${ASSISTANT_COLUMNS_V1},nuvem::int AS cloud,(SELECT bells_json::text FROM student_portal.school_bells_v1 WHERE academic_year=$1) AS bells,
+      // The files are the school's also in the test year, and the Centro turns them on for both: see testYearSqlV1.
+      `SELECT ${ASSISTANT_COLUMNS_V1},(SELECT nuvem::int FROM "gradebook".painel_professores) AS cloud,(SELECT bells_json::text FROM student_portal.school_bells_v1 WHERE academic_year=$1) AS bells,
         (SELECT days_json::text FROM student_portal.school_calendar_v1 WHERE academic_year=$1) AS calendar,
         (SELECT lembretes::text FROM gradebook.professor_conta WHERE oid=$2::uuid) AS reminders
       FROM gradebook.painel_professores`,
       // The teacher's own notes are not for whoever is in their place.
       [year, oid === person.oid ? oid : null],
     );
+    const calendar = schoolCalendarDaysV1.parse(JSON.parse(school?.calendar ?? '[]'));
     return {
       year,
       years: [...new Set([year, ...taught])].sort((a, b) => b - a),
@@ -416,12 +419,11 @@ export async function readTeachersPortalV1(
       classes,
       lessons: lessonsV1(grids, classes),
       bells: school?.bells == null ? null : schoolBellsDaysV1.parse(JSON.parse(school.bells)),
-      daysOff:
-        school?.calendar == null
-          ? []
-          : schoolDaysOffOfV1(schoolCalendarDaysV1.parse(JSON.parse(school.calendar))).map(
-              ({ date, note }) => ({ day: date, text: note ?? null }),
-            ),
+      daysOff: schoolDaysOffOfV1(calendar).map(({ date, note }) => ({
+        day: date,
+        text: note ?? null,
+      })),
+      saturdays: schoolSaturdaysOfV1(calendar),
       releases: (await releasesV1(tx, year)).filter(({ classId, subject }) =>
         mine.has(`${classId} ${subject}`),
       ),

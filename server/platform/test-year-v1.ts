@@ -5,8 +5,8 @@ import { TEST_YEAR_HEADER_V1, TEST_YEAR_PARAMETER_V1 } from '../../shared/test-y
  * prefix `teste_`, made and deleted by migrations/gradebook-simplified/0047. A request of a page that is in
  * it gets the same environment with what leads to the school marked: whoever opens a connection gives the
  * application the same SQL on the copy, and whoever keeps files only adds to them. Nothing else in the
- * server knows where it is, and what is not of a school year (accounts, groups, sessions, the Coletor)
- * is always the real one.
+ * server knows where it is, and what is not of a school year (accounts, groups, sessions, the Coletor and the
+ * teachers' files in the OneDrive) is always the real one.
  */
 const MARK = '#ano-teste';
 const isMarked = (value: string | undefined): value is string => value?.endsWith(MARK) === true;
@@ -19,7 +19,7 @@ const NAMED = new RegExp(String.raw`\b(${SCHEMAS})\.`, 'gu');
 const COMPARED = new RegExp(`((?:nspname|schemaname) ?= ?)'(${SCHEMAS})'`, 'gu');
 const TODAY = /\b(now|clock_timestamp)\(\) AT TIME ZONE 'America\/Bahia'/gu;
 /** A statement of the school on the copy, as `ano_teste.trocar_v1` has it: the schemas by their names there,
- * and the school's day some weeks behind. */
+ * and the school's day some weeks behind. A schema in quotes stays the school's. */
 export const testYearSqlV1 = (text: string): string =>
   text
     .replace(NAMED, 'teste_$1.')
@@ -132,14 +132,14 @@ export const centroOnTestYearV1 = <
   COUNCIL_ROOM: roomsApartV1(env.COUNCIL_ROOM, (name) =>
     name === COUNCIL_POINTER ? `${name}-teste` : name,
   ),
-  // The workbooks of the OneDrive are the real year's, and so are the teachers' folders.
+  // The workbooks of the OneDrive are the real year's.
   NOTAS_SYNC_SERVICE: undefined,
-  TEACHERS_CLOUD_TEST: true,
   PHOTO_STORAGE_SERVICE_KEY: markedKeyV1(env.PHOTO_STORAGE_SERVICE_KEY),
 });
-/** Where their pages read and write what is of a school year. */
+/** Where their pages read and write what is of a school year. The Nuvem is not of one: the teachers' files are the
+ * same in the test year. */
 const SCHOOL_PATHS =
-  /^\/api\/(?:gradebook|library|student-photos|student-portal\/admin|student-reconciliation)\//u;
+  /^\/api\/(?:gradebook\/(?!teachers-cloud)|library\/|student-photos\/|student-portal\/admin\/|student-reconciliation\/)/u;
 /** Whether a request is of the test year: it says so itself, in the header of the page's own requests or in the
  * address of what opens by itself, and never by a cookie. */
 export function saysTestYearV1(request: Request): boolean {

@@ -184,6 +184,24 @@ describe('who comes in', () => {
     const asMarcos = await read({ ...OFFICE, as: MARCOS.id });
     expect(asMarcos.classes.map(({ subject }) => subject)).toEqual(['MATEMÁTICA']);
   });
+  it('is told the days off and the Saturdays with lessons of the school calendar', async () => {
+    expect(await read()).toMatchObject({ daysOff: [], saturdays: [] });
+    await school.query(
+      'UPDATE student_portal.school_calendar_v1 SET days_json=$2::jsonb WHERE academic_year=$1',
+      [
+        YEAR,
+        JSON.stringify([
+          { date: '2026-03-20', kind: 'letivo' },
+          { date: '2026-03-21', kind: 'sabado-letivo' },
+          { date: '2026-04-21', kind: 'feriado', note: 'Tiradentes' },
+        ]),
+      ],
+    );
+    expect(await read()).toMatchObject({
+      daysOff: [{ day: '2026-04-21', text: 'Tiradentes' }],
+      saturdays: ['2026-03-21'],
+    });
+  });
   it('sees only the own classes, with who is in the classroom and what each part is worth', async () => {
     const portal = await read();
     expect(portal.classes).toHaveLength(1);

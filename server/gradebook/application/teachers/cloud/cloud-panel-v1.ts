@@ -9,20 +9,23 @@ import type {
 } from '../../../../../shared/teachers/cloud-v1';
 import { isCloudNameV1 } from '../../../../../shared/teachers/cloud-v1';
 import type { RuntimeEnv } from '../../../../env';
+import { teachersGroupV1 } from '../../../../platform/groups/teachers-group-v1';
 import type { GradebookPostgresTransactionalPortV1 } from '../../../persistence/postgres/postgres-database-v1';
 import { textOrNullV1, yesV1 } from '../agenda-v1';
 import type { ActorV1 } from '../class-changes-v1';
 import { CLOUD_BIN_V1 } from './bin-v1';
 import { cloudIndexV1, readOnV1 } from './cloud-index-v1';
 import { isoSqlV1, SENT_SQL_V1, sentOfV1 } from './cloud-v1';
-import type { DriveItemV1, TeachersDriveV1 } from './drive-v1';
+import type { DriveItemV1, SharingV1, TeachersDriveV1 } from './drive-v1';
 import {
   accountsV1,
   isPersonsV1,
-  linkPairsV1,
-  pairsOfV1,
-  rootOfV1,
+  linkAloneV1,
+  looseOfV1,
+  onlyPairsV1,
+  pairsV1,
   teachersDriveV1,
+  type PairV1,
 } from './folders-v1';
 import { climbV1, CloudRefusedV1 } from './trail-v1';
 
@@ -51,7 +54,7 @@ async function placeV1(env: RuntimeEnv, database: DatabaseV1): Promise<PlaceV1> 
     'SELECT nuvem_pasta AS root FROM gradebook.painel_professores',
     [],
   );
-  return { drive, root: await rootOfV1(env, drive, textOrNullV1(row!.root)) };
+  return { drive, root: textOrNullV1(row!.root) };
 }
 /** The folder that has those of the teachers, and the ones in it. */
 async function rootFoldersV1({ drive, root }: PlaceV1) {
@@ -63,14 +66,37 @@ async function rootFoldersV1({ drive, root }: PlaceV1) {
   };
 }
 
+/** Whose the folders of nobody may be, and with whom each is shared. What leaves no doubt is linked here, when the
+ * account is of the group and on. */
+async function pairUpV1(
+  env: RuntimeEnv,
+  database: DatabaseV1,
+  drive: TeachersDriveV1,
+  folders: readonly DriveItemV1[],
+): Promise<{ likely: PairV1[]; shared: Map<string, SharingV1> }> {
+  const [accounts, staff] = await Promise.all([accountsV1(database), teachersGroupV1(env)]);
+  const loose = looseOfV1(folders, accounts);
+  const told = loose.length ? await drive.sharedWith(loose.map(({ id }) => id)) : [];
+  const shared = new Map(loose.map(({ id }, index) => [id, told[index]!]));
+  const people = new Map([...shared].map(([id, one]) => [id, one.people]));
+  const { sure, likely } = pairsV1(loose, accounts, people);
+  const on = new Set(staff?.filter(({ enabled }) => enabled).map(({ id }) => id));
+  await linkAloneV1(
+    database,
+    sure.filter(({ oid }) => on.has(oid)),
+    folders,
+  );
+  return { likely: [...likely, ...sure.filter(({ oid }) => !on.has(oid))], shared };
+}
+
 export async function openCloudPanelV1(
   env: RuntimeEnv,
   database: DatabaseV1,
 ): Promise<CloudPanelV1> {
   const { drive, root: rootId } = await placeV1(env, database);
   const { root, folders } = await rootFoldersV1({ drive, root: rootId });
-  const { sure, likely, shared } = await pairsOfV1(drive, folders, await accountsV1(database));
-  await linkPairsV1(database, sure, null);
+  const { likely, shared } = await pairUpV1(env, database, drive, folders);
+  const only = new Set(onlyPairsV1(likely).map(({ oid }) => oid));
   const [[settings], rows, school, changes] = await Promise.all([
     database.query<Row>(
       `SELECT nuvem::int AS is_on,nuvem_envios::int AS sends,assistente_nuvem::int AS robot
@@ -114,7 +140,7 @@ export async function openCloudPanelV1(
       isShared: people
         ? people.includes(oid) || people.includes(String(row.email).toLowerCase())
         : null,
-      suggested: folder ? null : (suggested ?? null),
+      suggested: folder || !suggested ? null : { id: suggested, isOnly: only.has(oid) },
       dropped: Number(row.dropped),
     };
   });
@@ -125,7 +151,6 @@ export async function openCloudPanelV1(
       sends: yesV1(settings!.sends),
       robot: yesV1(settings!.robot),
     },
-    isTest: env.TEACHERS_CLOUD_TEST === true,
     root: root ? folderOfV1(root) : null,
     teachers,
     loose: folders
@@ -134,7 +159,7 @@ export async function openCloudPanelV1(
       .sort(byName),
     unread: [...sharing.values()].find(({ people }) => people === null)?.status ?? null,
     school: school.map(sentOfV1),
-    index: env.TEACHERS_CLOUD_TEST ? null : await cloudIndexV1(database),
+    index: await cloudIndexV1(database),
     changes: changes.map((row): CloudChangeLineV1 => ({
       id: String(row.id),
       at: String(row.at),
@@ -148,11 +173,9 @@ export async function openCloudPanelV1(
   };
 }
 
-/** The folders in one of the drive or, without one, at its beginning: in the test year, that of the folder of the
- * test. */
+/** The folders in one of the drive or, without one, at its beginning. */
 export async function pickFolderV1(env: RuntimeEnv, id: string | null): Promise<CloudPickV1> {
-  const drive = teachersDriveV1(env);
-  const inside = await drive.insideOf([id ?? (await rootOfV1(env, drive, null)) ?? 'root']);
+  const inside = await teachersDriveV1(env).insideOf([id ?? 'root']);
   return {
     folders: inside[0]!
       .filter(({ kind, name }) => kind === 'folder' && name !== CLOUD_BIN_V1)
@@ -175,17 +198,6 @@ async function mustBeOfTheSchoolV1({ drive, root }: PlaceV1, id: string): Promis
     if (id === own || (await climbV1(drive, own, id)) || (await climbV1(drive, id, own)))
       throw new CloudRefusedV1('inside-itself');
 }
-/** In the test year it is one of the folder of the test, and of no teacher: they all write in it. */
-async function mustBeOfTheTestV1(
-  { root }: PlaceV1,
-  database: DatabaseV1,
-  { id, name, parent }: DriveItemV1,
-): Promise<void> {
-  const accounts = await accountsV1(database);
-  if (parent !== root || name === CLOUD_BIN_V1 || accounts.some(({ folder }) => folder === id))
-    throw new CloudRefusedV1('inside-itself');
-}
-
 async function linkV1(
   { drive, root }: PlaceV1,
   database: DatabaseV1,
@@ -256,8 +268,6 @@ export async function changeCloudPanelV1(
       await setV1(database, change);
       break;
     case 'root': {
-      // In the test year it is always the one of the test.
-      if (env.TEACHERS_CLOUD_TEST) throw new CloudRefusedV1('off');
       const { id } = await folderV1(drive, change.id);
       const given = await database.query<Row>(
         'SELECT item FROM gradebook.nuvem_envio WHERE de IS NULL',
@@ -274,10 +284,9 @@ export async function changeCloudPanelV1(
     }
     case 'link-suggested': {
       const { folders } = await rootFoldersV1(place);
-      const { likely } = await pairsOfV1(drive, folders, await accountsV1(database));
-      await linkPairsV1(database, likely, actor.name);
-      for (const { oid, folder } of likely)
-        await tell(oid, 'link', folders.find(({ id }) => id === folder)!.name);
+      const { likely } = await pairUpV1(env, database, drive, folders);
+      for (const { oid, folder } of onlyPairsV1(likely))
+        await tell(oid, 'link', await linkV1(place, database, oid, folder, actor.name));
       break;
     }
     case 'create': {
@@ -288,9 +297,7 @@ export async function changeCloudPanelV1(
     }
     case 'give': {
       const folder = await folderV1(drive, change.id);
-      await (env.TEACHERS_CLOUD_TEST
-        ? mustBeOfTheTestV1(place, database, folder)
-        : mustBeOfTheSchoolV1(place, folder.id));
+      await mustBeOfTheSchoolV1(place, folder.id);
       await database.executeNative(
         `INSERT INTO gradebook.nuvem_envio(de,para,item,trilha,nome,pasta) VALUES(NULL,NULL,$1,'',$2,true)
         ON CONFLICT(de,para,item) DO UPDATE SET nome=EXCLUDED.nome`,
@@ -300,7 +307,6 @@ export async function changeCloudPanelV1(
       break;
     }
     case 'index':
-      if (env.TEACHERS_CLOUD_TEST) throw new CloudRefusedV1('off');
       await readOnV1(drive, database, INDEX_MS, change.again);
       break;
     case 'take-back': {

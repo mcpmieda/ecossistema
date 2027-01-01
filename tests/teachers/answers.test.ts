@@ -791,6 +791,8 @@ describe('the lessons', () => {
       'Quarta-feira, 10 de março, você tem 2 aulas, das 08:30 às 11:00: 08:30 6A e 10:15 8A.',
     );
     expect(day(6)).toBe('Sábado, 13 de março, você não tem aula.');
+    openSchool({ ...twoTerms(), saturdays: ['2027-03-13'] });
+    expect(day(6)).toBe('Sábado, 13 de março, é letivo, mas o horário desse dia não está aqui.');
     expect(day(0, '9A')).toBe(
       'Próxima aula: amanhã, das 07:00 às 07:45, 9A (sala 3). Na semana normal, 2 aulas no 9A: terça 07:00, quinta 07:00.',
     );

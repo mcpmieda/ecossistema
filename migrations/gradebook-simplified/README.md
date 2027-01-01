@@ -192,7 +192,7 @@ Aditiva: nada muda nos cinco esquemas da escola. **Aplicar antes** do deploy, de
 
 ## 0049 — Os padrinhos da turma (01/01/2027)
 
-`0049_class_godparents_v1.sql` (BN-DEC-196) cria `padrinho`: até três professores por turma, pela conta, e só eles mudam o Mapa de Sala. São três vagas por turma (`vaga` de 1 a 3), cada uma de um professor diferente, e por isso o quarto não cabe nem no banco. Quando há uma cópia do ano de teste, a mesma tabela nasce nela, vazia, sem refazer a cópia; com uma cópia pela metade, a migration para sem mudar nada. Aditiva. **Aplicar antes** do deploy, depois da `0047`: o Painel e o portal leem a tabela.
+`0049_class_godparents_v1.sql` (BN-DEC-196) cria `padrinho`: até três professores por turma, pela conta, e só eles mudam o Mapa de Sala. São três vagas por turma (`vaga` de 1 a 3), cada uma de um professor diferente, e por isso o quarto não cabe nem no banco. Quando há uma cópia do ano de teste, a mesma tabela nasce nela, vazia, sem refazer a cópia; com uma cópia pela metade, a migration para sem mudar nada. Aditiva. **Aplicar antes** do deploy, depois da `0047`: o Painel e o portal leem a tabela. **Aplicada em produção em 01/01/2027** (`20270101024543`), antes do deploy.
 
 ## 0050 — A voz do robô (01/01/2027)
 
@@ -204,4 +204,4 @@ Aditiva: nada muda nos cinco esquemas da escola. **Aplicar antes** do deploy, de
 
 ## 0052 — A pasta de todos os professores (01/01/2027)
 
-`0052_cloud_of_everybody_v1.sql` (BN-DEC-195) cria `nuvem_de_todos`: quem pôs cada coisa, pelo portal, numa pasta mostrada a todos; só essa pessoa a renomeia, move ou exclui ali. Em `nuvem_lixeira`, `inicio` diz onde começa o caminho de volta: a pasta do professor (`minha`, o padrão) ou a de todos. Quando há uma cópia do ano de teste, ela ganha o mesmo, sem ser refeita; as próximas nascem com a tabela vazia e sem `nuvem_indice` e `nuvem_leitura`. Com uma cópia pela metade, a migration para sem mudar nada. Aditiva. **Aplicar antes** do deploy, depois da `0051`: o portal lê a tabela e a coluna.
+`0052_cloud_of_everybody_v1.sql` (BN-DEC-195) cria `nuvem_de_todos`: quem pôs cada coisa, pelo portal, numa pasta mostrada a todos; só essa pessoa a renomeia, move ou exclui ali. Em `nuvem_lixeira`, `inicio` diz onde começa o caminho de volta: a pasta do professor (`minha`, o padrão) ou a de todos. A cópia do ano de teste não ganha nada, porque a Nuvem dela é a da escola; as próximas cópias nascem com a tabela vazia e sem `nuvem_indice` e `nuvem_leitura`. Com uma cópia pela metade, a migration para sem mudar nada. Aditiva. **Aplicar antes** do deploy, depois da `0051`: o portal lê a tabela e a coluna.
