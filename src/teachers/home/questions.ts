@@ -6,8 +6,9 @@ import type {
 } from '../../../shared/teachers/assistant-v1';
 import { plainV1 } from '../../../shared/teachers/names-v1';
 import { SCHOOL, type ClassTerm } from '../school';
+import { subjectName } from '../subjects';
 import { ALL, asCondition, inTerm } from './answers';
-import { IN_IT, isEnding, isOfEnd, tookIt } from './measures';
+import { capital, IN_IT, isEnding, isOfEnd, together, tookIt } from './measures';
 import {
   AGAIN,
   AROUND,
@@ -32,9 +33,9 @@ import {
   type Pieces,
 } from './question-text';
 import { NEAR } from './tips';
-import { classIn } from './understand';
+import { classIn, notTaughtIn } from './understand';
 import { asStart, asWords, TO_PASS, setOf } from './wordings';
-import { DAYS, isOfRoomToo, OF_LESSONS, plainIn, roomsIn, workIn } from './work-questions';
+import { DAYS, HELP, isOfRoomToo, OF_LESSONS, plainIn, roomsIn, workIn } from './work-questions';
 
 /*
  * What teachers ask the most, understood here: at once and for nothing. As with the grades, every word has
@@ -47,7 +48,7 @@ const OF_SOMEBODY = setOf(
   `como vai indo situacao resumo falta faltam faltas faltando faltado faltosos presenca sumiu passar passando passou nao ou
   precisa pontos ponto nota notas media abaixo quase subiu caiu soma tudo ficha cartao boletim abre abra abrir
   aluna bem mal fica ficar passaram aprovado aprovada aprovados reprovado reprovada reprovados reprovou
-  reprovaram ja sobre`,
+  reprovaram ja sobre desempenho rendimento aproveitamento`,
 );
 const TO_SEE = /\b(?:abr\w+|ficha|cartao|boletim|ver|veja|mostr\w+)\b/u;
 /** Unless it says that they did not, which may be the grade: "a Ana não fez a prova". */
@@ -1031,7 +1032,8 @@ function askedIn(request: string, at: At): AssistantActionV1 | null {
   if (at.last?.do === 'student' && alone !== rest) return ofSomebody(alone, at.last.who, at);
   if (at.isOfSeveral && !at.all) return comparedIn(rest, at);
   // "Essa turma", with none in sight, nor just talked about.
-  if (!at.named && !at.inSight && THIS_CLASS_SAID.test(rest) && !spokenOf(at.last)) return null;
+  if (!at.named && !at.inSight && THIS_CLASS_SAID.test(rest) && !spokenOf(at.last))
+    return whichOf(rest, at);
   const plain = plainIn(rest, at);
   if (plain) return plain;
   const rooms = roomsIn(rest, at);
@@ -1049,19 +1051,52 @@ function askedIn(request: string, at: At): AssistantActionV1 | null {
     amongIn(rest, at) ??
     endedIn(rest, at) ??
     goesOnIn(rest, at) ??
-    studentsIn(rest, at)
+    studentsIn(rest, at) ??
+    notTaught(rest)
   );
+}
+const labelsOf = () => [...new Set(SCHOOL.classes.map(({ label }) => label))];
+/** "Quantas faltas tem nessa turma?", on a page of all of them: the page asks of which one, when that is all it has to
+ * know. */
+function whichOf(rest: string, at: At): AssistantActionV1 | null {
+  const labels = labelsOf();
+  if (!askedIn(rest.replace(THIS_CLASS_SAID, '    '), { ...at, named: labels[0]! })) return null;
+  const choices = labels.map((one) => capital(rest.replace(THIS_CLASS_SAID, `no ${one}`).trim()));
+  return { do: 'ask', line: 'De qual turma?', choices };
+}
+/** "Abre Arte", of who does not teach it: what they teach, or where, a touch away. */
+function notTaught(rest: string): AssistantActionV1 | null {
+  const name = notTaughtIn(rest);
+  if (!name) return null;
+  const own = [...new Set(SCHOOL.classes.map(({ subject }) => subjectName(subject)))];
+  return {
+    do: 'ask',
+    line: `Você não dá aula de ${name}, só de ${together.format(own)}. Quer abrir?`,
+    choices:
+      own.length > 1 ? own.map((one) => `Abre ${one}`) : labelsOf().map((one) => `Abre o ${one}`),
+  };
 }
 /** "Deixa eu ver as notas dos alunos, quais turmas eu tenho?" asks only for what comes last. */
 const TO_LOOK =
   /^\s*(?:(?:(?:deixa )?eu )?ver )?as notas(?: dos(?: meus)? alunos)?,?\s+(?=(?:quem|quais|qual|quant[oa]s)\s)/iu;
+const ONLY_TO_SEE = setOf(
+  `deixa eu quero queria ver me mostra mostre mostrar pra para mim ai agora entao poe ponha bota bote botar coloca coloque
+  colocar joga jogue desenha desenhe desenhar isso essa resposta`,
+);
+/** "Quero ver isso", "desenha isso", with no page in it. */
+const SEE_IT =
+  /(?<!\p{L})(?:(?:ver|mostr[ae]|mostrar) (?:isso|essa resposta)|desenh[ae]r?)(?!\p{L})/iu;
 /** The question of a request, with every name as "{6A:4}" and without its class; null when it is none of
  * these. */
 export function questionIn(request: string, at: At): AssistantActionV1 | null {
   const said = request.replace(TO_LOOK, '');
   const rest = said.replace(ON_SCREEN, ' ');
-  if (rest === said) return askedIn(said, at);
+  if (rest === said && !SEE_IT.test(said)) return askedIn(said, at);
   // "Mostra na tela", alone, is what was just asked.
-  const action = /[\p{L}\d]/u.test(rest) ? askedIn(rest, at) : at.last;
+  const words = plainV1(rest).match(/[a-z\d]+/gu) ?? [];
+  const isAlone = words.every((word) => ONLY_TO_SEE.has(word));
+  const action = isAlone
+    ? (at.last ?? { ...HELP, line: 'O que você quer ver?' })
+    : askedIn(rest, at);
   return action && 'open' in action ? { ...action, open: true } : action;
 }
