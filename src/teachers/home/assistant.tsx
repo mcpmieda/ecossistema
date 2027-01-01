@@ -574,6 +574,7 @@ export function useAssistant({
   onUndo,
   onBook,
   onParts,
+  seating,
   onSeats,
 }: {
   grades: Grades;
@@ -606,6 +607,8 @@ export function useAssistant({
   ) => Booked & { ways?: readonly { label: string; book: () => Booked }[] };
   /** What some classes have a grade in now, once the school made a new activity. */
   onParts: Parameters<typeof useNewWork>[0];
+  /** How the class in sight sits now. */
+  seating: Seating;
   /** Puts the class in sight as it was said, and gives how to go back on it; null when the school did not take it. */
   onSeats: (seats: Seating) => Promise<(() => void) | null>;
 }) {
@@ -741,6 +744,7 @@ export function useAssistant({
     booked,
     partOf: (one) => usualPart(one, grades[one.id]!, termOf(one.id)),
     work: work.draft,
+    seating,
     isAloud: MOUTH.isOn,
   };
   const remember = (asked: string, did: AssistantActionV1 | null, said: string) => {

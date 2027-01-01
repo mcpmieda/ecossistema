@@ -121,6 +121,13 @@ describe('a student who goes to another seat', () => {
     group!.godparents = godparents;
   });
 
+  it('goes from where each one sits now, also before the school has it', () => {
+    const seating = ['6A-2', ...Array.from({ length: 35 }, () => null)];
+    const seat = read('onde senta o Davi')!;
+    const { line } = seatsTold(seat, { ...known, seating });
+    expect(line).toBe('{6A:2} senta na 1ª carteira da fila da porta.');
+  });
+
   it('takes what Claude read: a number without its class, and no move at all', () => {
     const move = { who: '2', to: 'swap', of: '6A:7', line: 0, desk: 0 } as const;
     const seat = { do: 'seat', class: '', asks: false } as const;

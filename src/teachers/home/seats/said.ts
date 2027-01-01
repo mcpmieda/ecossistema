@@ -101,9 +101,15 @@ const WAYS: readonly { way: string; read: (found: Found, who: Who) => To }[] = [
 ];
 
 /** What changes nothing, wherever it is. */
-const FILLERS =
-  /(?<![a-z\d@])(?:por (?:favor|gentileza)|(?:pra|para) mim|robo(?:zinho)?|ai|agora|entao|rapidinho|rapido|mesmo|logo|bem|mais|tambem|so|ne|viu|ok|ah|hum|opa|de novo)(?![a-z\d])/gu;
-const ON_MAP = /(?<![a-z\d])(?:la )?(?:no|pelo) mapa(?: d[ae] sala)?(?![a-z\d])/gu;
+const everywhere = (some: string) =>
+  new RegExp(String.raw`(?<![a-z\d@])(?:${some})(?![a-z\d])`, 'gu');
+const FILLERS = everywhere(
+  any(
+    'por (?:favor|gentileza)|(?:pra|para) mim|robo(?:zinho)?|de novo',
+    'ai|agora|entao|rapidinho|rapido|mesmo|logo|bem|mais|tambem|so|ne|viu|ok|ah|hum|opa',
+  ),
+);
+const ON_MAP = everywhere('(?:la )?(?:no|pelo) mapa(?: d[ae] sala)?');
 const BEFORE =
   '(?:(?:pode|poderia|consegue|quero|queria|preciso|gostaria de|que|voce|sabe|me|eu|e|vai|vamos|(?:sera que )?da (?:pra|para)|tem como|sera que|depois|diz|fala|mostra|na sala|na turma) )*';
 const AFTER = '(?: (?:na sala|hoje|ta|vai|um pouco))*';
@@ -139,10 +145,16 @@ const SWAP_WORDS = SWAPS.map(exactly);
 const MORE_SWAPS = exactly(`${WHO} com ${WHO}${OF_PLACE}?`);
 
 /** "Volta o mapa pra ordem alfabética", with no other word. It is the order of the call too. */
-const SORTS =
-  /^(?:(?:pode|quero|me|e) )*(?:poem?|coloc[ae]r?|coloque|bot[ae]r?|volt[ae]r?|arrum[ae]r?|(?:re)?organiz[ae]r?|deix[ae]r?|sent[ae]r?|refaz|monta|ordena)(?= )/u;
-const IN_ORDER =
-  /\b(?:ordem (?:alfabetica|d[aeo] (?:chamada|diario))|pela chamada|(?:numero|lugar) da chamada)\b/u;
+const SORTS = new RegExp(
+  `^(?:(?:pode|quero|me|e) )*${any(
+    'poem?|coloc[ae]r?|coloque|bot[ae]r?|volt[ae]r?|arrum[ae]r?|(?:re)?organiz[ae]r?',
+    'deix[ae]r?|sent[ae]r?|refaz|monta|ordena',
+  )}(?= )`,
+  'u',
+);
+const IN_ORDER = asWords(
+  'ordem (?:alfabetica|d[aeo] (?:chamada|diario))|pela chamada|(?:numero|lugar) da chamada',
+);
 const OF_ORDER = setOf(
   `a o as os de da do das dos em no na nos nas por pra pro para pela pelo ordem alfabetica chamada diario numero turma
   todos todo mundo cada um aluno alunos eles tudo mapa sala lugar lugares carteira carteiras cadeira cadeiras sentado
@@ -266,6 +278,16 @@ function askedIn(said: string, who: Who, isOfMap: boolean, isQuestion: boolean):
   return null;
 }
 
+/** "No 7B", taken out of it before. */
+const CLASS_GONE = new RegExp(
+  String.raw`(?:(?<!\p{L})(?:[dn]?[oa]|em|pr[oa]|(?:[dn]?a )?turma))?\s{3,}`,
+  'giu',
+);
+/** "O 5", by the number in the call, and not "a 5ª carteira". */
+const BY_NUMBER = new RegExp(
+  String.raw`(?<=(?<!\p{L})(?:[dn]?[oa]|a[oa]|com|pel[oa]|pr[oa]) )\d{1,2}(?![ªº\d,.]|[oa]? ?(?:${CHAIR}|${LINE}|lugar))`,
+  'giu',
+);
 /** What a request says of the seats, as the page does it; null when it is something else, or not all of it is understood.
  * With the map in sight (`isOnMap`), "em ordem alfabética" is of the seats, and not of a list. */
 export function seatsIn(
@@ -278,14 +300,9 @@ export function seatsIn(
   const add = (one: string) => `@${people.push(one) - 1}`;
   const plain = plainV1(
     said.masked
-      // "No 7B", taken out of it before.
-      .replace(/(?:(?<!\p{L})(?:[dn]?[oa]|em|pr[oa]|(?:[dn]?a )?turma))?\s{3,}/giu, ' ')
+      .replace(CLASS_GONE, ' ')
       .replace(NAMED, (one) => add(one.replace(/[{}]/gu, '')))
-      // "O 5", by the number in the call, and not "a 5ª carteira".
-      .replace(
-        /(?<=(?<!\p{L})(?:[dn]?[oa]|a[oa]|com|pel[oa]|pr[oa]) )(\d{1,2})(?![ªº\d,.]|[oa]? ?(?:carteira|cadeira|mesa|fila|fileira|coluna|lugar))/giu,
-        (number) => (about ? add(`${label}:${number}`) : number),
-      ),
+      .replace(BY_NUMBER, (number) => (about ? add(`${label}:${number}`) : number)),
   )
     .replace(/[^a-z\d@,]+/gu, ' ')
     .replace(/ ?,/gu, ' ,');

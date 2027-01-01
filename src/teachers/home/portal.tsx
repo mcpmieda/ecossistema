@@ -297,6 +297,7 @@ export function HomePortal({
     },
     onSave: setMarks,
     onParts: setParts,
+    seating: seating.seating,
     onSeats: async (seats) =>
       (await seating.onArrange(seats)) ? () => latestSeating.current.onUndo?.() : null,
     onUndo: undo,

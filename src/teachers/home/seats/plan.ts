@@ -138,9 +138,34 @@ function changeTold(
   return `${names} trocam de lugar: ${refOf(target, one!)} na ${to(one!)}, ${refOf(target, other!)} na ${to(other!)}.`;
 }
 
+/** The seats a question is of. At the back are the last ones with somebody. */
+function seatsAsked(move: SeatMoveV1, now: Seating, near: number, desks: Desks): number[] {
+  const { to, line, desk } = move;
+  if (to === 'swap') return [near];
+  if (to === 'front') return rowFrom(0, desks);
+  if (to === 'back') {
+    const rows = now.slice(0, desks.seats).map((id, seat) => (id ? rowOf(seat, desks) : 0));
+    return rowFrom(Math.max(...rows), desks);
+  }
+  return to === 'desk' && !line ? rowFrom(desk - 1, desks) : desksFor(move, 0, near, desks);
+}
+/** How a place is said, before who sits there; with many seats in it, they come in their order. */
+function placeTold(
+  { to, line, desk }: SeatMoveV1,
+  near: string,
+  seat: number,
+  desks: Desks,
+): string {
+  if (isNextTo(to)) return `${capital(NEXT_TO[to])} de ${near}`;
+  if (to === 'front') return 'Na frente';
+  if (to === 'back') return 'No fundo';
+  if (desk && line) return `Na ${seatName(seat, desks)}`;
+  if (desk) return `Na ${desk}ª carteira de cada fila`;
+  return `Na ${line === 1 ? 'fila da porta' : `${line}ª fila`}, da frente para o fundo`;
+}
 /** Who sits there, or where somebody does. */
-function askedOf({ who, to, of, line, desk }: SeatMoveV1, now: Seating, room: Room): Told {
-  const { target, students, desks } = room;
+function askedOf(move: SeatMoveV1, now: Seating, { target, students, desks }: Room): Told {
+  const { who, to, of, line, desk } = move;
   const named = (ref: string) => students.find((one) => ref === `${target.label}:${one.number}`)!;
   const at = (one: Student) => now.indexOf(one.id);
   const tell = (said: string, people: readonly Student[]): Told => ({
@@ -149,52 +174,24 @@ function askedOf({ who, to, of, line, desk }: SeatMoveV1, now: Seating, room: Ro
     found: people.map((one) => ({ number: one.number, text: seatName(at(one), desks) })),
   });
   const seatOf = (one: Student) => `${refOf(target, one)} senta na ${seatName(at(one), desks)}`;
-  const sitting = (seats: readonly number[]) =>
-    seats.flatMap((seat) => students.find(({ id }) => id === now[seat]) ?? []);
-  const names = (people: readonly Student[]) =>
-    together.format(people.map((one) => refOf(target, one)));
-  const sit = (people: readonly Student[]) => (people.length > 1 ? 'sentam' : 'senta');
   const asked = who ? named(who) : null;
   const near = of ? named(of) : null;
-  const isPlace = near || line || desk || to === 'front' || to === 'back';
+  const isPlace = near !== null || line + desk > 0 || to === 'front' || to === 'back';
   if (asked && !isPlace) return tell(`${seatOf(asked)}.`, [asked]);
-  const last = Math.max(
-    ...now.slice(0, desks.seats).map((id, seat) => (id ? rowOf(seat, desks) : 0)),
-  );
-  const rows = { front: 0, back: last } as const;
-  const isOfRow = to === 'front' || to === 'back' || (to === 'desk' && !line);
-  const row = to === 'front' || to === 'back' ? rows[to] : desk - 1;
-  const move = { who, to, of, line, desk };
-  const seats = isOfRow
-    ? rowFrom(row, desks)
-    : to === 'swap'
-      ? [at(near!)]
-      : desksFor(move, 0, near ? at(near) : -1, desks);
-  const people = sitting([...seats].sort((one, other) => one - other));
+  if (!isPlace) throw new Cannot('De que lugar você fala?');
+  const seats = seatsAsked(move, now, near ? at(near) : -1, desks).sort((a, b) => a - b);
+  const people = seats.flatMap((seat) => students.find(({ id }) => id === now[seat]) ?? []);
   if (asked) {
+    const both = near ? [asked, near] : [asked];
     const isThere = people.includes(asked);
-    const others = near ? [asked, near] : [asked];
-    return tell(`${isThere ? 'Sim' : 'Não'}: ${others.map(seatOf).join('; ')}.`, others);
+    return tell(`${isThere ? 'Sim' : 'Não'}: ${both.map(seatOf).join('; ')}.`, both);
   }
-  const place = near
-    ? `${capital(NEXT_TO[to as keyof typeof NEXT_TO])} de ${refOf(target, near)}`
-    : { front: 'Na frente', back: 'No fundo' }[to as 'front' | 'back'];
-  if (place)
-    return people.length
-      ? tell(`${place} ${sit(people)} ${names(people)}.`, people)
-      : tell(`${place} não senta ninguém.`, near ? [near] : []);
-  if (desk && line) {
-    const name = `A ${seatName(seats[0]!, desks)}`;
-    return people.length
-      ? tell(`Na ${seatName(seats[0]!, desks)} senta ${names(people)}.`, people)
-      : tell(`${name} está vazia.`, []);
-  }
-  const where = line
-    ? `Na ${line === 1 ? 'fila da porta' : `${line}ª fila`}, da frente para o fundo`
-    : `Na ${desk}ª carteira de cada fila`;
-  return people.length
-    ? tell(`${where}: ${names(people)}.`, people)
-    : tell(`${where}, ninguém.`, []);
+  const place = placeTold(move, near ? refOf(target, near) : '', seats[0]!, desks);
+  if (!people.length) return tell(`${place} não senta ninguém.`, near ? [near] : []);
+  const names = together.format(people.map((one) => refOf(target, one)));
+  const isList = to === 'desk' && !(line && desk);
+  const sit = people.length > 1 ? 'sentam' : 'senta';
+  return tell(isList ? `${place}: ${names}.` : `${place} ${sit} ${names}.`, people);
 }
 
 /** "O 30", without the class, is of the one that was said or in sight. */
@@ -230,11 +227,7 @@ function peopleIn(
 }
 
 /** What comes of it: a map to say yes to, an answer, what has to be asked, or why it cannot be. */
-export function seatsTold(
-  asked: Seat,
-  known: Known,
-  seatsOf: (group: SchoolClass) => Seating = ({ seats }) => seats,
-): Told {
+export function seatsTold(asked: Seat, known: Known): Told {
   try {
     const said = asked.class ? groupCalled(asked.class, known) : null;
     const action = withClass(asked, (said ?? known.group).label);
@@ -245,7 +238,9 @@ export function seatsTold(
     const students = known.grades[target.id]!;
     const desks = desksOf(target.room);
     const room = { target, students, desks };
-    const now = seated(seatsOf(target), students, desks);
+    // Of the class in sight somebody may have just been moved by hand.
+    const isShown = target.classId === known.group.classId;
+    const now = (isShown && known.seating) || seated(target.seats, students, desks);
     if (asks) {
       const told = moves.map((move) => askedOf(move, now, room));
       const found = told.flatMap((one) => one.found ?? []);
