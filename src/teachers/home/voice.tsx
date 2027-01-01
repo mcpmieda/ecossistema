@@ -242,6 +242,11 @@ export function useVoice(dictation: Dictation | null, told: Told) {
     if (!now.current.held) return;
     now.current.held = false;
     now.current.over = performance.now();
+    // A touch is for something else, and says it at once.
+    if (how === 'send' && !asking && !locked && now.current.over - now.current.from < HELD_MS) {
+      voice?.abort();
+      return end.current();
+    }
     now.current.cut ||= how === 'keep';
     // The browser's question stays until it is answered.
     if (asking) return;
@@ -361,8 +366,8 @@ export function MicButton({
         ref={button}
         type="button"
         className="ta-mic"
-        aria-label={listening ? 'Solte para enviar' : 'Segure para falar'}
-        title={`${ready ? 'Microfone pronto: s' : 'S'}egure para falar, solte para enviar`}
+        aria-label={listening ? 'Solte para enviar' : 'Toque para falar ao vivo, ou segure'}
+        title={`${ready ? 'Microfone pronto: t' : 'T'}oque para falar ao vivo, ou segure e solte para enviar`}
         aria-pressed={listening}
         data-open={open}
         data-ready={ready}

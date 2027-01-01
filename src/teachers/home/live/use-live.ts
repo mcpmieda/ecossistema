@@ -15,13 +15,22 @@ const TICK_MS = 100;
 /** Whoever speaks again this soon after a request was taken may be still saying it. */
 const SAME_MS = 2500;
 
-export type LiveSpoken = { ears: AssistantEarsV1; cost: number; others: readonly string[]; spoken: number };
+export type LiveSpoken = {
+  ears: AssistantEarsV1;
+  cost: number;
+  others: readonly string[];
+  spoken: number;
+};
 type Told = {
   words: () => string;
   /** Whether the page understands all of it by itself. */
   isClear: (text: string) => boolean;
   /** What is done with a request: whether it was one for the robot. */
-  take: (text: string, spoken: LiveSpoken, before: string | null) => Promise<boolean>;
+  take: (
+    text: string,
+    spoken: LiveSpoken,
+    now: { before: string | null; sinceLast: number },
+  ) => Promise<boolean>;
   lost: (why: Lost | 'silence') => void;
 };
 /** What it is doing, for it to be seen. */
@@ -36,7 +45,13 @@ export function useLive(ears: LiveEars | null, told: Told) {
   const last = useRef(told);
   last.current = told;
   const pace = useRef(ownPace());
-  const now = useRef({ heard: null as Heard | null, voice: 0, began: 0, asked: 0, taken: { text: '', at: 0 } });
+  const now = useRef({
+    heard: null as Heard | null,
+    voice: 0,
+    began: 0,
+    asked: 0,
+    taken: { text: '', at: 0 },
+  });
   const queue = useRef(Promise.resolve());
 
   const stop = (why?: Lost | 'silence') => {
@@ -51,6 +66,7 @@ export function useLive(ears: LiveEars | null, told: Told) {
     const at = performance.now();
     const { taken, began, voice } = now.current;
     const before = taken.text && began - taken.at < SAME_MS ? taken.text : null;
+    const sinceLast = began - now.current.asked;
     now.current.heard = null;
     now.current.taken = { text: said, at };
     ears!.next();
@@ -59,7 +75,8 @@ export function useLive(ears: LiveEars | null, told: Told) {
     setStep('listening');
     const spoken = { ears: ears!.ears, cost, others, spoken: Math.round(voice - began) };
     queue.current = queue.current.then(async () => {
-      if (await last.current.take(said, spoken, before)) now.current.asked = performance.now();
+      if (await last.current.take(said, spoken, { before, sinceLast }))
+        now.current.asked = performance.now();
     });
   };
   const tick = () => {
@@ -73,7 +90,10 @@ export function useLive(ears: LiveEars | null, told: Told) {
       return;
     }
     if (!heard.isWhole) return setGoesIn(null);
-    const wait = waitFor(heard.text, { isClear: last.current.isClear(heard.text), pace: pace.current.factor() });
+    const wait = waitFor(heard.text, {
+      isClear: last.current.isClear(heard.text),
+      pace: pace.current.factor(),
+    });
     if (quiet >= wait) return close(heard);
     setGoesIn(wait);
   };
