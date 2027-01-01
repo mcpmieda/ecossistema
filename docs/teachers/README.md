@@ -50,7 +50,18 @@ Tocar num professor, em Painel › Professores, ou em alguém de Assistente › 
 - **A Secretaria entra no lugar do professor** (`/professores?professor=<conta>`), também com o portal fechado, e o histórico guarda o nome dela. Só não vê nem muda os lembretes, que são do professor (BN-DEC-157).
 - **Fotos dos alunos:** só dos alunos das próprias turmas, com as regras do Centro (`teachesAllV1` e a mesma guarda de fotos): ficam no navegador de quem entrou, só são pedidas de novo se mudaram, e somem ao sair, ao vencer a sessão ou se outra pessoa entrar. O tom do boneco sai da própria foto, no navegador, e não é guardado.
 - **Faltas do mês:** só na própria matéria, lidas à parte (`?faltas=1`) para não atrasar a abertura, e só o mês, não o ano: é a leitura mais pesada da escola.
+- **Faltas do ano** (`?faltas-do-ano=<turma>`, `readYearAbsencesV1`): só com o botão "Ano" escolhido, e uma turma por vez. São as da Ficha, na matéria do professor; quem não tem todos os meses completos no diário aparece com "–".
 - **Prova paralela** de quem não precisou aparece como "–", com a regra do Banco: nas planilhas ela vem "Não fez" para a turma inteira.
+
+## O botão "Ano" (BN-DEC-204)
+
+O ano é um período como os outros: `classYear` (`school.ts`) tem o formato de um trimestre, sem avaliações, e leva os três trimestres dentro (`year`). `standingOf` responde por ele com `sumOf`, a mesma soma do robô. Por isso Sala, Hoje, a ficha do aluno, a régua e os destaques não sabem que é o ano.
+
+- **Só as Notas têm tela própria** (`year-sheet.tsx`), porque não há avaliação para digitar. `takesGrades` é sempre falso no ano.
+- **No portal, `termOf` é o que se vê e `trimesterOf`, o trimestre para onde a nota vai:** o robô, o histórico e a gravação usam o segundo.
+- **Como o ano terminou** (`?finais=1`) só é lido com o "Ano" escolhido e depois que a recuperação final começa. Enquanto não chega, a situação fica em espera; se falhar, aparece "–" e um aviso, nunca um palpite.
+- **O robô:** "mostra o ano todo do 7A" abre ali, sem IA (`YEAR_TERM`, o 5 de `open.term`; o 4 é a recuperação final). `Known.isYear` faz toda pergunta sem período ser do ano.
+- **Na linha dos trimestres do celular** o nome é curto ("1º tri"), e o toque tem 44 px de altura, 8 a mais do que se vê.
 
 ## Os anos
 

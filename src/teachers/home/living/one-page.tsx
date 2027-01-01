@@ -107,7 +107,8 @@ export function actOfOne(subjects: readonly OfSubject[], id: string, ways: React
     line: `${group.label}, número ${student.number}. ${outlook(standing, term)}`,
     under: (
       <div className="la-tiles">
-        {subjects.map((of, at) => (
+        {/* The grades are of a trimester. */}
+        {(term.year ? [] : subjects).map((of, at) => (
           <section
             key={of.group.id}
             className="la-tile"

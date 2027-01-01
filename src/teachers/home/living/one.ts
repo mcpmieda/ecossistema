@@ -1,6 +1,7 @@
 import type { FinalV1 } from '../../../../shared/teachers/portal-v1';
 import {
   classTerm,
+  classYear,
   markOf,
   SCHOOL,
   type ClassTerm,
@@ -10,8 +11,8 @@ import {
   type Student,
 } from '../../school';
 import type { Known } from '../answers';
-import { sumOf, termsOf } from '../measures';
-import { inBlocks, levelIn, standingOf, type Level, type Standing } from '../standing';
+import { termsOf } from '../measures';
+import { inBlocks, levelIn, standingOf, sumOf, type Level, type Standing } from '../standing';
 
 /*
  * Everything there is of one student, for the page that shows only them: in each subject the teacher has with
@@ -40,7 +41,9 @@ export type OfSubject = {
   line: { shares: readonly { id: string; share: number; level: Level }[]; at: number } | null;
 };
 function inSubject(group: SchoolClass, student: Student, known: Known): OfSubject {
-  const term = known.termOf(group.id);
+  const term = known.isYear
+    ? classYear(group.parts, { ends: known.finals?.[group.id] })
+    : known.termOf(group.id);
   const standing = standingOf(student, term);
   const all = known.grades[group.id]!.map((one) => ({ one, ...standingOf(one, term) }))
     .filter(({ share }) => share !== null)

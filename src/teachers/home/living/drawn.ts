@@ -1,8 +1,8 @@
 import type { ActionV1, MeasureV1 } from '../../../../shared/teachers/assistant-v1';
 import { isMissing, markOf, pointsText, type SchoolClass, type Student } from '../../school';
 import { subjectName } from '../../subjects';
-import { many, sumOf, termsOf, WORDS, type Period } from '../measures';
-import { MANY_ABSENCES, passingShare, type Level } from '../standing';
+import { many, termsOf, WORDS, type Period } from '../measures';
+import { MANY_ABSENCES, passingShare, sumOf, type Level } from '../standing';
 
 /*
  * An answer that has no page of its own is drawn from what was counted for it: everybody that was looked at, and
