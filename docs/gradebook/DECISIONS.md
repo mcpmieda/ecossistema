@@ -4185,6 +4185,15 @@ demora da resposta, "precisa ser instantâneo". Autorizou a lista com "pode faze
 - **"Desce", "sobe", "vai pro fim", "vai pro começo", "volta" e "fecha"** movem a página, sem IA. "Volta" nunca sai do portal.
 - **A resposta que a própria página dá sai na hora.** Parada, a página quase não gasta: o que ninguém vê não se anima.
 
+## BN-DEC-189 - Carteira sem aluno fica sem material
+
+**Responsável, 31/12/2026**, com o print de uma turma pequena: "Cadeiras de alunos que não existem com material. Deixe elas sem
+material. Não só nessa turma né, de forma geral".
+
+- Caderno, mochila, estojo e garrafa só aparecem com um aluno sentado ali: na Sala, no Mapa de Sala, na cena "em alerta" da página Hoje e
+  no voo da escola. A mesa do professor continua com os livros dela.
+- Na cena "em alerta", cada aluno fica na carteira do Mapa de Sala, e a do xerife, vazia.
+
 ## BN-DEC-191 - A ficha do professor, na aba lateral
 
 Pedido do responsável em 31/12/2026: "lá no painel do professor, no centro de administração, eu queria que quando clicasse em um professor,

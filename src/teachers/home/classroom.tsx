@@ -1,6 +1,6 @@
 import { Button, Label, Slider } from '@heroui/react';
 import { Shuffle } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   isMissing,
   pointsText,
@@ -16,8 +16,8 @@ import wood from './assets/madeira.webp';
 import { written, type Shown } from './assistant';
 import { Figure, figuresIn } from './figure';
 import { desksOf, roomOn, seatsFor, type Plan } from './plans';
-import { RoomScreen, useStage } from './room';
-import { seated as seatedIn, type Seating } from './seating';
+import { RoomPicture, RoomScreen, useStage } from './room';
+import { freeDesks, seated as seatedIn, type Seating } from './seating';
 import { reducedMotion } from './device';
 import { firstName, nameIn, passingShare, standingOf, type Lens, type Standing } from './standing';
 
@@ -287,16 +287,13 @@ export function Classroom({
   const floor = 100 - (100 * plan.width) / plan.height / ratio;
   const order = seatedIn(seating, students, desksOf(group.room));
   const seats = seatsFor(plan, order.length);
+  const free = freeDesks(order);
   const seatOf = (student: Student) => order.indexOf(student.id);
   const { drawn, metreAt } = figuresIn(plan, phone);
   const { stage, scale } = useStage(phone ? 0.38 : 0.9);
   const [guess, setGuess] = useState(0);
   /** The picture that has come: until it is the room's own, nobody sits in the air. */
   const [come, setCome] = useState('');
-  const picture = useRef<HTMLImageElement>(null);
-  useLayoutEffect(() => {
-    if (picture.current?.complete) setCome(plan.light);
-  }, [plan.light]);
   const { spotlight, draw } = useDraw(students, onStudent);
   const seated = students.map((student) => ({ student, standing: standingOf(student, term) }));
   const spots = shown ? spotsOf(shown) : null;
@@ -365,24 +362,13 @@ export function Classroom({
       >
         <SchoolAround plan={plan} isDark={dark} />
         <div className="tr-stage" ref={stage} style={{ '--scale': scale } as CSSProperties}>
-          <img
-            ref={picture}
-            className="tr-picture"
-            src={plan.light}
-            alt=""
-            draggable={false}
-            decoding="sync"
-            onLoad={() => setCome(plan.light)}
-            // Without it the class is there all the same.
-            onError={() => setCome(plan.light)}
-          />
-          <img
+          <RoomPicture className="tr-picture" plan={plan} free={free} onCome={setCome} />
+          <RoomPicture
             className="tr-picture tr-dark"
-            src={plan.light}
-            alt=""
-            draggable={false}
-            data-on={dark}
-            style={{ maskImage: holes || undefined }}
+            plan={plan}
+            free={free}
+            isOn={dark}
+            mask={holes}
           />
           <RoomScreen view={plan} group={group} headline={headline} detail={detail} />
           <svg

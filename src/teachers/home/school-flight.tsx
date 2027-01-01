@@ -3,8 +3,9 @@ import { School, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { SCHOOL, type SchoolClass } from '../school';
 import { go, type Tab } from './pages';
-import { roomOn, type Plan } from './plans';
+import { desksOf, roomOn, type ClassPlan } from './plans';
 import type { Flying } from './school-map';
+import { freeDesks, seated } from './seating';
 
 /** The 3D comes by itself while nobody is waiting for anything, or when it is opened. */
 const bringSchool = async () => (schoolHere = await import('./school-map'));
@@ -59,9 +60,11 @@ export const SchoolButton = ({
   </Button>
 );
 
-/** The room's own picture, for the camera to fly to; none while the class has no room. */
-const planFor = ({ room }: SchoolClass, phone: boolean) =>
-  room === undefined ? null : roomOn(phone, room);
+/** The class's own room as on its page, for the camera to fly to; none while it has no room. */
+const planFor = ({ room, seats, students }: SchoolClass, phone: boolean): ClassPlan | null =>
+  room === undefined
+    ? null
+    : { ...roomOn(phone, room), free: freeDesks(seated(seats, students, desksOf(room))) };
 
 /**
  * The school seen from above, where a class is chosen by its room, and the camera's way between it and
@@ -148,7 +151,7 @@ export function useSchoolFlight({
     if (!['hoje', 'sala', 'escola'].includes(tab) || flying) return;
     // Whoever asked the browser to spend little gets it when it is asked for.
     if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
-    const others = new Map<number, Plan>();
+    const others = new Map<number, ClassPlan>();
     if (tab !== 'hoje')
       for (const one of classes) {
         const plan = planFor(one, phone);
