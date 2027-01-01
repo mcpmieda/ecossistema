@@ -396,6 +396,8 @@ export function CloudPage({
   const [asking, setAsking] = useState<Asking | null>(null);
   const [viewed, setViewed] = useState<Opened | null>(null);
   const [held, setHeld] = useState<Held | null>(null);
+  /** How many times the robot changed something: what is in the bin is read again. */
+  const [turn, setTurn] = useState(0);
   const files = useRef<HTMLInputElement>(null);
   const folders = useRef<HTMLInputElement>(null);
   const uploads = useUploads((into, item) => {
@@ -467,13 +469,19 @@ export function CloudPage({
     items,
     where,
     open: viewed?.item ?? null,
+    chosen: chosen.chosen,
     people,
+    school,
     isOpen,
     onOpen: (item) => open(item, trail!),
     onGo: goTo,
     onFind: search.setText,
     onSave: (some) => hands.onSave(some, trail!),
-    onChanged: () => void read(),
+    onSaveHere: hands.onSaveHere,
+    onChanged: () => {
+      setTurn((was) => was + 1);
+      void read();
+    },
   });
   useKeys({
     isOn: trail !== null && !viewed && !asking,
@@ -533,7 +541,7 @@ export function CloudPage({
         </>
       ) : null}
       {place.at === 'shared' ? <SharedPage onOpen={open} onTell={onTell} /> : null}
-      {place.at === 'bin' ? <BinPage onTell={onTell} /> : null}
+      {place.at === 'bin' ? <BinPage key={turn} onTell={onTell} /> : null}
     </>
   );
   /** What is over the page: a file, and what is asked. */

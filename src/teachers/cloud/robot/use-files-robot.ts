@@ -5,11 +5,13 @@ import {
   isCloudNameV1,
   splitNameV1,
   type CloudChangeV1,
+  type CloudDroppedV1,
   type CloudItemV1,
   type CloudOrderV1,
   type CloudOutcomeV1,
   type CloudPersonV1,
   type CloudReadV1,
+  type CloudSentV1,
   type CloudTrailV1,
 } from '../../../../shared/teachers/cloud-v1';
 import { plainV1 } from '../../../../shared/teachers/names-v1';
@@ -18,6 +20,7 @@ import {
   change,
   CloudError,
   isMine,
+  readBin,
   readContent,
   readVersions,
   sendFile,
@@ -27,11 +30,11 @@ import {
   whyOf,
   writeOver,
 } from '../cloud-server';
-import { countText, sizeText, whenText } from '../kinds';
+import { countText, personText, sizeText, whenText } from '../kinds';
 import { NEW_FILES } from '../new-files';
 import type { Place } from '../use-cloud';
 import { lendHand, type FilesAnswer, type FilesHand } from './hand';
-import { isOfFiles, mayBeOfFiles, orderIn } from './orders';
+import { isOfFiles, mayBeOfFiles, orderIn, type AtHand } from './orders';
 import { canWrite, editWords, NotReadable, readWords } from './words';
 
 /** What will change in a file, for the teacher to read before saying yes. */
@@ -51,13 +54,19 @@ type Files = {
   items: readonly CloudItemV1[];
   where: readonly string[];
   open: CloudItemV1 | null;
+  /** The ones chosen on the page. */
+  chosen: readonly CloudItemV1[];
   people: readonly CloudPersonV1[] | null;
+  /** The folders the school shows to every teacher. */
+  school: readonly CloudSentV1[];
   /** Whether the teacher puts things in it. */
   isOpen: boolean;
   onOpen: (item: CloudItemV1) => void;
   onGo: (place: Place) => void;
   onFind: (text: string) => void;
   onSave: (items: readonly CloudItemV1[]) => void;
+  /** All there is in the folder on the page. */
+  onSaveHere: () => void;
   onChanged: () => void;
 };
 
@@ -76,6 +85,30 @@ const calledIn = (people: readonly CloudPersonV1[], name: string) => {
     const own = wordsOf(one.name);
     return words.every((word) => own.includes(word));
   });
+};
+const DAY_MS = 86_400_000;
+const dayOf = (at: number) => new Date(at).toLocaleDateString('pt-BR');
+/** Of what is in the bin, what went there then, and how that is told. */
+const WENT: Readonly<
+  Record<
+    Extract<CloudOrderV1, { do: 'dropped' }>['when'],
+    { told: string; isThen: (at: number) => boolean }
+  >
+> = {
+  '': { told: 'Na lixeira', isThen: () => true },
+  today: { told: 'Hoje', isThen: (at) => dayOf(at) === dayOf(Date.now()) },
+  yesterday: { told: 'Ontem', isThen: (at) => dayOf(at) === dayOf(Date.now() - DAY_MS) },
+  week: { told: 'Nos últimos sete dias', isThen: (at) => at > Date.now() - 7 * DAY_MS },
+};
+/** As many as are told, and as many as have a button. */
+const TOLD = 5;
+const BUTTONS = 3;
+/** "Recados.txt, Lista.docx e mais 4". */
+const listed = (names: readonly string[]) => {
+  const shown = names.slice(0, names.length > TOLD ? TOLD : names.length - 1 || 1);
+  const rest = names.length - shown.length;
+  if (!rest) return shown.join(', ');
+  return `${shown.join(', ')} e ${rest === 1 ? names.at(-1)! : `mais ${rest}`}`;
 };
 /** A line of a new document without the marks that say what it is: a title, or one of a list. */
 const asSeen = (line: string) => line.replace(/^# /u, '').replace(/^- /u, '• ');
@@ -278,12 +311,83 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
           cannot(AT_MOST.away, { by: 'page', cost: 0 }),
       })),
     });
-    function goes(to: Extract<CloudOrderV1, { do: 'go' }>['to']): void {
+    /** With the folder of everybody: which one, when the school shows several. */
+    function withEverybodys(cost: Cost, work: (folder: CloudSentV1) => FilesAnswer): FilesAnswer {
+      const { school } = now.current;
+      if (!school.length) return cannot('A escola ainda não mostra uma pasta a todos.', cost);
+      if (school.length === 1) return work(school[0]!);
+      const ways = school.map((one) => ({ label: one.name, act: async () => work(one) }));
+      return { line: 'Qual delas?', ways, ...cost };
+    }
+    const trailTo = ({ id, item }: CloudSentV1): CloudTrailV1 => ({ from: id, ids: [item] });
+    function goes(to: Extract<CloudOrderV1, { do: 'go' }>['to'], cost: Cost): FilesAnswer {
       const { trail, onGo } = now.current;
+      const there = { line: 'Pronto.', isSeen: true, ...cost };
+      if (to === 'everybody')
+        return withEverybodys(cost, (folder) => {
+          onGo({ at: 'folder', trail: trailTo(folder) });
+          return there;
+        });
       if (to === 'bin' || to === 'shared') onGo({ at: to });
       else if (to === 'up' && trail?.ids.length)
         onGo({ at: 'folder', trail: { ...trail, ids: trail.ids.slice(0, -1) } });
       else onGo({ at: 'folder', trail: TOP });
+      return there;
+    }
+    /** A copy in the folder of everybody: what the teacher has stays where it is. */
+    const give = (some: readonly CloudItemV1[], trail: CloudTrailV1, cost: Cost): FilesAnswer =>
+      withEverybodys(cost, (folder) => {
+        const line = `Pôr uma cópia de ${many(some)} em ${folder.name}, que todos os professores veem. Posso?`;
+        return before(line, 'Sim, mandar', cost, async () => {
+          await ask({ operation: 'copy', items: trails(some, trail), into: trailTo(folder) });
+          return { line: `${many(some)}: cópia em ${folder.name}.` };
+        });
+      });
+    /** Brings something back from the bin, when the teacher says yes. */
+    function back({ name, from, item }: CloudDroppedV1, cost: Cost): FilesAnswer {
+      const place = from || 'Meus arquivos';
+      const line = `Trazer ${name} de volta para ${place}. Posso?`;
+      return before(line, 'Sim, trazer', cost, async () => {
+        await ask({ operation: 'restore', ids: [item.id] });
+        return { line: `${name}: de volta em ${place}.` };
+      });
+    }
+    /** Which of them comes back: a button for each one. */
+    const backs = (some: readonly CloudDroppedV1[]) =>
+      some.slice(0, BUTTONS).map((one) => ({
+        label: `Trazer ${one.name}`,
+        act: async () => back(one, { by: 'page', cost: 0 }),
+      }));
+    async function ofBin(
+      order: Extract<CloudOrderV1, { do: 'dropped' | 'restore' }>,
+      cost: Cost,
+    ): Promise<FilesAnswer> {
+      const bin = await readBin();
+      if (!bin.length) return { line: 'A lixeira está vazia.', ...cost };
+      if (order.do === 'dropped') {
+        const { told, isThen } = WENT[order.when];
+        const then = bin.filter(({ at }) => isThen(Date.parse(at ?? '')) || !order.when);
+        if (!then.length) return { line: `${told}, nada foi para a lixeira.`, ...cost };
+        const names = listed(then.map(({ name }) => name));
+        return { line: `${told}: ${names}.`, ways: backs(then), ...cost };
+      }
+      const words = wordsOf(order.name).filter(Boolean);
+      // The last one that went there, when none is said.
+      const found = words.length
+        ? bin.filter(({ name }) =>
+            words.every((word) => wordsOf(name.replaceAll('.', ' ')).includes(word)),
+          )
+        : bin.slice(0, 1);
+      if (!found.length) return cannot(`Não achei “${order.name}” na lixeira.`, cost);
+      if (found.length === 1) return back(found[0]!, cost);
+      return { line: 'Qual deles?', ways: backs(found), ...cost };
+    }
+    function who({ name, changedBy, changedAt, canChange }: CloudItemV1, cost: Cost): FilesAnswer {
+      const { trail } = now.current;
+      const isOfAll = trail !== null && !isMine(trail);
+      const by = isOfAll && canChange ? 'você' : changedBy && personText(changedBy);
+      if (!by) return { line: `A Microsoft não diz quem mexeu em ${name}.`, ...cost };
+      return { line: `${name}: ${by}, ${whenText(changedAt)}.`, ...cost };
     }
     function saves(some: readonly CloudItemV1[], cost: Cost): FilesAnswer {
       if (some.some(({ kind }) => kind === 'notebook'))
@@ -360,7 +464,11 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
           now.current.onOpen(some[0]!);
           return { line: `${some[0]!.name}.`, isSeen: true, ...cost };
         case 'save':
-          return saves(some, cost);
+          if (some.length) return saves(some, cost);
+          now.current.onSaveHere();
+          return { line: 'Juntando tudo num arquivo só.', ...cost };
+        case 'who':
+          return who(some[0]!, cost);
         default:
           return null;
       }
@@ -382,6 +490,8 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
           return place(order, some, trail, cost);
         case 'drop':
           return drop(some, trail, cost);
+        case 'give':
+          return give(some, trail, cost);
         case 'send':
           return send(order.to, some[0]!, trail, cost);
         case 'write':
@@ -399,7 +509,7 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
       some: readonly CloudItemV1[],
       trail: CloudTrailV1,
     ): boolean {
-      if (what === 'copy') return true;
+      if (what === 'copy' || what === 'give') return true;
       if (what === 'send') return isMine(trail);
       if (what === 'make' || what === 'folder') return now.current.isOpen;
       return some.every(({ canChange }) => canChange);
@@ -413,10 +523,8 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
       if (order.do === 'other') return null;
       if (order.do === 'say') return { line: order.line, ...cost };
       if (order.do === 'ask') return choosing(order, cost);
-      if (order.do === 'go') {
-        goes(order.to);
-        return { line: 'Pronto.', isSeen: true, ...cost };
-      }
+      if (order.do === 'go') return goes(order.to, cost);
+      if (order.do === 'dropped' || order.do === 'restore') return ofBin(order, cost);
       if (!trail) return cannot('Abra Meus arquivos para eu mexer neles.', cost);
       const wanted = 'n' in order ? [order.n].flat() : [];
       const some = wanted.flatMap((n) => now.current.items[n - 1] ?? []);
@@ -447,14 +555,25 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
         read,
       });
     };
+    const atHand = (): AtHand => {
+      const { items, open, chosen, school } = now.current;
+      const picked = (open ? [open] : chosen).flatMap(({ id }) => {
+        const at = items.findIndex((item) => item.id === id);
+        return at < 0 ? [] : [at + 1];
+      });
+      return { picked, everybody: school.map(({ name }) => name) };
+    };
     async function take(
       text: string,
       { isSpoken, signal }: { isSpoken: boolean; signal: AbortSignal },
     ): Promise<FilesAnswer | null> {
       setProposal(null);
       const { trail, items } = now.current;
-      const own = orderIn(text, items);
-      if (own) return does(own, trail, [], { by: 'page', cost: 0 });
+      const own = orderIn(text, items, atHand());
+      if (own)
+        return does(own, trail, [], { by: 'page', cost: 0 }).catch((cause: unknown) =>
+          fails(cause, 'Não deu', { by: 'page', cost: 0 }),
+        );
       let cost: Cost = { by: 'claude', cost: 0 };
       let name = 'O arquivo';
       try {
@@ -497,8 +616,8 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
         }
         return answer;
       },
-      isOfFiles: (text) => isOfFiles(text, now.current.items),
-      mayBeOfFiles: (text) => mayBeOfFiles(text, now.current.items),
+      isOfFiles: (text) => isOfFiles(text, now.current.items, atHand()),
+      mayBeOfFiles: (text) => mayBeOfFiles(text, now.current.items, atHand()),
       drop: () => setProposal(null),
     };
     lendHand(hand);

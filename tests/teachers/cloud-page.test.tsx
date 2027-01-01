@@ -382,6 +382,37 @@ it('takes what the teacher sends to a folder of everybody, and changes only that
   await waitFor(() => expect(names()).toEqual(['Gincana.docx']));
 });
 
+it('the robot puts a copy in the folder of everybody, tells what was deleted and brings it back', async () => {
+  cleanup();
+  everybodys = drive.add(null, 'DE TODOS');
+  render(<Portal now={NOW} onLeave={() => undefined} />);
+  await screen.findByText('Recados.txt');
+  fireEvent.click(screen.getByRole('button', { name: 'Escolher Lista.docx' }));
+  await say('manda esse arquivo pra todo mundo');
+  await screen.findByText(
+    /Pôr uma cópia de Lista\.docx em DE TODOS, que todos os professores veem/u,
+  );
+  expect([...drive.things.values()].filter(({ name }) => name === 'Lista.docx')).toHaveLength(1);
+  await say('sim');
+  await waitFor(() =>
+    expect([...drive.things.values()].filter(({ name }) => name === 'Lista.docx')).toHaveLength(2),
+  );
+  await say('exclui os recados');
+  await screen.findByText('Mandar Recados.txt para a lixeira. Posso?');
+  await say('sim');
+  await waitFor(() => expect(names()).not.toContain('Recados.txt'));
+  await say('o que eu apaguei hoje?');
+  await screen.findByText('Hoje: Recados.txt.');
+  await say('traz os recados de volta');
+  await screen.findByText('Trazer Recados.txt de volta para Meus arquivos. Posso?');
+  await say('sim');
+  await waitFor(() => expect(names()).toContain('Recados.txt'));
+  await say('abre a nuvem dos professores');
+  await screen.findByText(/Você muda só o que enviou/u);
+  // All of it was understood by the page.
+  expect(asked).toEqual([]);
+});
+
 it('downloads a whole folder, and says how much is too much', async () => {
   const saved: string[] = [];
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (

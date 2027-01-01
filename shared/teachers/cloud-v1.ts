@@ -330,15 +330,25 @@ export type CloudOrderV1 =
   | { do: 'say'; line: string }
   | { do: 'ask'; line: string; choices: string[] }
   | { do: 'open'; n: number }
-  | { do: 'go'; to: 'up' | 'top' | 'shared' | 'bin' }
+  /** `everybody` is the folder the school shows to every teacher. */
+  | { do: 'go'; to: 'up' | 'top' | 'shared' | 'bin' | 'everybody' }
   | { do: 'find'; text: string }
+  /** Without any, all there is in the folder that is open. */
   | { do: 'save'; n: number[] }
+  /** Who put it there or changed it last. */
+  | { do: 'who'; n: number }
   | { do: 'read'; n: number[] }
   | { do: 'folder'; name: string }
   | { do: 'name'; n: number; name: string }
   /** Into another one of the list or, with a name, into a new folder; `up` is the one above. */
   | { do: 'move' | 'copy'; n: number[]; into: number; up: boolean; folder: string }
   | { do: 'drop'; n: number[] }
+  /** What is in the bin, of a day, of the last seven or all of it. */
+  | { do: 'dropped'; when: '' | 'today' | 'yesterday' | 'week' }
+  /** Back from the bin, by its name; without one, the last that went there. */
+  | { do: 'restore'; name: string }
+  /** A copy in the folder of everybody. */
+  | { do: 'give'; n: number[] }
   | { do: 'send'; n: number; to: string[] }
   | { do: 'write'; n: number; edits: CloudEditV1[]; line: string }
   | { do: 'make'; kind: 'word' | 'excel' | 'text'; name: string; lines: string[] }

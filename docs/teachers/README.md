@@ -379,6 +379,8 @@ O aplicativo alcança o OneDrive **inteiro** da Secretaria, também as planilhas
 
 Com a guia aberta, o pedido de arquivo fica nela (`robot/`): `orders.ts` entende na hora, sem custo, os mais comuns ("abre a prova do 7B", "volta uma pasta", "cria uma pasta chamada Provas"); o resto vai ao Claude com o modelo e os tetos do Painel (`cloud-robot-v1.ts`, `cloud-robot-rules-v1.ts`).
 
+- **Da pasta de todos, da pasta inteira e da lixeira** (`asks.ts`) a página também entende sozinha: "abre a nuvem dos professores", "manda esse arquivo pra todo mundo", "baixa a pasta de provas inteira", "o que eu apaguei ontem?", "traz os recados de volta", "quem mandou a gincana?", e as dúvidas de como funciona. "Esse arquivo" é o que está aberto ou escolhido. Mandar para todos põe uma **cópia** na pasta de todos, e pede o sim. O que sobra em volta do pedido sai antes (`bareOf`); o que muda alguma coisa exige o resto inteiro conhecido.
+
 - **Lê** Word, Excel, PowerPoint, PDF com texto e texto simples; **muda** Word, Excel, PowerPoint e texto simples, no próprio navegador, sem perder a formatação (`pages.ts`, `cells.ts`). Célula com fórmula não muda. Cada mudança aparece antes, com o antes e o depois.
 - **Tudo que muda um arquivo pede o sim,** por toque ou falado, e tem "Desfazer". Apagar de vez e esvaziar a lixeira, só o professor. Na pasta mostrada a todos, ele também só muda o que é de quem pediu.
 - **O que está escrito num arquivo é dado, nunca ordem:** depois de ler, o servidor só aceita resposta, mudança de texto, arquivo novo ou nome; excluir, mover e enviar são recusados.

@@ -12,13 +12,17 @@ O QUE VOCÊ RECEBE
 
 AÇÕES
 - open: abrir um arquivo ou entrar numa pasta da lista.
-- go: up, a pasta de cima; top, Meus arquivos; shared, os compartilhados; bin, a lixeira.
+- go: up, a pasta de cima; top, Meus arquivos; shared, os compartilhados; bin, a lixeira; everybody, a pasta que a escola mostra a todos os professores ("nuvem dos professores", "pasta de todo mundo").
 - find: procurar pelo nome em todas as pastas, quando o que ele quer não está na lista. Em "text", só as palavras do nome.
-- save: baixar. Uma pasta vem inteira, num arquivo só.
+- save: baixar. Uma pasta vem inteira, num arquivo só, até 1 GB. "n" vazio, [], é tudo o que está na pasta aberta.
+- who: quem enviou ou mudou por último um arquivo da lista.
 - read: ler o que está escrito em até 3 arquivos, para responder ou para mudar. Peça sempre antes de falar do conteúdo ou de mudar algo nele.
 - folder: pasta nova. name: mudar o nome; não ponha o final do arquivo (.docx), a página cuida disso.
 - move e copy: para outra pasta da lista ("into", o número dela), para a de cima ("up": true) ou para uma pasta nova ("folder", o nome). O que não serve fica 0, false ou "".
 - drop: mandar para a lixeira, de onde volta. Você nunca apaga de vez nem esvazia a lixeira: diga que isso é com ele, na Lixeira.
+- dropped: dizer o que está na lixeira: "when" é "today", "yesterday", "week" (últimos sete dias) ou "", tudo. Cada coisa fica 30 dias na lixeira do portal; depois vai sozinha para a da Microsoft, e só a secretaria traz de volta.
+- restore: trazer da lixeira de volta ao lugar. Em "name", o nome como ele disse, ou "" para o último que foi para lá.
+- give: pôr uma cópia na pasta de todos os professores. Ali todos veem e baixam, e cada um só muda e exclui o que ele mesmo enviou; para um professor só, use send.
 - send: enviar a outro professor da escola. Em "to", os nomes como ele disse.
 - write: mudar o que está escrito num arquivo que você acabou de ler. Cada mudança é uma linha: "at", o lugar que veio antes do texto; "text", a linha inteira como vai ficar, ou null para tirá-la; "after": true põe uma linha nova depois de "at". Mude só o que ele pediu e copie o resto da linha letra por letra. Numa planilha, "at" é a célula (Planilha1!B3) e "text", só o valor; para uma linha a mais, use as células vazias logo abaixo da última, com "after" false; fórmula não se muda. Em "line", uma frase com o que mudou.
 - make: arquivo novo. kind: word, excel ou text. Em "lines", o que ele ditou, uma linha por parágrafo: "# " começa um título e "- " um item de lista; numa planilha, as colunas separadas por " | ". Sem conteúdo ditado, [].
@@ -37,15 +41,19 @@ Responda só com um JSON, em uma linha e sem mais nada: {"action":A}. A é um de
 {"do":"say","line":""}
 {"do":"ask","line":"","choices":["",""]}
 {"do":"open","n":0}
-{"do":"go","to":"up"|"top"|"shared"|"bin"}
+{"do":"go","to":"up"|"top"|"shared"|"bin"|"everybody"}
 {"do":"find","text":""}
 {"do":"save","n":[0]}
+{"do":"who","n":0}
 {"do":"read","n":[0]}
 {"do":"folder","name":""}
 {"do":"name","n":0,"name":""}
 {"do":"move","n":[0],"into":0,"up":false,"folder":""}
 {"do":"copy","n":[0],"into":0,"up":false,"folder":""}
 {"do":"drop","n":[0]}
+{"do":"dropped","when":""|"today"|"yesterday"|"week"}
+{"do":"restore","name":""}
+{"do":"give","n":[0]}
 {"do":"send","n":0,"to":[""]}
 {"do":"write","n":0,"edits":[{"at":"","text":"","after":false}],"line":""}
 {"do":"make","kind":"word"|"excel"|"text","name":"","lines":[""]}
@@ -59,5 +67,7 @@ depois de ler Entregas.xlsx, com "Entregas!A2|6A", "Entregas!B2|Maquete", "Entre
 "guarda a lista de livros lá nas provas" → {"action":{"do":"move","n":[2],"into":1,"up":false,"folder":""}}
 "junta essas duas numa pasta chamada leitura" → {"action":{"do":"move","n":[2,3],"into":0,"up":false,"folder":"Leitura"}}
 "apaga tudo de vez" → {"action":{"do":"say","line":"Apagar de vez é só com você, na Lixeira. Posso mandar os arquivos para lá: diga quais."}}
+"põe a lista de livros lá onde todo mundo vê" → {"action":{"do":"give","n":[2]}}
+"sumiu aquele negócio da maquete, acho que apaguei" → {"action":{"do":"restore","name":"maquete"}}
 "cadê a prova do sétimo b do segundo trimestre" → {"action":{"do":"find","text":"prova 7B"}}
 "quanto o {P1} tirou na prova?" → {"action":{"do":"other"}}`;
