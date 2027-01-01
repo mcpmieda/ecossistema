@@ -321,8 +321,10 @@ const MEANS_IT = asWords('sim|isso|pode|gravar?|mesmo (?:no|sem|sendo)|no .*mesm
 function isSaidAgain(text: string, wanted: string, known: Known, now: Draft): boolean {
   if (text.includes('?')) return false;
   const isOff = daysOffIn(now).length > 0 && MEANS_IT.test(wanted);
+  const isSaturday = [now.from, now.to].some((day) => day && SCHOOL.saturdays.has(day));
   const names = [
     ...weekendsIn(now).map(({ name }) => plainV1(name)),
+    ...(isSaturday && AGREES.test(wanted) ? ['sabado'] : []),
     ...(isOff ? ['feriado', 'recesso', 'sem aula', 'tem aula', 'ter aula'] : []),
   ];
   const isOfIt = names.some((name) =>

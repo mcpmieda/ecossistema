@@ -17,6 +17,7 @@ beforeAll(() => {
         { day: '2027-04-21', text: 'Tiradentes' },
         { day: '2027-04-23', text: null },
       ],
+      saturdays: ['2027-03-20'],
     }),
   );
   const termOf = (id: string) =>
@@ -413,6 +414,9 @@ describe('what changes in the one that waits', () => {
       holiday,
     );
     all(null, ['no feriado mesmo', 'sim, é feriado'], draft({ from: '2027-04-22' }));
+    const school = draft({ from: '2027-03-20' });
+    all('save', ['sim', 'é sábado letivo', 'no sábado letivo mesmo', 'pode gravar'], school);
+    all(null, ['não é sábado', 'é sábado', 'é sábado letivo?', 'é sexta'], school);
   });
 });
 
@@ -435,6 +439,15 @@ describe('the one that waits', () => {
     );
     expect(lineOf(ready('2027-03-13', '2027-03-14'))).toContain(
       'Cai num sábado e num domingo. Gravo assim mesmo?',
+    );
+  });
+  it('asks nothing more on a Saturday with lessons', () => {
+    expect(lineOf(ready('2027-03-20'))).toBe(
+      '“CAED”, 5 pontos, sábado letivo, 20 de março, para o 7A. Posso gravar?',
+    );
+    // The Sunday after it is still asked of.
+    expect(lineOf(ready('2027-03-20', '2027-03-21'))).toContain(
+      'Cai num domingo. Gravo assim mesmo?',
     );
   });
   it('asks before it goes on a day without lessons', () => {
