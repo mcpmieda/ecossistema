@@ -34,6 +34,12 @@ const FAILED = {
   },
 } as const;
 
+/** Why what was asked is not there. */
+function whyOf(cause: unknown, change?: TeachersPanelChangeV1): keyof typeof FAILED {
+  if (cause instanceof LateChange) return 'late';
+  return change ? 'save' : 'read';
+}
+
 /** How the robot will be after a change, when it is one of it. */
 function robotOf(change?: TeachersPanelChangeV1): Partial<TeachersPanelV1['assistant']> | null {
   if (change?.operation === 'lessons') return { lessons: change.lessons };
@@ -74,11 +80,10 @@ function usePanelOf(year: number | null) {
         }
         return true;
       } catch (cause) {
-        const isLate = cause instanceof LateChange;
+        const why = whyOf(cause, change);
         // As somebody else left it.
-        if (isLate) kept.current = await askPanel(year).catch(() => kept.current);
-        const why = change ? 'save' : 'read';
-        if (change || mine === asked.current) setFailed(isLate ? 'late' : why);
+        if (why === 'late') kept.current = await askPanel(year).catch(() => kept.current);
+        if (change || mine === asked.current) setFailed(why);
         if (change && mine === asked.current) setPanel(kept.current);
         return false;
       } finally {

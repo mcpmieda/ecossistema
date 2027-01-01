@@ -455,6 +455,7 @@ describe('the history of a class', () => {
       { ...office, kind: 'release', term: 1, before: null, after: `${YEAR}-05-20` },
       { ...helena, kind: 'seats', term: null, before: [ANA, null, BIA] },
       { ...helena, kind: 'seats', term: null, before: null },
+      { ...office, kind: 'godparents', term: null, before: null, after: [HELENA.name] },
       { ...caderno, term: 1, before: { ...was, max: 6 }, after: null },
       { ...caderno, term: 1, before: was, after: { ...was, max: 6 } },
       {
