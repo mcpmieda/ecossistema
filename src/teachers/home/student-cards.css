@@ -493,6 +493,7 @@
 /* At the side of the room. */
 .tr-side > .sc {
   position: absolute;
+  animation: sc-open 0.24s var(--ease);
   max-height: 100%;
   inset: 0 0 auto;
 }
@@ -630,9 +631,6 @@
     translate 0.18s ease-in,
     opacity 0.18s ease-in !important;
   translate: 0 110px;
-}
-.tr-side > .sc {
-  animation: sc-open 0.24s var(--ease);
 }
 @keyframes sc-open {
   from {
