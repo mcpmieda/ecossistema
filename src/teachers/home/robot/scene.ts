@@ -55,10 +55,11 @@ const CALM = new Set<Joint>([
   'py',
   'pz',
 ]);
-/** Pictures a second: fewer while it hardly moves, and fewer still while it sleeps. Each one costs battery, all
- * day long, beside whoever is only reading the page. */
+/** Pictures a second: fewer while nobody asks for anything, and fewer still while it only breathes or sleeps.
+ * Each one costs battery, all day long, beside whoever is only reading the page. */
 const LIVELY = 60;
-const QUIET = 15;
+const QUIET = 30;
+const BREATHES = 12;
 const ASLEEP = 8;
 /** All its joints together moving less than this, a second, is only breathing. */
 const STILL = 0.25;
@@ -354,7 +355,7 @@ export function mountRobot(
     frame = requestAnimationFrame(run);
     let pace = LIVELY;
     const moving = JOINTS.reduce((sum, joint) => sum + Math.abs(speed[joint]), 0);
-    if (mood === 'rest' && !taken && moving < STILL) pace = QUIET;
+    if (mood === 'rest' && !taken && pose.near < 0.05) pace = moving < STILL ? BREATHES : QUIET;
     if (mood === 'nap' && clock > began + 3) pace = ASLEEP;
     const passed = now - last;
     if (passed < 1000 / pace - 4) return;

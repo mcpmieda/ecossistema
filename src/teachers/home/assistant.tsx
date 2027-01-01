@@ -778,9 +778,10 @@ export function useAssistant({
     const there = reading.part ? { ...at, part: reading.part } : at;
     const given = givenIn(reading, there.students);
     const isClear = given.length > 0 && given.every(({ students }) => students.length === 1);
-    // While grades wait, what is told is of them.
-    if (!isClear || !there.part || waits(latest.current)) return null;
-    const held = heldLine(given, there, text.includes('?'));
+    const isAsked = text.includes('?');
+    // While grades wait, what is told is of them, and what is asked changes none.
+    if (!isClear || !there.part || (waits(latest.current) && !isAsked)) return null;
+    const held = heldLine(given, there, isAsked);
     if (!held) return null;
     const { line, label } = held;
     const says = text.replaceAll('?', '').trim();

@@ -65,8 +65,11 @@ function keptMicrophone(tell: (isOpen: boolean) => void) {
   let kept: Promise<Microphone> | null = null;
   let isUsed = false;
   let timer = 0;
+  /** The last time it was to be opened beforehand: closed meanwhile, it is not any more. */
+  let warming = 0;
   const close = () => {
     clearTimeout(timer);
+    warming += 1;
     const own = kept;
     kept = null;
     tell(false);
@@ -109,7 +112,10 @@ function keptMicrophone(tell: (isOpen: boolean) => void) {
     leave,
     /** Opened beforehand, where nobody has to be asked. */
     warm: async () => {
+      warming += 1;
+      const mine = warming;
       if (isUsed || (!kept && (await microphone())?.state !== 'granted')) return;
+      if (mine !== warming || isUsed) return;
       await open().catch(() => undefined);
       if (!isUsed && kept) leave();
     },
@@ -149,6 +155,8 @@ export function recordedDictation(): Dictation | null {
     const mine = turn;
     state.tell({ state: 'opening' });
     const isLet = (await microphone())?.state === 'granted';
+    // Given up on already: nobody would close it.
+    if (mine !== turn) return null;
     const from = performance.now();
     const late = setTimeout(
       () => mine === turn && !isLet && state.tell({ state: 'asking' }),
@@ -176,6 +184,7 @@ export function recordedDictation(): Dictation | null {
     const own = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: BITS_A_SECOND });
     const pieces: Blob[] = [];
     let from = 0;
+    /** Of what came by the end: the school counts all of it by itself, and nobody waits here for the rest. */
     let cost = 0;
     let drafts = mimeType === MP4 ? DRAFTS : 0;
     /** What was said until the last pause, and whether something was said after it. */
@@ -194,8 +203,9 @@ export function recordedDictation(): Dictation | null {
       const written = write();
       draft = written;
       void written.then((now) => {
-        if (mine === turn && draft === written && now.state === 'written' && now.text)
-          partial.tell({ text: now.text });
+        // What comes late is only the half of what was sent.
+        const isHere = mine === turn && draft === written && own.state === 'recording';
+        if (isHere && now.state === 'written' && now.text) partial.tell({ text: now.text });
       });
     };
     own.onstart = () => {

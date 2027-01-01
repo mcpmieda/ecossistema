@@ -137,6 +137,16 @@ describe('the microphone', () => {
     expect(track.stop).toHaveBeenCalledTimes(1);
     expect(opened).toEqual([true, false]);
   });
+  it('is not opened by what was given up on while the browser was asked about it', async () => {
+    const dictation = recordedDictation()!;
+    dictation.warm();
+    dictation.rest();
+    await vi.advanceTimersByTimeAsync(10);
+    void dictation.start({ language: 'pt-BR', words: () => '' });
+    dictation.abort();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(getUserMedia).not.toHaveBeenCalled();
+  });
   it('opens before it is touched only where nobody is asked, and closes for who writes', async () => {
     const dictation = recordedDictation()!;
     dictation.onReady(({ isReady }) => opened.push(isReady));
@@ -186,6 +196,20 @@ describe('at a pause', () => {
     await last('idle stopped');
     expect(told.at(-2)).toBe('abre o 6A 24');
     expect(sent.map(({ body }) => atob(body.audio))).toEqual(['meia ', 'meia fala']);
+  });
+  it('does not say half of it after all of it was sent', async () => {
+    let late = (_: Response) => undefined as void;
+    answer.mockImplementationOnce(() => new Promise<Response>((done) => (late = done)));
+    const dictation = await begin();
+    vi.mocked(performance.now).mockReturnValue(3000);
+    await sayAndRest();
+    loud = 0.2;
+    await vi.advanceTimersByTimeAsync(200);
+    dictation.stop();
+    await last('idle stopped');
+    late(Response.json({ state: 'written', text: 'abre o', cost: 12 }));
+    await new Promise((done) => setTimeout(done, 20));
+    expect(told.at(-1)).toBe('idle stopped');
   });
   it('waits for the end where half of a recording is not one', async () => {
     records = 'audio/mp4';

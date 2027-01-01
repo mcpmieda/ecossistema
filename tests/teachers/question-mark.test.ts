@@ -45,6 +45,8 @@ describe('the question mark of what was said', () => {
     'como sempre, o 3 ficou com 7',
     'que nota boa',
     'quanto ao 7B, abre',
+    'lança 8 pro Davi, né',
+    'abre o 7A, né',
     // A name heard as the word.
     'quando tirou 8',
     'o Davi tirou 8',
