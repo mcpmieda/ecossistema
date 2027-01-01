@@ -27,8 +27,8 @@ export function LiveEnd({ live }: Readonly<{ live: Live }>) {
       <button
         type="button"
         className="ta-send ta-live-stop"
-        aria-label="Encerrar a voz ao vivo"
-        title="Encerrar a voz ao vivo"
+        aria-label="Desligar o ao vivo"
+        title="Desligar o ao vivo"
         onClick={() => live.stop()}
       >
         <X size={18} strokeWidth={2.6} />
