@@ -648,7 +648,7 @@ const CHOICES = 8;
  * is asked, and what is said next is of whoever is of it. */
 export function askWho(
   { name, found }: ReturnType<typeof peopleOf>[number],
-  action: ActionV1<'student'> | ActionV1<'grade'>,
+  action: ActionV1<'student' | 'grade' | 'seat'>,
 ): Told {
   if (found.length > CHOICES)
     return { line: `São ${found.length} alunos com esse nome. De qual turma?` };

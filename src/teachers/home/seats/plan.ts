@@ -18,10 +18,6 @@ import {
  * sits where. Nobody is moved here.
  */
 type Seat = ActionV1<'seat'>;
-export type SeatTold = Told & {
-  /** The whole class as it would sit. */
-  plan?: Seating;
-};
 /** Nothing can be done with it, and why. */
 class Cannot extends Error {}
 
@@ -143,11 +139,11 @@ function changeTold(
 }
 
 /** Who sits there, or where somebody does. */
-function askedOf({ who, to, of, line, desk }: SeatMoveV1, now: Seating, room: Room): SeatTold {
+function askedOf({ who, to, of, line, desk }: SeatMoveV1, now: Seating, room: Room): Told {
   const { target, students, desks } = room;
   const named = (ref: string) => students.find((one) => ref === `${target.label}:${one.number}`)!;
   const at = (one: Student) => now.indexOf(one.id);
-  const tell = (said: string, people: readonly Student[]): SeatTold => ({
+  const tell = (said: string, people: readonly Student[]): Told => ({
     line: said,
     target,
     found: people.map((one) => ({ number: one.number, text: seatName(at(one), desks) })),
@@ -238,7 +234,7 @@ export function seatsTold(
   asked: Seat,
   known: Known,
   seatsOf: (group: SchoolClass) => Seating = ({ seats }) => seats,
-): SeatTold {
+): Told {
   try {
     const said = asked.class ? groupCalled(asked.class, known) : null;
     const action = withClass(asked, (said ?? known.group).label);
@@ -266,7 +262,10 @@ export function seatsTold(
     const line = isSorted
       ? `O ${target.label} volta à ordem alfabética: ${many} alunos mudam de lugar.`
       : changeTold(now, next, room, moves);
-    return { line, target, plan: next };
+    const found = students
+      .filter(({ id }) => now.indexOf(id) !== next.indexOf(id))
+      .map(({ id, number }) => ({ number, text: seatName(next.indexOf(id), desks) }));
+    return { line, target, found, plan: next };
   } catch (cause) {
     if (cause instanceof Cannot) return { line: cause.message };
     throw cause;

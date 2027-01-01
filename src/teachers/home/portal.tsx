@@ -251,6 +251,8 @@ export function HomePortal({
     ({ move }) => move?.way === 'to' && move.term === here.id,
   );
   const seating = useSeating(group, saved[classId]!);
+  const latestSeating = useRef(seating);
+  latestSeating.current = seating;
   const bookings = useBookings(tell);
   /** The lesson chosen in the week. */
   const [lesson, setLesson] = useState(() => nextLesson(now));
@@ -290,6 +292,8 @@ export function HomePortal({
     },
     onSave: setMarks,
     onParts: setParts,
+    onSeats: async (seats) =>
+      (await seating.onArrange(seats)) ? () => latestSeating.current.onUndo?.() : null,
     onUndo: undo,
     onBook: ({ wish, weekday, gives }, group) => {
       const about = ({ resource, ...place }: (typeof bookings.mine)[number]) =>
@@ -559,6 +563,9 @@ export function HomePortal({
     <Saving state={saving} isClosed={!takesAny} onComeIn={marks.comeIn} />
   );
   /** The school is of its own (`flight.school`), and over the room's page while it flies. */
+  const { plan } = assistant.answer;
+  /** As the robot asks whether the class is to sit: nobody is moved by hand meanwhile. */
+  const planned = plan?.group === group.id ? plan.seats : null;
   const pageNow = () => {
     switch (tab) {
       case 'hoje':
@@ -624,6 +631,12 @@ export function HomePortal({
             students={students}
             phone={phone}
             {...seating}
+            {...(planned && {
+              seating: planned,
+              onMove: () => undefined,
+              onUndo: undefined,
+              onAlphabetical: undefined,
+            })}
           />
         );
       case 'notas':
