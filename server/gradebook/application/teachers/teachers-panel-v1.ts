@@ -3,6 +3,7 @@ import type {
   TeachersPanelChangeV1,
   TeachersPanelV1,
 } from '../../../../shared/teachers/panel-v1';
+import type { SpeakerV1 } from '../../../../shared/teachers/robot-voice-v1';
 import { assessmentLabelV1 } from '../../../../shared/gradebook-contracts/settings/assessment-names-v1';
 import { quantitativeMilliV1 } from '../../../../shared/gradebook-contracts/settings/year-points-v1';
 import { isReportYearV1 } from '../../../../shared/student-identity/report-year-v1';
@@ -32,7 +33,9 @@ import {
   textOrNullV1,
   yesV1,
 } from './agenda-v1';
+import { ROBOT_VOICE_COLUMNS_V1 } from './aloud-v1';
 import { triedEarsV1 } from './asked-v1';
+import { paidSqlV1 } from './asks-v1';
 import { recordClassChangesV1, type ActorV1 } from './class-changes-v1';
 import { chooseGodparentsV1, godparentsV1 } from './godparents-v1';
 import { PORTAL_SINCE_SQL_V1, portalYearV1 } from './portal-v1';
@@ -114,7 +117,7 @@ async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
   const [settings] = await all(
     tx,
     `SELECT portal_aberto::int AS open,anos_anteriores::int AS past,${ASSISTANT_COLUMNS_V1},assistente_modelo,assistente_ensino,
-      pedidos_por_dia,gasto_por_mes FROM gradebook.painel_professores`,
+      pedidos_por_dia,gasto_por_mes,${paidSqlV1()}::text AS paid,${ROBOT_VOICE_COLUMNS_V1} FROM gradebook.painel_professores`,
   );
   const years = await all(
     tx,
@@ -153,14 +156,15 @@ async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
   const used = await all(
     tx,
     // What went to Claude is counted where it was paid, also with nothing kept of it. Whoever has something kept
-    // of the months before is there too, to be looked at.
-    `SELECT oid::text,sum(free)::int AS free,sum(claude)::int AS claude,sum(nobody)::int AS nobody,sum(micros)::text AS micros FROM (
-      SELECT oid,0 AS free,pedidos AS claude,0 AS nobody,custo_micros AS micros FROM gradebook.assistente_uso
+    // of the months before is there too, to be looked at; and whoever left the group still has a name.
+    `SELECT u.oid::text,(SELECT c.nome FROM gradebook.professor_conta c WHERE c.oid=u.oid) AS name,
+      sum(free)::int AS free,sum(claude)::int AS claude,sum(nobody)::int AS nobody,${paidSqlV1('AND paid.oid=u.oid')}::text AS paid FROM (
+      SELECT oid,0 AS free,pedidos AS claude,0 AS nobody FROM gradebook.assistente_uso
       WHERE dia>=date_trunc('month',${SCHOOL_TODAY_SQL_V1})
-      UNION ALL SELECT oid,(isnow AND entendeu='portal')::int,0,(isnow AND entendeu='ninguem')::int,0 FROM (
+      UNION ALL SELECT oid,(isnow AND entendeu='portal')::int,0,(isnow AND entendeu='ninguem')::int FROM (
         SELECT oid,entendeu,em>=date_trunc('month',${SCHOOL_TODAY_SQL_V1})::timestamp AT TIME ZONE '${SCHOOL_TIME_ZONE_V1}' AS isnow
         FROM gradebook.assistente_pedido) kept
-    ) u GROUP BY oid ORDER BY sum(free+claude+nobody) DESC,oid`,
+    ) u GROUP BY u.oid ORDER BY sum(free+claude+nobody) DESC,u.oid`,
   );
   return {
     year,
@@ -212,18 +216,21 @@ async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
     notices: await noticesV1(tx),
     assistant: {
       ...assistantOfV1(settings),
+      speaker: settings!.speaker as SpeakerV1,
+      letters: Number(settings!.letters),
       model: settings!.assistente_modelo as AssistantModelV1,
       lessons: String(settings!.assistente_ensino),
       perDay: Number(settings?.pedidos_por_dia),
       monthLimit: Number(settings?.gasto_por_mes),
       tried: await triedEarsV1(tx),
-      spent: used.reduce((sum, row) => sum + Number(row.micros), 0) / 1_000_000,
+      spent: Number(settings!.paid) / 1_000_000,
       used: used.map((row) => ({
         oid: String(row.oid),
+        name: textOrNullV1(row.name),
         free: Number(row.free),
         claude: Number(row.claude),
         nobody: Number(row.nobody),
-        spent: Number(row.micros) / 1_000_000,
+        spent: Number(row.paid) / 1_000_000,
       })),
     },
   };
@@ -280,10 +287,32 @@ const ASSISTANT = {
   keeps: 'assistente_registro',
   ears: 'assistente_ouvinte',
   model: 'assistente_modelo',
-  lessons: 'assistente_ensino',
   perDay: 'pedidos_por_dia',
   monthLimit: 'gasto_por_mes',
 } as const;
+/** And how it sounds, which is the same in the year of test. */
+const ROBOT_VOICE = { speaker: 'voz', pace: 'ritmo', brief: 'curta' } as const;
+/** Each one of them that was asked to change. */
+async function changeAssistantV1(
+  tx: TxV1,
+  change: Extract<TeachersPanelChangeV1, { operation: 'assistant' }>,
+): Promise<void> {
+  for (const [table, columns] of [
+    ['gradebook.painel_professores', ASSISTANT],
+    ['robo_voz.ajuste', ROBOT_VOICE],
+  ] as const)
+    for (const [key, column] of Object.entries(columns)) {
+      const asked = change[key as keyof typeof ASSISTANT | keyof typeof ROBOT_VOICE];
+      if (asked === undefined) continue;
+      const value = key === 'ears' ? EARS_NAMES_V1[asked as AssistantEarsV1] : asked;
+      const cast = { boolean: '::integer::boolean', number: '::integer', string: '' }[
+        typeof value as 'boolean' | 'number' | 'string'
+      ];
+      await must(tx, `UPDATE ${table} SET ${column}=$1${cast}`, [
+        typeof value === 'string' ? value : Number(value),
+      ]);
+    }
+}
 
 /** Opens a closed trimester again for the subject of a class, until a day, or closes it: null. */
 async function releaseV1(
@@ -349,7 +378,7 @@ async function moveRoomV1(
   ]);
 }
 
-/** Only teachers of the class are its godparents. */
+/** Only teachers of the class are its godparents, and only in place of the ones that whoever asks was looking at. */
 async function changeGodparentsV1(...chosen: Parameters<typeof chooseGodparentsV1>): Promise<void> {
   if (!(await chooseGodparentsV1(...chosen))) throw new TeachersPanelRefusalV1(409);
 }
@@ -427,19 +456,14 @@ async function applyV1(
       );
     case 'unnotice':
       return must(tx, 'DELETE FROM gradebook.aviso_professor WHERE id=$1::uuid', [change.id]);
-    case 'assistant': {
-      for (const [key, column] of Object.entries(ASSISTANT)) {
-        const asked = change[key as keyof typeof ASSISTANT];
-        if (asked === undefined) continue;
-        const value = key === 'ears' ? EARS_NAMES_V1[asked as AssistantEarsV1] : asked;
-        const cast = { boolean: '::integer::boolean', number: '::integer', string: '' }[
-          typeof value as 'boolean' | 'number' | 'string'
-        ];
-        await must(tx, `UPDATE gradebook.painel_professores SET ${column}=$1${cast}`, [
-          typeof value === 'string' ? value : Number(value),
-        ]);
-      }
-    }
+    case 'lessons':
+      return must(
+        tx,
+        'UPDATE gradebook.painel_professores SET assistente_ensino=$2 WHERE assistente_ensino IN ($1,$2)',
+        [change.before, change.lessons],
+      );
+    case 'assistant':
+      return changeAssistantV1(tx, change);
   }
 }
 

@@ -12,7 +12,7 @@ const sayAloud = vi.hoisted(() => vi.fn());
 vi.mock('../../src/teachers/server', () => ({ sayAloud }));
 
 /** What the browser said with its own voice, and how it is told that it ended. */
-const said: { text: string; onend?: () => void }[] = [];
+const said: { text: string; rate?: number; onend?: () => void }[] = [];
 const cancel = vi.fn();
 /** The sounds of the school that were played. */
 const played: { onended?: () => void; start: () => void; stop: () => void }[] = [];
@@ -87,6 +87,36 @@ describe('the mouth', () => {
     expect(said.map(({ text }) => text)).toEqual(['Pronto.', 'Está na tela.', 'Ninguém.']);
     expect(sayAloud).toHaveBeenCalledOnce();
   });
+  it('speaks as fast as the school chose, or as the teacher told it to, as far as it goes', async () => {
+    const mouth = mouthOf();
+    mouth.wake();
+    expect(mouth.again()).toBe(false);
+    mouth.say({ say: 'done' });
+    await wait();
+    expect([mouth.hurry(-1), mouth.hurry(-1)]).toEqual([true, false]);
+    expect(mouth.again()).toBe(true);
+    await wait();
+    expect([mouth.hurry(1), mouth.hurry(1), mouth.hurry(1)]).toEqual([true, true, false]);
+    mouth.again();
+    await wait();
+    mouth.hurry(0);
+    mouth.again();
+    await wait();
+    expect(said.map(({ text, rate }) => [text, rate])).toEqual(
+      [1, 0.85, 1.2, 1].map((rate) => ['Pronto.', rate]),
+    );
+  });
+  it('asks the school for the pace only of who told it how fast', async () => {
+    answer = { state: 'said', audio: btoa('som') };
+    const mouth = mouthOf();
+    mouth.wake();
+    for (const step of [0, -1] as const) {
+      if (step) mouth.hurry(step);
+      mouth.say({ say: 'done' });
+      await wait();
+    }
+    expect(sayAloud.mock.calls.flat()).toEqual([{ say: 'done' }, { say: 'done', pace: 85 }]);
+  });
   it('may hear itself for a while after it ends, and not for ever', async () => {
     const mouth = mouthOf();
     expect(mouth.echo()).toBeNull();
@@ -137,9 +167,10 @@ describe('answering out loud', () => {
     );
   let mouth: ReturnType<typeof mouthOf>;
   const say = vi.fn();
+  const again = vi.fn(() => true);
   beforeEach(() => {
-    say.mockReset();
-    mouth = { ...mouthOf(), say };
+    vi.clearAllMocks();
+    mouth = { ...mouthOf(), say, again };
   });
   const phrases = () => say.mock.calls.map(([phrase]) => (phrase as { say: string }).say);
 
@@ -160,6 +191,25 @@ describe('answering out loud', () => {
     expect(result.current.voice).toBe('off');
     rerender({ page: SAID });
     expect(phrases()).toEqual(['on']);
+  });
+  it('speaks slower when it is told to, and says it once more, with what comes after it', () => {
+    const { result } = begin();
+    const left = (text: string) =>
+      act(() => void expect(result.current.left(text, true)).toBeNull());
+    left('fala mais devagar');
+    // In silence there is nothing to be said again.
+    expect(again).not.toHaveBeenCalled();
+    left('fale em voz alta');
+    left('mais devagar');
+    left('repete');
+    expect(again).toHaveBeenCalledTimes(2);
+    left('muda a sua voz');
+    expect(note.mock.calls.map(([line]) => line as string)).toEqual([
+      'Falo mais devagar.',
+      expect.stringContaining('voz alta'),
+      'Mais devagar do que isto eu não falo.',
+      'Quem escolhe a minha voz é a direção, no Painel dos Professores.',
+    ]);
   });
   it('does as Claude understood', () => {
     const { result, rerender } = begin();

@@ -31,6 +31,7 @@ import {
 import { askerOf, EarsTried, manyOf } from './asked';
 import { Confirm, Line, NumberBox, numberIn, TeacherAvatar, Toggle } from './parts';
 import { usePanel } from './panel-data';
+import { RobotVoice } from './robot-voice';
 
 const MODELS = (Object.keys(ASSISTANT_MODELS_V1) as AssistantModelV1[]).map((id) => ({
   id,
@@ -117,7 +118,11 @@ function Lessons() {
   const [kept, setKept] = useState<keyof typeof KEPT>('saved');
   const keep = async (next: readonly string[]) => {
     setKept('saving');
-    const isKept = await change({ operation: 'assistant', lessons: next.join('\n') });
+    const isKept = await change({
+      operation: 'lessons',
+      before: lessons,
+      lessons: next.join('\n'),
+    });
     setKept(isKept ? 'saved' : 'failed');
     return isKept;
   };
@@ -283,6 +288,7 @@ export function AssistantSection() {
           share={assistant.spent / Math.max(1, assistant.monthLimit)}
         />
       </DeskStatsV1>
+      <RobotVoice />
       <Lessons />
       <Limits key={`${assistant.perDay} ${assistant.monthLimit}`} />
       {assistant.tried.length ? <EarsTried tried={assistant.tried} /> : null}
@@ -290,7 +296,7 @@ export function AssistantSection() {
         {assistant.used.length ? (
           <ul className="tpanel-users">
             {assistant.used.map((one) => {
-              const [name, many] = [askerOf(panel.teachers, one.oid), manyOf(one)];
+              const [name, many] = [askerOf(panel, one.oid), manyOf(one)];
               const asked = `${many} ${many === 1 ? 'pedido' : 'pedidos'}`;
               return (
                 <li key={one.oid}>

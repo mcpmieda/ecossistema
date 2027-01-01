@@ -43,6 +43,7 @@ import {
   gradebookDatabaseV1,
   schoolDatabaseV1,
   schoolDayV1,
+  seedFormerStudentsV1,
   seedGridV1,
   seedSchoolYearV1,
   seedStudentV1,
@@ -277,6 +278,23 @@ describe('a request that Claude reads', () => {
     const { text } = sentOf().messages[0]!.content.at(-1)!;
     expect(text).toContain('o {6A:2} e o {9Z:5} mudaram de turma?');
   });
+  it('is not told who only studied here in another year, and gives their name back to the page', async () => {
+    await seedFormerStudentsV1(school, ['JOAQUINA TELES PINHO', 'BRENO DE LIMA REIS']);
+    await school.query('UPDATE gradebook.painel_professores SET assistente_ensino=$1', [
+      'Joaquina Teles já saiu.',
+    ]);
+    const activity = { do: 'activity', classes: [], when: '', ideas: [], max: 5, from: '', to: '' };
+    back = () => said({ ...activity, name: 'A vida de {ex-aluno 1}' });
+    const answer = await ask(
+      'cria a atividade a vida de Joaquina Teles, e o Breno de Lima? E Pinho?',
+    );
+    expect(out[0]).not.toMatch(/joaquina|teles|breno/iu);
+    // One of their names alone may be any word; and who goes on in the school is of this year.
+    expect(sentOf().messages[0]!.content.at(-1)!.text).toContain(
+      'a vida de {ex-aluno 1}, e o {6A:2}? E Pinho?',
+    );
+    expect(answer).toMatchObject({ action: { ...activity, name: 'A vida de Joaquina Teles' } });
+  });
   it('is not used when it is cut off, out of its form or Claude is away, and costs what it cost', async () => {
     back = () => said(SAY, { stop_reason: 'max_tokens' });
     expect(await ask('quem vai bem?')).toEqual({ state: 'away' });
@@ -486,13 +504,13 @@ describe('what is asked of the robot', () => {
     await ask('quem vai bem?');
     const { assistant } = await openTeachersPanelV1(database(), YEAR, null);
     expect(assistant.used).toEqual([
-      { oid: person.oid, free: 1, claude: 1, nobody: 1, spent: 0.006 },
+      { oid: person.oid, name: HELENA.name, free: 1, claude: 1, nobody: 1, spent: 0.006 },
     ]);
     // What is kept of the months before is still there to be looked at.
     await school.exec(`DELETE FROM gradebook.assistente_uso;
       UPDATE gradebook.assistente_pedido SET em=now()-interval '40 days'`);
     expect((await openTeachersPanelV1(database(), YEAR, null)).assistant.used).toEqual([
-      { oid: person.oid, free: 0, claude: 0, nobody: 0, spent: 0 },
+      { oid: person.oid, name: HELENA.name, free: 0, claude: 0, nobody: 0, spent: 0 },
     ]);
   });
   it('is not kept when the school says so, nor with the robot turned off', async () => {

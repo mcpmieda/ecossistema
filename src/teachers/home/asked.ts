@@ -16,6 +16,7 @@ import {
 } from '../school';
 import { subjectName } from '../subjects';
 import { ALL, classTold, endOf, roomsOf, type Known } from './answers';
+import type { Waiting } from './correction';
 import { begun, endTold, isEnding, nameOf, type Period } from './measures';
 import { cardTold } from './new-work/draft';
 import { nameIn, standingOf } from './standing';
@@ -35,7 +36,12 @@ function schoolLines(): string[] {
     .filter(([day]) => day >= isoOf(SCHOOL.today.date))
     .sort(([one], [other]) => one.localeCompare(other))
     .slice(0, 6)
-    .map(([day, text]) => [shortDay(day), text].filter(Boolean).join(' '));
+    .map(([day, { text }]) => [shortDay(day), text].filter(Boolean).join(' '));
+  const saturdays = [...SCHOOL.saturdays]
+    .filter((day) => day >= isoOf(SCHOOL.today.date))
+    .sort((one, other) => one.localeCompare(other))
+    .slice(0, 6)
+    .map(shortDay);
   return [
     `Ano de ${SCHOOL.year}: vale ${pointsText(annualMaximumMilli / 1000)} pontos, e o mínimo para passar é ${pointsText(minimumApprovalMilli / 1000)}.`,
     ...SCHOOL.terms.map(({ name, max, min, state, closesOn }) => {
@@ -44,17 +50,36 @@ function schoolLines(): string[] {
     }),
     `Recuperação final: ${STATES[SCHOOL.recovery.state].replace('aberto', 'aberta').replace('fechado', 'fechada')}.`,
     `Próximos dias sem aula: ${off.join('; ') || 'nenhum marcado'}.`,
+    `Próximos sábados letivos: ${saturdays.join('; ') || 'nenhum marcado'}.`,
     `Avisos da escola no sino: ${SCHOOL.notices.length}.`,
   ];
 }
 const PAGES: Readonly<Record<string, string>> = {
   hoje: 'a página inicial',
   semana: 'a agenda da semana',
+  calendario: 'o calendário do ano',
   escola: 'a escola em 3D',
   sala: 'a sala',
   mapa: 'o mapa de lugares',
   notas: 'a tabela de notas',
 };
+/** As many of the grades that wait as are told one by one. */
+const WAITING = 40;
+/** What the teacher may put right before it is saved, each by the class and the number. */
+function waitingTold({ label, part, marks, last }: Waiting): string {
+  const refOf = (number: number) => `{${label}:${number}}`;
+  const told = [...marks]
+    .slice(0, WAITING)
+    .map(
+      ([number, mark]) =>
+        `${refOf(number)} ${typeof mark === 'number' ? pointsText(mark) : (mark ?? 'apagar')}`,
+    );
+  const lately =
+    last.length && last.length < marks.size
+      ? ` As últimas ditas: ${last.map(refOf).join(', ')}.`
+      : '';
+  return `Notas que esperam o sim, em ${part} e ainda sem gravar: ${told.join('; ')}.${lately}`;
+}
 /** The hour, the teacher's classes and bookings, and what is in sight. */
 function nowLines(known: Known, page: string, part: Part | undefined): string[] {
   const { grades, group, termOf, inSight, now, booked } = known;
@@ -87,6 +112,7 @@ function nowLines(known: Known, page: string, part: Part | undefined): string[] 
       ? `Na tela: ${PAGES[page]} do ${nameOf(group)}, ${seen}. Avaliações do ${term.name} (nome e valor): ${parts.join(', ') || 'nenhuma'}. O professor está em ${part?.name ?? 'nenhuma'}.`
       : `Na tela: ${PAGES[page]}, e nenhuma turma, ${seen}.`,
     ...(known.work ? [cardTold(known.work)] : []),
+    ...(known.waiting ? [waitingTold(known.waiting)] : []),
     ...(known.isAloud ? ['Voz alta: ligada. A página fala um resumo do que você responde.'] : []),
   ];
 }

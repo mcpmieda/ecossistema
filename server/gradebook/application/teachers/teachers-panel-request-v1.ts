@@ -4,12 +4,17 @@ import {
   GODPARENTS_MOST_V1,
   type TeachersPanelChangeV1,
 } from '../../../../shared/teachers/panel-v1';
+import { robotVoiceSchemaV1 } from './aloud-v1';
 import { marksSchemaV1, portalIdSchemaV1 as classId } from './portal-request-v1';
 
 const day = z.iso.date();
 const trimester = z.union([z.literal(1), z.literal(2), z.literal(3)]);
 const period = z.union([trimester, z.literal(4)]);
 const subject = z.string().min(1).max(120);
+const godparents = z
+  .array(z.guid())
+  .max(GODPARENTS_MOST_V1)
+  .refine((oids) => new Set(oids).size === oids.length);
 const op = <Name extends string, Shape extends z.ZodRawShape>(operation: Name, shape: Shape) =>
   z.object({ operation: z.literal(operation), ...shape }).strict();
 
@@ -33,13 +38,7 @@ export const teachersPanelChangeSchemaV1 = z.discriminatedUnion('operation', [
   op('since', { year: teachersPanelYearSchemaV1, since: day }),
   op('link', { code: z.string().regex(/^[1-9]\d{0,11}$/u), oid: z.guid().nullable() }),
   op('room', { classId, room: z.number().int().min(1).max(8) }),
-  op('godparents', {
-    classId,
-    oids: z
-      .array(z.guid())
-      .max(GODPARENTS_MOST_V1)
-      .refine((oids) => new Set(oids).size === oids.length),
-  }),
+  op('godparents', { classId, before: godparents, oids: godparents }),
   op('source', { source: z.enum(['portal', 'planilhas']) }),
   op('term', { term: period, closesOn: day.nullable() }),
   op('release', { classId, subject, term: period, until: day }),
@@ -49,6 +48,10 @@ export const teachersPanelChangeSchemaV1 = z.discriminatedUnion('operation', [
   op('unbook', { id: z.uuid() }),
   op('notice', { text: z.string().trim().min(1).max(160), until: day }),
   op('unnotice', { id: z.uuid() }),
+  op('lessons', {
+    before: z.string().max(LESSONS_MOST_V1),
+    lessons: z.string().trim().max(LESSONS_MOST_V1),
+  }),
   op('assistant', {
     on: z.boolean().optional(),
     grades: z.boolean().optional(),
@@ -57,7 +60,7 @@ export const teachersPanelChangeSchemaV1 = z.discriminatedUnion('operation', [
     keeps: z.boolean().optional(),
     ears: z.enum(['browser', 'cloudflare']).optional(),
     model: z.enum(['opus', 'sonnet', 'haiku']).optional(),
-    lessons: z.string().trim().max(LESSONS_MOST_V1).optional(),
+    ...robotVoiceSchemaV1.partial().shape,
     perDay: z.int32().min(1).optional(),
     monthLimit: z.number().int().min(0).max(1000).optional(),
   }),

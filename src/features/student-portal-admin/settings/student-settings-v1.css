@@ -393,13 +393,6 @@
   line-height: 1.2rem;
 }
 
-/* An iPhone zooms in on a field whose text is smaller than this. */
-@media (pointer: coarse) {
-  .pa-control .input {
-    font-size: 1rem;
-  }
-}
-
 /* "3 tentativas": the unit inside the box, as in the durations beside it. */
 .pa-attempts {
   position: relative;

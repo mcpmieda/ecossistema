@@ -13,6 +13,7 @@ import {
   gradebookDatabaseV1,
   schoolDatabaseV1,
   schoolDayV1,
+  seedFormerStudentsV1,
   seedSchoolYearV1,
   seedStudentV1,
 } from '../../support/school-database-v1';
@@ -144,6 +145,22 @@ it('takes no name of a student out of the school, and puts each back as it was w
     n: 1,
     edits: [{ at: '1', text: 'THESSALYA MOURA entregou no dia 16', after: false }],
     line: 'Mudei a entrega de Thessalya, e {P9} ficou.',
+  });
+});
+
+it('takes out of an old file who only studied here in another year, each with a mark of their own', async () => {
+  await seedFormerStudentsV1(school, ['JOAQUINA TELES PINHO', 'OTONIEL BASTOS SENA']);
+  back = { do: 'say', line: '{P2} e {P3} entregaram, {P4} não.' };
+  const answer = await order({
+    text: 'quem entregou?',
+    read: DIARY('JOAQUINA TELES PINHO: 8,0', 'Otoniel: 7,5', 'Breno: não fez'),
+  });
+  const { text } = sent();
+  expect(text).not.toMatch(/joaquina|teles|pinho|otoniel|breno/iu);
+  expect(text).toContain('1|{P2}: 8,0\n2|{P3}: 7,5\n3|{P4}: não fez');
+  expect(answer).toEqual({
+    do: 'say',
+    line: 'JOAQUINA TELES PINHO e Otoniel entregaram, Breno não.',
   });
 });
 

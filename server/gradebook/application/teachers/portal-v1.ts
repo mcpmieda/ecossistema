@@ -362,7 +362,7 @@ async function classesV1(
 
 /** The lessons of the week in which the class has the subject. */
 export function lessonsV1(
-  grids: readonly ClassGridV1[],
+  grids: readonly Pick<ClassGridV1, 'classId' | 'lessons'>[],
   classes: readonly Pick<PortalClassV1, 'id' | 'classId' | 'subject' | 'shift'>[],
 ): PortalLessonV1[] {
   const gridOf = new Map(grids.map((grid) => [grid.classId, grid]));
@@ -371,6 +371,26 @@ export function lessonsV1(
       .filter((lesson) => officialSubjectV1(lesson.subject) === subject)
       .map(({ weekday, slot }) => ({ weekday, shift, lesson: slot, id })),
   );
+}
+
+/** A grid a class had, until the day the next one was first read in the Smecel. */
+type PastGridV1 = Pick<ClassGridV1, 'classId' | 'lessons'> & { readonly until: string };
+/** The same as `lessonsV1` until each day one of the classes changed its grid, after the day of the first one that
+ * was read (`since`); `past` is in the order of those days. */
+function lessonsBeforeV1(
+  grids: readonly ClassGridV1[],
+  { since, past }: { since: string | null; past: readonly PastGridV1[] },
+  classes: Parameters<typeof lessonsV1>[1],
+): TeachersPortalV1['lessonsBefore'] {
+  const mine = new Set(classes.map(({ classId }) => Number(classId)));
+  const changes = past.filter(({ classId }) => mine.has(classId)).map(({ until }) => until);
+  const before = [...new Set(changes)].map((until) => {
+    const held = grids.map(
+      (grid) => past.find((one) => one.classId === grid.classId && one.until >= until) ?? grid,
+    );
+    return { until, lessons: lessonsV1(held, classes) };
+  });
+  return since ? [{ until: since, lessons: null }, ...before] : before;
 }
 
 export async function readTeachersPortalV1(
@@ -395,15 +415,22 @@ export async function readTeachersPortalV1(
       if ((await taughtInV1(tx, one, oid)).length) taught.push(one.year);
     const mine = new Set(classes.map(({ classId, subject }) => `${classId} ${subject}`));
     const [school] = await tx.query<
-      Row & Record<'bells' | 'calendar' | 'reminders', string | null>
+      Row & Record<'bells' | 'calendar' | 'reminders' | 'since' | 'past', string | null>
     >(
       // The files are the school's also in the test year, and the Centro turns them on for both: see testYearSqlV1.
       `SELECT ${ASSISTANT_COLUMNS_V1},(SELECT nuvem::int FROM "gradebook".painel_professores) AS cloud,(SELECT bells_json::text FROM student_portal.school_bells_v1 WHERE academic_year=$1) AS bells,
         (SELECT days_json::text FROM student_portal.school_calendar_v1 WHERE academic_year=$1) AS calendar,
-        (SELECT lembretes::text FROM gradebook.professor_conta WHERE oid=$2::uuid) AS reminders
+        (SELECT lembretes::text FROM gradebook.professor_conta WHERE oid=$2::uuid) AS reminders,
+        (SELECT (min(observed_at) AT TIME ZONE 'America/Bahia')::date::text FROM attendance.schedule_version_v2
+          WHERE academic_year=$1 AND (observed_at AT TIME ZONE 'America/Bahia')::date<=$3::date) AS since,
+        (SELECT json_agg(json_build_object('classId',class_id,'until',until,'lessons',lessons_json) ORDER BY until,received_at)::text
+          FROM (SELECT class_id,lessons_json,received_at,(lead(observed_at) OVER (PARTITION BY class_id ORDER BY received_at)
+              AT TIME ZONE 'America/Bahia')::date AS until
+            FROM attendance.schedule_version_v2 WHERE academic_year=$1) version WHERE until<=$3::date) AS past
       FROM gradebook.painel_professores`,
-      // The teacher's own notes are not for whoever is in their place.
-      [year, oid === person.oid ? oid : null],
+      // The teacher's own notes are not for whoever is in their place. What was read after today is of the test year,
+      // whose today is some weeks behind: until then the grids of now are the ones it has.
+      [year, oid === person.oid ? oid : null, about.today],
     );
     const calendar = schoolCalendarDaysV1.parse(JSON.parse(school?.calendar ?? '[]'));
     return {
@@ -418,9 +445,18 @@ export async function readTeachersPortalV1(
       recovery: about.recovery,
       classes,
       lessons: lessonsV1(grids, classes),
+      lessonsBefore: lessonsBeforeV1(
+        grids,
+        {
+          since: school?.since ?? null,
+          past: JSON.parse(school?.past ?? '[]') as PastGridV1[],
+        },
+        classes,
+      ),
       bells: school?.bells == null ? null : schoolBellsDaysV1.parse(JSON.parse(school.bells)),
-      daysOff: schoolDaysOffOfV1(calendar).map(({ date, note }) => ({
+      daysOff: schoolDaysOffOfV1(calendar).map(({ date, kind, note }) => ({
         day: date,
+        kind,
         text: note ?? null,
       })),
       saturdays: schoolSaturdaysOfV1(calendar),

@@ -1,6 +1,7 @@
 import type { AsksLeftV1, AssistantEarsV1 } from './assistant-v1';
 import type { YearPointsV1 } from '../gradebook-contracts/settings/year-points-v1';
 import type { SchoolBellsDaysV1 } from '../student-portal-contracts/school-bells-v1';
+import type { SchoolDayOffV1 } from '../student-portal-contracts/school-calendar-v1';
 import type {
   BookingV1,
   NoticeV1,
@@ -11,6 +12,7 @@ import type {
   TermIdV1,
   WrittenMarkV1,
 } from './panel-v1';
+import type { RobotVoiceV1 } from './robot-voice-v1';
 
 /** What the teachers' portal shows and saves: the classes of one teacher and what is typed in them. */
 export const TEACHERS_PORTAL_PATH_V1 = '/api/gradebook/teachers-portal';
@@ -159,9 +161,12 @@ export type TeachersPortalV1 = {
   recovery: PortalRecoveryV1;
   classes: readonly PortalClassV1[];
   lessons: readonly PortalLessonV1[];
+  /** The ones until each day the grid of a class changed, the oldest first: of a day gone by, the first
+   * that goes past it. Null until the first grid was read: what there was before it was not kept. */
+  lessonsBefore: readonly { until: string; lessons: readonly PortalLessonV1[] | null }[];
   bells: SchoolBellsDaysV1 | null;
   /** The weekdays without lessons in the school's calendar, each with its reason when it has one. */
-  daysOff: readonly { day: string; text: string | null }[];
+  daysOff: readonly { day: string; kind: SchoolDayOffV1['kind']; text: string | null }[];
   /** The Saturdays it has lessons on. */
   saturdays: readonly string[];
   /** The classes of the teacher open again after a trimester closed. */
@@ -180,7 +185,7 @@ export type TeachersPortalV1 = {
     voice: boolean;
     keeps: boolean;
     ears: AssistantEarsV1;
-  };
+  } & Pick<RobotVoiceV1, 'pace' | 'brief'>;
   /** Whether the teacher has their files here, in the Nuvem. */
   cloud: boolean;
   /** What this person may still ask of Claude; nothing while the assistant is off. */
@@ -226,6 +231,8 @@ export type ClassChangeV1 = {
   /** Who sat where before; null while nobody had arranged the class. */
   | { kind: 'seats'; before: readonly (string | null)[] | null }
   | { kind: 'room'; before: number | null; after: number | null }
+  /** By their names. */
+  | { kind: 'godparents'; before: readonly string[] | null; after: readonly string[] | null }
 );
 /** Of one class of the teacher in the subject, from the newest (`?historico=<id>`). */
 export type ClassHistoryV1 = readonly ClassChangeV1[];

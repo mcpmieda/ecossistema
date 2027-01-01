@@ -103,13 +103,21 @@ const kept = async () =>
     )
   ).rows.map(({ student, value }) => [String(student), value]);
 /** The school chooses who arranges a class, by default the 6A. */
-const choose = (people: readonly { id: string }[], classId = String(YEAR)) =>
-  changeTeachersPanelV1(
+const choose = async (
+  people: readonly { id: string }[],
+  classId = String(YEAR),
+  seen?: readonly { id: string }[],
+) => {
+  const { classes } = await openTeachersPanelV1(database(), YEAR, null);
+  const before = seen?.map(({ id }) => id) ?? classes.find(({ id }) => id === classId)!.godparents;
+  const oids = people.map(({ id }) => id);
+  return changeTeachersPanelV1(
     database(),
     YEAR,
-    { operation: 'godparents', classId, oids: people.map(({ id }) => id) },
+    { operation: 'godparents', classId, before, oids },
     OFFICE,
   );
+};
 const closeTerm = (term: number, day: string) =>
   school.exec(
     `INSERT INTO gradebook.prazo_lancamento VALUES (${YEAR},${term},'${day}') ON CONFLICT(ano,trimestre) DO UPDATE SET fecha_em=EXCLUDED.fecha_em`,
@@ -199,9 +207,39 @@ describe('who comes in', () => {
       ],
     );
     expect(await read()).toMatchObject({
-      daysOff: [{ day: '2026-04-21', text: 'Tiradentes' }],
+      daysOff: [{ day: '2026-04-21', kind: 'feriado', text: 'Tiradentes' }],
       saturdays: ['2026-03-21'],
     });
+  });
+  it('has the lessons of before a class changed its grid, by the day the new one was read', async () => {
+    const before = await read();
+    // What there was until the first one was read, today, was not kept.
+    expect(before.lessonsBefore).toEqual([{ until: schoolDayV1(0), lessons: null }]);
+    const [first] = before.lessons;
+    await openSecondClass('101', 'HELENA DUARTE');
+    const readOn = (day: string, place: string) =>
+      school.exec(`SET session_replication_role=replica;
+        UPDATE attendance.schedule_version_v2 SET observed_at='${day} 12:00-03',received_at='${day} 12:00-03'
+          WHERE ${place};
+        SET session_replication_role=origin;`);
+    await readOn(schoolDayV1(-30), 'true');
+    await seedGridV1(school, YEAR, [
+      ['MATEMÁTICA', { sourceId: '102', name: 'MARCOS TAVARES' }],
+      ['LÍNGUA PORTUGUESA', { sourceId: '101', name: 'HELENA DUARTE' }],
+    ]);
+    const changed = schoolDayV1(-10);
+    await readOn(changed, `observed_at>now()-interval '1 day'`);
+    const portal = await read();
+    const other = portal.lessons.find(({ id }) => id !== first!.id)!;
+    expect(portal.lessons).toEqual(expect.arrayContaining([{ ...first, lesson: 2 }, other]));
+    expect(portal.lessonsBefore).toEqual([
+      { until: schoolDayV1(-30), lessons: null },
+      { until: changed, lessons: expect.arrayContaining([first, other]) as unknown },
+    ]);
+    expect(portal.lessonsBefore[1]!.lessons).toHaveLength(2);
+    // Read after today, as all of it is in the test year for some weeks, it is of no day gone by.
+    await readOn(schoolDayV1(3), 'true');
+    expect((await read()).lessonsBefore).toEqual([]);
   });
   it('has the absences of the year only of a class of their own', async () => {
     const { id } = await portuguese();
@@ -455,6 +493,7 @@ describe('the history of a class', () => {
       { ...office, kind: 'release', term: 1, before: null, after: `${YEAR}-05-20` },
       { ...helena, kind: 'seats', term: null, before: [ANA, null, BIA] },
       { ...helena, kind: 'seats', term: null, before: null },
+      { ...office, kind: 'godparents', term: null, before: null, after: [HELENA.name] },
       { ...caderno, term: 1, before: { ...was, max: 6 }, after: null },
       { ...caderno, term: 1, before: was, after: { ...was, max: 6 } },
       {
@@ -469,7 +508,7 @@ describe('the history of a class', () => {
     // What is of the whole class is in every subject of it; what is of a subject, only there.
     const [mathematics] = (await read(teacher(MARCOS))).classes;
     const theirs = await readClassHistoryV1(database(), teacher(MARCOS), mathematics!.id);
-    expect(theirs.map(({ kind }) => kind)).toEqual(['room', 'seats', 'seats']);
+    expect(theirs.map(({ kind }) => kind)).toEqual(['room', 'seats', 'seats', 'godparents']);
     expect(part('primeira').id).toBeTruthy();
   });
   it('has what the teacher says the assessments are worth', async () => {
@@ -1094,11 +1133,28 @@ describe('the godparents of a class (BN-DEC-196)', () => {
     // Nobody is one of a class they do not teach.
     await expect(choose([MARCOS], String(SECOND_CLASS))).rejects.toMatchObject({ status: 409 });
   });
+  it('are changed only by who saw the ones there are, and that stays in the history of the class', async () => {
+    await choose([HELENA]);
+    await expect(choose([MARCOS], String(YEAR), [])).rejects.toMatchObject({ status: 409 });
+    expect(await chosen()).toEqual([HELENA.id]);
+    await choose([HELENA, MARCOS]);
+    // Asked again, as when the answer is lost on the way, it is the same change.
+    await choose([HELENA, MARCOS], String(YEAR), [HELENA]);
+    const { id } = await portuguese();
+    const told = (await readClassHistoryV1(database(), teacher(HELENA), id)).filter(
+      ({ kind }) => kind === 'godparents',
+    );
+    expect(told).toMatchObject([
+      { before: [HELENA.name], after: [HELENA.name, MARCOS.name] },
+      { before: null, after: [HELENA.name] },
+    ]);
+  });
   it('are three at most, each once', async () => {
     const oids = (numbers: number[]) =>
       teachersPanelChangeSchemaV1.safeParse({
         operation: 'godparents',
         classId: String(YEAR),
+        before: [],
         oids: numbers.map((number) => account(number, '').id),
       }).success;
     expect([oids([]), oids([1, 2, 3]), oids([1, 2, 3, 4]), oids([1, 1])]).toEqual([

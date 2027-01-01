@@ -1,7 +1,8 @@
 import { Button, Dropdown, Label } from '@heroui/react';
-import { Camera, FileText, Image, Mic, Paperclip } from 'lucide-react';
+import { Camera, FileText, Image, Mic, Paperclip, Volume2, VolumeX } from 'lucide-react';
 import { useRef } from 'react';
 import { PAPER_TYPES_V1 } from '../../../../shared/teachers/paper-v1';
+import type { Aloud } from '../aloud/use-aloud';
 
 /** By the type and by the end of the name: a phone knows some files only by one of them. */
 const DOCUMENTS = Object.entries(PAPER_TYPES_V1)
@@ -14,23 +15,28 @@ const FILES = [
   // A computer has no camera to open, and says so.
 ].filter(({ id }) => id !== 'camera' || 'capture' in HTMLInputElement.prototype);
 const LIVE = { id: 'live', label: 'Voz ao vivo', icon: Mic };
+const SPEAK = { id: 'aloud', label: 'Responder em voz alta', icon: Volume2 };
+const HUSH = { id: 'aloud', label: 'Parar de falar', icon: VolumeX };
 
-/** The clip in the robot's box: to talk to it live or, for it to read, a photo or a document with the grades of a
+/** The clip in the robot's box: to talk to it live, to hear its answers or, for it to read, a photo or a document with the grades of a
  * class. The camera is the phone's own, and needs no permission of the page. Each is there only where it can be. */
 export function Clip({
   isDisabled,
+  aloud,
   onLive,
   onFile,
 }: Readonly<{
   isDisabled: boolean;
+  aloud: Aloud;
   onLive: (() => void) | null;
   onFile: ((file: File) => void) | null;
 }>) {
   const input = useRef<HTMLInputElement>(null);
-  const ways = [...(onLive ? [LIVE] : []), ...(onFile ? FILES : [])];
-  if (!ways.length) return null;
+  const isQuiet = aloud.voice === 'off';
+  const ways = [...(onLive ? [LIVE] : []), isQuiet ? SPEAK : HUSH, ...(onFile ? FILES : [])];
   const choose = (id: unknown) => {
     if (id === LIVE.id) return onLive!();
+    if (id === SPEAK.id) return isQuiet ? aloud.speak() : aloud.quiet();
     const field = input.current!;
     field.accept = FILES.find((way) => way.id === id)!.accept;
     if (id === 'camera') field.setAttribute('capture', 'environment');
@@ -45,7 +51,7 @@ export function Clip({
           size="sm"
           variant="ghost"
           className="ta-clip"
-          aria-label="Voz ao vivo, foto ou documento"
+          aria-label="Voz, foto ou documento"
           isDisabled={isDisabled}
         >
           <Paperclip size={18} />

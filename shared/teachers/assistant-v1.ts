@@ -57,6 +57,7 @@ export const SEAT_WAYS_V1 = [
   'front',
   'back',
   'alphabetical',
+  'free',
 ] as const;
 export type SeatMoveV1 = {
   who: string;
@@ -103,13 +104,13 @@ export type AssistantActionV1 =
   /** The school's room each class is in. */
   | { do: 'rooms'; classes: string[] }
   /** `rest` is the grade of whoever was not named and has none or, with `all`, of the whole class but for
-   * the `except`. With a `doubt` none is taken: half of the request could be the grade of somebody else. */
+   * the `except`. "tirar" is of a grade that waits for the yes, and is not of them any more. With a `doubt` none is taken: half of the request could be the grade of somebody else. */
   | {
       do: 'grade';
       class: string;
       part: string;
       when: WhenV1;
-      marks: { who: string; value: number | 'NF' | 'apagar' }[];
+      marks: { who: string; value: number | 'NF' | 'apagar' | 'tirar' }[];
       rest: number | 'NF' | null;
       all: boolean;
       except: string[];
@@ -129,13 +130,14 @@ export type AssistantActionV1 =
       to: string;
     }
   /** Who sits where in a class. Each of the `moves`, one after the other, puts `who` in the place of `of`, beside them,
-   * ahead of them or behind them, at a `desk` of a `line` (0 is any), in the first or the last row, or everybody in
-   * alphabetical order. With `asks` nobody goes anywhere: it says where `who` sits or, without them, who sits there. */
+   * ahead of them or behind them, at a `desk` of a `line` (0 is any), in the first or the last row, at the nearest one
+   * with nobody, or everybody in alphabetical order. With `asks` nobody goes anywhere: it says where `who` sits or,
+   * without them, who sits there; and, with `free`, which ones have nobody. */
   | { do: 'seat'; class: string; moves: SeatMoveV1[]; asks: boolean }
   | { do: 'book'; wish: string; day: number; class: string; gives: boolean }
   | {
       do: 'open';
-      page: '' | 'hoje' | 'sala' | 'mapa' | 'notas' | 'semana' | 'nuvem' | 'escola';
+      page: '' | 'hoje' | 'sala' | 'mapa' | 'notas' | 'semana' | 'calendario' | 'nuvem' | 'escola';
       class: string;
       /** The final recovery is the fourth, and the whole year the fifth. */
       term: number;

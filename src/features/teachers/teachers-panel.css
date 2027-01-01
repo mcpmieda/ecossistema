@@ -83,6 +83,12 @@
   font-size: 0.75rem;
 }
 
+@media (pointer: coarse) {
+  .tpanel-years .button {
+    height: 2.75rem;
+  }
+}
+
 .tpanel-form {
   display: flex;
   flex-wrap: wrap;
@@ -257,6 +263,12 @@
   gap: 0.35rem;
 }
 
+.tpanel-godparents small {
+  color: var(--danger-soft-foreground, var(--danger));
+  font-size: 0.75rem;
+  grid-column: 2;
+}
+
 :is(.tpanel-terms, .tpanel-years) .tpanel-day > .label,
 :is(.tpanel-terms, .tpanel-years) .tpanel-day > label {
   position: absolute;
@@ -294,6 +306,7 @@
   text-align: start;
 }
 
+/* A finger leaves no grey behind. */
 @media (hover: hover) {
   .tpanel-users button:hover {
     background: var(--surface-secondary);
@@ -447,4 +460,43 @@
 
 .tcloud-folders button > span {
   flex: 1;
+}
+
+/* The voices of the robot, and the one that is being heard. */
+.tpanel-voice {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.tpanel-speakers {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 0.35rem;
+}
+
+.tpanel-voice > .tpanel-two {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+
+.tpanel-speakers .toggle-button[data-now='true'] {
+  font-weight: 700;
+}
+
+.tpanel-speakers .toggle-button[data-heard] {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.tpanel-speakers .toggle-button[data-heard='false'] {
+  box-shadow: 0 0 0 2px var(--separator);
+}
+
+.tpanel-whose {
+  display: grid;
+  gap: 0.35rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.tpanel-whose[data-away='true'] {
+  color: var(--warning-soft-foreground);
 }

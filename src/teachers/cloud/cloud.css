@@ -1143,7 +1143,8 @@ body:has(.ta-answer[data-on='true']) .nv-told {
   display: grid;
   background: rgb(9 11 42 / 0.97);
   color: #fff;
-  grid-template-rows: auto minmax(0, 1fr);
+  /* A long name takes no more than the page has: what closes it stays in sight. */
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
   outline: none;
 }
 .nv-viewer:has(> .ne-why) {

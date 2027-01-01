@@ -12,7 +12,6 @@ import {
   hasSchool,
   isMissing,
   isoOf,
-  lessonsOn,
   lessonsToday,
   longDay,
   markOf,
@@ -34,6 +33,7 @@ import {
 } from '../school';
 import { subjectName } from '../subjects';
 import type { BookingsState } from './bookings';
+import type { Waiting } from './correction';
 import type { Counted, Draws, OfClasses, Seen } from './living/drawn';
 import {
   begun,
@@ -64,7 +64,7 @@ import {
 import type { Draft } from './new-work/draft';
 import { forAll, hasStarted, meanOf, round, standingOf, sumOf, total } from './standing';
 import { classIn, partCalled, type Card, type Reading } from './understand';
-import type { Seating } from './seating';
+import type { Arrangement } from './seating';
 
 /*
  * What the page answers by itself. Claude, or the robot alone, only says what is wanted: the counting is
@@ -91,10 +91,12 @@ export type Known = {
   partOf: (group: SchoolClass) => Part | undefined;
   /** The new activity that waits in its card: what is asked next is first of it. */
   work?: Draft | null;
+  /** The grades that wait for a yes: what is asked next may put them right. */
+  waiting?: Waiting | null;
   /** The robot answers out loud. */
   isAloud?: boolean;
   /** How the class in sight sits now, also before the school has it. */
-  seating?: Seating;
+  seating?: Arrangement;
   /** How the year ended, once somebody asks and it is read; null when it could not be. */
   finals?: TeachersFinalsV1 | null;
 };
@@ -1305,7 +1307,7 @@ function lessonDayTold(day: number, { at, rooms, where, lessonsOf, usual }: Aske
   const seen = rooms ? inSchool(groups) : null;
   if (hasSchool(isoOf(that)))
     return { line: `${when}, ${has}.${lost}`, ...(seen ?? (first && inWeek(isoOf(that)))) };
-  const reason = SCHOOL.daysOff.get(isoOf(that));
+  const reason = SCHOOL.daysOff.get(isoOf(that))?.text;
   const why = reason ? ` (${reason})` : '';
   return { line: `${when}, não há aula${why}. No horário normal, ${has}.${lost}`, ...seen };
 }
@@ -1318,7 +1320,8 @@ export function lessonsTold({ day, class: name, rooms }: ActionV1<'lessons'>, kn
   if (only && !SCHOOL.lessons.some(({ group }) => isOf(group)))
     throw new Unanswered(`Não há aula sua ${placeOf(only)} no horário.`);
   const called = rooms ? withRoom : nameOf;
-  const lessonsOf = (weekday: number) => lessonsOn(weekday).filter(({ group }) => isOf(group));
+  const lessonsOf = (weekday: number) =>
+    SCHOOL.lessons.filter((lesson) => lesson.weekday === weekday && isOf(lesson.group));
   const usual = (weekday: number) =>
     lessonsOf(weekday).map(({ start, group }) =>
       only ? clock(start) : `${clock(start)} ${called(group)}`,

@@ -1,4 +1,5 @@
 import type { AssistantEarsV1, AssistantModelV1, EarsTriedV1 } from './assistant-v1';
+import type { RobotVoiceV1 } from './robot-voice-v1';
 import type { MarkChangeV1, MarkV1 } from './portal-v1';
 
 /** What the Painel dos Professores shows and changes: who teaches, where, until when the grades are
@@ -75,7 +76,7 @@ export type BookingV1 = {
   oid: string;
 };
 export type NoticeV1 = { id: string; text: string; until: string };
-type AssistantV1 = {
+type AssistantV1 = RobotVoiceV1 & {
   /** Whether the server has the key of Claude: without it the robot only knows what it knows alone. */
   ready?: boolean;
   on: boolean;
@@ -89,15 +90,26 @@ type AssistantV1 = {
   model: AssistantModelV1;
   /** What the school teaches it, a rule in each line. */
   lessons: string;
+  /** Whether the server has Google's key: without it the robot has the browser's voice. */
+  sounds?: boolean;
+  /** Said by Google this month. */
+  letters: number;
   perDay: number;
   monthLimit: number;
-  /** In US$, this month. */
+  /** In US$, this month, with what was asked in the year of test: the key is the same. */
   spent: number;
   /** Of what is kept, who wrote it down. */
   tried: readonly EarsTriedV1[];
   /** By each person: how many requests the page understood by itself, how many went to Claude and how many
-   * neither did. */
-  used: readonly { oid: string; free: number; claude: number; nobody: number; spent: number }[];
+   * neither did. Without a name, they were never a teacher: somebody of the administration, in the place of one. */
+  used: readonly {
+    oid: string;
+    name: string | null;
+    free: number;
+    claude: number;
+    nobody: number;
+    spent: number;
+  }[];
 };
 export type TeachersPanelV1 = {
   year: number;
@@ -132,8 +144,13 @@ export type TeachersPanelChangeV1 =
   | { operation: 'since'; year: number; since: string }
   | { operation: 'link'; code: string; oid: string | null }
   | { operation: 'room'; classId: string; room: number }
-  /** All of them, in place of the ones there were. */
-  | { operation: 'godparents'; classId: string; oids: readonly string[] }
+  /** All of them, in place of the ones there were: with others there by now, it is refused. */
+  | {
+      operation: 'godparents';
+      classId: string;
+      before: readonly string[];
+      oids: readonly string[];
+    }
   | { operation: 'source'; source: TeachersPanelV1['source'] }
   | { operation: 'term'; term: PeriodIdV1; closesOn: string | null }
   | ({ operation: 'release' } & ReleaseV1)
@@ -143,7 +160,11 @@ export type TeachersPanelChangeV1 =
   | { operation: 'unbook'; id: string }
   | { operation: 'notice'; text: string; until: string }
   | { operation: 'unnotice'; id: string }
-  | ({ operation: 'assistant' } & Partial<Omit<AssistantV1, 'ready' | 'spent' | 'tried' | 'used'>>);
+  /** All the rules, in place of the ones there were: with others there by now, it is refused. */
+  | { operation: 'lessons'; before: string; lessons: string }
+  | ({ operation: 'assistant' } & Partial<
+      Omit<AssistantV1, 'ready' | 'sounds' | 'letters' | 'lessons' | 'spent' | 'tried' | 'used'>
+    >);
 
 /** A grade as it was or became: blank, "Não fez", missed the recovery, or its points. */
 export type WrittenMarkV1 = number | 'NF' | 'NC' | null;

@@ -40,9 +40,12 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **O Android não liga dois reconhecimentos de voz seguidos:** enquanto fecha o primeiro, diz que o microfone está ocupado. Espere e tente de novo antes de desistir.
 - **iPhone:** confira em que versão do Safari cada função nova existe. `AbortSignal.any` só há a partir do iOS 17.4, e `(?<=` em expressão regular, do 16.4: antes disso, a página inteira deixa de abrir.
 - **Campo com letra menor que 16 px** faz o iPhone dar zoom sozinho.
+- **Página que abre abaixo de 100% responde 0,3 s mais tarde no Chrome do Android,** que espera um segundo toque para dar zoom. `touch-action: manipulation` na raiz tira a espera. Atraso sempre igual, em qualquer lugar da tela, é isto, e não a lentidão do código.
+- **Menu da biblioteca custa caro em página grande:** ao abrir, ela marca o resto da página como `inert`, e o navegador refaz o estilo de tudo. É acessibilidade: não tire.
 
 ## Portal do Professor
 
 - **Recurso novo nasce com o robô sabendo usar,** do jeito que uma pessoa comum pediria, no chat e no ao vivo ([guia](teachers/README.md)).
 - **Expressão regular grande custa na primeira vez que é usada,** e o robô tem centenas: as de um assunto só podem rodar quando a frase tem uma palavra dele (`OF_IT`, em `seats/said.ts`). Sem isso, o primeiro pedido do professor esperava mais de um segundo.
+- **Antes de propor guardar um histórico, procure se ele já existe:** cada horário de aulas que uma turma teve já ficava em `attendance.schedule_version_v2`, e a migration que parecia necessária não era.
 - **Função escondida é função que não existe:** se ele perguntou onde fica, o lugar está errado.

@@ -205,3 +205,11 @@ Aditiva: nada muda nos cinco esquemas da escola. **Aplicar antes** do deploy, de
 ## 0052 — A pasta de todos os professores (01/01/2027)
 
 `0052_cloud_of_everybody_v1.sql` (BN-DEC-195) cria `nuvem_de_todos`: quem pôs cada coisa, pelo portal, numa pasta mostrada a todos; só essa pessoa a renomeia, move ou exclui ali. Em `nuvem_lixeira`, `inicio` diz onde começa o caminho de volta: a pasta do professor (`minha`, o padrão) ou a de todos. Em `nuvem_indice`, `vista` e `perguntar`, e em `nuvem_leitura`, `relendo`: uma leitura nova do OneDrive corre ao lado do que já se sabe, que vale até ela terminar. A cópia do ano de teste não ganha nada, porque a Nuvem dela é a da escola; as próximas cópias nascem com a tabela vazia e sem `nuvem_indice` e `nuvem_leitura`. Com uma cópia pela metade, a migration para sem mudar nada. Aditiva. **Aplicar antes** do deploy, depois da `0051`: o portal lê a tabela e a coluna.
+
+## 0053 — A troca de padrinho no histórico (01/01/2027)
+
+`0053_godparents_history_v1.sql` (BN-DEC-196) deixa `turma_mudanca` aceitar mais um tipo, `padrinho`: quem eram e quem são os padrinhos da turma, com quem mudou e quando. Só troca a regra da coluna, sem mexer em nenhuma linha. Quando há uma cópia do ano de teste, a regra dela muda junto. **Aplicar antes** do deploy, depois da `0049`: sem ela, escolher padrinho falha.
+
+## 0055 — As configurações da voz (01/01/2027)
+
+`0055_robot_voice_v1.sql` (BN-DEC-207) cria `robo_voz.ajuste`, uma linha só com a voz, o ritmo (em centésimos do natural) e se a fala é curta, e põe o ritmo na chave de `robo_voz.frase`: a mesma frase em outro ritmo é outro som. O que já estava guardado é do ritmo 100. Fica em `robo_voz`, e por isso o ano de teste fala com a mesma voz. Fora da cópia de segurança: numa restauração, volta à voz de antes e a escola escolhe de novo. Aditiva. **Aplicar antes** do deploy, depois da `0050`: o Painel e o portal leem a tabela, e o código anterior segue funcionando.
