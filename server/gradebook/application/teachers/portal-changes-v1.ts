@@ -24,6 +24,7 @@ import {
   textOrNullV1,
 } from './agenda-v1';
 import { recordClassChangesV1 } from './class-changes-v1';
+import { mustBeGodparentV1 } from './godparents-v1';
 import { compareMarksV1, writeMarksV1 } from './marks-v1';
 import { arrivalsV1, departuresV1 } from './moves-v1';
 import { refuse, RefusedV1, subjectV1, withAuthorsV1, type ScopeV1 } from './portal-scope-v1';
@@ -353,13 +354,14 @@ async function unsettleV1(
   return { state: 'saved' };
 }
 
-/** shortcut: the last teacher to arrange a class wins, without a version; give the map one if two
+/** shortcut: the last godparent to arrange a class wins, without a version; give the map one if two
  * ever move the same class at the same time. */
 async function saveSeatsV1(
   tx: TxV1,
   scope: ScopeV1,
   { seats }: ChangeOf<'seats'>,
 ): Promise<TeachersPortalAnswerV1> {
+  await mustBeGodparentV1(tx, scope);
   const classroom = new Set(await classroomV1(tx, scope));
   const placed = seats.filter((id) => id !== null).map(Number);
   if (new Set(placed).size !== placed.length || placed.some((id) => !classroom.has(id)))

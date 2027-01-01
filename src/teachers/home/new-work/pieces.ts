@@ -101,11 +101,13 @@ function dayIn(day: number, month: number, year = SCHOOL.year): Date | null {
 const IS_PAST = /\b(?:foi|passad[oa])\b/u;
 /** As many days gone by as a day of this month may be and still be meant. */
 const JUST_GONE = -7;
-/** "Dia 15": of this month or, when that one is long gone, of the next; of what was done, the last one. */
-export function nearDay(day: number, said: string): Date | null {
+/** "Dia 15": of this month or, when that one is long gone, of the next; of what was done, the last one. Of an activity
+ * that has a day already, it is of the month of that day. */
+export function nearDay(day: number, said: string, now: string | null): Date | null {
   const { date } = SCHOOL.today;
   const isPast = IS_PAST.test(said);
-  const months = (isPast ? [1, 0] : [1, 2]).map((month) => date.getMonth() + month);
+  const of = now && !isPast ? dateOf(now) : date;
+  const months = (isPast ? [1, 0] : [1, 2]).map((month) => of.getMonth() + month);
   const isIt = (one: Date) => {
     const away = Math.round((one.getTime() - date.getTime()) / 86_400_000);
     return isPast ? away <= 0 : away >= JUST_GONE;
@@ -176,7 +178,7 @@ const DAYS: readonly (readonly [RegExp, DayRead])[] = [
   ],
   [
     whole(String.raw`dia ${FIRST}(?! (?:d[oe] )?(?:mes|\d))`),
-    ([, day], said) => nearDay(dayNumber(day!), said),
+    ([, day], said, now) => nearDay(dayNumber(day!), said, now),
   ],
   [whole(Object.keys(NEAR).join('|')), ([day]) => after(NEAR[day]!)],
   [

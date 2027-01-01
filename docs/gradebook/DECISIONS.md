@@ -4210,6 +4210,8 @@ IA tem que consertar".
 - **Sábado ou domingo pede confirmação:** "Cai num sábado. Gravo assim mesmo?", e o botão diz "Gravar no sábado". Responsável: "A data da
   atividade, se cair num sábado ou domingo, pedir confirmação. No ao vivo, o professor confirma falando normalmente" e "a confirmação vem
   também de botões [...]. Clicar em um botão pra confirmar não encerra o ao vivo".
+- **Feriado e dia sem aula do calendário também** (aceito pelo responsável em 01/01/2027): "Nesse dia não tem aula (Tiradentes). Gravo
+  assim mesmo?", e o botão diz "Gravar mesmo assim". Num período, valem o primeiro e o último dia.
 - **São as regras de "Nova atividade":** os pontos que ainda dá para distribuir, dez por trimestre, o prazo, e em todas as turmas pedidas ou
   em nenhuma. A mesma atividade pedida duas vezes não é criada de novo.
 - **Não cria** prova, simulado nem paralela, que já existem, e não muda nem apaga atividade já gravada: isso é em Notas, no nome da coluna.
@@ -4250,3 +4252,17 @@ não só falando. Clicar em um botão pra confirmar não encerra o ao vivo".
 - **Nem tudo que se fala na sala é para o robô.** Sem sinal de pedido, ele mostra o que ouviu, não faz nada e não gasta IA.
 - **Navegar, abrir, rolar e fechar é livre por voz. Gravar nota, reserva ou atividade pede a palavra ou o toque:** "sim" solto não grava.
 - **Ele não responde em voz alta:** há alunos na sala, e nota é de cada um. Ligar isso é decisão da escola.
+
+## BN-DEC-196 - O padrinho de turma
+
+Pedido do responsável em 01/01/2027: "marcar o padrinho de turma. Somente o padrinho da turma consegue mover e reposicionar os alunos no mapa
+de sala. Pode escolher até 3 padrinhos por turma. Os demais professores não conseguem mudar aluno de cadeira. [...] Antes de configurar, ele
+vem em ordem alfabética na sala 3d. A partir do primeiro reposicionamento, já não fica em ordem alfabética automática."
+
+- **Quem escolhe:** a Secretaria, em Painel dos Professores › Turmas e salas, até três entre os professores que dão aula na turma.
+- **Quem muda:** só o padrinho, e só enquanto der aula na turma. Sem padrinho, ninguém muda. Vale também para o Desfazer do histórico e para a
+  Secretaria no lugar do professor: conta o professor.
+- **Quem vê:** todos os professores da turma, com os alunos onde o padrinho os pôs.
+- **A ordem** é a alfabética, e não mais a da chamada, até a primeira mudança. Depois dela, aluno novo ocupa a primeira carteira livre, e
+  ninguém sai do lugar.
+- Escolher outros padrinhos não mexe no mapa.

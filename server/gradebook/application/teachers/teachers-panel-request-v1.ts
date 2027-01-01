@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { LESSONS_MOST_V1 } from '../../../../shared/teachers/assistant-v1';
-import type { TeachersPanelChangeV1 } from '../../../../shared/teachers/panel-v1';
+import {
+  GODPARENTS_MOST_V1,
+  type TeachersPanelChangeV1,
+} from '../../../../shared/teachers/panel-v1';
 import { marksSchemaV1, portalIdSchemaV1 as classId } from './portal-request-v1';
 
 const day = z.iso.date();
@@ -30,6 +33,13 @@ export const teachersPanelChangeSchemaV1 = z.discriminatedUnion('operation', [
   op('since', { year: teachersPanelYearSchemaV1, since: day }),
   op('link', { code: z.string().regex(/^[1-9]\d{0,11}$/u), oid: z.guid().nullable() }),
   op('room', { classId, room: z.number().int().min(1).max(8) }),
+  op('godparents', {
+    classId,
+    oids: z
+      .array(z.guid())
+      .max(GODPARENTS_MOST_V1)
+      .refine((oids) => new Set(oids).size === oids.length),
+  }),
   op('source', { source: z.enum(['portal', 'planilhas']) }),
   op('term', { term: period, closesOn: day.nullable() }),
   op('release', { classId, subject, term: period, until: day }),

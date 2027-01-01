@@ -204,6 +204,18 @@
   font-weight: 700;
 }
 
+/* The name of a shift, over its classes: it stays in sight when the columns slide. */
+.tpanel-shift > .table__cell {
+  background: color-mix(in oklab, var(--accent) 10%, var(--surface));
+  text-align: start;
+}
+
+.tpanel-shift strong {
+  position: sticky;
+  font-weight: 650;
+  inset-inline-start: 0.4rem;
+}
+
 .tpanel-grid [data-known] {
   text-transform: capitalize;
 }
@@ -214,6 +226,10 @@
 
 .tpanel-grid .tpanel-pick {
   min-width: 5.6rem;
+}
+
+.tpanel-grid .tpanel-godparents {
+  width: 9.5rem;
 }
 
 :is(.tpanel-terms, .tpanel-years) .tpanel-day > .label,

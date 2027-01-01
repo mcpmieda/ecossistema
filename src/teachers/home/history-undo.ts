@@ -16,7 +16,7 @@ import {
 } from '../school';
 import type { MarkChange } from './history-lines';
 import { recoveryPart, type Place, type Value } from './keeper';
-import type { Seating } from './seating';
+import { arranges, type Seating } from './seating';
 
 /*
  * Going back on one change of the history. It is one more change, never a line that disappears, and
@@ -124,7 +124,7 @@ export function undoOf(change: ClassChangeV1, here: Here, history: ClassHistoryV
         : null;
     }
     case 'seats':
-      return isNewest(({ kind }) => kind === 'seats')
+      return arranges(group) && isNewest(({ kind }) => kind === 'seats')
         ? { kind: 'seats', seats: change.before ?? [] }
         : null;
     // Those are the office's.

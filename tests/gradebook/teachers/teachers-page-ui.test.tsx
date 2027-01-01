@@ -36,6 +36,7 @@ const group = (id: string, code: string, subject: string, code_: string) => ({
   shift: 'M' as const,
   room: null,
   offers: [{ subject, teachers: [code_] }],
+  godparents: [],
 });
 let panel: TeachersPanelV1;
 let sent: TeachersPanelChangeV1[];
@@ -189,6 +190,92 @@ it('has the day the portal opens on each year still to come, and on the one it i
   );
   await user.click(screen.getByRole('switch', { name: 'Ver anos anteriores' }));
   await waitFor(() => expect(sent.at(-1)).toEqual({ operation: 'past-years', on: false }));
+});
+
+it('opens on both shifts, the morning and then the afternoon, each with its own rooms', async () => {
+  const [morning] = panel.classes;
+  panel = {
+    ...panel,
+    classes: [
+      { ...morning!, id: '3', code: '6C', shift: 'T', room: 1 },
+      { ...morning!, room: 1 },
+      // Two of the same shift in one room: these are together.
+      { ...morning!, id: '4', code: '7C', shift: 'T', room: 2, offers: [] },
+      { ...morning!, id: '5', code: '7D', shift: 'T', room: 2, offers: [] },
+    ],
+  };
+  const user = await open('turmas', 'Turno');
+  const rooms = () =>
+    [...document.querySelectorAll('.desk-group__label')].slice(1).map((one) => one.textContent);
+  const lines = () =>
+    within(screen.getByRole('table', { name: 'Turmas' }))
+      .getAllByRole('row')
+      .slice(1)
+      .map((line) => line.querySelector('th')!.textContent);
+  const roomOne = () =>
+    screen
+      .getAllByText('Sala 1', { selector: 'small' })
+      .map((room) => room.parentElement!.textContent);
+  expect(screen.getByRole('tab', { name: 'Todos' }).getAttribute('aria-selected')).toBe('true');
+  expect(rooms()).toEqual(['Salas da manhã', 'Salas da tarde']);
+  expect(lines()).toEqual(['Manhã', '6A', 'Tarde', '6C', '7C', '7D']);
+  // The same room in the two shifts is not two classes together.
+  expect(roomOne()).toEqual(['Sala 16A', 'Sala 16C']);
+  const together = screen.getByText('Turmas sem sala ou juntas').closest('li')!;
+  expect(together.querySelector('strong')!.textContent).toBe('2');
+
+  await pick(user, /Sala do 6C/u, 'Sala 3');
+  expect(sent).toEqual([{ operation: 'room', classId: '3', room: 3 }]);
+
+  await user.click(screen.getByRole('tab', { name: 'Tarde' }));
+  expect(rooms()).toEqual(['Salas da tarde']);
+  expect(lines()).toEqual(['Tarde', '6C', '7C', '7D']);
+  expect(roomOne()).toEqual(['Sala 16C']);
+  // The numbers are of the whole school, whatever is shown.
+  expect(together.querySelector('strong')!.textContent).toBe('2');
+});
+
+it('has the godparents of a class chosen among its teachers, three at most, all at once', async () => {
+  const people = ['Ana Reis', 'Bruno Alves', 'Caio Prado', 'Dalva Nunes'];
+  const of = (name: string) => `oid-${name}`;
+  panel = {
+    ...panel,
+    teachers: [...panel.teachers, ...people.map((name) => teacher(of(name), name))],
+    smecel: people.map((name) => ({ code: name, name, oid: of(name) })),
+    classes: [
+      {
+        ...panel.classes[0]!,
+        offers: people.map((name) => ({ subject: name, teachers: [name] })),
+        godparents: [of('Dalva Nunes')],
+      },
+    ],
+  };
+  const user = await open('turmas', 'Padrinhos');
+  const trigger = screen.getByRole('button', { name: /Padrinhos do 6A/u });
+  expect(trigger.textContent).toContain('Dalva');
+  await user.click(trigger);
+  const options = () => screen.getAllByRole('option');
+  // Nobody of another class.
+  expect(options().map(({ textContent }) => textContent)).toEqual(people);
+  await user.click(screen.getByRole('option', { name: 'Ana Reis' }));
+  await user.click(screen.getByRole('option', { name: 'Caio Prado' }));
+  expect(options().map((one) => one.getAttribute('aria-disabled'))).toEqual([
+    null,
+    'true',
+    null,
+    null,
+  ]);
+  expect(sent).toEqual([]);
+  await user.keyboard('{Escape}');
+  await waitFor(() =>
+    expect(sent).toEqual([
+      {
+        operation: 'godparents',
+        classId: '1',
+        oids: ['Dalva Nunes', 'Ana Reis', 'Caio Prado'].map(of),
+      },
+    ]),
+  );
 });
 
 it('has no deadlines in a year of workbooks: they would do nothing', async () => {

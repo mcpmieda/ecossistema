@@ -184,6 +184,19 @@ describe('who sits where', () => {
     expect(seats[desks.sheriff]).toBeNull();
     expect(seats.filter(Boolean)).toHaveLength(24);
   });
+  it('is the alphabetical order, accents and all, until somebody is moved', () => {
+    const names = ['Davi Rocha', 'Ágata Lima', 'Zeca Melo', 'Alana Prado', 'Érica Sá'];
+    const called = (count: number) =>
+      students(count).map((student, index) => ({ ...student, name: names[index]! }));
+    const first = seated([], called(3), desks).filter(Boolean);
+    expect(first).toEqual(['s1', 's0', 's2']);
+    expect(seated([], called(5), desks).filter(Boolean)).toEqual(['s1', 's3', 's0', 's4', 's2']);
+    // Once arranged, whoever comes takes a free desk, and nobody leaves theirs for them.
+    const arranged = seated([], called(3), desks).toReversed();
+    const four = seated(arranged, called(4), desks);
+    const five = seated(arranged, called(5), desks);
+    for (const id of ['s0', 's1', 's2', 's3']) expect(five.indexOf(id)).toBe(four.indexOf(id));
+  });
   it('moves nobody when someone enrols, and frees the desk of who left', () => {
     const before = seated([], students(10), desks);
     const after = seated(before, students(11), desks);

@@ -45,6 +45,8 @@ export type SchoolClass = {
   gone: Student[];
   parts: readonly Part[];
   seats: PortalClassV1['seats'];
+  /** The only ones who arrange the class in its room. */
+  godparents: PortalClassV1['godparents'];
 };
 /** The students of each class, by its id, with their marks. */
 export type Grades = Record<string, Student[]>;
@@ -186,6 +188,7 @@ const classIn = ({
   students,
   parts,
   seats,
+  godparents,
 }: PortalClassV1): SchoolClass => {
   const everyone = students.map(({ move, ...student }): Student => ({
     ...student,
@@ -206,6 +209,7 @@ const classIn = ({
     gone: everyone.filter(isGone),
     parts,
     seats,
+    godparents: godparents.map(({ oid, name }) => ({ oid, name: personName(name) })),
   };
 };
 function termIn({ id, state, from, to, closesOn }: PortalTermV1, points: YearPointsV1): Term {
@@ -322,6 +326,12 @@ export function hasSchool(day: string): boolean {
   if (SCHOOL.daysOff.has(day)) return false;
   if (first!.state === 'ahead' && (from === null || day < from)) return false;
   return day <= (to ?? `${SCHOOL.year}-12-31`);
+}
+/** " (Tiradentes)", what the calendar says of a day without lessons, to go after them; null when there are lessons. */
+export function whyOff(day: string): string | null {
+  if (hasSchool(day)) return null;
+  const why = SCHOOL.daysOff.get(day);
+  return why ? ` (${why})` : '';
 }
 export type Coming = {
   lesson: Lesson;

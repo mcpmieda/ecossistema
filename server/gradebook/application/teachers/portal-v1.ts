@@ -46,6 +46,7 @@ import {
 } from '../../../../shared/gradebook-contracts/settings/year-points-v1';
 import { YEAR_POINTS_SQL_V1, yearPointsOfV1 } from '../settings/year-points-v1';
 import { asksV1 } from './asks-v1';
+import { godparentsV1 } from './godparents-v1';
 import { arrivalsV1, departuresV1, elsewhereV1, moveKeyV1 } from './moves-v1';
 import { refuse } from './portal-scope-v1';
 import { offersOfGridV1 } from './school-grid-v1';
@@ -300,6 +301,7 @@ async function classesV1(
     await departuresV1(tx, entry, about),
     await elsewhereV1(tx, entry),
   ];
+  const godparents = await godparentsV1(tx, entry.year);
   const typed = new Map<string, Record<string, number | 'NF'>>();
   for (const { oferta_id, instrumento_id, aluno_id, valor } of marks) {
     const key = moveKeyV1(oferta_id, aluno_id);
@@ -338,6 +340,7 @@ async function classesV1(
     ],
     seats:
       offer.seats === null ? [] : (JSON.parse(offer.seats as string) as PortalClassV1['seats']),
+    godparents: godparents.get(Number(offer.turma_id)) ?? [],
   }));
 }
 
