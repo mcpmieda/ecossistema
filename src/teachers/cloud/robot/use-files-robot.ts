@@ -412,7 +412,7 @@ export function useFilesRobot(files: Files): {
       const { sum, total, isWhole } = found;
       const some = isWhole ? 'As questões somam' : 'As questões que dizem o valor somam';
       const said = `${some} ${amountText(sum)}.`;
-      if (total === null) return said;
+      if (total === undefined) return said;
       return total === sum
         ? `${said} É o que a prova diz.`
         : `${said} A prova diz ${amountText(total)}.`;

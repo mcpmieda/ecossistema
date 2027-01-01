@@ -236,7 +236,6 @@ describe('what the page sees to be wrong in a test', () => {
       expect(of(...lines), lines.join()).toEqual([]);
     expect(sumOf(test('1. (4,0) Leia.', '2. (4,0) Cite.'))).toEqual({
       sum: 8,
-      total: null,
       isWhole: true,
     });
   });
