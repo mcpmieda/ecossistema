@@ -149,7 +149,7 @@ const LESSONS: readonly (readonly [of: RegExp, line: string])[] = [
 export type Asked =
   | Extract<CloudOrderV1, { do: 'say' | 'go' | 'dropped' | 'restore' }>
   | { readonly do: 'save-all' }
-  | { readonly do: 'give'; readonly name: string };
+  | { readonly do: 'give'; readonly name: string; readonly of?: number };
 
 /** The first of these ways it was said in, with what was told in it. */
 const told = (ways: readonly RegExp[], wanted: string) => {
@@ -164,12 +164,14 @@ const whenIn = (wanted: string) => {
 /** Of what was asked, as `bareOf` leaves it. `names` are the ones of the folders the school shows to all. */
 export function askedIn(said: string, names: readonly string[]): Asked | null {
   // By its own name too: "abre a documentos da escola".
-  const wanted = names.reduce((text, name) => text.replace(name, 'pasta de todos'), said);
+  const at = names.findIndex((name) => said.includes(name));
+  const wanted = at < 0 ? said : said.replace(names[at]!, 'pasta de todos');
+  const of = at < 0 ? {} : { of: at };
   const lesson = LESSONS.find(([of]) => of.test(wanted));
   if (lesson) return { do: 'say', line: lesson[1] };
-  if (TO_ALL.some((way) => way.test(wanted))) return { do: 'go', to: 'everybody' };
+  if (TO_ALL.some((way) => way.test(wanted))) return { do: 'go', to: 'everybody', ...of };
   const given = told(GIVE, wanted);
-  if (given !== null) return { do: 'give', name: nameIn(given) };
+  if (given !== null) return { do: 'give', name: nameIn(given), ...of };
   if (SAVE_ALL.test(wanted)) return { do: 'save-all' };
   const back = told(BACK, wanted);
   if (back !== null) return { do: 'restore', name: nameIn(back.replace(DONE_TO, '')) };

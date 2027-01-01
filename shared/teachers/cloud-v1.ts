@@ -334,8 +334,9 @@ export type CloudOrderV1 =
   | { do: 'say'; line: string }
   | { do: 'ask'; line: string; choices: string[] }
   | { do: 'open'; n: number }
-  /** `everybody` is the folder the school shows to every teacher. */
-  | { do: 'go'; to: 'up' | 'top' | 'shared' | 'bin' | 'everybody' }
+  | { do: 'go'; to: 'up' | 'top' | 'shared' | 'bin' }
+  /** To the folder the school shows to every teacher; `of`, which of them, when it was said by its name. */
+  | { do: 'go'; to: 'everybody'; of?: number }
   | { do: 'find'; text: string }
   /** Without any, all there is in the folder that is open. */
   | { do: 'save'; n: number[] }
@@ -352,7 +353,7 @@ export type CloudOrderV1 =
   /** Back from the bin, by its name; without one, the last that went there. */
   | { do: 'restore'; name: string }
   /** A copy in the folder of everybody. */
-  | { do: 'give'; n: number[] }
+  | { do: 'give'; n: number[]; of?: number }
   | { do: 'send'; n: number; to: string[] }
   | { do: 'write'; n: number; edits: CloudEditV1[]; line: string }
   | { do: 'make'; kind: 'word' | 'excel' | 'text'; name: string; lines: string[] }

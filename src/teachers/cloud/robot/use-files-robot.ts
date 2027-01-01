@@ -328,19 +328,25 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
       })),
     });
     /** With the folder of everybody: which one, when the school shows several. */
-    function withEverybodys(cost: Cost, work: (folder: CloudSentV1) => FilesAnswer): FilesAnswer {
+    function withEverybodys(
+      of: number | undefined,
+      cost: Cost,
+      work: (folder: CloudSentV1) => FilesAnswer,
+    ): FilesAnswer {
       const { school } = now.current;
-      if (!school.length) return cannot('A escola ainda não mostra uma pasta a todos.', cost);
-      if (school.length === 1) return work(school[0]!);
+      const folder = school[of ?? 0];
+      if (!folder) return cannot('A escola ainda não mostra uma pasta a todos.', cost);
+      if (of !== undefined || school.length === 1) return work(folder);
       const ways = school.map((one) => ({ label: one.name, act: async () => work(one) }));
       return { line: 'Qual delas?', ways, ...cost };
     }
     const trailTo = ({ id, item }: CloudSentV1): CloudTrailV1 => ({ from: id, ids: [item] });
-    function goes(to: Extract<CloudOrderV1, { do: 'go' }>['to'], cost: Cost): FilesAnswer {
+    function goes(order: Extract<CloudOrderV1, { do: 'go' }>, cost: Cost): FilesAnswer {
+      const { to } = order;
       const { trail, onGo } = now.current;
       const there = { line: 'Pronto.', isSeen: true, ...cost };
-      if (to === 'everybody')
-        return withEverybodys(cost, (folder) => {
+      if (order.to === 'everybody')
+        return withEverybodys(order.of, cost, (folder) => {
           onGo({ at: 'folder', trail: trailTo(folder) });
           return there;
         });
@@ -351,8 +357,13 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
       return there;
     }
     /** A copy in the folder of everybody: what the teacher has stays where it is. */
-    const give = (some: readonly CloudItemV1[], trail: CloudTrailV1, cost: Cost): FilesAnswer =>
-      withEverybodys(cost, (folder) => {
+    const give = (
+      some: readonly CloudItemV1[],
+      trail: CloudTrailV1,
+      of: number | undefined,
+      cost: Cost,
+    ): FilesAnswer =>
+      withEverybodys(of, cost, (folder) => {
         const line = `Pôr uma cópia de ${many(some)} em ${folder.name}, que todos os professores veem. Posso?`;
         return before(line, 'Sim, mandar', cost, async () => {
           await ask({ operation: 'copy', items: trails(some, trail), into: trailTo(folder) });
@@ -415,12 +426,10 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
       if (!isCloudNameV1(name)) return cannot(WHY.name, cost);
       return before(`Criar a pasta ${name} aqui. Posso?`, 'Sim, criar', cost, async () => {
         const [made] = await ask({ operation: 'folder', into: trail, name });
+        const id = made?.done && made.item?.id;
         return {
           line: `Pasta ${name} criada.`,
-          ...(made?.done &&
-            made.item && {
-              undo: undoing(() => ({ operation: 'drop', items: [under(trail, made.item.id)] })),
-            }),
+          ...(id && { undo: undoing(() => ({ operation: 'drop', items: [under(trail, id)] })) }),
         };
       });
     }
@@ -507,7 +516,7 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
         case 'drop':
           return drop(some, trail, cost);
         case 'give':
-          return give(some, trail, cost);
+          return give(some, trail, order.of, cost);
         case 'send':
           return send(order.to, some[0]!, trail, cost);
         case 'write':
@@ -539,7 +548,7 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
       if (order.do === 'other') return null;
       if (order.do === 'say') return { line: order.line, ...cost };
       if (order.do === 'ask') return choosing(order, cost);
-      if (order.do === 'go') return goes(order.to, cost);
+      if (order.do === 'go') return goes(order, cost);
       if (order.do === 'dropped' || order.do === 'restore') return ofBin(order, cost);
       if (!trail) return cannot('Abra Meus arquivos para eu mexer neles.', cost);
       const wanted = 'n' in order ? [order.n].flat() : [];

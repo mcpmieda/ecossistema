@@ -228,7 +228,7 @@ describe('what the page understands by itself', () => {
   const HAND = { picked: [4], everybody: ['NUVEM DOS PROFESSORES'] };
   it.each([
     ['abre aí aquela pasta de todo mundo por favor', { do: 'go', to: 'everybody' }],
-    ['o que tem na nuvem dos professores?', { do: 'go', to: 'everybody' }],
+    ['o que tem na nuvem dos professores?', { do: 'go', to: 'everybody', of: 0 }],
     ['então, é... manda esse documento aqui pra pasta de todo mundo', { do: 'give', n: [4] }],
     ['envia o cordel pros outros professores', { do: 'give', n: [6] }],
     ['manda para todos o arquivo avaliação', { do: 'give', n: [3] }],

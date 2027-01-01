@@ -123,8 +123,9 @@ function ofAsked(
     everybody.map((name) => wordsOf(name).join(' ')),
   );
   if (asked?.do === 'give') {
-    const given = which(asked.name);
-    return given.length ? { do: 'give', n: [...given] } : null;
+    const { do: what, name, ...of } = asked;
+    const given = which(name);
+    return given.length ? { do: what, n: [...given], ...of } : null;
   }
   if (asked?.do !== 'save-all') return asked;
   // "Essa pasta" is the one that is chosen or, without one, the one that is open.
