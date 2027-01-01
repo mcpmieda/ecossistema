@@ -2,7 +2,7 @@ import { Avatar, ToggleButton, ToggleButtonGroup } from '@heroui/react';
 import { CalendarClock } from 'lucide-react';
 import { memo, type CSSProperties, type ReactNode } from 'react';
 import { useNearScreenV1 } from '../shared/ui/near-screen-v1';
-import { usePhoto } from './photo';
+import { isPhotoHere, usePhoto } from './photo';
 import { initials, type Student, type Term } from './school';
 import { SUBJECTS } from './subjects';
 
@@ -23,7 +23,7 @@ const isSameFace = (one: OfFace, other: OfFace) =>
   one.isEager === other.isEager;
 /** A student by the school's photo or, without one, by the initials. */
 export const Face = memo(function Face({ student, size = 'md', isEager = false }: OfFace) {
-  const [near, root] = useNearScreenV1(isEager);
+  const [near, root] = useNearScreenV1(isEager || isPhotoHere(student));
   const photo = usePhoto(student, near);
   return (
     <Avatar ref={root} size={size} className="tp-face" data-tint={student.number % 6}>

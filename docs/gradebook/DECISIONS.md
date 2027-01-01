@@ -4721,3 +4721,11 @@ mesmo com a página, falar com as suas palavras, e não palavras só gravadas." 
   Sobrenome, parente, motivo de falta, saúde, ocorrência, endereço, telefone e documento têm sempre uma palavra que não está lá. Aí a frase fica só
   na tela, e ele diz quantos alunos são, ou que está na tela.
 - **O que vem de um arquivo da Nuvem** continua só na tela.
+
+## BN-DEC-219 - Trocar de trimestre não monta a tela de novo
+
+**Responsável,** na regra que já valia para as telas do Centro (na troca, nada some nem esmaece; só os valores mudam), levada à Sala do Portal do
+Professor pela líder em 01/01/2027.
+
+- **Outro trimestre ou "Ano": a sala fica parada.** Mudam as cores, os números e a régua. Antes ela sumia, voltava e dava o zoom de quem entra.
+- **Outra turma:** a letra grande, a sala e as fotos continuam entrando como antes.
