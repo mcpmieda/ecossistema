@@ -82,6 +82,7 @@ import { tipsFor } from './tips';
 import { Today } from './today';
 import { MainBar, Tabs, useBarsHeight } from './top-bar';
 import { YEAR_TERM } from './understand';
+import { useNotebook } from './notebook';
 import { UNSENT, useGrades, type Tell } from './use-grades';
 import { useYear } from './use-year';
 import { useWayOut } from './way-out';
@@ -215,16 +216,8 @@ export function HomePortal({
   const [tab, setTab] = useState(tabNow);
   const [told, setTold] = useState<ToldLine | null>(null);
   const tell: Tell = (line, isNews = false) => setTold({ line, isNews });
-  const {
-    grades: saved,
-    parts,
-    saving,
-    setMarks,
-    setParts,
-    undo,
-    forget,
-    ...marks
-  } = useGrades(tell);
+  const notebook = useNotebook();
+  const { grades: saved, parts, saving, setMarks, setParts, ...marks } = useGrades(tell, notebook);
   useEffect(() => {
     if (saving.kind !== 'saved') return;
     setTold((now) => (now && Object.values(UNSENT).includes(now.line) ? null : now));
@@ -265,7 +258,7 @@ export function HomePortal({
   const seating = useSeating(group, saved[classId]!);
   const latestSeating = useRef(seating);
   latestSeating.current = seating;
-  const bookings = useBookings(tell);
+  const bookings = useBookings(tell, notebook);
   /** The day chosen in the agenda, with a lesson of it. */
   const [agenda, setAgenda] = useState(() => agendaNow(now));
   const showLesson = (lesson: Booked) => setAgenda({ day: lesson.day, lesson });
@@ -291,10 +284,7 @@ export function HomePortal({
       // The school is seen from where the teacher is, and they come back to it as it was.
       if (to.page === 'escola') return flight.open();
       if (to.isFromTop) fromTop();
-      if (to.group !== classId) {
-        forget();
-        showClass(to.group, to.page);
-      }
+      if (to.group !== classId) showClass(to.group, to.page);
       // Over an answer that stays, it is that one that is asked again in the other trimester.
       const pick = to.page ? pickTerm : atTop.pickTerm;
       if (to.term)
@@ -322,7 +312,7 @@ export function HomePortal({
     onSeats: async (seats) =>
       (await seating.onArrange(seats)) ? () => latestSeating.current.onUndo?.() : null,
     onSeatsBack: seating.onUndo,
-    onUndo: undo,
+    notebook,
     onBook: ({ wish, weekday, gives }, group) => {
       const about = ({ resource, ...place }: (typeof bookings.mine)[number]) =>
         `${resource.name}, ${place.lesson.group.label}, ${whenIs(place).toLowerCase()}, ${clock(place.lesson.start)}`;
@@ -447,7 +437,6 @@ export function HomePortal({
     // What the robot said was of the class that was there.
     assistant.close();
     setStudentId(null);
-    forget();
     if (lens === 'regua') setLens('todos');
     showClass(id);
   };
@@ -457,7 +446,6 @@ export function HomePortal({
   };
   /** The final recoveries come after the last trimester. */
   const pickTerm = (next: TermPicked) => {
-    forget();
     setIsYear(next === 'year');
     setRecovers(!next);
     setTerm(next === 'year' ? termNow() : (next ?? SCHOOL.terms.at(-1)!));
@@ -551,6 +539,8 @@ export function HomePortal({
     () => told?.line === LEAVING && setTold(null),
   );
   const takes = takesGrades(here, group);
+  /** The last grades changed in what is seen here have a button. */
+  const undoHere = assistant.undoAt([...here.parts, here.parallel]);
   const { page: root, ...pageMenu } = usePageMenu(
     (target) =>
       offerAt(target, {
@@ -561,7 +551,7 @@ export function HomePortal({
         onStudent: recovering ? undefined : pickStudent,
         onPart: takes && !recovering ? (chosen) => setChanging({ part: chosen }) : undefined,
         isTeachers,
-        onUndo: undo && assistant.undo,
+        onUndo: undoHere,
         onClass: (id, where) => {
           pickClass(id);
           if (where === 'historico') openPast(WHOLE_CLASS);
@@ -700,7 +690,7 @@ export function HomePortal({
             onSetMark={setMarkHere}
             onVersions={showVersions}
             onHistory={() => openPast(WHOLE_CLASS)}
-            onUndo={undo && assistant.undo}
+            onUndo={undoHere}
             onPart={(chosen) => setChanging({ part: chosen })}
             gone={gone}
             onSettle={saving.kind === 'saved' ? (id) => void marks.settle(classId, id) : undefined}

@@ -66,7 +66,8 @@ const OF_THE_REST = setOf(
   perdeu compareceu aprovou reprovei reprovar esqueci acabei corrigir corrige num regua rola rolar pouquinho fim comeco
   projeto projetor video horario horarios reservou reservado reservei livre livres usar consegui cancelei
   grava gravar salva salvar desfaz desfazer apaga apagar exclui excluir arquivo arquivos pasta pastas foto fotos
-  voz zero site portal aprende ensina ensinar ensino porao andar desco subo alem dinamica pedir perguntar`,
+  voz zero site portal aprende ensina ensinar ensino porao andar desco subo alem dinamica pedir perguntar
+  toda inteira certo beleza joia criou ouvindo escutando tabela planilha desenha desenhar`,
 );
 /** Every word of the names of the assessments and the subjects. */
 const ofTheSchool = ({ termOf, group }: Known) =>

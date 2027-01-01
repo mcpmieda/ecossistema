@@ -34,7 +34,7 @@ import {
   yesV1,
 } from './agenda-v1';
 import { ROBOT_VOICE_COLUMNS_V1 } from './aloud-v1';
-import { triedEarsV1 } from './asked-v1';
+import { freeWeeksV1, triedEarsV1 } from './asked-v1';
 import { paidSqlV1 } from './asks-v1';
 import { recordClassChangesV1, type ActorV1 } from './class-changes-v1';
 import { chooseGodparentsV1, godparentsV1 } from './godparents-v1';
@@ -224,6 +224,7 @@ async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
       perDay: Number(settings?.pedidos_por_dia),
       monthLimit: Number(settings?.gasto_por_mes),
       tried: await triedEarsV1(tx),
+      weeks: await freeWeeksV1(tx),
       spent: Number(settings!.paid) / 1_000_000,
       used: used.map((row) => ({
         oid: String(row.oid),

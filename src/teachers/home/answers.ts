@@ -137,8 +137,19 @@ function eachIn(group: SchoolClass, known: Known): Somebody[] {
 
 /** Why nothing is answered of a class that the teacher has not: "7B", "7B de Matemática", "6º ano". */
 export const notTheirs = (name: string): string => {
-  const [, label = name, subject = ''] = /^([6-9][A-H])( de .+)?$/u.exec(name) ?? [];
-  return `Você não dá aula${subject} no ${label.replace(/^\d(?=[A-H])/u, '$&º ')}.`;
+  const [isClass, label = name, subject = ''] = /^([6-9][A-H])( de .+)?$/u.exec(name) ?? [];
+  const own = SCHOOL.classes.filter(
+    (one) => !subject || subject === ` de ${subjectName(one.subject)}`,
+  );
+  const all = roomsOf(own).map((one) => one.label);
+  const ofYear = all.filter((one) => one.startsWith(label[0]!)).map((one) => `o ${one}`);
+  const years = [...new Set(all.map((one) => `do ${one[0]}º`))];
+  const which = ofYear.length
+    ? `No ${label[0]}º ano você tem ${together.format(ofYear)}.`
+    : `As suas são ${together.format(years)} ano.`;
+  // Of a year they have some of, what is not known is only which one.
+  if (!isClass && ofYear.length) return which;
+  return `Você não dá aula${subject} no ${label.replace(/^\d(?=[A-H])/u, '$&º ')}. ${which}`;
 };
 export const groupCalled = (name: string, { group }: Known): SchoolClass => {
   const { group: found, isSaid, label } = classIn(name, group);

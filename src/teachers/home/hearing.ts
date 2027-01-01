@@ -5,12 +5,13 @@ import { readAction } from './actions';
 import type { Known } from './answers';
 import { calledOnPage } from './living/called';
 import { capital, nameOf } from './measures';
-import { severalOf, spokenOf } from './question-text';
+import { severalOf, spokenOf, THIS_CLASS_SAID } from './question-text';
 import { questionIn } from './questions';
 import {
   HALF_SAID,
   lessonOf,
   mixesOf,
+  spreadIn,
   swapsIn,
   thingsOf,
   type Lesson,
@@ -283,6 +284,21 @@ function gradeApart(
   };
   return { isRead: true, reading: readAction(did, known), did };
 }
+/** "Na prova ela tirou 2", "coloca 2 na nota da prova", right after one of them was told: it is theirs, and the page
+ * says whose it is before it is saved. */
+const HIM = /(?<!\p{L})(d)?el[ea](?!\p{L})/iu;
+const TO_PUT =
+  /^\s*(?:(?:robô|robo|agora|então|entao|e|pode) )*(?:coloc|bot|p[õo]e|ponh|lan[çc]|anot|marc|d[áa] )/iu;
+function gradeOfHim(said: Said, known: Known, { last, isGoingOn }: Talk): Alone | null {
+  const [who, ...others] = last?.do === 'student' ? last.who : [];
+  const { masked, named } = said;
+  if (!isGoingOn || !who || who.includes('|') || others.length || named || masked.includes('{'))
+    return null;
+  const isOfAll = ALL_OF_THEM.test(masked);
+  const added = TO_PUT.test(masked) && !isOfAll ? `${masked} para ${who}` : masked;
+  const words = HIM.test(masked) ? masked.replace(HIM, (_, of) => (of ? `do ${who}` : who)) : added;
+  return gradeApart({ ...said, masked: words }, known);
+}
 /** "O 30", of who is drawn in the answer in sight: in the trimester it is of. */
 function numberedIn({ text }: Said, known: Known, { last }: Talk): Alone | null {
   const who = known.shown?.length ? calledOnPage(text, known.shown, known.group) : null;
@@ -297,33 +313,82 @@ function numberedIn({ text }: Said, known: Known, { last }: Talk): Alone | null 
   };
   return { isRead: true, reading: readAction(did, known), did };
 }
+/** "Me mostra o número 3", on a page of every class: the page asks of which one, when that is all it has to know. */
+function numberOfWhom(
+  { masked, named, isOfSeveral }: Said,
+  { inSight, grades }: Known,
+  ask: (words: string) => AssistantActionV1 | null,
+): AssistantActionV1 | null {
+  const [, number] = new RegExp(NUMBERED, 'iu').exec(masked) ?? [];
+  if (!number || inSight || named || isOfSeveral || masked.includes('{')) return null;
+  const having = SCHOOL.classes.filter(({ id }) =>
+    grades[id]!.some((student) => student.number === Number(number)),
+  );
+  const labels = [...new Set(having.map(({ label }) => label))];
+  if (!labels.length || !ask(masked.replace(NUMBERED, `{${labels[0]}:${number}}`))) return null;
+  const choices = labels.map((label) => capital(masked.replace(NUMBERED, `$& do ${label}`).trim()));
+  return { do: 'ask', line: `O número ${number} de qual turma?`, choices };
+}
+/** "Deixa eu ver ele nas notas", "mostra o Davi na tabela": lit there, and not in a page of their own. */
+const IN_SHEET = /(?<!\p{L})(?:na (?:tabela|planilha|lista)(?: de notas)?|nas notas)(?!\p{L})/iu;
+const SEES = /(?<!\p{L})(?:ver|mostr\p{L}+|abr\p{L}+|cad[êe])(?!\p{L})/iu;
+function inSheet(
+  { masked, text }: Said,
+  known: Known,
+  ask: (words: string) => AssistantActionV1 | null,
+): Alone | null {
+  const words = masked.replace(IN_SHEET, ' ');
+  // "Deixa eu ver", out loud, is of who thinks, and is not in the request any more.
+  const did = words !== masked && SEES.test(text) ? ask(words) : null;
+  if (did?.do !== 'student' || did.who.length !== 1) return null;
+  const isOf = ({ label }: SchoolClass) => did.who[0]!.startsWith(`{${label}:`);
+  const group = isOf(known.group) ? known.group : SCHOOL.classes.find(isOf)!;
+  const there = { ...known, group, inSight: true, inSheet: true };
+  const reading = readAction({ ...did, open: false }, there, group);
+  if (typeof reading === 'string' || !reading.found.length) return null;
+  return { isRead: true, reading: { ...reading, page: 'notas' }, did };
+}
+/** What is asked, and the answer of the page. */
+function askedFor(
+  said: Said,
+  known: Known,
+  ask: (words: string) => AssistantActionV1 | null,
+): Alone | null {
+  const did = ask(said.list?.rest ?? said.masked) ?? numberOfWhom(said, known, ask);
+  return did && { isRead: true, reading: readAction(did, known, said.exact), did };
+}
 function aloneIn(said: Said, { students, term, part }: Aim, known: Known, talk: Talk): Alone {
   const { isSpoken, request, named, isSaid, exact, masked, list, isApart } = said;
   if (isToThem(masked, said.text)) return UNREAD;
   const label = exact ? nameOf(exact) : (named?.label ?? '');
-  const question = questionIn(list?.rest ?? masked, {
-    named: label,
-    all: list?.labels.map((one) => label.replace(/^\S+/u, one)),
-    isOfSeveral: said.isOfSeveral && !said.isOfYears,
-    isOfSubject: named !== null && !isSaid,
-    inSight: known.inSight,
-    shown: term,
-    ...talk,
-  });
-  if (question) return { isRead: true, reading: readAction(question, known, exact), did: question };
+  const ask = (words: string) =>
+    questionIn(words, {
+      named: label,
+      all: list?.labels.map((one) => label.replace(/^\S+/u, one)),
+      isOfSeveral: said.isOfSeveral && !said.isOfYears,
+      isOfSubject: named !== null && !isSaid,
+      inSight: known.inSight,
+      shown: term,
+      ...talk,
+    });
+  const asked =
+    inSheet(said, known, ask) ?? askedFor(said, known, ask) ?? gradeOfHim(said, known, talk);
+  if (asked) return asked;
   const isOpened = isToOpen(said, talk);
   if (isApart) return gradeApart(said, known) ?? { ...UNREAD, isRead: isOpened };
-  const readOf = (words: string) => understand(words, students, term, part, isSpoken);
-  const own = readOf(request);
+  // "No simulado dessa turma todo mundo tirou 3".
+  const own = (words: string) => (known.inSight ? words.replace(THIS_CLASS_SAID, ' ') : words);
+  const readOf = (words: string) => understand(own(words), students, term, part, isSpoken);
+  const its = readOf(request);
   // "Abre o 7A hoje" is of the class.
-  const reading = isOpened && own.reading?.page === 'hoje' ? null : own.reading;
+  const reading = isOpened && its.reading?.page === 'hoje' ? null : its.reading;
   // "E hoje?", after an answer, goes on from it, and is no page to open.
   if (talk.isGoingOn && reading && isPage(reading) && isNext(request)) return UNREAD;
   if (reading && isOfWhom(reading, said, known, talk, (words) => readOf(words).reading))
     return UNREAD;
   return {
     isRead: reading ? reading.unread === null : isOpened,
-    reading: reading && { ...reading, part: own.part },
+    reading: reading && { ...reading, part: its.part },
     did: null,
   };
 }
@@ -481,6 +546,17 @@ export function unsureOf({ is, heard, alone: { isRead, reading } }: Hearing): Un
 }
 /** With somebody of that name in another class, who sounds like it here is only asked about, when it is this near. */
 const STILL = 1.7;
+/** Whom it is of, when nothing of it made sense: the teacher says, and it is theirs from then on, but for a grade. As it
+ * was, when it sounds like nobody. */
+function spreadOf(lost: Hearing, known: Known, read: (text: string) => Read): Hearing {
+  const meant = meantOf(lost, spreadIn(lost.heard, known), read, () => false);
+  const [best] = meant;
+  if (!best) return lost;
+  const near = meant.flatMap(({ mix }) => mix.map(calledIn));
+  if (best.far === 0 && !gradedIn(best).length) return { ...best, is: 'sure', choices: [], near };
+  const [choices, missed] = [choicesOf(meant, lost.heard), missedIn(meant, lost.heard)];
+  return { ...lost, is: 'doubt', choices, missed, near };
+}
 /** What a request is, from each way it may have been heard: the first that the robot understands alone or,
  * with none, what it understands with a piece of it changed for what sounds like it. A class only opens:
  * between two it is the nearest, and the other is a touch away. */
@@ -525,7 +601,7 @@ export function hear(texts: readonly string[], how: How, known: Known, talk: Tal
     .slice(0, CHOICES);
   if (how === 'else') return { ...plain, alone: UNREAD, near };
   const [best, next] = meant;
-  if (!best) return { ...plain, near };
+  if (!best) return spreadOf({ ...plain, near }, known, read);
   const lead = next ? next.far - best.far : Infinity;
   if (lead > marginOf(best) && isSure(best)) return { ...best, is: 'sure', choices: [], near };
   const choices = choicesOf(meant, first.heard);

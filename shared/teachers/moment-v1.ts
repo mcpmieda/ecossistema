@@ -24,6 +24,7 @@ export const ACTS_V1 = [
   'say',
   'move',
   'press',
+  'save',
 ] as const satisfies readonly AssistantActionV1['do'][];
 export type ActV1 = (typeof ACTS_V1)[number];
 /** What waited for the teacher's yes. */
