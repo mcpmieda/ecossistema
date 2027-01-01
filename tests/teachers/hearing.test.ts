@@ -239,6 +239,45 @@ describe('what is heard right', () => {
     }
     expect(made('mostra as notas de todas as turmas').isRead).toBe(false);
   });
+  it('is the grade of who was just told, and of nobody after anything else', () => {
+    const last = made('me fala do número 5').did;
+    for (const said of [
+      'avaliação ela tirou dois',
+      'na prova ele tirou 2',
+      'a prova dela foi 2',
+      'coloca dois na nota da prova',
+    ])
+      expect([said, made(said, last).did]).toMatchObject([
+        said,
+        { do: 'grade', marks: [{ who: '{6A:5}', value: 2 }] },
+      ]);
+    for (const said of ['coloca 2 pra todo mundo na prova', 'coloca 2 no número 3 na prova'])
+      expect([said, made(said, last).did]).toEqual([said, null]);
+    const list = made('quem mais faltou?').did;
+    for (const before of [null, list])
+      expect(made('coloca dois na nota da prova', before)).toMatchObject({ isRead: false });
+    // Of this class is of the one in sight.
+    expect(made('no simulado dessa turma todo mundo tirou três').marks).toHaveLength(10);
+  });
+  it('lights who is asked about in the grades, and not in a page of their own', () => {
+    const last = made('me fala do número 5').did;
+    const seen = (said: string, before: AssistantActionV1 | null, more = {}) => {
+      const talk = { last: before, isGoingOn: before !== null };
+      const { reading } = hear([said], 'heard', { ...known, ...more }, talk).alone;
+      return typeof reading === 'object' ? reading : null;
+    };
+    for (const more of [{}, { inSight: false }]) {
+      const there = { page: 'notas', found: [{ number: 5 }] };
+      expect(seen('deixa eu ver ele nas notas', last, more)).toMatchObject(there);
+      expect(seen('mostra o número 5 do 6A na tabela de notas', null, more)).toMatchObject(there);
+      expect(seen('deixa eu ver ele nas notas', last, more)).not.toHaveProperty('draws');
+    }
+    expect(seen('como ele tá nas notas?', last)?.page).not.toBe('notas');
+  });
+  it('is the class C, which the microphone takes for other words', () => {
+    expect(made('mostra o nono a não ser')).toMatchObject({ opens: '9C' });
+    expect(made('mostra o nono a não ser o 9B').isRead).toBe(false);
+  });
   it('is the same grade asked and told: the page says what there is, or takes it', () => {
     for (const said of ['O Davi tirou 8?', 'O Davi tirou 8'])
       expect(made(said)).toMatchObject({ is: 'sure', marks: ['4=8'] });

@@ -644,10 +644,21 @@ function evenWith(text: Pieces): OfStudents | null {
   text.take(NOT_PASSING);
   return by('missing', 'most', is('missing', Number(points.replace(',', '.')), '>'));
 }
+/** "Quem tem mais chance de passar?" is who is ahead in the year. */
+const CHANCE = asWords(
+  `(?:a )?(mais|maior(?:es)?|boas?|menos|menor(?:es)?|poucas?) chances?(?:${TO_PASS}|( de (?:ser )?(?:reprova(?:r|d[oa])|repetir|perder o ano|ficar de recuperacao)))`,
+);
+function chanceIn(text: Pieces): OfStudents | null {
+  if (isEnding()) return null;
+  const [found, much = '', isToFail] = text.take(CHANCE, 'ano') ?? [];
+  if (!found) return null;
+  const isLess = /^(?:men|pouc)/u.test(much);
+  return by('sum', isLess === Boolean(isToFail) ? 'most' : 'least');
+}
 /** Who has more, or less, than a number that was said. */
 function countedIn(text: Pieces): OfStudents | null {
-  const even = evenWith(text);
-  if (even) return even;
+  const ofYear = evenWith(text) ?? chanceIn(text);
+  if (ofYear) return ofYear;
   const absent = text.take(ABSENT)?.[1];
   if (absent) return by('absences', 'most', is('absences', Number(absent), '>'));
   const [, isMore, points] = text.take(FAR) ?? [];

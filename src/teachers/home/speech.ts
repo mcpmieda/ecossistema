@@ -112,6 +112,8 @@ export function fluent(text: string): string {
     .replace(/(?<=\p{L})([aeiouáâãàéêíóôõú])\1{2,}/gu, '$1')
     // "O oitavo", written as a fraction.
     .replace(/\b1\/([6-9])\b/gu, '$1º')
+    // "O nono ano C", as the microphone writes it.
+    .replace(/(?<=\b(?:sexto|s[eé]timo|oitavo|nono) )a n[ãa]o ser(?=[\s.?!]*$)/giu, 'ano C')
     // "7-A".
     .replace(/(?<![\p{L}\d])([6-9][ºo°ª]?)-(?=[a-h](?![\p{L}\d]))/giu, '$1')
     // "Tirou oito", said in one breath.

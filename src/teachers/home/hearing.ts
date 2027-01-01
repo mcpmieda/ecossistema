@@ -5,7 +5,7 @@ import { readAction } from './actions';
 import type { Known } from './answers';
 import { calledOnPage } from './living/called';
 import { capital, nameOf } from './measures';
-import { severalOf, spokenOf } from './question-text';
+import { severalOf, spokenOf, THIS_CLASS_SAID } from './question-text';
 import { questionIn } from './questions';
 import {
   HALF_SAID,
@@ -283,6 +283,21 @@ function gradeApart(
   };
   return { isRead: true, reading: readAction(did, known), did };
 }
+/** "Na prova ela tirou 2", "coloca 2 na nota da prova", right after one of them was told: it is theirs, and the page
+ * says whose it is before it is saved. */
+const HIM = /(?<!\p{L})(d)?el[ea](?!\p{L})/iu;
+const TO_PUT =
+  /^\s*(?:(?:robô|robo|agora|então|entao|e|pode) )*(?:coloc|bot|p[õo]e|ponh|lan[çc]|anot|marc|d[áa] )/iu;
+function gradeOfHim(said: Said, known: Known, { last, isGoingOn }: Talk): Alone | null {
+  const [who, ...others] = last?.do === 'student' ? last.who : [];
+  const { masked, named } = said;
+  if (!isGoingOn || !who || who.includes('|') || others.length || named || masked.includes('{'))
+    return null;
+  const isOfAll = ALL_OF_THEM.test(masked);
+  const added = TO_PUT.test(masked) && !isOfAll ? `${masked} para ${who}` : masked;
+  const words = HIM.test(masked) ? masked.replace(HIM, (_, of) => (of ? `do ${who}` : who)) : added;
+  return gradeApart({ ...said, masked: words }, known);
+}
 /** "O 30", of who is drawn in the answer in sight: in the trimester it is of. */
 function numberedIn({ text }: Said, known: Known, { last }: Talk): Alone | null {
   const who = known.shown?.length ? calledOnPage(text, known.shown, known.group) : null;
@@ -313,6 +328,24 @@ function numberOfWhom(
   const choices = labels.map((label) => capital(masked.replace(NUMBERED, `$& do ${label}`).trim()));
   return { do: 'ask', line: `O número ${number} de qual turma?`, choices };
 }
+/** "Deixa eu ver ele nas notas", "mostra o Davi na tabela": lit there, and not in a page of their own. */
+const IN_SHEET = /(?<!\p{L})(?:na (?:tabela|planilha|lista)(?: de notas)?|nas notas)(?!\p{L})/iu;
+const SEES = /(?<!\p{L})(?:ver|veja|mostr\p{L}+|abr\p{L}+|cad[êe])(?!\p{L})/iu;
+function inSheet(
+  masked: string,
+  known: Known,
+  ask: (words: string) => AssistantActionV1 | null,
+): Alone | null {
+  const words = masked.replace(IN_SHEET, ' ');
+  const did = words !== masked && SEES.test(words) ? ask(words) : null;
+  if (did?.do !== 'student' || did.who.length !== 1) return null;
+  const isOf = ({ label }: SchoolClass) => did.who[0]!.startsWith(`{${label}:`);
+  const group = isOf(known.group) ? known.group : SCHOOL.classes.find(isOf)!;
+  const there = { ...known, group, inSight: true, inSheet: true };
+  const reading = readAction({ ...did, open: false }, there, group);
+  if (typeof reading === 'string' || !reading.found.length) return null;
+  return { isRead: true, reading: { ...reading, page: 'notas' }, did };
+}
 function aloneIn(said: Said, { students, term, part }: Aim, known: Known, talk: Talk): Alone {
   const { isSpoken, request, named, isSaid, exact, masked, list, isApart } = said;
   if (isToThem(masked, said.text)) return UNREAD;
@@ -327,21 +360,27 @@ function aloneIn(said: Said, { students, term, part }: Aim, known: Known, talk: 
       shown: term,
       ...talk,
     });
+  const lit = inSheet(masked, known, ask);
+  if (lit) return lit;
   const question = ask(list?.rest ?? masked) ?? numberOfWhom(said, known, ask);
   if (question) return { isRead: true, reading: readAction(question, known, exact), did: question };
+  const his = gradeOfHim(said, known, talk);
+  if (his) return his;
   const isOpened = isToOpen(said, talk);
   if (isApart) return gradeApart(said, known) ?? { ...UNREAD, isRead: isOpened };
-  const readOf = (words: string) => understand(words, students, term, part, isSpoken);
-  const own = readOf(request);
+  // "No simulado dessa turma todo mundo tirou 3".
+  const own = (words: string) => (known.inSight ? words.replace(THIS_CLASS_SAID, ' ') : words);
+  const readOf = (words: string) => understand(own(words), students, term, part, isSpoken);
+  const its = readOf(request);
   // "Abre o 7A hoje" is of the class.
-  const reading = isOpened && own.reading?.page === 'hoje' ? null : own.reading;
+  const reading = isOpened && its.reading?.page === 'hoje' ? null : its.reading;
   // "E hoje?", after an answer, goes on from it, and is no page to open.
   if (talk.isGoingOn && reading && isPage(reading) && isNext(request)) return UNREAD;
   if (reading && isOfWhom(reading, said, known, talk, (words) => readOf(words).reading))
     return UNREAD;
   return {
     isRead: reading ? reading.unread === null : isOpened,
-    reading: reading && { ...reading, part: own.part },
+    reading: reading && { ...reading, part: its.part },
     did: null,
   };
 }

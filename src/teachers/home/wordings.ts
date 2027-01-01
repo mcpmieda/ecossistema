@@ -99,8 +99,6 @@ const WAYS: readonly (readonly [read: string, ...said: string[]])[] = [
     `${VERY}(?:mais )?(?:perto|pertinho|proxim[oa]s?)${TO_PASS}|cheg(?:ou|aram) ${VERY}perto${TO_PASS}(?:%? mas nao [a-z]+)?`,
     `(?:falt|precis)(?:a|am|ando|ou|aram) ${ONLY}${LITTLE}(?: (?:${POINTS}|nota|coisa))?${NOT_WORK}${TO_PASS}`,
   ],
-  // And who has the best chance of it, which is who lacks the least.
-  ['quase', `(?:a )?(?:(?:mais|maior(?:es)?|boas?) )+chances?${TO_PASS}`],
   [
     'quem quase',
     `falt(?:a|am|ando) ${ONLY}${LITTLE}(?: ${POINTS})? (?:para|pra) quem(?: pass(?:ar|a))?|(?:para|pra) quem falta ${LITTLE}`,
