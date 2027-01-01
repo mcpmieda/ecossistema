@@ -1069,12 +1069,23 @@ body:has(.ta-answer[data-on='true']) .nv-told {
 }
 .nv-parts li {
   display: flex;
+  color: var(--ink);
   min-height: 50px;
   align-items: center;
   gap: 11px;
   padding: 4px 8px 4px 10px;
   font-size: 14px;
   font-weight: 550;
+}
+.nv-parts li .button {
+  width: auto;
+  min-width: 92px;
+  min-height: 38px;
+  flex: none;
+  justify-content: center;
+}
+.nv-parts small {
+  white-space: nowrap;
 }
 .nv-parts li > span:not(.nv-kind) {
   overflow: hidden;

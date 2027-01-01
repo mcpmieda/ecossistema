@@ -64,9 +64,10 @@ export type Files = {
   /** One thing is in another folder by now, or nowhere, or has another name. */
   onThere: (id: string, into: CloudTrailV1 | null) => void;
   onNamed: (id: string, name: string) => void;
-  onSave: (items: readonly CloudItemV1[], from: CloudTrailV1) => void;
+  /** Whether they are coming: a folder may be too large to come at once, and the page tells it. */
+  onSave: (items: readonly CloudItemV1[], from: CloudTrailV1) => Promise<boolean>;
   /** All there is in the folder on the page. */
-  onSaveHere: () => void;
+  onSaveHere: () => Promise<boolean>;
   onChanged: () => void;
 };
 

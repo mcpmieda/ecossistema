@@ -584,8 +584,8 @@ export function CloudPage({
         setViewed(null);
         search.setText(text);
       }),
-    onSave: hands.onSave,
-    onSaveHere: hands.onSaveHere,
+    onSave: (some, from) => saveAll(some, from, tells),
+    onSaveHere: () => saveFolder(trail!, where.at(-1)!, tells),
     onChanged: () => {
       setTurn((was) => was + 1);
       void read();

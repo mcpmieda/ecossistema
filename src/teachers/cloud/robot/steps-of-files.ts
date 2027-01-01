@@ -61,6 +61,8 @@ export type About = {
 
 const stop = (line: string): Step => ({ kind: 'stop', line, isFailed: true });
 /** The teacher would rather stay in the file that is open, with what was not saved in it. */
+/** Why not is on the page, with what may be done. */
+const IN_PARTS = 'Não veio de uma vez: veja na página.';
 const STAYS = 'Fiquei no arquivo aberto: nele há mudança por salvar.';
 const told = (line: string): Step => ({ kind: 'told', line });
 const shown = (line: string): Step => ({ kind: 'told', line, isSeen: true });
@@ -434,15 +436,15 @@ export function stepsFor(about: About) {
     if (!by) return told(`A Microsoft não diz quem mexeu em ${name}.`);
     return told(`${name}: ${by}, ${whenText(changedAt)}.`);
   }
-  function saves(some: readonly Thing[]): Step {
+  async function saves(some: readonly Thing[]): Promise<Step> {
     if (some.some(({ item }) => item.kind === 'notebook'))
       return stop('O que é do OneNote só abre na Microsoft.');
-    for (const from of new Set(some.map((one) => one.from)))
-      now.current.onSave(
-        some.filter((one) => one.from === from).map(({ item }) => item),
-        from,
-      );
-    return told(`Baixando ${many(some)}.`);
+    let isAll = true;
+    for (const from of new Set(some.map((one) => one.from))) {
+      const own = some.filter((one) => one.from === from).map(({ item }) => item);
+      isAll = (await now.current.onSave(own, from)) && isAll;
+    }
+    return told(isAll ? `Baixando ${many(some)}.` : IN_PARTS);
   }
   function folder(name: string, { trail }: Seen): Step {
     if (!trail) return stop('Abra a pasta onde ela vai ficar.');
@@ -570,8 +572,7 @@ export function stepsFor(about: About) {
         return who(some[0]!);
       case 'save':
         if (some.length) return saves(some);
-        now.current.onSaveHere();
-        return told('Juntando tudo num arquivo só.');
+        return told((await now.current.onSaveHere()) ? 'Juntando tudo num arquivo só.' : IN_PARTS);
       default:
         return null;
     }
