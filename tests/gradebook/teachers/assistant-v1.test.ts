@@ -263,6 +263,32 @@ describe('a request that Claude reads', () => {
     // It takes no other in its place, and refuses a request that asks for one.
     expect(await asks('haiku')).toEqual(['claude-haiku-5-5', undefined, 150]);
   });
+  it('comes with what of it may be said out loud, sealed by the school, and with nothing when it may not', async () => {
+    const aloud = async (action: AssistantActionV1) => {
+      back = () => said(action);
+      const request = { ...REQUEST, about: offer };
+      const answer = await askAssistantV1(
+        database(),
+        'chave',
+        person,
+        request,
+        'segredo-inventado',
+      );
+      return 'aloud' in answer ? answer.aloud?.text : undefined;
+    };
+    const say = (line: string) => aloud({ do: 'say', line });
+    expect([
+      await say('O {6A:2} tirou 6,5 e faltou 2 vezes.'),
+      await aloud({ do: 'ask', line: 'Da prova ou do ano?', choices: ['Prova', 'Ano'] }),
+      await say('O {6A:2} faltou porque a mãe adoeceu.'),
+      await aloud(GRADE),
+    ]).toEqual([
+      'O Breno tirou 6,5 e faltou 2 vezes.',
+      'Da prova ou do ano?',
+      undefined,
+      undefined,
+    ]);
+  });
   it('is not used when it gives a grade to who was not said', async () => {
     back = () => said({ ...GRADE, marks: [{ who: '6A:2', value: 8 }] });
     const answer = await ask('a Thessalya merece oito');

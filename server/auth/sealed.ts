@@ -20,7 +20,8 @@ export type SealPurposeV1 =
   | 'lock-sign-in'
   | 'lock-signed-in'
   | 'cloud-search'
-  | 'cloud-upload';
+  | 'cloud-upload'
+  | 'robot-words';
 
 const envelopeSchema = z.object({
   v: z.literal(2),
