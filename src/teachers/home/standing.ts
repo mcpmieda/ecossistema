@@ -271,3 +271,13 @@ export const averageShare = (standings: Standing[]) => {
   const graded = standings.filter(({ share }) => share !== null);
   return graded.length ? graded.reduce((sum, { share }) => sum + share!, 0) / graded.length : null;
 };
+
+/** What the student still needs, in one sentence. */
+export function outlook({ sum, missing, left }: Standing, term: ClassTerm): string {
+  if (sum === null) return `Ainda sem nota neste ${term.year ? 'ano' : 'trimestre'}.`;
+  if (missing === 0) return `Já tem os ${pointsText(term.min)} pontos.`;
+  if (left === 0) return `Fechou com ${pointsText(sum)} de ${pointsText(term.max)}.`;
+  return missing <= left
+    ? `Precisa de ${pointsText(missing)} dos ${pointsText(left)} pontos que ainda vai fazer.`
+    : `Faltam ${pointsText(missing)} pontos e só restam ${pointsText(left)}.`;
+}

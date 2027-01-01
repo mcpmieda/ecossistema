@@ -64,6 +64,7 @@ import { StudentPanel, type SetMark } from './panels';
 import { Recoveries } from './recoveries';
 import { Saving } from './saving';
 import { SchoolButton, useSchoolFlight } from './school-flight';
+import { bringRoom } from './plans';
 import { useSeating, type Seating } from './seating';
 import { SeatingMap } from './seating-map';
 import { isTeachers } from './sheet';
@@ -329,6 +330,8 @@ export function HomePortal({
     },
     onSave: setMarks,
     onParts: setParts,
+    student: studentId,
+    onNear: ({ room }) => bringRoom(phone, room),
     seating: seating.seating,
     onSeats: async (seats) =>
       (await seating.onArrange(seats)) ? () => latestSeating.current.onUndo?.() : null,

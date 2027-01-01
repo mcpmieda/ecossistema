@@ -13,7 +13,7 @@ import type { Mouth } from '../../src/teachers/home/aloud/mouth';
 import { aloudOrderIn, type Voice } from '../../src/teachers/home/aloud/orders';
 import { phraseOf, type OnPage } from '../../src/teachers/home/aloud/say';
 import type { Heard, LiveEars } from '../../src/teachers/home/live/ears';
-import { orderIn } from '../../src/teachers/home/live/for-robot';
+import { orderIn } from '../../src/teachers/home/live/orders';
 import { moveIn } from '../../src/teachers/home/moves';
 import type { Draft } from '../../src/teachers/home/new-work/draft';
 import { replyIn } from '../../src/teachers/home/new-work/reading';

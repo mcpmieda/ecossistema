@@ -33,11 +33,28 @@ type Navigation = {
   entries: () => readonly { sameDocument: boolean }[];
   currentEntry: { index: number } | null;
 };
+const navigationOf = () => (window as { navigation?: Navigation }).navigation;
+/** How many pages of the portal there are behind this one, for an older Safari, which does not tell: each one is numbered
+ * as it comes. One that takes the place of another has no number either, and the history is no longer for it. */
+const STEP = 'tp-step';
+const stepThere = () => (history.state as Record<string, unknown> | null)?.[STEP];
+let [step, long] = [Number(stepThere() ?? 0), history.length];
+if (!navigationOf())
+  addEventListener('hashchange', () => {
+    const there = stepThere();
+    if (typeof there === 'number') step = there;
+    else {
+      if (history.length > long) step += 1;
+      history.replaceState({ ...(history.state as object | null), [STEP]: step }, '');
+    }
+    long = history.length;
+  });
 /** To the page before, and never out of the portal. */
 function goBack(): void {
-  const { navigation } = window as { navigation?: Navigation };
+  const navigation = navigationOf();
   const at = navigation?.currentEntry?.index ?? 0;
-  if (navigation?.entries()[at - 1]?.sameDocument) history.back();
+  const isOurs = navigation ? navigation.entries()[at - 1]?.sameDocument : step > 0;
+  if (isOurs) history.back();
   else location.hash = 'hoje';
 }
 

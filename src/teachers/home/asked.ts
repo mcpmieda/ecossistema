@@ -16,6 +16,7 @@ import {
 } from '../school';
 import { subjectName } from '../subjects';
 import { ALL, classTold, endOf, roomsOf, type Known } from './answers';
+import type { Waiting } from './correction';
 import { begun, endTold, isEnding, nameOf, type Period } from './measures';
 import { cardTold } from './new-work/draft';
 import { nameIn, standingOf } from './standing';
@@ -54,7 +55,26 @@ const PAGES: Readonly<Record<string, string>> = {
   sala: 'a sala',
   mapa: 'o mapa de lugares',
   notas: 'a tabela de notas',
+  resposta: 'a resposta que você desenhou',
+  nuvem: 'os arquivos do professor',
 };
+/** As many of the grades that wait as are told one by one. */
+const WAITING = 40;
+/** What the teacher may put right before it is saved, each by the class and the number. */
+function waitingTold({ label, part, marks, last }: Waiting): string {
+  const refOf = (number: number) => `{${label}:${number}}`;
+  const told = [...marks]
+    .slice(0, WAITING)
+    .map(
+      ([number, mark]) =>
+        `${refOf(number)} ${typeof mark === 'number' ? pointsText(mark) : (mark ?? 'apagar')}`,
+    );
+  const lately =
+    last.length && last.length < marks.size
+      ? ` As últimas ditas: ${last.map(refOf).join(', ')}.`
+      : '';
+  return `Notas que esperam o sim, em ${part} e ainda sem gravar: ${told.join('; ')}.${lately}`;
+}
 /** The hour, the teacher's classes and bookings, and what is in sight. */
 function nowLines(known: Known, page: string, part: Part | undefined): string[] {
   const { grades, group, termOf, inSight, now, booked } = known;
@@ -86,7 +106,13 @@ function nowLines(known: Known, page: string, part: Part | undefined): string[] 
     inSight
       ? `Na tela: ${PAGES[page]} do ${nameOf(group)}, ${seen}. Avaliações do ${term.name} (nome e valor): ${parts.join(', ') || 'nenhuma'}. O professor está em ${part?.name ?? 'nenhuma'}.`
       : `Na tela: ${PAGES[page]}, e nenhuma turma, ${seen}.`,
+    ...(known.seen
+      ? [
+          `O aluno que está na tela, no ${known.seen.term.name}: ${studentLine(known.seen.group, known.seen.student, known, true)}. "Esse", "ele" e "essa nota" são dele.`,
+        ]
+      : []),
     ...(known.work ? [cardTold(known.work)] : []),
+    ...(known.waiting ? [waitingTold(known.waiting)] : []),
     ...(known.isAloud ? ['Voz alta: ligada. A página fala um resumo do que você responde.'] : []),
   ];
 }

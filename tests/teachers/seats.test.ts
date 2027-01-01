@@ -199,7 +199,16 @@ const robot = () => {
   const onOpen = vi.fn();
   const initialProps = {
     ...{ grades: known.grades, termOf: known.termOf, part: undefined, page: 'mapa', now: NOW },
-    ...{ isYear: false, booked: [], group: group!, seating: sitting(group!), onSeats, onOpen },
+    ...{
+      isYear: false,
+      student: null,
+      onNear: () => undefined,
+      booked: [],
+      group: group!,
+      seating: sitting(group!),
+      onSeats,
+      onOpen,
+    },
     ...{ onSave: () => true, onBook: () => ({ line: '' }), onParts: () => undefined },
   };
   const { result, rerender } = renderHook(useAssistant, { initialProps });

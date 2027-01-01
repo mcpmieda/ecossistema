@@ -68,9 +68,13 @@ it('takes one request after another, each at its silence, and goes on listening'
   expect([live.current.step, live.current.text]).toEqual(['hearing', 'quem está abaixo']);
   await wait(800);
   expect(taken()).toEqual([]);
-  expect(live.current.goesIn).toBe(1000);
-  await wait(400);
+  // The field fills up in what is left of the silence.
+  expect(live.current.goesIn).toBe(800);
+  await wait(300);
   expect(taken()).toEqual(['quem está abaixo']);
+  // It is still to be seen for a moment, full.
+  expect([live.current.text, live.current.isGone]).toEqual(['quem está abaixo', true]);
+  await wait(500);
   expect([live.current.step, live.current.text, live.current.goesIn]).toEqual([
     'listening',
     '',
@@ -115,12 +119,15 @@ it('does one at a time, in the order they were said', async () => {
 it('does at once what changes nothing, and again when more of it is said', async () => {
   const live = begin();
   say('as notas');
-  await wait(500);
+  // Between two words it does not begin to fill.
+  await wait(150);
+  expect(live.current.goesIn).toBeNull();
+  await wait(350);
   expect(taken()).toEqual(['as notas']);
   // It may go on: nothing is over yet.
-  expect([live.current.text, ears.next.mock.calls.length]).toEqual(['', 0]);
+  expect([live.current.isGone, ears.next.mock.calls.length]).toEqual([true, 0]);
   say('as notas dele');
-  expect(live.current.text).toBe('as notas dele');
+  expect([live.current.text, live.current.isGone]).toEqual(['as notas dele', false]);
   await wait(500);
   expect(taken()).toEqual(['as notas', 'as notas dele']);
   expect(take.mock.calls.map(([, , { instead }]) => instead)).toEqual([null, 'as notas']);
@@ -171,7 +178,27 @@ it('stops by itself after two minutes with no request, whatever is heard, and sa
   expect(lost).toHaveBeenCalledWith('silence');
   expect(ears.stop).toHaveBeenCalled();
 });
-it('is kept open by what was for the robot, and not by the talk of the room', async () => {
+it('stops too when it is always written down and never whole, for that is paid for', async () => {
+  const live = begin();
+  for (let s = 0; s < 121; s += 1) {
+    say('blá blá', false);
+    await wait(1000);
+  }
+  expect(live.current.step).toBe('off');
+  expect(lost).toHaveBeenCalledWith('silence');
+});
+it('goes on with the next one when one of them breaks', async () => {
+  const told = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  take.mockRejectedValueOnce(new Error('quebrou'));
+  begin();
+  say('abre o 6A');
+  await wait(1700);
+  say('abre o 7A');
+  await wait(1700);
+  expect(taken()).toEqual(['abre o 6A', 'abre o 7A']);
+  expect(told).toHaveBeenCalledTimes(1);
+});
+it('is kept open by what was asked, and not by what is nothing', async () => {
   const live = begin();
   take.mockImplementation(async () => false);
   await wait(100_000);

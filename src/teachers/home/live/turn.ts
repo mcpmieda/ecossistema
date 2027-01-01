@@ -5,7 +5,7 @@ import { withoutEnd } from '../question-mark';
 import { setOf } from '../question-text';
 import { fluent } from '../speech';
 import { asStart, asWords } from '../wordings';
-import { orderIn } from './for-robot';
+import { orderIn } from './orders';
 
 /*
  * When a request said out loud is over. Nobody touches anything: it is the silence after the last word that
@@ -18,6 +18,7 @@ import { orderIn } from './for-robot';
  * the same request, and that one takes its place. And it is over sooner once the browser says so (`told`), which it
  * does about a second after the last word. */
 const WAITS = {
+  class: { ends: 1000, told: 0, early: 200 },
   whole: { ends: 1000, told: 300, early: 400 },
   half: { ends: 1400, told: 700, early: 650 },
   unread: { ends: 1600, told: 900, early: 650 },
@@ -74,7 +75,8 @@ function endingOf(text: string, hearing: Hearing): Ending {
   if (isDictated(said, hearing)) return 'grades';
   if (isOpen || isThinking || /(?:\.{2}|…|,)\s*$/u.test(text)) return 'open';
   if (GIVES.test(said) && !ASKS.test(said)) return 'open';
-  if (isOfClass) return 'whole';
+  // Little is said after the class: nearly always it is what the request ends with.
+  if (isOfClass) return 'class';
   if (is !== 'sure' || !alone.isRead || heard.isLost) return 'unread';
   const isGrade = typeof alone.reading === 'object' && alone.reading?.marks.length === 1;
   return isGrade || words.length < FEW || GOES_ON.has(last) ? 'half' : 'whole';

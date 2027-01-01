@@ -36,10 +36,10 @@ export function LiveEnd({ live }: Readonly<{ live: Live }>) {
     </>
   );
 }
-/** The field itself shows that it listens, and fills up in the silence after which what was said goes. */
-export const liveLook = ({ step, goesIn }: Live) => ({
+/** The field itself shows that it listens, and fills up with red in the silence after which what was said goes. */
+export const liveLook = ({ step, goesIn, isGone }: Live) => ({
   'data-live': step,
-  'data-goes': goesIn !== null,
+  'data-goes': isGone ? 'gone' : goesIn !== null,
   style: { '--goes': `${goesIn ?? 0}ms` } as CSSProperties,
 });
 /** Whether the robot is seen to listen: live, while somebody speaks and, without it, with the field `open`. */

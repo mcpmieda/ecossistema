@@ -58,6 +58,8 @@ export type Reading = {
   marks: { number: number; value: Mark }[];
   /** The names that are of more than one student, and the grade waiting for one of them. */
   doubts: { numbers: number[]; value: Mark }[];
+  /** Who waits for a grade no more, each by the numbers the name may be of. */
+  outs?: readonly (readonly number[])[];
   found: { number: number; text: string }[];
   /** Where in the grades of whoever answers that is: an assessment, by its id, `total` or `absences`. Nothing
    * when it is of another trimester than the one in sight. */
@@ -504,7 +506,7 @@ const ON_THE_WAY = new Set(
   `a o as os um e em de da do das dos no na nos nas para pra pro me mim eu quero queria preciso gostaria ver
   ouvir como faco abre abrir abra abri abriu abril mostra mostrar mostre mostrou vai vamos ir volta voltar
   troca trocar muda mudar leva leve levar entra entre entrar bota bote botar coloca coloque colocar escolhe
-  escolher seleciona selecionar acessa acessar mexer arrumar cade agora minha minhas pagina tela turma turmas materia disciplina salas nota ja pras pros
+  escolher seleciona selecionar acessa acessar mexer arrumar cade agora minha minhas pagina tela turma turmas materia disciplina salas nota ja mesmo pras pros
   robo por favor gentileza ai la aqui pode poderia voce
   ${[...PAGES, ...Object.keys(ALSO)].join(' ')}`.split(/\s+/u),
 );

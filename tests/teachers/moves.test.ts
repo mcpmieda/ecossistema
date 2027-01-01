@@ -32,6 +32,8 @@ it.each([
   expect([moves(said), ...told]).toEqual([true, where]);
 });
 it('goes back, and never out of the portal', () => {
+  const first = { entries: () => [{ sameDocument: true }], currentEntry: { index: 0 } };
+  vi.stubGlobal('navigation', first);
   expect(moves('volta')).toBe(true);
   expect(location.hash).toBe('#hoje');
   const back = vi.spyOn(history, 'back').mockImplementation(() => undefined);
@@ -41,6 +43,20 @@ it('goes back, and never out of the portal', () => {
   });
   expect(moves('volta pra tela anterior')).toBe(true);
   expect(back).toHaveBeenCalledTimes(1);
+});
+it('counts the pages by itself where the browser does not tell, and goes on with “mais”', async () => {
+  vi.stubGlobal('navigation', undefined);
+  const comes = (hash: string) =>
+    new Promise((done) => {
+      addEventListener('hashchange', done, { once: true });
+      location.hash = hash;
+    });
+  await comes('sala');
+  await comes('mapa');
+  const back = vi.spyOn(history, 'back').mockImplementation(() => undefined);
+  back.mockClear();
+  expect([moves('volta'), back.mock.calls.length]).toEqual([true, 1]);
+  expect([moves('desce'), moves('mais'), ...told]).toEqual([true, true, 700, 700]);
 });
 it.each([
   'desce as notas do 7a',

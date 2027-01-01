@@ -14,8 +14,11 @@ import { ownPace, waitsFor, type Waits } from './turn';
 export const LIVE_ENDS_MS = 120_000;
 export const LIVE_WARNS_MS = 90_000;
 const TICK_MS = 50;
-/** What goes sooner than this is not seen to be going. */
-const SEEN_MS = 800;
+/** The field begins to fill after this much silence, which is more than there is between two words, and takes at least so
+ * long to: what is done before it is full finishes filling it (`isGone`), and what was said leaves a moment later. */
+const FILLS_AFTER_MS = 200;
+const FILLS_MS = 450;
+const LEAVES_MS = 500;
 /** Between two words nobody rests for this long. */
 const RESTS_MS = 300;
 /** What is heard and has no word by now is of the room. */
@@ -53,6 +56,8 @@ export function useLive(ears: LiveEars | null, told: Told) {
   const [text, setText] = useState('');
   /** In how long what was said goes, while nobody speaks. */
   const [goesIn, setGoesIn] = useState<number | null>(null);
+  /** It was taken, and is still to be seen. */
+  const [isGone, setIsGone] = useState(false);
   const [isEnding, setIsEnding] = useState(false);
   const last = useRef(told);
   last.current = told;
@@ -65,6 +70,8 @@ export function useLive(ears: LiveEars | null, told: Told) {
     taken: { text: '', at: 0 },
     /** What was done already of what is being said. */
     done: null as Heard | null,
+    /** When what was taken leaves the field. */
+    leaves: Infinity,
   });
   const queue = useRef(Promise.resolve());
   /** The time it was last started: told to stop before the microphone opens, it does not open. */
@@ -74,11 +81,16 @@ export function useLive(ears: LiveEars | null, told: Told) {
     run.current += 1;
     ears?.stop();
   };
+  const clear = () => {
+    now.current.leaves = Infinity;
+    setText('');
+    setGoesIn(null);
+    setIsGone(false);
+  };
   const stop = (why?: Lost | 'silence') => {
     deafen();
     setStep('off');
-    setText('');
-    setGoesIn(null);
+    clear();
     setIsEnding(false);
     if (why) last.current.lost(why);
   };
@@ -88,8 +100,8 @@ export function useLive(ears: LiveEars | null, told: Told) {
     const before = taken.text && began - taken.at < SAME_MS ? taken.text : null;
     const sinceLast = began - now.current.asked;
     now.current.done = heard;
-    setText('');
-    setGoesIn(null);
+    now.current.leaves = performance.now() + LEAVES_MS;
+    setIsGone(true);
     setStep('listening');
     const spoken = {
       ears: ears!.ears,
@@ -102,7 +114,9 @@ export function useLive(ears: LiveEars | null, told: Told) {
       const isForRobot = await last.current.take(said, spoken, { before, instead, sinceLast });
       if (isForRobot) now.current.asked = performance.now();
     };
-    queue.current = queue.current.then(() => Promise.race([take(), late()]));
+    // One that breaks does not keep the next ones from being heard.
+    const next = () => take().catch((cause: unknown) => console.error(cause));
+    queue.current = queue.current.then(() => Promise.race([next(), late()]));
   };
   /** Nothing more is said of it: what comes is the next one. */
   const end = ({ text: said }: Heard) => {
@@ -125,6 +139,13 @@ export function useLive(ears: LiveEars | null, told: Told) {
     const at = performance.now();
     const { heard, voice, asked, done } = now.current;
     const quiet = at - voice;
+    if (at >= now.current.leaves) clear();
+    if (!heard?.text || !heard.isWhole) {
+      // From the last request on, for a noisy room not to keep it open, nor to be written down and paid for.
+      const idle = at - asked;
+      setIsEnding(idle > LIVE_WARNS_MS);
+      if (idle > LIVE_ENDS_MS) return stop('silence');
+    }
     if (!heard?.text) {
       // The noise of the room, with no word in it.
       if (quiet > NOISE_MS) {
@@ -132,17 +153,14 @@ export function useLive(ears: LiveEars | null, told: Told) {
         now.current.heard = null;
         setStep('listening');
       }
-      // From the last request on, for a noisy room not to keep it open.
-      const idle = at - asked;
-      setIsEnding(idle > LIVE_WARNS_MS);
-      if (idle > LIVE_ENDS_MS) stop('silence');
       return;
     }
     if (!heard.isWhole) return setGoesIn(null);
     const { acts, ends } = waitsOf(heard);
     const isDone = heard.text === done?.text;
     if (!isDone && quiet >= acts) give(heard);
-    else setGoesIn(isDone || acts < SEEN_MS ? null : acts);
+    else if (!isDone)
+      setGoesIn(quiet < FILLS_AFTER_MS ? null : Math.max(FILLS_MS, acts - FILLS_AFTER_MS));
     if (quiet >= ends) end(heard);
   };
   const latest = useRef(tick);
@@ -164,7 +182,10 @@ export function useLive(ears: LiveEars | null, told: Told) {
       },
       heard: (heard) => {
         now.current.heard = heard;
-        if (heard.text !== now.current.done?.text) setText(heard.text);
+        if (heard.text === now.current.done?.text) return;
+        now.current.leaves = Infinity;
+        setIsGone(false);
+        setText(heard.text);
       },
       lost: (why) => stop(why),
     });
@@ -192,6 +213,7 @@ export function useLive(ears: LiveEars | null, told: Told) {
       asked: at,
       taken: { text: '', at: 0 },
       done: null,
+      leaves: Infinity,
     };
     setStep('opening');
     run.current += 1;
@@ -205,10 +227,9 @@ export function useLive(ears: LiveEars | null, told: Told) {
     deafen();
     now.current.heard = null;
     now.current.done = null;
-    setText('');
-    setGoesIn(null);
+    clear();
     setStep('paused');
   };
-  return { offered: ears !== null, step, text, goesIn, isEnding, start, pause, stop };
+  return { offered: ears !== null, step, text, goesIn, isGone, isEnding, start, pause, stop };
 }
 export type Live = ReturnType<typeof useLive>;
