@@ -1,6 +1,8 @@
 import { useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import type { ClassTerm, SchoolClass, Student } from '../school';
-import { planOf, seatsFor } from './plans';
+import { desksOf, planOf, seatsFor } from './plans';
+import { RoomPicture } from './room';
+import { freeDesks, seated as seatedIn } from './seating';
 import { FINGER } from './device';
 import { standingOf } from './standing';
 import { TimeLeft } from './time-left';
@@ -151,9 +153,11 @@ export function LitRoom({
   term,
 }: Readonly<{ group: SchoolClass; students: Student[]; term: ClassTerm }>) {
   const plan = planOf(group.room, 'door');
-  const seats = seatsFor(plan, students.length);
-  const seated = students.map((student, index) => {
-    const [x, y] = seats[index]!;
+  const order = seatedIn(group.seats, students, desksOf(group.room));
+  const free = freeDesks(order);
+  const seats = seatsFor(plan, order.length);
+  const seated = students.map((student) => {
+    const [x, y] = seats[order.indexOf(student.id)]!;
     return { id: student.id, standing: standingOf(student, term), x, y };
   });
   const holes = seated
@@ -165,8 +169,8 @@ export function LitRoom({
       className="th-object th-room"
       style={{ '--ratio': plan.width / plan.height } as CSSProperties}
     >
-      <img src={plan.light} alt="" />
-      <img src={plan.light} alt="" style={{ maskImage: holes || undefined }} />
+      <RoomPicture plan={plan} free={free} />
+      <RoomPicture plan={plan} free={free} mask={holes} />
       {seated.map(({ id, standing, x, y }) => (
         <i
           key={id}

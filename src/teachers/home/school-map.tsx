@@ -6,7 +6,7 @@ import { DeskChoiceV1 } from '../../shared/ui/desk-v1';
 import type { SchoolClass } from '../school';
 import { subjectName } from '../subjects';
 import { landingIn, SCHOOL_MODEL, SCHOOL_ROOMS, type Floor } from './school-rooms';
-import type { Plan, Point } from './plans';
+import type { ClassPlan, Plan, Point } from './plans';
 import { projection, SCREEN_WIDTH } from './room';
 import { theSchool, type Picture, type SchoolScene, type Sign } from './school-scene';
 import './school-map.css';
@@ -14,20 +14,20 @@ import './school-map.css';
 export { isSchoolReady } from './school-scene';
 /** Has the school made and the pictures of the room it may leave from at hand, and those of the rooms
  * it may go to on the device, before anybody asks for them. */
-export const prepareSchool = async (here: Plan | null, others: readonly Plan[]) => {
+export const prepareSchool = async (here: ClassPlan | null, others: readonly ClassPlan[]) => {
   const school = await theSchool(SCHOOL_MODEL);
   if (here) await school.bring(here);
-  for (const { light, school: around } of others)
-    for (const picture of [light, around])
+  for (const { light, bare, school: around } of others)
+    for (const picture of [light, bare, around])
       if (picture) await fetch(picture).then((it) => it.blob());
 };
 
 /** On its way into a room from the whole school, out of one to it, or across it from one to another,
  * chosen at that moment (`since`). */
 export type Flying = { phone: boolean } & (
-  | { way: 'in'; to: Plan }
-  | { way: 'out'; from: Plan }
-  | { way: 'across'; from: Plan; to: Plan; since: number }
+  | { way: 'in'; to: ClassPlan }
+  | { way: 'out'; from: ClassPlan }
+  | { way: 'across'; from: ClassPlan; to: ClassPlan; since: number }
 );
 /** Whoever is in the room it leaves for another goes first. */
 const LEAVE_MS = 160;
@@ -125,7 +125,7 @@ function putSigns(
 
 /** The room's students and the words on its screen, which are the page's own, go with the room from
  * the moment the flight leaves, each in its place. */
-function goingAlong(canvas: HTMLCanvasElement, plan: Plan): Picture & { leave: () => void } {
+function goingAlong(canvas: HTMLCanvasElement, plan: ClassPlan): Picture & { leave: () => void } {
   const picture = document.querySelector('.tr-picture')!;
   /** The page may be drawn smaller than it is measured (`zoom`): everything here is in its own px. */
   const own = canvas.clientWidth / canvas.getBoundingClientRect().width;

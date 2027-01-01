@@ -41,8 +41,7 @@ function goBack(): void {
   else location.hash = 'hoje';
 }
 
-export const isMove = (said: string) =>
-  [START, END, DOWN, UP, BACK].some((way) => way.test(said));
+export const isMove = (said: string) => [START, END, DOWN, UP, BACK].some((way) => way.test(said));
 /** Goes where it was told to, by its words alone (`plain`); false when they ask for something else. */
 export function moves(said: string): boolean {
   const behavior = reducedMotion() ? 'auto' : 'smooth';
