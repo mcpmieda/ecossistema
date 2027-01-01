@@ -10,6 +10,7 @@ import type {
 import { Recoveries } from '../../src/teachers/home/recoveries';
 import { Saving } from '../../src/teachers/home/saving';
 import { StuckGrades } from '../../src/teachers/home/stuck';
+import { useNotebook } from '../../src/teachers/home/notebook';
 import { useGrades } from '../../src/teachers/home/use-grades';
 import { openSchool, SCHOOL } from '../../src/teachers/school';
 
@@ -50,6 +51,7 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
 function Page() {
   const { recoveries, askRecoveries, forgetRecoveries, setRecovery, saving, decide } = useGrades(
     () => undefined,
+    useNotebook(),
   );
   const group = SCHOOL.classes[0]!;
   return (
