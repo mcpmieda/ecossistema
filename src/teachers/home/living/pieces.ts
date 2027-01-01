@@ -584,7 +584,7 @@ export const piecesOf = (draws: Exclude<Draws, { kind: 'student' }>, known: Know
   draws.kind === 'students' ? ofStudents(draws.counted) : ofClasses(draws, known);
 
 /** What there is of each one, beside what was asked. */
-export type Details = {
+type Details = {
   /** Of the year, each trimester. */
   terms: Bar[];
   /** Each assessment. */

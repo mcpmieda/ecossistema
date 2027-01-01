@@ -1305,6 +1305,7 @@ export function useAssistant({
     // What is written of the answer in sight goes to its page, each thing where it is of.
     if (did?.do === 'say' && page === 'resposta' && isOfIt(its.line, text, shownNow())) {
       tellBesides({ line: its.line });
+      bringInSight('.la .th-scene[data-state="in"] .th-info');
       setAnswer({ ...REST, says: its.says ?? { say: 'shown' } });
       remember(text, did, its.line);
       return cameOf(its.line, read, true);
@@ -2480,6 +2481,7 @@ export function useAssistant({
       if (isSaid && isForMore(text)) {
         const told = 'Os detalhes de cada um estão na página.';
         tellBesides({ isWhole: true });
+        bringInSight('.la-blocks[data-state="in"] .la-card');
         setAnswer({ ...REST, says: { say: 'shown' } });
         remember(text, actionNow() ?? null, told);
         return cameOf(told, UNREAD, true);

@@ -87,7 +87,7 @@ export function isOfIt(line: string, asked: string, shown: readonly string[]): b
   return named.length ? named.every((one) => shown.includes(one)) : POINTS_AT.test(plainV1(asked));
 }
 const POINTS_AT = asWords(
-  'el[ea]s?|del[ea]s?|nel[ea]s?|iss[oa]|diss[oa]|ess[ea]s?|dess[ea]s?|ness[ea]s?|est[ea]s?|aqui|quem|pagina|tela',
+  'el[ea]s?|del[ea]s?|nel[ea]s?|iss[oa]|diss[oa]|ess[ea]s?|dess[ea]s?|ness[ea]s?|est[ea]s?|aqui|pagina|tela',
 );
 /** "Fale sobre eles", "mais detalhes", "mostra isso na página": of whoever is in the answer, and nothing else. */
 export function wantsMore(said: string): boolean {

@@ -189,6 +189,7 @@ describe('what Claude wrote of an answer', () => {
     expect(isOfIt('{9A:3} vai bem.', 'e aí?', there)).toBe(true);
     expect(isOfIt('{9A:3} e {7B:1} vão bem.', 'o que fazer com eles?', there)).toBe(false);
     expect(isOfIt('Retome o conteúdo.', 'o que eu faço com eles?', there)).toBe(true);
+    expect(isOfIt('Isso é com a secretaria.', 'quem faltou hoje?', there)).toBe(false);
     expect(isOfIt('O prazo é 14 de maio.', 'até quando vai o trimestre?', there)).toBe(false);
   });
 });
