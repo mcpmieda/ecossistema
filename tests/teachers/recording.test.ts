@@ -2,7 +2,7 @@ import './invented-school';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Known } from '../../src/teachers/home/answers';
 import { expectedWords } from '../../src/teachers/home/expected';
-import { recordedDictation } from '../../src/teachers/home/recording';
+import { KEPT, recordedDictation } from '../../src/teachers/home/recording';
 import { SCHOOL } from '../../src/teachers/school';
 
 /** A microphone and a recorder of the browser, which the test holds. */
@@ -19,6 +19,7 @@ class Recorder {
   constructor(
     _stream: unknown,
     readonly options: { mimeType: string },
+    readonly mimeType = options.mimeType,
   ) {
     recorders.push(this);
   }
@@ -53,10 +54,12 @@ const sent: { url: string; body: { audio: string; words: string } }[] = [];
 const answer = vi.fn<() => Promise<Response>>();
 let told: string[];
 let opened: boolean[];
+/** The page has one microphone: none of a test stays for the next one. */
+const offs: (() => void)[] = [];
 
 const begin = async (dictation = recordedDictation()!) => {
   dictation.onState(({ state, reason }) => told.push(reason ? `${state} ${reason}` : state));
-  dictation.onReady(({ isReady }) => opened.push(isReady));
+  offs.push(dictation.onReady(({ isReady }) => opened.push(isReady)));
   dictation.onPartial(({ text }) => told.push(`${text}…`));
   dictation.onFinal(({ text, cost }) => told.push(`${text}${cost}`));
   const words = () => 'Turmas: 6A.';
@@ -92,6 +95,9 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  for (const off of offs.splice(0)) off();
+  KEPT.leave();
+  KEPT.rest();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -149,7 +155,7 @@ describe('the microphone', () => {
   });
   it('opens before it is touched only where nobody is asked, and closes for who writes', async () => {
     const dictation = recordedDictation()!;
-    dictation.onReady(({ isReady }) => opened.push(isReady));
+    offs.push(dictation.onReady(({ isReady }) => opened.push(isReady)));
     permission = 'prompt';
     dictation.warm();
     await vi.advanceTimersByTimeAsync(10);
@@ -230,6 +236,8 @@ it('only opens the microphone when the browser had to ask, and says why it did n
   });
   await begin();
   expect(told.at(-1)).toBe('idle let');
+  // Opened by the yes, it stays for the next one.
+  KEPT.rest();
   for (const [name, state, why] of [
     ['NotAllowedError', 'denied', 'blocked'],
     ['NotAllowedError', 'prompt', 'not_granted'],
