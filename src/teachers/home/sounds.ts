@@ -89,7 +89,7 @@ for (const one of SOUNDS) {
   for (const other of SOUNDS)
     CHANGES[one.codePointAt(0)! * CODES + other.codePointAt(0)!] = changeOf(one, other);
 }
-const weightAt = (sounds: string, at: number) => WEIGHTS[sounds.charCodeAt(at)]!;
+const weightAt = (sounds: string, at: number) => WEIGHTS[sounds.codePointAt(at)!]!;
 function weightIn(sounds: string): number {
   let all = 0;
   for (let at = 0; at < sounds.length; at += 1) all += weightAt(sounds, at);
@@ -109,13 +109,13 @@ export function apart(one: string, other: string, most = 1): number {
   before![0] = 0;
   for (let at = 0; at < other.length; at += 1) before![at + 1] = before![at]! + weightAt(other, at);
   for (let from = 0; from < one.length; from += 1) {
-    const row = one.charCodeAt(from) * CODES;
+    const row = one.codePointAt(from)! * CODES;
     const weight = weightAt(one, from);
     let last = before![0]! + weight;
     let least = last;
     now![0] = last;
     for (let to = 0; to < other.length; to += 1) {
-      const code = other.charCodeAt(to);
+      const code = other.codePointAt(to)!;
       last = Math.min(
         before![to]! + CHANGES[row + code]!,
         before![to + 1]! + weight,
