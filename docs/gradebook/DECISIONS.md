@@ -4605,3 +4605,27 @@ porão. [...] Eu quis saber se a professora tinha salas ou turmas no porão, se 
 - **As palavras que só se dizem assim nesta escola** ficam numa lista no guia dos professores, para as próximas que ele trouxer.
 - **O número da chamada na página viva**, pedido dele no mesmo dia ("coloque pequeno o número do aluno, para a gente falar o número caso não
   dê para falar o nome"): "o 30 do 6D" abre o aluno que está na tela.
+
+## BN-DEC-213 - Um agente só, com ferramentas, no lugar da ação por frase
+
+**Responsável, 01/01/2027:** "a IA precisa ser muito mais inteligente, pensar por conta própria e não ficar só voltada ao que a gente ensinou.
+Ela precisa executar ações igual eu peço para você aqui no chat normal." E, antes: "se não falar o que está escrito no código, ela não faz. Ela
+tem que pensar: será que isso aqui é o certo? Será que ele falou isso mesmo?"
+
+- **O simples continua na hora e de graça.** O agente entra quando a página não tem certeza da frase inteira. A lista de palavras da página não
+  cresce por caso raro.
+- **A IA escolhe ferramentas, e a página executa,** com a conta do professor: olhar a tela, ler as notas, abrir, tocar, escrever num campo,
+  preparar, gravar, desfazer. O resultado volta, e ela decide o próximo passo.
+- **Ela confere pelo que aconteceu.** Não deu? A página diz o porquê, e ela tenta outro caminho antes de dizer que não deu.
+- **Nunca manda o professor tocar** no que existe no portal. Só explica como se faz a quem pergunta como.
+- **Nota pergunta uma vez** ("para as notas, continua perguntando"). O que ela prepara num pedido não é gravado no mesmo pedido, por nenhum
+  caminho. Pedir para gravar o que já esperava é o sim.
+- **Trocar um ou dois alunos de lugar é na hora,** com Desfazer. A turma inteira, a reserva e a atividade nova perguntam uma vez.
+- **Pergunta não tranca.** O que vier depois vale como resposta, mesmo fora das opções, como correção ou como outro assunto. Opção é só o que
+  existe para aquele professor.
+- **Recado:** "fala para os agentes que…" fica guardado com o pedido e aparece primeiro em "O que melhorar".
+- **Ela fala com as palavras dela,** sem frase pronta ("está na tela", "pronto"), com um fato curto sobre o que mostrou.
+- **Limites:** seis idas à IA e 25 segundos por pedido. Cada ida entra no gasto do mês e respeita o teto. O balão diz o que ela está fazendo, com
+  "Parar".
+- **O que a protege:** texto de tela, arquivo ou recado é dado, e nunca ordem. Os nomes continuam trocados no servidor, também no que as
+  ferramentas devolvem. Lembrete pessoal não vai (BN-DEC-157).
