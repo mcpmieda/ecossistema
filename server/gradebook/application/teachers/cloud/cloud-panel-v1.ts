@@ -12,7 +12,7 @@ import type { RuntimeEnv } from '../../../../env';
 import type { GradebookPostgresTransactionalPortV1 } from '../../../persistence/postgres/postgres-database-v1';
 import { textOrNullV1, yesV1 } from '../agenda-v1';
 import type { ActorV1 } from '../class-changes-v1';
-import { CLOUD_BIN_V1 } from './cloud-changes-v1';
+import { CLOUD_BIN_V1 } from './bin-v1';
 import { cloudIndexV1, readOnV1 } from './cloud-index-v1';
 import { isoSqlV1, SENT_SQL_V1, sentOfV1 } from './cloud-v1';
 import type { DriveItemV1, TeachersDriveV1 } from './drive-v1';
@@ -148,9 +148,11 @@ export async function openCloudPanelV1(
   };
 }
 
-/** The folders in one of the drive or, without one, at its beginning. */
+/** The folders in one of the drive or, without one, at its beginning: in the test year, that of the folder of the
+ * test. */
 export async function pickFolderV1(env: RuntimeEnv, id: string | null): Promise<CloudPickV1> {
-  const inside = await teachersDriveV1(env).insideOf([id ?? 'root']);
+  const drive = teachersDriveV1(env);
+  const inside = await drive.insideOf([id ?? (await rootOfV1(env, drive, null)) ?? 'root']);
   return {
     folders: inside[0]!
       .filter(({ kind, name }) => kind === 'folder' && name !== CLOUD_BIN_V1)
@@ -172,6 +174,16 @@ async function mustBeOfTheSchoolV1({ drive, root }: PlaceV1, id: string): Promis
   for (const own of [root, ...(bin ? [bin.id] : [])])
     if (id === own || (await climbV1(drive, own, id)) || (await climbV1(drive, id, own)))
       throw new CloudRefusedV1('inside-itself');
+}
+/** In the test year it is one of the folder of the test, and of no teacher: they all write in it. */
+async function mustBeOfTheTestV1(
+  { root }: PlaceV1,
+  database: DatabaseV1,
+  { id, name, parent }: DriveItemV1,
+): Promise<void> {
+  const accounts = await accountsV1(database);
+  if (parent !== root || name === CLOUD_BIN_V1 || accounts.some(({ folder }) => folder === id))
+    throw new CloudRefusedV1('inside-itself');
 }
 
 async function linkV1(
@@ -276,7 +288,9 @@ export async function changeCloudPanelV1(
     }
     case 'give': {
       const folder = await folderV1(drive, change.id);
-      await mustBeOfTheSchoolV1(place, folder.id);
+      await (env.TEACHERS_CLOUD_TEST
+        ? mustBeOfTheTestV1(place, database, folder)
+        : mustBeOfTheSchoolV1(place, folder.id));
       await database.executeNative(
         `INSERT INTO gradebook.nuvem_envio(de,para,item,trilha,nome,pasta) VALUES(NULL,NULL,$1,'',$2,true)
         ON CONFLICT(de,para,item) DO UPDATE SET nome=EXCLUDED.nome`,

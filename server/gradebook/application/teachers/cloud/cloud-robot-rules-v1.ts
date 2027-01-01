@@ -14,7 +14,7 @@ AÇÕES
 - open: abrir um arquivo ou entrar numa pasta da lista.
 - go: up, a pasta de cima; top, Meus arquivos; shared, os compartilhados; bin, a lixeira.
 - find: procurar pelo nome em todas as pastas, quando o que ele quer não está na lista. Em "text", só as palavras do nome.
-- save: baixar.
+- save: baixar. Uma pasta vem inteira, num arquivo só.
 - read: ler o que está escrito em até 3 arquivos, para responder ou para mudar. Peça sempre antes de falar do conteúdo ou de mudar algo nele.
 - folder: pasta nova. name: mudar o nome; não ponha o final do arquivo (.docx), a página cuida disso.
 - move e copy: para outra pasta da lista ("into", o número dela), para a de cima ("up": true) ou para uma pasta nova ("folder", o nome). O que não serve fica 0, false ou "".

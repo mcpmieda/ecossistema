@@ -16,7 +16,7 @@ type Row = Record<string, unknown>;
 type WhoV1 = Pick<CloudEntryV1, 'env' | 'oid' | 'email'>;
 /** As Microsoft may call the person: their account, the e-mail of it and the group of the teachers, which all who are in
  * the Nuvem are of. */
-const calledV1 = ({ env, oid, email }: WhoV1): string[] =>
+export const calledV1 = ({ env, oid, email }: WhoV1): string[] =>
   [oid, email, env.GROUP_PROFESSOR_ID].flatMap((one) => one?.toLowerCase() ?? []);
 /** Whether one of these, as Microsoft told them, is the person. */
 export const isWithV1 = (people: readonly string[] | null, who: WhoV1): boolean =>
@@ -182,7 +182,8 @@ const FRESH = '5 minutes';
 const GLANCE_MS = 2_500;
 const MOST = 30;
 const NOTHING = { items: [], isCut: false };
-/** What the OneDrive shares with the teacher out of their own folder, as Microsoft says it now. */
+/** What the OneDrive shares with the teacher out of their own folder and of the ones the school shows to all, as
+ * Microsoft says it now. */
 export async function sharedOnDriveV1(
   entry: CloudEntryV1,
 ): Promise<{ items: CloudItemV1[]; isCut: boolean }> {
@@ -201,10 +202,11 @@ export async function sharedOnDriveV1(
       ),
     );
   const rows = await database.query<Row>(
-    `WITH RECURSIVE mine AS (SELECT item,pai FROM gradebook.nuvem_indice
-        WHERE contas && ARRAY(SELECT jsonb_array_elements_text($1::text::jsonb)) AND item<>$2),
+    `WITH RECURSIVE known AS (SELECT $2::text AS item UNION SELECT item FROM gradebook.nuvem_envio WHERE de IS NULL),
+      mine AS (SELECT item,pai FROM gradebook.nuvem_indice
+        WHERE contas && ARRAY(SELECT jsonb_array_elements_text($1::text::jsonb)) AND item NOT IN(SELECT item FROM known)),
       above(item,id) AS (SELECT item,pai FROM mine UNION SELECT a.item,i.pai FROM above a JOIN gradebook.nuvem_indice i ON i.item=a.id)
-    SELECT m.item FROM mine m WHERE NOT EXISTS(SELECT 1 FROM above a WHERE a.item=m.item AND (a.id=$2
+    SELECT m.item FROM mine m WHERE NOT EXISTS(SELECT 1 FROM above a WHERE a.item=m.item AND (a.id IN(SELECT item FROM known)
       OR a.id IN(SELECT item FROM mine) OR a.id IN(SELECT lixeira FROM gradebook.nuvem_professor WHERE lixeira IS NOT NULL)))
     LIMIT ${MOST + 1}`,
     [JSON.stringify(calledV1(entry)), folder],
@@ -215,7 +217,7 @@ export async function sharedOnDriveV1(
   return {
     items: items
       .flatMap((item, index) =>
-        item && isWithV1(sharing[index]!.people, entry) ? cloudItemV1(item) : [],
+        item && isWithV1(sharing[index]!.people, entry) ? cloudItemV1(item, false) : [],
       )
       .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
     isCut: rows.length > MOST,

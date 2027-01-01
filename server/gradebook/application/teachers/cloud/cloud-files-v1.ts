@@ -4,6 +4,7 @@ import { inBaseV1 } from './cloud-v1';
 import type { DriveItemV1 } from './drive-v1';
 import type { CloudEntryV1 } from './folders-v1';
 import { CloudRefusedV1, followOneV1 } from './trail-v1';
+import { zippedV1 } from './tree-v1';
 
 /*
  * The content of a file, always through here: Microsoft's own address of it opens without an account. What the page
@@ -30,8 +31,8 @@ const DOWNLOAD = 'application/octet-stream';
 const endOf = (name: string) => name.toLowerCase().split('.').at(-1)!;
 
 /** What is asked of a file: the whole of it (`file`, the only one that is saved), to be shown, as a PDF or as a
- * picture of it. */
-export const CLOUD_VIEWS_V1 = ['file', 'show', 'pdf', 'picture'] as const;
+ * picture of it; and of a folder, all there is in it (`zip`). */
+export const CLOUD_VIEWS_V1 = ['file', 'show', 'pdf', 'picture', 'zip'] as const;
 export type CloudViewV1 = (typeof CLOUD_VIEWS_V1)[number];
 
 function answerV1(
@@ -65,6 +66,11 @@ async function viewV1(
   range: string | null,
 ): Promise<Response> {
   const { id, name, size } = item;
+  if (how === 'zip')
+    return answerV1(
+      { body: await zippedV1(drive, item) },
+      { type: 'application/zip', name: `${name}.zip`, isSaved: true },
+    );
   if (how === 'picture') {
     const picture = (await drive.pictures([id], 'large')).get(id);
     if (!picture) throw new CloudRefusedV1('away');
@@ -85,6 +91,6 @@ export async function openFileV1(
   range: string | null,
 ): Promise<Response> {
   const { item } = await inBaseV1(entry, from, (base) => followOneV1(entry.drive, base, ids));
-  if (item.kind !== 'file') throw new CloudRefusedV1('gone');
+  if (item.kind !== (how === 'zip' ? 'folder' : 'file')) throw new CloudRefusedV1('gone');
   return viewV1(entry, item, how, range);
 }

@@ -13,6 +13,11 @@ export const CLOUD_FILE_BYTES_V1 = 2 * 1024 ** 3;
 export const CLOUD_AT_ONCE_V1 = 20;
 /** Microsoft turns into PDF only what is smaller than this. */
 export const CLOUD_PDF_BYTES_V1 = 2 * 1024 * 1024;
+/** A whole folder comes in one .zip up to this much. */
+export const CLOUD_ZIP_BYTES_V1 = 1024 ** 3;
+export const CLOUD_ZIP_FILES_V1 = 500;
+/** What waits in the bin of the portal for this long goes to the one of Microsoft by itself. */
+export const CLOUD_BIN_DAYS_V1 = 30;
 
 /** Where a way down begins: this is the teacher's own folder, and anything else is the id of something sent to them. */
 export const CLOUD_MINE_V1 = 'minha';
@@ -37,6 +42,8 @@ export type CloudItemV1 = {
   /** Where it opens at Microsoft, and the address its own program takes, both with the person's account. */
   readonly web: string | null;
   readonly program: string | null;
+  /** Whether the teacher may give it another name, move it, write over it or delete it. */
+  readonly canChange: boolean;
 };
 /** One of the folders on the way, with its name. */
 export type CloudStepV1 = { readonly id: string; readonly name: string };
@@ -48,9 +55,9 @@ export type CloudFolderV1 = {
   readonly items: readonly CloudItemV1[];
   /** There are more things in it than the page shows. */
   readonly isCut: boolean;
-  /** Nothing in it may be changed: it is somebody else's. */
+  /** Nothing goes in it: it is somebody else's. */
   readonly isReadOnly: boolean;
-  /** The folder itself at Microsoft. */
+  /** The folder itself at Microsoft, when the person's own account opens it there. */
   readonly web: string | null;
 };
 /** Why there is no folder to show. */
@@ -66,6 +73,14 @@ export type CloudFoundV1 = {
     readonly way: readonly CloudStepV1[];
   }[];
   readonly next: string | null;
+};
+/** What there is in a folder and in the ones in it, before all of it is downloaded. */
+export type CloudWholeV1 = {
+  readonly bytes: number;
+  /** Null: more than what comes in one .zip. */
+  readonly files: number | null;
+  /** Notebooks of OneNote, which only Microsoft opens, and stay out. */
+  readonly notebooks: number;
 };
 /** Small pictures, by the id of the file, as the page shows them. */
 export type CloudPicturesV1 = Readonly<Record<string, string>>;
@@ -144,6 +159,8 @@ export type CloudRefusalV1 =
   | 'empty'
   | 'full'
   | 'read-only'
+  /** A folder of the teacher, with something of others in it: it does not leave its place. */
+  | 'has-others'
   | 'off'
   | 'away';
 /** What came of each thing asked for, in the order it was asked. */

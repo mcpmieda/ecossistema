@@ -78,20 +78,22 @@ type CloudValue = {
   change: (change: CloudPanelChangeV1) => Promise<boolean>;
 };
 
+/** Where it went, when it was to a folder of everybody. */
+const into = ({ before }: CloudChangeLineV1) => (before ? ` em ${before}` : '');
 /** What a change did, as the history tells it. */
 const DID: Readonly<Record<CloudChangeLineV1['kind'], (line: CloudChangeLineV1) => string>> = {
-  folder: ({ name }) => `criou a pasta ${name}`,
-  upload: ({ name }) => `enviou ${name}`,
+  folder: (line) => `criou a pasta ${line.name}${into(line)}`,
+  upload: (line) => `enviou ${line.name}${into(line)}`,
   rename: ({ name, before }) => `mudou o nome de ${before} para ${name}`,
   move: ({ name }) => `moveu ${name}`,
-  copy: ({ name }) => `copiou ${name}`,
+  copy: (line) => `copiou ${line.name}${into(line)}`,
   drop: ({ name }) => `excluiu ${name}`,
   restore: ({ name }) => `restaurou ${name}`,
   erase: ({ name }) => `apagou ${name} de vez`,
   send: ({ name, before, oid }) => (oid ? `enviou ${name} a ${before}` : `mostrou ${name} a todos`),
   unsend: ({ name }) => `parou de enviar ${name}`,
   version: ({ name }) => `voltou uma versão de ${name}`,
-  write: ({ name }) => `mudou ${name}`,
+  write: (line) => `mudou ${line.name}${into(line)}`,
   link: ({ name }) => `ligou a pasta ${name}`,
   unlink: () => 'desligou a pasta',
 };
@@ -618,7 +620,7 @@ function Teachers({
   );
 }
 
-/** The folders every teacher sees in Compartilhados, to read and to copy from. */
+/** The folders every teacher sees in Compartilhados, where they also put things. */
 function ForAll({
   cloud: { school, root },
   isBusy,
@@ -782,7 +784,8 @@ export function CloudSection() {
           onClose={() => setGiving(null)}
         >
           Todos os professores vão ver, baixar e copiar tudo o que está nessa pasta e nas de dentro
-          dela. Ninguém muda nada nela.
+          dela, e também enviar arquivos e criar pastas. Cada um só muda e exclui o que ele mesmo
+          enviou pelo portal.
         </Confirm>
       ) : null}
     </DeskV1>

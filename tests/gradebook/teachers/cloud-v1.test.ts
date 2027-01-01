@@ -1,6 +1,7 @@
 // @vitest-environment node
 import type { PGlite } from '@electric-sql/pglite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { emptyOldBinsV1 } from '../../../server/gradebook/application/teachers/cloud/bin-v1';
 import {
   memoryDriveV1,
   type MemoryDriveV1,
@@ -25,6 +26,11 @@ import {
   type CloudSharedV1,
   type CloudTrailV1,
 } from '../../../shared/teachers/cloud-v1';
+import {
+  crc32V1,
+  readZipPackageV1,
+  zipEntryNamesV1,
+} from '../../../server/gradebook/onedrive-sync/links/zip-package-v1';
 import { GraphError } from '../../../server/graph/client';
 import { adminSessionCookieV1, testEnv } from '../../fixtures';
 import {
@@ -552,6 +558,233 @@ describe('what one teacher sends to another', () => {
   });
 });
 
+describe('a folder of everybody', () => {
+  let all: string;
+  let books: string;
+  let book: string;
+  let from: string;
+  const inAll = (...ids: string[]): CloudTrailV1 => ({ from, ids: [all, ...ids] });
+  const sent = async (who: Who, name: string, into = inAll(), clash = 'fail') =>
+    (await (
+      await put(
+        who,
+        `${queryOf(into)}&nome=${encodeURIComponent(name)}&repetido=${clash}`,
+        text(name),
+      )
+    ).json()) as CloudAnswerV1;
+  const idOf = (name: string) => [...drive.things.values()].find((one) => one.name === name)!.id;
+  const canChange = async (who: Who, trail = inAll()) =>
+    (await open(who, trail)).items.filter((one) => one.canChange).map(({ name }) => name);
+  const bin = async (who: Who) =>
+    (await (await ask(who, `${TEACHERS_CLOUD_PATH_V1}?lixeira=1`)).json()) as CloudDroppedV1[];
+  beforeEach(async () => {
+    all = drive.add(null, 'NUVEM DOS PROFESSORES');
+    books = drive.add(all, 'Livros');
+    book = drive.add(books, 'Livro do 7º ano.pdf', { bytes: text('livro') });
+    from = (await panel({ operation: 'give', id: all })).school[0]!.id;
+    await sent(IS.helena, 'Da Helena.txt');
+    await sent(IS.paulo, 'Do Paulo.txt', inAll(books));
+  });
+
+  it('takes what each teacher sends, and lets them change only that', async () => {
+    const seen = await open(IS.helena, inAll());
+    expect([names(seen), seen.isReadOnly]).toEqual([['Da Helena.txt', 'Livros'], false]);
+    expect(seen.items.find(({ name }) => name === 'Da Helena.txt')).toMatchObject({
+      changedBy: 'Helena Duarte',
+      canChange: true,
+      web: null,
+    });
+    expect(await canChange(IS.paulo)).toEqual([]);
+    expect(await canChange(IS.paulo, inAll(books))).toEqual(['Do Paulo.txt']);
+
+    const [hers, his] = [inAll(idOf('Da Helena.txt')), inAll(books, idOf('Do Paulo.txt'))];
+    const top = drive.things.get(all)!.tag;
+    for (const at of [his, inAll(books), inAll(books, book), inAll()])
+      for (const request of [
+        { operation: 'rename', at, name: 'x' },
+        { operation: 'drop', items: [at] },
+        { operation: 'move', items: [at], into: mine() },
+        { operation: 'move', items: [at], into: inAll() },
+        { operation: 'version', at, version: '1.0' },
+      ] satisfies CloudRequestV1[])
+        expect(reasons(await change(IS.helena, request))).toEqual(['read-only']);
+    expect(drive.things.get(all)!.tag).toBe(top);
+    // With one of hers beside it, neither goes.
+    expect(reasons(await change(IS.helena, { operation: 'drop', items: [hers, his] }))).toEqual([
+      'read-only',
+    ]);
+    expect(reasons(await sent(IS.helena, 'Do Paulo.txt', inAll(books), 'replace'))).toEqual([
+      'read-only',
+    ]);
+    const over = `${queryOf(his)}&versao=v1`;
+    expect(await (await put(IS.helena, over, text('x'))).json()).toMatchObject({
+      reason: 'read-only',
+    });
+    expect(reasons(await change(IS.helena, { operation: 'send', at: hers, to: [PAULO] }))).toEqual([
+      'read-only',
+    ]);
+    // Nothing beside the folder is reached by it, to read or to write.
+    for (const ids of [[], [at.grades], [at.helena], [all, at.grades]])
+      expect(
+        await change(IS.helena, { operation: 'folder', into: { from, ids }, name: 'x' }),
+      ).toEqual(REFUSED);
+
+    expect(reasons(await sent(IS.helena, 'Da Helena.txt', inAll(), 'replace'))).toEqual(['done']);
+    expect(
+      reasons(await change(IS.helena, { operation: 'rename', at: hers, name: 'Da 7A.txt' })),
+    ).toEqual(['done']);
+    expect(await canChange(IS.helena)).toEqual(['Da 7A.txt']);
+    expect(
+      reasons(await change(IS.helena, { operation: 'copy', items: [his], into: mine() })),
+    ).toEqual(['done']);
+    expect(names(await open(IS.helena))).toContain('Do Paulo.txt');
+    const { changes } = await panel();
+    expect(changes.filter(({ kind }) => kind === 'upload').at(-1)).toMatchObject({
+      name: 'Da Helena.txt',
+      before: 'NUVEM DOS PROFESSORES',
+    });
+    // Taken back by the school, nothing of it opens.
+    await panel({ operation: 'take-back', id: from });
+    expect(await open(IS.helena, inAll())).toEqual(REFUSED);
+  });
+
+  it('never lets go of what others put in a folder of somebody', async () => {
+    await change(IS.helena, { operation: 'folder', into: inAll(), name: 'Feira' });
+    const fair = idOf('Feira');
+    await sent(IS.helena, 'Cartaz.txt', inAll(fair));
+    await sent(IS.paulo, 'Maquete.txt', inAll(fair));
+    for (const request of [
+      { operation: 'drop', items: [inAll(fair)] },
+      { operation: 'move', items: [inAll(fair)], into: mine() },
+    ] satisfies CloudRequestV1[])
+      expect(reasons(await change(IS.helena, request))).toEqual(['has-others']);
+    await change(IS.paulo, {
+      operation: 'move',
+      items: [inAll(fair, idOf('Maquete.txt'))],
+      into: mine(),
+    });
+    expect(names(await open(IS.paulo))).toContain('Maquete.txt');
+    // What the Secretaria put there by the OneDrive is not of the teacher either.
+    const note = drive.add(fair, 'Aviso.txt', { bytes: text('aviso') });
+    expect(reasons(await change(IS.helena, { operation: 'drop', items: [inAll(fair)] }))).toEqual([
+      'has-others',
+    ]);
+    drive.move(note, books);
+    expect(reasons(await change(IS.helena, { operation: 'drop', items: [inAll(fair)] }))).toEqual([
+      'done',
+    ]);
+    expect(await bin(IS.helena)).toMatchObject([{ name: 'Feira', from: 'NUVEM DOS PROFESSORES' }]);
+    expect(await bin(IS.paulo)).toEqual([]);
+    await change(IS.helena, { operation: 'restore', ids: [fair] });
+    expect(names(await open(IS.helena, inAll(fair)))).toEqual(['Cartaz.txt']);
+    expect(await canChange(IS.helena)).toContain('Feira');
+  });
+
+  it('keeps as theirs what is moved or copied there, with all there is in it', async () => {
+    await change(IS.helena, { operation: 'copy', items: [mine(at.tests)], into: inAll() });
+    const copied = (await open(IS.helena, inAll())).items.find(({ name }) => name === 'Provas')!;
+    expect(copied).toMatchObject({ canChange: true });
+    expect(
+      reasons(await change(IS.helena, { operation: 'drop', items: [inAll(copied.id)] })),
+    ).toEqual(['done']);
+    await change(IS.helena, { operation: 'move', items: [mine(at.tests)], into: inAll() });
+    expect(await canChange(IS.helena, inAll(at.tests, at.term))).toEqual(['Prova do 7A.docx']);
+    expect(await canChange(IS.paulo, inAll(at.tests, at.term))).toEqual([]);
+    await panel({ operation: 'take-back', id: from });
+    // From a bin to a folder that is not of everybody any more, it goes to the teacher's own.
+    await change(IS.helena, { operation: 'restore', ids: [copied.id] });
+    expect(names(await open(IS.helena))).toContain('Provas');
+  });
+
+  it('is found by its name, with what each may change', async () => {
+    const response = await ask(
+      IS.paulo,
+      `${TEACHERS_CLOUD_PATH_V1}?procura=1`,
+      json({ at: inAll(), text: 'do', next: null }),
+    );
+    const { found } = (await response.json()) as CloudFoundV1;
+    expect(found.map(({ item }) => [item.name, item.canChange])).toEqual([
+      ['Livro do 7º ano.pdf', false],
+      ['Do Paulo.txt', true],
+    ]);
+  });
+});
+
+describe('a whole folder', () => {
+  const whole = async (who: Who, trail: CloudTrailV1) =>
+    (await ask(who, `${TEACHERS_CLOUD_PATH_V1}?${queryOf(trail)}&inteira=1`)).json();
+  it('comes in one .zip, with the folders in it', async () => {
+    const empty = drive.add(at.tests, 'Recuperação');
+    drive.add(at.tests, '~$aberto.docx', { bytes: text('x') });
+    const large = new Uint8Array(3 * 1024 * 1024).fill(7);
+    drive.add(at.term, 'Vídeo.mp4', { bytes: large });
+    expect(await whole(IS.helena, mine(at.tests))).toEqual({
+      bytes: large.length + 'a prova'.length,
+      files: 2,
+      notebooks: 0,
+    });
+    const response = await content(IS.helena, mine(at.tests), 'zip');
+    expect(response.headers.get('Content-Disposition')).toContain('Provas.zip');
+    const pack = readZipPackageV1(new Uint8Array(await response.arrayBuffer()));
+    expect(zipEntryNamesV1(pack).sort()).toEqual([
+      '1º trimestre/',
+      '1º trimestre/Prova do 7A.docx',
+      '1º trimestre/Vídeo.mp4',
+      'Recuperação/',
+    ]);
+    const exam = pack.entries.find(({ name }) => name.endsWith('.docx'))!;
+    expect(new TextDecoder().decode(exam.data)).toBe('a prova');
+    expect(exam.crc32).toBe(crc32V1(text('a prova')));
+    expect(pack.entries.find(({ name }) => name.endsWith('.mp4'))).toMatchObject({
+      size: large.length,
+      crc32: crc32V1(large),
+    });
+    for (const ids of [[at.grades], [at.paulo], [at.term], [at.photo]])
+      expect(await (await content(IS.helena, mine(...ids), 'zip')).json()).toEqual(REFUSED);
+    expect(await (await content(IS.helena, mine(empty), 'zip')).json()).toEqual(REFUSED);
+    expect(await (await content(IS.helena, mine(at.tests, empty), 'zip')).json()).toMatchObject({
+      reason: 'empty',
+    });
+  });
+
+  it('is refused when it is too much, and says how much it is', async () => {
+    for (let index = 0; index < 501; index += 1)
+      drive.add(at.term, `${index}.txt`, { bytes: text('x') });
+    expect(await whole(IS.helena, mine(at.tests))).toMatchObject({ files: null });
+    expect(await (await content(IS.helena, mine(at.tests), 'zip')).json()).toMatchObject({
+      reason: 'too-large',
+    });
+  });
+});
+
+describe('the bin', () => {
+  it('lets go by itself of what waited for thirty days, and of nothing else', async () => {
+    const lists = [1, 2, 3].map((index) =>
+      drive.add(at.helena, `Lista ${index}`, { bytes: text('x') }),
+    );
+    const [old, taken, recent] = lists as [string, string, string];
+    await change(IS.helena, { operation: 'drop', items: lists.map((id) => mine(id)) });
+    await school.exec(
+      `UPDATE gradebook.nuvem_lixeira SET em=now()-interval '30 days 1 minute' WHERE item<>'${recent}'`,
+    );
+    // Somebody took it out of the bin, in the OneDrive.
+    drive.move(taken, at.helena);
+    const database = gradebookDatabaseV1(school) as never;
+    expect(await emptyOldBinsV1(drive, database, IS.office.oid)).toBe(1);
+    expect(lists.map((id) => drive.things.has(id))).toEqual([false, true, true]);
+    const { rows } = await school.query('SELECT item FROM gradebook.nuvem_lixeira');
+    expect(rows).toEqual([{ item: recent }]);
+    expect((await panel()).changes[0]).toMatchObject({
+      by: 'Portal',
+      oid: HELENA,
+      kind: 'erase',
+      name: 'Lista 1',
+    });
+    expect(await emptyOldBinsV1(drive, database, IS.office.oid)).toBe(0);
+    expect(drive.things.has(old)).toBe(false);
+  });
+});
+
 describe('looking for a name', () => {
   it('goes down folder by folder, with a pass only of this teacher', async () => {
     let into = at.term;
@@ -614,6 +847,28 @@ describe('the panel of the Centro', () => {
     const made = await panel({ operation: 'create', oid: PAULA, name: 'PAULA' });
     expect(folderOf(made, PAULA)).toMatchObject({ folder: { name: 'PAULA' }, suggested: null });
     expect(names(await open(IS.paula))).toEqual([]);
+  });
+
+  it('opens the folder of a new teacher as soon as it is shared with them, whoever else has it', async () => {
+    // Who coordinates has every folder, and this one is not of them.
+    const shared = ['paula@example.invalid', 'paulo@example.invalid', 'helena@example.invalid'];
+    expect(await open(IS.paula)).toEqual({ state: 'closed', reason: 'no-folder' });
+    const folder = drive.add(at.root, 'PAULA');
+    drive.add(folder, 'Boas-vindas.txt', { bytes: text('oi') });
+    drive.things.get(folder)!.people = shared.slice(1);
+    expect(await open(IS.paula)).toEqual({ state: 'closed', reason: 'no-folder' });
+    drive.things.get(folder)!.people = shared;
+    expect(names(await open(IS.paula))).toEqual(['Boas-vindas.txt']);
+  });
+
+  it('only suggests by the name of the account', async () => {
+    await school.exec(
+      `UPDATE gradebook.professor_conta SET nome='Juvenal Costa',email='zeca@example.invalid' WHERE oid='${PAULA}'`,
+    );
+    const folder = drive.add(at.root, 'ZECA');
+    drive.things.get(folder)!.people = ['zeca@example.invalid', 'helena@example.invalid'];
+    expect(await open(IS.paula)).toEqual({ state: 'closed', reason: 'no-folder' });
+    expect(folderOf(await panel(), PAULA)).toMatchObject({ folder: null, suggested: folder });
   });
 
   it('links nothing when a folder may be of two, or is shared with another', async () => {

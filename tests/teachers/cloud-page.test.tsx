@@ -66,7 +66,7 @@ const entry = (): CloudEntryV1 => ({
   bin,
   sends: true,
   robot: true,
-  mine: { ids: [folder], within: null, only: null, isReadOnly: false },
+  mine: { ids: [folder], within: null, only: null, changes: 'all', opens: true },
 });
 /** What Claude was asked, and what it says for each. */
 const asked: CloudAskV1[] = [];

@@ -52,6 +52,8 @@ type Files = {
   where: readonly string[];
   open: CloudItemV1 | null;
   people: readonly CloudPersonV1[] | null;
+  /** Whether the teacher puts things in it. */
+  isOpen: boolean;
   onOpen: (item: CloudItemV1) => void;
   onGo: (place: Place) => void;
   onFind: (text: string) => void;
@@ -284,8 +286,8 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
       else onGo({ at: 'folder', trail: TOP });
     }
     function saves(some: readonly CloudItemV1[], cost: Cost): FilesAnswer {
-      if (some.some(({ kind }) => kind !== 'file'))
-        return cannot('Uma pasta inteira eu não baixo: abra e peça os arquivos.', cost);
+      if (some.some(({ kind }) => kind === 'notebook'))
+        return cannot('O que é do OneNote só abre na Microsoft.', cost);
       now.current.onSave(some);
       return { line: `Baixando ${many(some)}.`, ...cost };
     }
@@ -391,6 +393,17 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
           return cannot(AT_MOST.away, cost);
       }
     }
+    /** Of what is of somebody else the teacher only takes a copy. */
+    function allows(
+      what: CloudOrderV1['do'],
+      some: readonly CloudItemV1[],
+      trail: CloudTrailV1,
+    ): boolean {
+      if (what === 'copy') return true;
+      if (what === 'send') return isMine(trail);
+      if (what === 'make' || what === 'folder') return now.current.isOpen;
+      return some.every(({ canChange }) => canChange);
+    }
     async function does(
       order: CloudOrderV1,
       trail: CloudTrailV1 | null,
@@ -410,7 +423,7 @@ export function useFilesRobot(files: Files): { proposal: Proposal | null; drop: 
       if (some.length < wanted.length) return cannot('Não achei isso nesta pasta.', cost);
       const shown = shows(order, some, cost);
       if (shown) return shown;
-      if (!isMine(trail) && order.do !== 'copy') return cannot(WHY['read-only'], cost);
+      if (!allows(order.do, some, trail)) return cannot(WHY['read-only'], cost);
       return changes(order, some, trail, read, cost);
     }
 

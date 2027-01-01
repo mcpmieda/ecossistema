@@ -22,8 +22,11 @@ export type CloudBaseV1 = {
   readonly within: string | null;
   /** What was sent: every way begins with it, and nothing beside it is reached. Null in the teacher's own folder. */
   readonly only: string | null;
-  /** Of somebody else: nothing in it changes. */
-  readonly isReadOnly: boolean;
+  /** What of it the teacher changes: everything; in a folder of everybody, where all of them put things, only
+   * their own; or nothing, because it is of somebody else. */
+  readonly changes: 'all' | 'own' | 'none';
+  /** Whether the person's own account opens it at Microsoft. */
+  readonly opens: boolean;
 };
 /** Something and the folders down to it, from the one where the way begins. */
 export type FollowedV1 = {

@@ -25,6 +25,7 @@ const item = (name: string, kind: CloudItemV1['kind'] = 'file'): CloudItemV1 => 
   version: 'v1',
   web: null,
   program: null,
+  canChange: true,
 });
 const bytesOf = async (blob: Blob) => blob.arrayBuffer();
 const asset = (name: string) => {

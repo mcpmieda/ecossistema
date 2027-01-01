@@ -1,17 +1,18 @@
 import { Avatar, Button, Input, Label, Modal, TextField } from '@heroui/react';
-import { Check, ChevronRight, FolderPlus, History, House } from 'lucide-react';
+import { Check, ChevronRight, FolderPlus, History, House, School } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   isCloudNameV1,
   splitNameV1,
   type CloudItemV1,
   type CloudPersonV1,
+  type CloudSentV1,
   type CloudStepV1,
   type CloudTrailV1,
   type CloudVersionV1,
 } from '../../../shared/teachers/cloud-v1';
 import { teacherPhotoSrcV1 } from '../../../shared/teachers/portal-v1';
-import { change, readVersions, TOP, under, WHY, whyOf } from './cloud-server';
+import { change, isMine, readVersions, TOP, under, WHY, whyOf } from './cloud-server';
 import { countText, KindPicture, kindOf, personText, sizeText, whenText } from './kinds';
 import { sorted, useFolder } from './use-cloud';
 
@@ -147,18 +148,20 @@ export function NameWindow({
 export const nameParts = (item: CloudItemV1): readonly [string, string] =>
   item.kind === 'folder' ? [item.name, ''] : splitNameV1(item.name);
 
-/** One of the teacher's own folders, found by going into them. */
+/** One of the teacher's own folders or of those the school shows to all, found by going into them. */
 export function FolderWindow({
   title,
   verb,
-  start = TOP,
+  start,
+  school,
   except,
   onFolder,
   onClose,
 }: Readonly<{
   title: string;
   verb: string;
-  start?: CloudTrailV1;
+  start: CloudTrailV1;
+  school: readonly CloudSentV1[];
   /** What is going: it does not go into itself. */
   except: ReadonlySet<string>;
   onFolder: (trail: CloudTrailV1) => Promise<unknown>;
@@ -169,6 +172,7 @@ export function FolderWindow({
   const { opened, read } = useFolder(trail);
   const folder = opened?.state === 'folder' ? opened.folder : null;
   const folders = sorted(folder?.items ?? [], 'name').filter(({ kind }) => kind === 'folder');
+  const isOwn = isMine(trail);
   const make = async () => {
     const name = newName?.trim() ?? '';
     if (!isCloudNameV1(name)) return;
@@ -180,9 +184,22 @@ export function FolderWindow({
   return (
     <Window title={title} verb={verb} wide onDo={() => onFolder(trail)} onClose={onClose}>
       <nav className="nv-way" aria-label="Onde">
-        <Steps way={folder?.way ?? []} onStep={(ids) => setTrail({ ...trail, ids })} />
+        <Steps
+          way={folder?.way ?? []}
+          onStep={(ids) => setTrail(ids.length ? { ...trail, ids } : TOP)}
+        />
       </nav>
       <ul className="nv-folders" aria-busy={!folder}>
+        {(isOwn && !trail.ids.length ? school : []).map(({ id, item, name }) => (
+          <li key={id}>
+            <button type="button" onClick={() => setTrail({ from: id, ids: [item] })}>
+              <School size={20} aria-hidden="true" />
+              <span>{name}</span>
+              <small>de todos</small>
+              <ChevronRight size={16} aria-hidden="true" />
+            </button>
+          </li>
+        ))}
         {folders.map((item) => (
           <li key={item.id}>
             <button
@@ -199,6 +216,7 @@ export function FolderWindow({
         ))}
         {folder && !folders.length ? <li className="nv-none">Nenhuma pasta aqui dentro.</li> : null}
       </ul>
+      {isOwn ? null : <p>Todos os professores vão ver.</p>}
       {newName === null ? (
         <Button variant="ghost" size="sm" className="nv-newfolder" onPress={() => setNewName('')}>
           <FolderPlus size={16} aria-hidden="true" />
@@ -330,18 +348,16 @@ export function AboutWindow({
   trail,
   item,
   where,
-  isReadOnly,
   onChanged,
   onClose,
 }: Readonly<{
   trail: CloudTrailV1;
   item: CloudItemV1;
   where: string;
-  isReadOnly: boolean;
   onChanged: () => void;
   onClose: () => void;
 }>) {
-  const hasVersions = item.kind === 'file' && !isReadOnly;
+  const hasVersions = item.kind === 'file' && item.canChange;
   const [versions, setVersions] = useState<readonly CloudVersionV1[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [isBusy, setBusy] = useState(false);

@@ -36,34 +36,38 @@ export type AccountV1 = {
   readonly oid: string;
   readonly name: string;
   readonly email: string | null;
+  /** The folder of theirs; null while there is none. */
+  readonly folder: string | null;
 };
 type NamedV1 = Pick<DriveItemV1, 'id' | 'name'>;
 export type PairV1 = { readonly oid: string; readonly folder: string };
 
 /** A folder of a teacher, and not the one that keeps those of who left. */
 export const isPersonsV1 = (name: string) => !normalizeStudentNameV1(name).startsWith('PROFESSOR');
+const beginsV1 = (name: string, wanted: string) =>
+  `${normalizeStudentNameV1(name)} `.startsWith(`${wanted} `);
 /** Whoever a folder may be of, by its name: the ones it is the beginning of the name of or, without any, those
  * with all of its words in their names. */
-function calledV1<Account extends AccountV1>(
-  accounts: readonly Account[],
-  name: string,
-): Account[] {
-  const wanted = normalizeStudentNameV1(name);
-  const begun = accounts.filter((one) =>
-    `${normalizeStudentNameV1(one.name)} `.startsWith(`${wanted} `),
-  );
+function calledV1(accounts: readonly AccountV1[], wanted: string): AccountV1[] {
+  const begun = accounts.filter(({ name }) => beginsV1(name, wanted));
   if (begun.length) return begun;
   const words = wanted.split(' ');
-  return accounts.filter((one) => {
-    const has = new Set(normalizeStudentNameV1(one.name).split(' '));
+  return accounts.filter(({ name }) => {
+    const has = new Set(normalizeStudentNameV1(name).split(' '));
     return words.every((word) => has.has(word));
   });
 }
+/** Whoever has it in the name of the account: some go by another than their first. */
+const signedV1 = (accounts: readonly AccountV1[], wanted: string): AccountV1[] =>
+  accounts.filter(({ email }) =>
+    beginsV1((email ?? '').split('@')[0]!.replaceAll(/[._-]+/gu, ' '), wanted),
+  );
 
 /**
  * Pairs the folders of nobody with the accounts without one. `sure`: the folder is shared with that teacher, and
- * with no other, and has their name. `likely`: the name leaves one pair only, and somebody has to say yes: a
- * teacher who left may have had the same one.
+ * they are the only one of those it is shared with who has its name; with whom else it is shared, as whoever
+ * coordinates, says nothing. `likely`: the name, or that of the account, leaves one pair only, and somebody has to
+ * say yes: a teacher who left may have had the same one.
  */
 export function pairsV1(
   folders: readonly NamedV1[],
@@ -73,19 +77,24 @@ export function pairsV1(
 ): { sure: PairV1[]; likely: PairV1[] } {
   const found = folders
     .filter(({ name }) => isPersonsV1(name))
-    .map((folder) => {
-      const people = shared.get(folder.id) ?? null;
-      const sharers =
-        people &&
-        accounts.filter(
-          ({ oid, email }) =>
-            people.includes(oid) || (email !== null && people.includes(email.toLowerCase())),
-        );
-      const named = calledV1(accounts, folder.name);
-      const isSure = sharers?.length === 1 && named.includes(sharers[0]!);
-      // Shared with others, and not with whoever has the name: it is not theirs.
-      const may = sharers?.length ? named.filter((one) => sharers.includes(one)) : named;
-      return { folder: folder.id, isSure, may: isSure ? sharers : may };
+    .map(({ id, name }) => {
+      const wanted = normalizeStudentNameV1(name);
+      const people = shared.get(id) ?? [];
+      const sharers = accounts.filter(
+        ({ oid, email }) =>
+          people.includes(oid) || (email !== null && people.includes(email.toLowerCase())),
+      );
+      const named = calledV1(accounts, wanted);
+      const theirs = named.filter((one) => sharers.includes(one));
+      const guessed = named.length ? named : signedV1(accounts, wanted);
+      return {
+        folder: id,
+        isSure: theirs.length === 1,
+        // Shared with others, and not with whoever has the name: it is not theirs.
+        may: guessed.filter(
+          (one) => one.folder === null && (!sharers.length || sharers.includes(one)),
+        ),
+      };
     });
   const alone = found.flatMap(({ folder, isSure, may }) => {
     const [one] = may;
@@ -98,9 +107,7 @@ export function pairsV1(
   return { sure: pairs(true), likely: pairs(false) };
 }
 
-export async function accountsV1(
-  database: DatabaseV1,
-): Promise<(AccountV1 & { folder: string | null })[]> {
+export async function accountsV1(database: DatabaseV1): Promise<AccountV1[]> {
   const rows = await database.query<Row>(
     `SELECT c.oid::text,c.nome,c.email,n.pasta FROM gradebook.professor_conta c
     LEFT JOIN gradebook.nuvem_professor n ON n.oid=c.oid WHERE c.no_grupo ORDER BY c.nome`,
@@ -121,16 +128,16 @@ type PairsV1 = ReturnType<typeof pairsV1> & {
 export async function pairsOfV1(
   drive: TeachersDriveV1,
   folders: readonly DriveItemV1[],
-  accounts: readonly (AccountV1 & { folder: string | null })[],
+  accounts: readonly AccountV1[],
 ): Promise<PairsV1> {
   const taken = new Set(accounts.map(({ folder }) => folder));
   const loose = folders.filter(({ id, kind }) => kind === 'folder' && !taken.has(id));
-  const waiting = accounts.filter(({ folder }) => folder === null);
-  if (!loose.length || !waiting.length) return { sure: [], likely: [], shared: new Map() };
+  if (!loose.length || accounts.every(({ folder }) => folder !== null))
+    return { sure: [], likely: [], shared: new Map() };
   const told = await drive.sharedWith(loose.map(({ id }) => id));
   const shared = new Map(loose.map(({ id }, index) => [id, told[index]!]));
   const people = new Map([...shared].map(([id, one]) => [id, one.people]));
-  return { ...pairsV1(loose, waiting, people), shared };
+  return { ...pairsV1(loose, accounts, people), shared };
 }
 /** Links what is not linked: a teacher whose folder the Secretaria took away stays without one, and a folder that
  * is of somebody stays theirs. */
@@ -238,6 +245,6 @@ export async function enterCloudV1(
     bin: textOrNullV1(row.bin),
     sends: yesV1(row.sends),
     robot: yesV1(row.robot),
-    mine: { ids: [folder], within: root, only: null, isReadOnly: false },
+    mine: { ids: [folder], within: root, only: null, changes: 'all', opens: true },
   };
 }
