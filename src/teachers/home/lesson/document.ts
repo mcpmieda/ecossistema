@@ -144,10 +144,11 @@ function fieldsOf({ teacher, subject }: About): string {
   const edges = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']
     .map((side) => `<w:${side} w:val="single" w:sz="4" w:space="0" w:color="auto"/>`)
     .join('');
+  const columns = wide.map((one) => `<w:gridCol w:w="${twips(one)}"/>`).join('');
   const [first, second, third, fourth] = wide;
   return [
     `<w:tbl><w:tblPr><w:tblW w:w="${twips(20)}" w:type="dxa"/><w:tblInd w:w="${CELL}" w:type="dxa"/><w:tblBorders>${edges}</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr>`,
-    `<w:tblGrid>${wide.map((one) => `<w:gridCol w:w="${twips(one)}"/>`).join('')}</w:tblGrid>`,
+    `<w:tblGrid>${columns}</w:tblGrid>`,
     row(
       tall[0],
       cell('PROFESSOR', teacher.toLocaleUpperCase('pt-BR'), [first]),
