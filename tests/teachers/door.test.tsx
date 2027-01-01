@@ -44,6 +44,22 @@ it('opens with the photos this browser keeps for the teacher', async () => {
   await screen.findByText('Dentro');
   expect(open).toHaveBeenCalledWith(invented().teacher.oid);
 });
+it('knocks again while the school does not answer, and tells only after that', async () => {
+  vi.useFakeTimers();
+  const school = vi.fn(async () => new Response(null, { status: 503 }));
+  school.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+  await enter(school as unknown as typeof fetch);
+  await act(() => vi.advanceTimersByTimeAsync(3000));
+  expect(school).toHaveBeenCalledTimes(2);
+  expect(screen.queryByText(/Não deu para abrir/u)).toBeNull();
+  school.mockResolvedValueOnce(Response.json(invented()));
+  await act(() => vi.advanceTimersByTimeAsync(400));
+  expect(screen.getByText('Dentro')).toBeTruthy();
+  cleanup();
+  await enter(school as unknown as typeof fetch);
+  await act(() => vi.advanceTimersByTimeAsync(3400));
+  expect(screen.getByText(/Não deu para abrir/u)).toBeTruthy();
+});
 it('keeps no photo for a teacher whose place the administration takes', async () => {
   history.replaceState(null, '', '/professores?professor=outra-pessoa');
   await enter(Response.json(invented()));
