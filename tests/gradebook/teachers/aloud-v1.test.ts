@@ -57,7 +57,7 @@ async function centro<Answer>(query: string, body?: unknown, key = 'chave-invent
   const cookie = await adminSessionCookieV1({
     oid: HELENA,
     name: 'Helena Duarte',
-    roles: ['ADMIN'],
+    roles: ['ADMINISTRADOR'],
   });
   const response = await handleTeachersPanelRequestV1(
     new Request(`${testEnv.OFFICIAL_ORIGIN}${TEACHERS_PANEL_PATH_V1}?ano=${YEAR}${query}`, {
