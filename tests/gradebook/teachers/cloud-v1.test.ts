@@ -210,6 +210,7 @@ describe("a teacher's own folder", () => {
       expect(await open(IS.helena, way)).toEqual(REFUSED);
       for (const how of ['file', 'show', 'pdf', 'picture'])
         expect((await content(IS.helena, way, how)).status).toBe(409);
+      expect((await content(IS.helena, way, 'file&versao=1.0')).status).toBe(409);
       for (const request of [
         { operation: 'rename', at: way, name: 'meu.docx' },
         { operation: 'move', items: [way], into: mine() },
@@ -475,6 +476,11 @@ describe('what a teacher changes', () => {
       );
     expect([await over(list.version), await over(list.version)]).toEqual([['done'], ['changed']]);
     expect(await (await content(IS.helena, mine(at.tests, list.id))).text()).toBe('três');
+    // As it was in one of before, to go back on a change.
+    const was = (version: string) =>
+      content(IS.helena, mine(at.tests, list.id), `file&versao=${version}`);
+    expect(await (await was('1.0')).text()).toBe('um');
+    expect([(await was('99.0')).status, (await was('../1')).status]).toEqual([409, 400]);
     // What the robot wrote is undone only while nobody saved after it.
     const undo = async (over: string) =>
       reasons(
@@ -678,6 +684,9 @@ describe('a folder of everybody', () => {
     expect(reasons(await sent(IS.helena, 'Do Paulo.txt', inAll(books), 'replace'))).toEqual([
       'read-only',
     ]);
+    // What is somebody else's may be seen, and not what it was before.
+    expect((await content(IS.helena, his, 'file')).status).toBe(200);
+    expect((await content(IS.helena, his, 'file&versao=1.0')).status).toBe(409);
     const over = `${queryOf(his)}&versao=v1`;
     expect(await (await put(IS.helena, over, text('x'))).json()).toMatchObject({
       reason: 'read-only',

@@ -945,7 +945,6 @@ describe('the robot’s field', () => {
     }));
     lendHand({
       ask: question,
-      undo: () => null,
       isOfFiles: () => true,
       mayBeOfFiles: () => true,
       isAtOnce: () => false,

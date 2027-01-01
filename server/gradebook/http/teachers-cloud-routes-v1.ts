@@ -50,12 +50,14 @@ import {
   cloudRequestSchemaV1,
   cloudSearchSchemaV1,
   cloudTrailSchemaV1,
+  cloudVersionSchemaV1,
 } from '../application/teachers/cloud/cloud-request-v1';
 import {
   picturesV1,
   readBinV1,
   readFolderV1,
   readSharedV1,
+  openVersionV1,
   readVersionsV1,
   readWholeV1,
   searchV1,
@@ -165,6 +167,9 @@ async function serveCloudV1(request: Request, env: RuntimeEnv, url: URL): Promis
   if ('state' in entry) return answer(entry, request.method === 'GET' ? 200 : 409);
   if (url.pathname === TEACHERS_CLOUD_FILE_PATH_V1) {
     if (request.method === 'PUT') return answer(await takeV1(request, entry, asked));
+    const version = asked.get('versao');
+    if (version !== null)
+      return openVersionV1(entry, trailOf(asked), formOf(cloudVersionSchemaV1, version));
     const how = CLOUD_VIEWS_V1.find((one) => one === asked.get('como')) ?? ('file' as CloudViewV1);
     return openFileV1(entry, trailOf(asked), how, request.headers.get('Range'));
   }

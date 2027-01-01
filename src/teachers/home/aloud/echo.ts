@@ -173,6 +173,8 @@ export function earsBeside(ears: LiveEars, mouth: Mouth): LiveEars {
   let timer = 0;
   /** What was taken for its voice since the last request. */
   let dropped: readonly string[] = [];
+  /** Something new was heard while it spoke: its voice did not take the sound from the microphone. */
+  let hears = false;
   /** Of what is heard, what is of requests that are over, and what was taken until now; and what was given of this one. */
   let past = '';
   let taken = '';
@@ -218,6 +220,8 @@ export function earsBeside(ears: LiveEars, mouth: Mouth): LiveEars {
   };
   const during = (heard: Heard, echo: Echo) => {
     const said = { echo, isOver: false, taken, given };
+    // What was asked comes again when it is over, also to who hears nothing more.
+    hears ||= newIn(heard.text, said) !== '';
     const own = leftIn(heard.text, said);
     const isHushed = [heard.text, own, ...heard.others].some(
       (one) => aloudOrderIn(one, 'speaking', true) === 'hush',
@@ -251,7 +255,8 @@ export function earsBeside(ears: LiveEars, mouth: Mouth): LiveEars {
       told.voice();
       after(heard);
     } else begin();
-    ears.awake?.();
+    ears.awake?.(!hears);
+    hears = false;
   };
   return {
     ...ears,

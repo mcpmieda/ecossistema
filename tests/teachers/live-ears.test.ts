@@ -156,6 +156,31 @@ describe('one request after another, by the browser', () => {
     await vi.advanceTimersByTimeAsync(10_000);
     expect(listeners).toHaveLength(3);
   });
+  it('opens the microphone again when it went deaf and does not say so, with what was said before', async () => {
+    await begin();
+    listeners[0]!.say('o 1 tirou 8');
+    await vi.advanceTimersByTimeAsync(11_000);
+    expect(listeners).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect([listeners[0]!.abort.mock.calls.length, listeners.length]).toEqual([1, 2]);
+    expect(told).toEqual(['open', 'closed', 'open']);
+    listeners[1]!.say('o 2 tirou 7');
+    expect(heard.at(-1)).toBe('o 1 tirou 8 o 2 tirou 7');
+  });
+  it('does so at once after something loud was not heard, unless it hears by then', async () => {
+    const ears = await begin();
+    ears.awake!(true);
+    await vi.advanceTimersByTimeAsync(1000);
+    listeners[0]!.say('quem está abaixo');
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(listeners).toHaveLength(1);
+    ears.awake!(true);
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(listeners).toHaveLength(2);
+    ears.stop();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(listeners).toHaveLength(2);
+  });
   it('waits for as long as it takes to be let listen', async () => {
     const { begin: opens } = Listener.prototype;
     Listener.prototype.begin = () => undefined;
