@@ -114,6 +114,11 @@ export function pieces(said: string) {
       .replace(/[,;:](?=\s|$)/gu, ''),
   )} `;
   const isOther = NOT_PASSED.test(text);
+  /** The whole of it, word after word, without what goes before a class or a piece that was taken. */
+  const whole = () =>
+    (
+      text.replace(/\s(?:[dn]?[oa]s?|de|em|pr[oa])(?=\s{2,})/gu, ' ').match(/[a-z\d]+/gu) ?? []
+    ).join(' ');
   return {
     /** What was found, and `mark` in its place. */
     take: (words: RegExp, mark = '') => {
@@ -139,11 +144,8 @@ export function pieces(said: string) {
       !/\b[nd][ao] nome\b/u.test(text) &&
       (text.match(/[a-z\d]+/gu) ?? []).every((word) => known.some((words) => words.has(word))),
     has: (words: RegExp) => words.test(text),
-    /** The whole of it, word after word, without what goes before a class or a piece that was taken. */
-    is: (ways: RegExp) => {
-      const whole = text.replace(/\s(?:[dn]?[oa]s?|de|em|pr[oa])(?=\s{2,})/gu, ' ');
-      return !isOther && ways.test((whole.match(/[a-z\d]+/gu) ?? []).join(' '));
-    },
+    is: (ways: RegExp) => !isOther && ways.test(whole()),
+    whole,
     many: (words: RegExp) => [...text.matchAll(new RegExp(words, 'gu'))].length,
   };
 }

@@ -48,8 +48,14 @@ import {
 } from '../../support/school-database-v1';
 import { POINTS_V1 } from '../../support/year-points-v1';
 
-/** Of yesterday: a trimester can have closed then on any day the tests run. */
-const YEAR = Number(schoolDayV1(-1).slice(0, 4));
+/** In the first days of a year nothing of it closed some days ago: here they are of later in January, and for the
+ * database too, which has the clock of whoever runs it. */
+const DAYS_BACK = 10;
+if (schoolDayV1(-DAYS_BACK).slice(0, 4) !== schoolDayV1(0).slice(0, 4)) {
+  const now = Date.now;
+  Date.now = () => now() + DAYS_BACK * 86_400_000;
+}
+const YEAR = Number(schoolDayV1(0).slice(0, 4));
 const account = (number: number, name: string) => ({
   id: `22222222-2222-4222-8222-${String(number).padStart(12, '0')}`,
   name,
@@ -148,9 +154,6 @@ beforeEach(async () => {
     await syncSmecelTeachersV1(tx, await classGridsV1(tx, YEAR));
     await writeOffersV1(tx, YEAR);
   });
-  // On the first of January the year of yesterday is over by itself: its trimesters get one day more.
-  if (`${YEAR}-12-31` < schoolDayV1(0))
-    for (const term of [1, 2, 3, 4]) await closeTerm(term, schoolDayV1(0));
   await school.exec(`UPDATE gradebook.ano_letivo SET notas_no_site=true;
     UPDATE gradebook.professor_conta SET acesso=true; UPDATE gradebook.painel_professores SET portal_aberto=true`);
 }, 60_000);

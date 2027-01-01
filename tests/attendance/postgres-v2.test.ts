@@ -537,14 +537,19 @@ describe('frequency V2 private PostgreSQL service', () => {
     await execute('set-paused', { expectedRevision: 0, paused: true });
     await expect(ask('report')).rejects.toMatchObject({ code: 'paused' });
     await execute('set-paused', { expectedRevision: 1, paused: false });
-    // The students' list of a year is read until its last day, and the tests run after it too.
-    await pg.exec(
-      `UPDATE gradebook.ano_letivo SET lista_alunos_ate=(clock_timestamp()+interval '1 day')::date WHERE ano=2026`,
-    );
-    expect(await ask('report')).toMatchObject({ waiting: true });
+    // The list is of the year it is by the clock, whenever the tests run.
+    const {
+      rows: [{ now }],
+    } = (await pg.query(
+      "SELECT extract(year FROM now() AT TIME ZONE 'America/Bahia')::integer AS now",
+    )) as { rows: [{ now: number }] };
+    await pg.exec(`INSERT INTO gradebook.ano_letivo VALUES(${now},60000,3) ON CONFLICT DO NOTHING;
+      UPDATE gradebook.ano_letivo SET lista_alunos_ate='${now}-12-31' WHERE ano=${now}`);
+    expect(await ask('report', now)).toMatchObject({ waiting: true });
     // A year that is not the one in course has no diary to read now.
     await pg.exec(
-      `INSERT INTO gradebook.ano_letivo VALUES(2027,60000,3);INSERT INTO student_portal.school_year_v1 VALUES(2027,true)`,
+      `INSERT INTO gradebook.ano_letivo VALUES(2027,60000,3) ON CONFLICT DO NOTHING;
+      INSERT INTO student_portal.school_year_v1 VALUES(2027,true)`,
     );
     await expect(ask()).rejects.toMatchObject({ code: 'year-closed' });
   });

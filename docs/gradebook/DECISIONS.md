@@ -4168,6 +4168,23 @@ no mesmo dia: "preciso que seja alunos reais [...]. Todas as funções do centro
   é excluído, sem ninguém que o mostre.
 - Quem já esteve no Portal do Aluno, os pedidos feitos ao robô e os avisos ainda não entregues não são copiados.
 
+## BN-DEC-188 - O robô ouve sem cortar, sabe o que é pergunta e mostra no lugar certo
+
+**Responsável, 31/12/2026:** "o meu problema maior está sendo na hora de apertar, porque tem aquele delay"; "a transcrição parece que não
+reconhece quando alguém faz uma pergunta"; "nesse caso específico seria interessante se ele mostrasse direto na tabela"; e, sobre a
+demora da resposta, "precisa ser instantâneo". Autorizou a lista com "pode fazer a 4 assim, agora. Também faça a 1, a 3, 5, 6, 7".
+
+- **O microfone da Cloudflare fica aberto por 1 minuto depois de usado**, e abre antes, ao tocar no robô ou no campo, só para quem já
+  permitiu. Um ponto verde no botão avisa. Nada é gravado nem enviado enquanto ninguém fala com o robô; quem escreve ou sai da página o
+  fecha. O do navegador não é nosso e não muda.
+- **Na pausa, o que foi dito já vai sendo escrito:** quem não diz mais nada encontra pronto, e quem continua tem tudo escrito de novo no fim.
+- **O "?" vem das palavras, e o que elas não dizem vem do que o robô entendeu.** Pedido, recado e nota nunca ganham o sinal.
+- **"A Ana tirou 8" de quem já tem 8 não é lançamento**, e "a Ana tirou 8?" só responde. Trocar uma nota mostra de quanto para quanto. Nada
+  entra sem o "Gravar".
+- **Notas a gravar:** mais de cinco na tabela, até cinco na sala; quem já está numa das duas continua nela, e um botão leva à outra.
+- **"Desce", "sobe", "vai pro fim", "vai pro começo", "volta" e "fecha"** movem a página, sem IA. "Volta" nunca sai do portal.
+- **A resposta que a própria página dá sai na hora.** Parada, a página quase não gasta: o que ninguém vê não se anima.
+
 ## BN-DEC-189 - Carteira sem aluno fica sem material
 
 **Responsável, 31/12/2026**, com o print de uma turma pequena: "Cadeiras de alunos que não existem com material. Deixe elas sem
