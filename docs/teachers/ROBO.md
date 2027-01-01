@@ -158,12 +158,12 @@ O que este estudo achou:
 
 | Onde | O que acontece hoje |
 |---|---|
-| Notas | trocar de turma ou de trimestre apaga a lista (`forget`, em `portal.tsx`). Provado na tela de teste: grava, "abre o 9A", "desfaz", e o robô diz "Não há nada para desfazer" |
-| Atividade | com o balão fechado, "desfaz" volta uma nota, e não a atividade (achado de um revisor) |
+| Notas (corrigido) | trocar de turma ou de trimestre apagava a lista (`forget`, em `portal.tsx`). Provado na tela de teste: grava, "abre o 9A", "desfaz", e o robô diz "Não há nada para desfazer" |
+| Atividade (corrigido) | com o balão fechado, "desfaz" volta uma nota, e não a atividade (achado de um revisor) |
 | Arquivos | se a Microsoft recusa, ninguém avisa (`undoing`, em `use-files-robot.ts`) |
 | Texto de arquivo | volta para a segunda versão mais nova sem conferir a primeira: se alguém salvou depois, a mudança dessa pessoa sai |
 | Lugares (#1868) | o desfazer é o da turma que está na tela, e a resposta é "Desfeito" mesmo quando nada voltou |
-| Atividade em várias turmas | sai de uma por vez: se a segunda recusa, metade fica |
+| Atividade em várias turmas (corrigido) | saía de uma por vez e parava na primeira recusa. Agora tenta todas, diz onde ficou e deixa tentar de novo |
 
 ## 4. Pensar por si
 
@@ -369,7 +369,7 @@ Uma PR de cada vez, cada uma útil sozinha.
 | **0b. A correção tira a nota errada** (PR #1894) | "não, foi a Camila" troca a nota de dono em vez de somar outra; o Claude passa a saber quais notas esperam o sim | |
 | **0c. A correção depois de gravar** (junto com este estudo) | "não, foi a Camila" depois do "Gravar" pergunta "Tiro o 7,0 de Davi e ponho em Camila?", e quem tinha a nota errada volta ao que tinha antes | |
 | **1. Mudar com segurança** | o objeto da mudança, a escada, a confirmação única e as regras do "sim"; o servidor confere o `de` nos lugares, na atividade e na versão do arquivo | os cinco jeitos de esperar o sim (notas, reserva, atividade, lugares, arquivos) e as três listas de "sim" e "não" |
-| **2. Desfazer** | o caderno único, "desfaz" e "refaz" em qualquer tela | os quatro desfazeres de hoje |
+| **2. Desfazer** (feito para notas, reservas, atividade nova, lugares e descarte; falta a Nuvem) | o caderno único, "desfaz" e "refaz" em qualquer tela | os quatro desfazeres de hoje |
 | **3. Jeito de falar** | as frases num arquivo só, com variações; seis linhas nas regras; frases novas da voz alta | as frases soltas pelos arquivos |
 | **4. Pensar em passos, só olhando** | ferramentas de consulta, até cinco passos, andamento na tela, conferência dos números | a ação `study` e o pedido em duas idas |
 | **5. Pensar em passos, preparando** | ferramentas que propõem; a Nuvem usa o mesmo robô | `cloud-robot-v1.ts` e as regras separadas da Nuvem |

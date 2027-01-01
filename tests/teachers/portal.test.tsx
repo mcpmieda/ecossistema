@@ -1519,6 +1519,78 @@ describe('the robot’s field', () => {
         expect(waiting()).not.toBe(MOVES);
       });
     });
+    describe('to be undone', () => {
+      const said = () => document.querySelector('.ta-answer p')?.textContent;
+      const saves = async (said: string) => {
+        const many = sent.length + 1;
+        await ask(said);
+        await press('Gravar');
+        await vi.waitFor(() => expect(sent).toHaveLength(many), 3000);
+      };
+      const last = () =>
+        (sent.at(-1) as Extract<TeachersPortalChangeV1, { operation: 'marks' }>).marks.map(
+          ({ student, from, to }) => `${student}: ${from} → ${to}`,
+        );
+      const LATE_GRADE = 'a nota de Breno Figueira em Prova, do 6A';
+      it('are so from another class too, where it says which they were, and done again', async () => {
+        asked.length = 0;
+        open('notas');
+        await saves('na prova o 26 tirou 7');
+        const button = () => screen.queryByRole('button', { name: 'Desfazer' });
+        await ask('abre o 9A');
+        await vi.waitFor(() =>
+          expect(document.querySelector('.ts-sheet h1')?.textContent).toMatch(/^9A/u),
+        );
+        // The button of the sheet is only of what is seen there.
+        expect(button()).toBeNull();
+        await ask('desfaz');
+        expect(said()).toBe(`Desfiz: ${LATE_GRADE}, saiu.`);
+        await vi.waitFor(() => expect(sent).toHaveLength(2), 3000);
+        expect(last()).toEqual(['1026: 7 → null']);
+        await ask('refaz');
+        expect(said()).toBe('Refiz.');
+        await vi.waitFor(() => expect(sent).toHaveLength(3), 3000);
+        expect(last()).toEqual(['1026: null → 7']);
+        await ask('refaz');
+        expect(said()).toBe('Não há nada para refazer.');
+        await ask('abre o 6A');
+        await vi.waitFor(() => expect(button()).toBeTruthy());
+        expect(asked).toHaveLength(0);
+      });
+      it('go one after the other, whatever each of them was', async () => {
+        open('notas');
+        await saves('na prova o 26 tirou 7');
+        await saves('na prova o 2 tirou 8');
+        await ask('reserva o projetor');
+        await vi.waitFor(() => expect(said()).toMatch(/Posso reservar\?$/u), 3000);
+        await press('Sim, reservar');
+        await vi.waitFor(() => expect(sent.at(-1)).toMatchObject({ operation: 'book' }), 3000);
+        await ask('desfaz');
+        expect(said()).toMatch(/^Desfiz: a reserva de /u);
+        await vi.waitFor(() => expect(sent.at(-1)).toMatchObject({ operation: 'unbook' }), 3000);
+        await ask('desfaz');
+        expect(said()).toBe('Desfiz: a nota de Breno Barreto em Prova, do 6A, voltou a 7,0.');
+        await ask('desfaz');
+        expect(said()).toBe(`Desfiz: ${LATE_GRADE}, saiu.`);
+        await ask('desfaz');
+        expect(said()).toBe('Não há nada para desfazer.');
+      });
+      it('are asked about a while later, when another one may be meant', async () => {
+        open('notas');
+        await saves('na prova o 26 tirou 7');
+        const now = performance.now();
+        const later = vi.spyOn(performance, 'now').mockReturnValue(now + 20.5 * 60_000);
+        onTestFinished(() => later.mockRestore());
+        await ask('desfaz');
+        expect(said()).toBe(`A última foi ${LATE_GRADE}, há 20 minutos. Desfaço?`);
+        await ask('não');
+        expect(sent).toHaveLength(1);
+        await ask('desfaz');
+        await ask('sim');
+        expect(said()).toBe(`Desfiz: ${LATE_GRADE}, saiu.`);
+        await vi.waitFor(() => expect(sent).toHaveLength(2), 3000);
+      });
+    });
     it('gives back the grades that were given up on by mistake', async () => {
       open('notas');
       await say('na prova o 2 tirou 8', 'Mudar Breno Barreto de 7,0 para 8,0?');
@@ -1636,7 +1708,7 @@ describe('the robot’s field', () => {
         await act(async () => void (await import('../../src/teachers/home/school-map')));
         await vi.waitFor(() => expect(shines()).toEqual(['8A']), 3000);
         await press('Desfazer');
-        expect(await screen.findByText(/^Desfeito/u)).toBeTruthy();
+        expect(await screen.findByText(/^Desfiz: as 2 notas de Prova/u)).toBeTruthy();
         expect(shines()).toEqual([]);
       });
       it.each(['Descartar', 'descarta as notas'])('gives up on them: %s', async (no) => {
@@ -2265,6 +2337,12 @@ describe('the grades', () => {
     await readWith(6, 4);
     expect(field(LATE, PROVA).value).toBe('6,0');
     expect(undo()).toBeNull();
+    // Asked for, it says why, and the grade of somebody else stays.
+    await ask('desfaz');
+    expect(document.querySelector('.ta-answer p')!.textContent).toBe(
+      'Não mexi: a nota de Breno Figueira em Prova, do 6A, mudou depois.',
+    );
+    expect(field(LATE, PROVA).value).toBe('6,0');
   });
   it('joins a digit to the same one typed over what was there: a 75 over a 7 is a 7,5', () => {
     open('notas');

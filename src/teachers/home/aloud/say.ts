@@ -73,7 +73,7 @@ function ofAnswer({ answer, found }: OnPage): AloudV1 {
   if (cards?.length) return { say: 'choose' };
   if (line.startsWith('Ninguém')) return { say: 'none' };
   if (mood === 'project') return { say: 'booked' };
-  if (mood === 'back' && line.startsWith('Desfeito')) return { say: 'undone' };
+  if (mood === 'back' && /^Desf(?:iz|eito)\b/u.test(line)) return { say: 'undone' };
   return found > 1 ? counted('students', found) : { say: 'shown' };
 }
 /** The phrase for it, or nothing to say. */

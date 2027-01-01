@@ -1,7 +1,8 @@
 import { Clapperboard, Projector } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { comingLessons, isoOf, SCHOOL, type Coming, type Lesson } from '../school';
+import { clock, comingLessons, isoOf, SCHOOL, shortDay, type Coming, type Lesson } from '../school';
 import { REFUSALS, saveChange } from '../server';
+import type { Back, Done, Notebook } from './notebook';
 
 /** What the school lends for a lesson: one class at a time has each. */
 export const RESOURCES = SCHOOL.resources.map(({ id, name, kind }) => ({
@@ -41,7 +42,7 @@ export const isOver = ({ lesson, day }: Place, now: number) => {
 
 /** What is booked, from this week on. A booking shows at once and goes back if the school says that
  * another teacher was faster (`onProblem` tells it). */
-export function useBookings(onProblem: (line: string) => void) {
+export function useBookings(onProblem: (line: string) => void, notebook: Pick<Notebook, 'add'>) {
   const [bookings, setBookings] = useState<Bookings>(first);
   const latest = useRef(bookings);
   /** Given back before the school answered that they were booked. */
@@ -87,6 +88,40 @@ export function useBookings(onProblem: (line: string) => void) {
   };
   const at = (day: string, lesson: Pick<Lesson, 'shift' | 'slot'>) =>
     bookings[timeOf(day, lesson)] ?? {};
+  const change = (resource: string, place: Place, wanted?: boolean): boolean => {
+    const time = timeOf(place.day, place.lesson);
+    const held = latest.current[time]?.[resource];
+    if (held?.teacher) return false;
+    if (wanted ?? !held) {
+      if (!held) void lend(time, resource, place);
+    } else if (held?.id) void giveBack(time, resource, { ...held, id: held.id });
+    else if (held) unwanted.current.add(`${time} ${resource}`);
+    return true;
+  };
+  /** What was booked, or given back, to go back on while it is so. */
+  const doneOf = (resource: string, place: Place, isBooked: boolean): Done => {
+    const { lesson, day } = place;
+    const held = () => latest.current[timeOf(day, lesson)]?.[resource];
+    const about = `${nameOf(resource)} para o ${lesson.group.label}, ${shortDay(day)}, ${clock(lesson.start)}`;
+    const what = `a ${isBooked ? 'reserva' : 'devolução'} de ${about}`;
+    return {
+      what,
+      isThere: () => (isBooked ? held() !== undefined && !held()!.teacher : !held()),
+      back: (): Back =>
+        change(resource, place, !isBooked)
+          ? { line: `Desfiz: ${what}.`, again: () => book(resource, place, isBooked) }
+          : { line: `Não desfiz: ${nameOf(resource)} já está com outra pessoa.` },
+    };
+  };
+  /** Books it for the lesson or gives it back: without `wanted`, the other of the two. What is
+   * another teacher's stays theirs, and then it is false. */
+  const book = (resource: string, place: Place, wanted?: boolean): boolean => {
+    const isHeld = latest.current[timeOf(place.day, place.lesson)]?.[resource] !== undefined;
+    const isBooked = wanted ?? !isHeld;
+    if (!change(resource, place, wanted)) return false;
+    if (isBooked !== isHeld) notebook.add(doneOf(resource, place, isBooked));
+    return true;
+  };
   return {
     at,
     /** After the school was read again. */
@@ -94,18 +129,7 @@ export function useBookings(onProblem: (line: string) => void) {
       latest.current = first();
       setBookings(latest.current);
     },
-    /** Books it for the lesson or gives it back: without `wanted`, the other of the two. What is
-     * another teacher's stays theirs, and then it is false. */
-    book: (resource: string, place: Place, wanted?: boolean): boolean => {
-      const time = timeOf(place.day, place.lesson);
-      const held = latest.current[time]?.[resource];
-      if (held?.teacher) return false;
-      if (wanted ?? !held) {
-        if (!held) void lend(time, resource, place);
-      } else if (held?.id) void giveBack(time, resource, { ...held, id: held.id });
-      else if (held) unwanted.current.add(`${time} ${resource}`);
-      return true;
-    },
+    book,
     /** What this teacher has booked from today on, in order. */
     mine: comingLessons(0, 35).flatMap((coming) =>
       RESOURCES.filter(({ id }) => {

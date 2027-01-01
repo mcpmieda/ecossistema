@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Known } from '../../src/teachers/home/answers';
 import { withNames } from '../../src/teachers/home/asked';
 import { useAssistant } from '../../src/teachers/home/assistant';
+import { useNotebook } from '../../src/teachers/home/notebook';
 import { listener } from '../../src/teachers/home/hearing';
 import { desksOf } from '../../src/teachers/home/plans';
 import { placed, seated, seatOf, swapped, type Arrangement } from '../../src/teachers/home/seating';
@@ -213,7 +214,10 @@ const robot = () => {
     },
     ...{ onSave: () => true, onBook: () => ({ line: '' }), onParts: () => undefined, onSeatsBack },
   };
-  const { result, rerender } = renderHook(useAssistant, { initialProps });
+  const { result, rerender } = renderHook(
+    (props: typeof initialProps) => useAssistant({ ...props, notebook: useNotebook() }),
+    { initialProps },
+  );
   const ask = (text: string) => act(async () => void (await result.current.ask(text)));
   const change = (now: Partial<typeof initialProps>) => rerender({ ...initialProps, ...now });
   const undo = () => act(async () => void result.current.answer.action!.act());
@@ -289,7 +293,7 @@ describe('the seats while two share one', () => {
     change({ seating: shared() });
     await ask('deixa como estava');
     expect(onSeatsBack).toHaveBeenCalledOnce();
-    expect(said()).toBe('Desfeito: o mapa voltou como estava.');
+    expect(said()).toBe('Desfiz: o mapa voltou como estava.');
   });
   it('has nobody to call "ele" while each one has a seat', () => {
     expect(read('põe ele no fundo', true)).toBeNull();
@@ -319,7 +323,7 @@ describe('the undo of how a class was made to sit', () => {
     change({ seating });
     await undo();
     expect(back).toHaveBeenCalledOnce();
-    expect(said()).toMatch(/^Desfeito/u);
+    expect(said()).toMatch(/^Desfiz/u);
   });
 });
 

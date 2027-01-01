@@ -75,6 +75,7 @@ import { expectedWords } from './expected';
 import { aimAt, hear, isPage, listener, unsureOf, type Aim, type Hearing } from './hearing';
 import { capital, nameOf, refOf, together } from './measures';
 import { NewWorkCard } from './new-work/card';
+import { agoOf, isLately, type Back, type Entry, type Notebook } from './notebook';
 import { ideasOf, isReady, lineOf } from './new-work/draft';
 import { replyIn, WHAT, workIn } from './new-work/reading';
 import { useNewWork } from './new-work/use-new-work';
@@ -360,6 +361,7 @@ const UNDO = 'Desfazer';
 const WORK_FIRST = 'Antes, grave ou cancele a atividade nova.';
 const NO_GRADES = 'A escola desligou o lançamento de notas por aqui.';
 const BACK = [/^(desfa\w*|volta atras)( tudo| isso)?$/u, AS_IT_WAS];
+const REDO = [/^(refaz|refac[ao]|refazer)( isso)?$/u];
 /** "Fecha isso", "fecha a ficha dele". */
 const OF_IT = 'isso|ai|el[ea]|del[ea]|daqui|d?[ao]|ess[ea]|resposta|tela|pagina|ficha';
 const SHUT = [new RegExp(`^(?:pode )?(?:fech(?:a|ar|e)|tira)(?: (?:${OF_IT}))*$`, 'u')];
@@ -378,7 +380,7 @@ const LIVE_WORDS = setOf(
 );
 const goesLive = (said: string) =>
   / ao vivo /u.test(` ${said} `) && said.split(' ').every((word) => LIVE_WORDS.has(word));
-const SHORTS = [...YES, ...NO, ...DROP, ...BACK, ...SHUT, ...HELLO, ...THANKS];
+const SHORTS = [...YES, ...NO, ...DROP, ...BACK, ...REDO, ...SHUT, ...HELLO, ...THANKS];
 const says = (answers: readonly RegExp[], text: string) => answers.some((one) => one.test(text));
 /** What is asked of a request that may have been another one: first why it is not answered as it was heard, when the
  * page knows, as of a class or a year that is not theirs. */
@@ -706,7 +708,7 @@ export function useAssistant({
   booked,
   onOpen,
   onSave,
-  onUndo,
+  notebook,
   onBook,
   onParts,
   seating,
@@ -737,7 +739,8 @@ export function useAssistant({
   }) => void;
   /** Whether any of them was another before. */
   onSave: (group: string, part: string, marks: ReadonlyMap<string, Mark>) => boolean;
-  onUndo?: () => void;
+  /** What was done in the page, to go back on. */
+  notebook: Notebook;
   /** Finds the class's lesson for what was asked, with the ways to book it, or gives it back; without either, it
    * could not. Without a class, what is given back is of any. */
   onBook: (
@@ -795,10 +798,11 @@ export function useAssistant({
     show(null);
     if (!current?.marks.size) return rest();
     const { size } = current.marks;
-    const back = () => {
-      show(current);
-      rest();
-    };
+    const entry = notebook.add({
+      what: `o descarte de ${count(size)}`,
+      isThere: () => latest.current === null,
+      back: () => waitAgain(current),
+    });
     // What was put right, and is not wanted so, may still be put right in another way.
     if (current.undone && saved.current) saved.current = { ...saved.current, talk: talk.current };
     const gone = `${count(size)} descartada${size === 1 ? '' : 's'}.`;
@@ -806,8 +810,13 @@ export function useAssistant({
       kind: 'said',
       line: current.undone ? 'Ficou como estava.' : gone,
       mood: 'back',
-      action: { label: UNDO, act: back },
+      action: undoing(entry),
     });
+  };
+  /** With these waiting again: they are their own answer. */
+  const waitAgain = (before: Shown | null): Back => {
+    show(before);
+    return { line: '' };
   };
   /** What it says of the ones it saved. */
   const save = (): string => {
@@ -836,18 +845,47 @@ export function useAssistant({
     );
     return line;
   };
-  const undo = () => {
-    if (!onUndo) return setAnswer({ kind: 'said', line: 'Não há nada para desfazer.' });
-    onUndo();
+  /** Goes back on something that was done, and says what it was. */
+  const undoIt = (entry: Entry) => {
+    const tellBack = ({ line, again }: Back) => {
+      if (!line) return rest();
+      const action = again && { label: 'Refazer', act: redo };
+      setAnswer({ kind: 'said', line, mood: 'back', read: true, action });
+    };
+    const came = notebook.undo(entry);
+    if (!(came instanceof Promise)) return tellBack(came);
+    setAnswer({ kind: 'said', line: 'Só um instante…', mood: 'back', read: true });
+    void came.then(tellBack);
+  };
+  const undoing = (entry: Entry) => ({ label: UNDO, act: () => undoIt(entry) });
+  const redo = () => {
+    const isDone = notebook.redo();
     setAnswer({
       kind: 'said',
-      line: 'Desfeito: as notas voltaram a ser como eram.',
-      mood: 'back',
+      line: isDone ? 'Refiz.' : 'Não há nada para refazer.',
+      mood: 'show',
     });
   };
-  /** For what is undone from an answer that came after the page was drawn again. */
-  const latestUndo = useRef(undo);
-  latestUndo.current = undo;
+  /** The last thing done, whatever it is and wherever it was. A while later it may not be the one that is meant. */
+  const undo = () => {
+    const last = notebook.last();
+    if (!last) return setAnswer({ kind: 'said', line: 'Não há nada para desfazer.' });
+    if (isLately(last)) return undoIt(last);
+    const act = async () => {
+      undoIt(last);
+      return cameOf('', UNREAD, true);
+    };
+    setAnswer({
+      kind: 'said',
+      line: `A última foi ${last.what}, ${agoOf(last)}. Desfaço?`,
+      mood: 'ask',
+      read: true,
+      cards: [
+        { label: 'Sim, desfazer', action: null, act },
+        { label: 'Não', action: null, act: refuse },
+      ],
+    });
+  };
   /** The class that is there by now, for a yes to what was asked before. */
   const here = useRef({ group: group.id, seating, onSeats, onOpen });
   here.current = { group: group.id, seating, onSeats, onOpen };
@@ -899,7 +937,7 @@ export function useAssistant({
     onSeatsBack();
     setAnswer({
       kind: 'said',
-      line: 'Desfeito: o mapa voltou como estava.',
+      line: 'Desfiz: o mapa voltou como estava.',
       mood: 'back',
       read: true,
     });
@@ -917,6 +955,7 @@ export function useAssistant({
     else if (waits(current) && says([...DROP, ...NO], wanted)) decline(current, wanted);
     else if (says(BACK, wanted) && work.isOpen()) fail(WORK_FIRST);
     else if (says(BACK, wanted)) goBack();
+    else if (says(REDO, wanted)) redo();
     else if (says(SHUT, wanted)) shut();
     else if (says(THANKS, wanted)) setAnswer({ kind: 'said', line: 'De nada!', mood: 'cheer' });
     else if (says(HELLO, wanted))
@@ -1131,26 +1170,29 @@ export function useAssistant({
     }
     const back = await save(to);
     if (!back) return fail('Não consegui mudar os lugares agora. Tente de novo.', UNREAD, true);
-    const say = (line: string, act?: () => void) =>
-      setAnswer({
-        kind: 'said',
-        line,
-        mood: 'back',
-        read: true,
-        action: act && { label: UNDO, act },
-      });
-    const done = to.sharing.length
-      ? 'Pronto. O mapa é gravado quando cada um tiver a sua carteira.'
-      : 'Pronto: lugares mudados.';
-    say(done, () => {
-      const { group: shown, seating: sit, onOpen: open } = here.current;
-      if (shown === asked && isSame(to, sit)) {
-        back();
-        return say('Desfeito: cada um voltou para o lugar de antes.');
-      }
-      // The map undoes its own last change, which by now is not this one.
-      open({ group: asked, page: 'mapa' });
-      say(`Para voltar atrás, use o Desfazer do mapa do ${action.class}.`);
+    const isStill = () => isSame(to, here.current.seating);
+    const entry = notebook.add({
+      what: `a mudança de lugares do ${action.class}`,
+      isThere: () => here.current.group !== asked || isStill(),
+      back: () => {
+        if (here.current.group === asked && isStill()) {
+          back();
+          return { line: 'Desfiz: cada um voltou para o lugar de antes.' };
+        }
+        // The map undoes its own last change, which by now is not this one.
+        here.current.onOpen({ group: asked, page: 'mapa' });
+        const line = `Para voltar atrás, use o Desfazer do mapa do ${action.class}.`;
+        return { line };
+      },
+    });
+    setAnswer({
+      kind: 'said',
+      line: to.sharing.length
+        ? 'Pronto. O mapa é gravado quando cada um tiver a sua carteira.'
+        : 'Pronto: lugares mudados.',
+      mood: 'back',
+      read: true,
+      action: undoing(entry),
     });
     return cameOf('Lugares mudados.', UNREAD, true);
   };
@@ -1302,6 +1344,7 @@ export function useAssistant({
     const { first } = made;
     if (!first) return take(text, made);
     const saved = first === 'save' ? save() : '';
+    const entry = saved ? notebook.last() : undefined;
     if (first === 'drop') drop();
     // What cannot be saved as it is goes on waiting, and is seen.
     if (waits(latest.current)) return cameOf('', UNREAD, true);
@@ -1310,7 +1353,7 @@ export function useAssistant({
       setAnswer((now) => ({
         ...now,
         line: `${saved}. ${now.line}`,
-        action: { label: UNDO, act: () => latestUndo.current() },
+        action: entry && undoing(entry),
       }));
     return came;
   };
@@ -1455,19 +1498,14 @@ export function useAssistant({
     rest();
     const made = await work.save();
     if (!made) return cameOf('', UNREAD, true);
-    const { line, parts, undo: back } = made;
+    const { line, parts, done } = made;
     const [column] = (page === 'notas' && parts[group.id]) || [];
-    const say = (said: string) => setAnswer({ kind: 'said', line: said, mood: 'back', read: true });
-    const act = () => {
-      say('Desfazendo…');
-      void back!().then(say);
-    };
     setAnswer({
       kind: 'said',
       line,
       mood: 'cheer',
       read: true,
-      action: back && { label: UNDO, act },
+      action: done && undoing(notebook.add(done)),
       at: column && [`.ts [data-part="${column.id}"]`],
     });
     return cameOf('', UNREAD, true);
@@ -1932,12 +1970,15 @@ export function useAssistant({
   ): string | null => {
     if (!outs.length) return null;
     const who = students.filter(({ id }) => outs.includes(id)).map((one) => nameIn(one, students));
-    const line = `Tirei ${outs.length === 1 ? 'a nota' : 'as notas'} de ${together.format(who)}.`;
-    const act = () => {
-      show(all);
-      rest();
-    };
-    setAnswer({ kind: 'said', line, mood: 'back', action: { label: UNDO, act } });
+    const gone = `${outs.length === 1 ? 'a nota' : 'as notas'} de ${together.format(who)}`;
+    const line = `Tirei ${gone}.`;
+    const now = latest.current?.marks;
+    const entry = notebook.add({
+      what: `${gone}, que tirei da espera`,
+      isThere: () => latest.current?.marks === now,
+      back: () => waitAgain(all),
+    });
+    setAnswer({ kind: 'said', line, mood: 'back', action: undoing(entry) });
     return line;
   };
   /** The page asked for or, without one, where it is seen: a class, or a student beside it, in the room when no
@@ -2041,6 +2082,7 @@ export function useAssistant({
     drop,
     close,
     undo,
+    undoIt,
     rest,
     choose,
     has,
