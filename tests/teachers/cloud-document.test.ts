@@ -333,15 +333,28 @@ describe('what the page sees to be wrong in a test', () => {
     expect(
       of('Valor: 10', '1. Leia.', 'a) Quem? (2,0)', 'b) Onde? (2,5)', '2. (5,0) Cite: (3,0) (2,0)'),
     ).toEqual(wrong);
+    expect(of('VALOR » 10,0', '1- Leia. (O,5/____)', '2- Cite. 9,0 )')).toEqual(wrong);
     expect(of('Valor: 10,0', '1. (5,0) Leia.', '2. (5,0) Cite.')).toEqual([]);
+    // The instructions are not of the questions, and say how much each one is worth.
+    expect(
+      of('Valor: 10', '1. Use caneta.', '2. Cada questão vale 5,0.', '1. (5,0) A', '2. (4,5) B'),
+    ).toEqual(wrong);
     expect(of('Valor: 10', '1. (8,0) Leia.', '2. (8,0) Cite.', '3. Diga.')).toEqual([
       'As questões somam 16, e a prova diz 10.',
     ]);
   });
+  it('tells which ones were left without their worth', () => {
+    expect(of('Valor: 13', '1. (4,0) A', '2. (4,0) B', '3. C')).toEqual([
+      'A questão 3 está sem valor: as outras somam 8, e a prova diz 13.',
+    ]);
+    expect(of('Valor: 13', '1. (4,0) A', '2. B', '3. (4,0) C', '4. D')).toEqual([
+      'As questões 2 e 4 estão sem valor: as outras somam 8, e a prova diz 13.',
+    ]);
+  });
   it('says nothing of a sum that is not clear', () => {
     for (const lines of [
-      // One does not say, each part is worth so much, and what is in a question is not its worth.
-      ['Valor: 10', '1. (4,0) Leia.', '2. (4,0) Cite.', '3. Diga.'],
+      // Most of them do not say, each part is worth so much, and what is in a question is not its worth.
+      ['Valor: 10', '1. (4,0) Leia.', '2. (4,0) Cite.', '3. A', '4. B', '5. C', '6. D'],
       ['Valor: 10', '1. Marque (0,5 cada).', '2. (4,0) Cite.'],
       ['Valor: 10', '1. Ligue: (1) sol (2) lua.', '2. O time fez 20 pontos. Explique.'],
       ['1. (4,0) Leia.', '2. (4,0) Cite.'],
@@ -349,7 +362,7 @@ describe('what the page sees to be wrong in a test', () => {
       expect(of(...lines), lines.join()).toEqual([]);
     expect(sumOf(test('1. (4,0) Leia.', '2. (4,0) Cite.'))).toEqual({
       sum: 8,
-      isWhole: true,
+      silent: [],
     });
   });
   it('sees a number that is not there or is there twice, and not two lists', () => {
@@ -357,6 +370,8 @@ describe('what the page sees to be wrong in a test', () => {
     expect(of('1. A', '2. B', '2. C', '3. D')).toEqual(['Há duas questões 2.']);
     expect(of('1º) Leia o texto', '1) A', '2) B', '3) C')).toEqual([]);
     expect(of('1. A', '2. B', '1. C', '2. D', '1. E')).toEqual([]);
+    // The list is in the second question.
+    expect(of('1. A', '2. Marque:', '1. sol', '2. lua', '3. mar', '3. C', '4. D')).toEqual([]);
   });
   it('sees two ways to answer that are the same, and a day that does not exist', () => {
     expect(of('1. Marque:', 'a) sol', 'b) lua', 'c) Sol.')).toEqual([
@@ -365,7 +380,13 @@ describe('what the page sees to be wrong in a test', () => {
     expect(of('1. Marque:', 'a) sol', 'b) lua', 'b) mar')).toEqual([
       'Na questão 1, a letra b aparece duas vezes.',
     ]);
-    expect(of('1. Responda:', 'a) ____', 'b) ____', 'c) ____')).toEqual([]);
+    for (const lines of [
+      ['1. Responda:', 'a) ____', 'b) ____', 'c) ____'],
+      ['1. Leia:', 'a) sol', 'a) ____', 'b) lua', 'b) ____', 'c) mar'],
+      ['1. Leia:', 'a) sol', 'b) lua', 'c) mar', 'a) rio', 'b) céu'],
+      ['1. Marque:', 'a) 5 é 5', 'b) 5 é -5', 'c) -5 é 5'],
+    ])
+      expect(of(...lines), lines.join()).toEqual([]);
     expect(of('Data: 31/02/2027')).toEqual(['A data 31/02/2027 não existe.']);
     expect(of('Data: 28/02/2027', 'Some 31/40/2027')).toEqual(['A data 31/40/2027 não existe.']);
   });

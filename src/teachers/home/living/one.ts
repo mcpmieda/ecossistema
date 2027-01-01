@@ -40,15 +40,19 @@ export type OfSubject = {
   /** What each one in the class got of what was graded, in %, from the least; and where this one is. */
   line: { shares: readonly { id: string; share: number; level: Level }[]; at: number } | null;
 };
+/** What each one in the class got of what was graded, from the least. */
+export const sharesOf = (students: readonly Student[], term: ClassTerm) =>
+  students
+    .map((one) => ({ id: one.id, ...standingOf(one, term) }))
+    .flatMap(({ id, share, level }) => (share === null ? [] : [{ id, share, level }]))
+    .sort((a, b) => a.share - b.share);
 function inSubject(group: SchoolClass, student: Student, known: Known): OfSubject {
   const term = known.isYear
     ? classYear(group.parts, { ends: known.finals?.[group.id] })
     : known.termOf(group.id);
   const standing = standingOf(student, term);
-  const all = known.grades[group.id]!.map((one) => ({ one, ...standingOf(one, term) }))
-    .filter(({ share }) => share !== null)
-    .sort((a, b) => a.share! - b.share!);
-  const at = all.findIndex(({ one }) => one === student);
+  const shares = sharesOf(known.grades[group.id]!, term);
+  const at = shares.findIndex(({ id }) => id === student.id);
   return {
     group,
     student,
@@ -70,13 +74,7 @@ function inSubject(group: SchoolClass, student: Student, known: Known): OfSubjec
     }),
     total: sumOf(student, termsOf(group, 'year'), 'year'),
     end: known.finals?.[group.id]?.[student.id],
-    line:
-      at < 0
-        ? null
-        : {
-            shares: all.map(({ one, share, level }) => ({ id: one.id, share: share!, level })),
-            at,
-          },
+    line: at < 0 ? null : { shares, at },
   };
 }
 /** The one that was asked about comes first. */
