@@ -20,6 +20,16 @@ const look = (x: number, y: number, turn: number, size: number, opacity: number)
   opacity,
 });
 
+/** How a card goes: for how long, and when on the way it is wholly seen. */
+type Way = { seen: readonly Keyframe[]; duration: number; easing: string };
+const MOVES_UP: Way = { seen: [], duration: 400, easing: SPRING };
+/** The one that comes back over the pile is seen as soon as it is in. */
+const RETURNS: Way = {
+  seen: [{ opacity: 1, offset: 0.25 }],
+  duration: 400,
+  easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)',
+};
+
 /**
  * A pile of cards, one of each in `order`, passed by the hand as in Tinder: to the left the one in front goes away and
  * the pile comes up, and to the right the one before comes back over it. The cards go with the finger by their style
@@ -57,22 +67,21 @@ export function useCardDeck(order: readonly string[], id: string, onPass: (id: s
   const rest = () => {
     for (const [card, deep] of all()) put(card, placeOf(deep));
   };
-  /** Every card where the hand has the one that goes or comes, which the whole pile goes with. */
+  /** Where a card is while the hand has the one that goes, or comes, at `x`: the whole pile goes with it. */
+  const placeWith = (x: number, deep: number): Look => {
+    const width = deck.current!.offsetWidth;
+    if (x > 0 && comingAt(x) !== undefined) {
+      if (deep >= 0) return placeOf(deep + Math.min(1, x / (width * 0.6)));
+      const comes = lean(Math.min(0, 1.6 * x - 1.05 * width), Math.min(1, x / (width * 0.15)));
+      return deep === -1 ? comes : placeOf(deep);
+    }
+    if (deep === 0) return lean(x);
+    const share = comingAt(x) === undefined ? 0 : Math.min(1, (2 * -x) / width);
+    return placeOf(deep > 0 ? deep - share : deep);
+  };
   const follow = (x: number) => {
     if (isStill()) return;
-    const width = deck.current!.offsetWidth;
-    const isAlone = comingAt(x) === undefined;
-    if (x <= 0 || isAlone) {
-      const share = isAlone ? 0 : Math.min(1, (2 * -x) / width);
-      for (const [card, deep] of all())
-        if (deep >= 0) put(card, deep ? placeOf(deep - share) : lean(x));
-      return;
-    }
-    const share = Math.min(1, x / (width * 0.6));
-    for (const [card, deep] of all())
-      if (deep >= 0) put(card, placeOf(deep + share));
-      else if (deep === -1)
-        put(card, lean(Math.min(0, 1.6 * x - 1.05 * width), Math.min(1, x / (width * 0.15))));
+    for (const [card, deep] of all()) put(card, placeWith(x, deep));
   };
   const stop = () => {
     for (const old of deck.current!.getAnimations({ subtree: true })) old.cancel();
@@ -89,25 +98,21 @@ export function useCardDeck(order: readonly string[], id: string, onPass: (id: s
   /** The pile goes one card on (1) or back (-1), from where each one is; `done` when the page is already of who came. */
   const fly = (way: number, done: boolean, x = 0, speed = 0) => {
     if (isStill()) return;
-    const width = deck.current!.offsetWidth;
-    const far = { duration: clamp((FAR * width - Math.abs(x)) / Math.max(speed, 1.5), 180, 340) };
+    const left = FAR * deck.current!.offsetWidth - Math.abs(x);
+    const goes: Way = {
+      seen: [{ opacity: 1, offset: 0.6 }],
+      duration: clamp(left / Math.max(speed, 1.5), 180, 340),
+      easing: x ? 'cubic-bezier(0.2, 0.6, 0.5, 1)' : 'cubic-bezier(0.45, 0, 0.7, 0.7)',
+    };
     for (const [card, now] of all()) {
-      const [from, to] = done ? [now + way, now] : [now, now - way];
-      const start = done
-        ? placeOf(from)
-        : { transform: card.style.transform, opacity: card.style.opacity };
-      const end = placeOf(to);
-      // The one that goes is seen until it is almost out, and the one that comes back as soon as it is in.
-      const isGoing = from === 0 && way > 0;
-      const isBack = to === 0 && way < 0;
-      const easing = x ? 'cubic-bezier(0.2, 0.6, 0.5, 1)' : 'cubic-bezier(0.45, 0, 0.7, 0.7)';
-      const frames: Keyframe[] = [{ ...start }, { ...end }];
-      if (isGoing) frames.splice(1, 0, { opacity: 1, offset: 0.6 });
-      if (isBack) frames.splice(1, 0, { opacity: 1, offset: 0.25 });
-      const timing = isGoing
-        ? { ...far, easing }
-        : { duration: 400, easing: isBack ? 'cubic-bezier(0.2, 0.8, 0.3, 1)' : SPRING };
-      const move = card.animate(frames, { ...timing, fill: 'forwards' });
+      const from = done ? now + way : now;
+      const { transform, opacity } = card.style;
+      const start = done ? placeOf(from) : { transform, opacity };
+      const isOver = way > 0 ? from === 0 : from === -1;
+      const over = way > 0 ? goes : RETURNS;
+      const { seen, duration, easing } = isOver ? over : MOVES_UP;
+      const frames = [{ ...start }, ...seen, { ...placeOf(from - way) }];
+      const move = card.animate(frames, { duration, easing, fill: 'forwards' });
       // On a slow phone the page may come after it: until then it stays there.
       move.onfinish = () => flown.current === null && move.cancel();
     }

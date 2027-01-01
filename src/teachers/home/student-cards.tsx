@@ -25,7 +25,15 @@ import { Line } from './living/one-page';
 import { sharesOf, type OfSubject } from './living/one';
 import { capital, endTold } from './measures';
 import type { SetMark } from './panels';
-import { inBlocks, levelIn, MANY_ABSENCES, nameIn, outlook, standingOf } from './standing';
+import {
+  inBlocks,
+  levelIn,
+  MANY_ABSENCES,
+  nameIn,
+  outlook,
+  standingOf,
+  type Standing,
+} from './standing';
 import { stateOf } from './year-sheet';
 import './student-cards.css';
 
@@ -141,6 +149,62 @@ function MarksOf({
   );
 }
 
+type OfOne = Readonly<{
+  group: SchoolClass;
+  student: Student;
+  term: ClassTerm;
+  standing: Standing;
+  /** Where the robot points to, on the card in sight. */
+  fact: '' | undefined;
+}>;
+/** Who it is and the sum, in the colour of how they are. */
+function CardHead({ group, student, term, standing, fact }: OfOne) {
+  const { sum } = standing;
+  const isGone = student.move?.way === 'to';
+  return (
+    <header>
+      <Face student={student} size="lg" isEager />
+      <div>
+        <h2>{student.name}</h2>
+        <p>{isGone ? `Foi do ${group.label}` : `${group.label}, número ${student.number}`}</p>
+        <p className="sc-sum" data-fact={fact}>
+          <strong>{sum === null ? '–' : pointsText(sum)}</strong>
+          <small>de {pointsText(term.max)}</small>
+          <span className="la-way" style={inShares((sum ?? 0) / term.max, term.min / term.max)}>
+            <i />
+          </span>
+        </p>
+      </div>
+    </header>
+  );
+}
+/** What is missing to pass, and the absences that the page has read. */
+function Facts({
+  student,
+  term,
+  standing,
+  fact,
+  yearAbsences,
+}: OfOne & Pick<Shared, 'yearAbsences'>) {
+  const { year } = term;
+  const end = year?.ends?.[student.id];
+  const ofYear = yearAbsences?.[student.id] ?? null;
+  const ofMonth = year ? null : student.absences;
+  return (
+    <div className="sc-facts">
+      <p>
+        <b>Para chegar a {pointsText(term.min)}</b>
+        {end ? `${capital(endTold(end))}.` : outlook(standing, term)}
+      </p>
+      <p data-fact={fact} data-many={(ofMonth ?? 0) >= MANY_ABSENCES}>
+        <b>Faltas</b>
+        {year ? null : <span>{ofMonth ?? '–'} no mês</span>}
+        {year || ofYear !== null ? <span>{ofYear ?? '–'} no ano</span> : null}
+      </p>
+    </div>
+  );
+}
+
 /** One student: who they are, where they stand, the marks, what is missing to pass and where they are in the class; of the
  * year, its trimesters. */
 function StudentCard({
@@ -162,13 +226,16 @@ function StudentCard({
   isWhole.current ||= Math.abs(deep) < 2;
   const standing = standingOf(student, term);
   const { year } = term;
-  const end = year?.ends?.[student.id];
-  const ofYear = yearAbsences?.[student.id] ?? null;
-  const ofMonth = year ? null : student.absences;
-  const isGone = student.move?.way === 'to';
   const at = shares.findIndex(({ id }) => id === student.id);
-  /** Where the robot points to. */
-  const fact = isNow ? '' : undefined;
+  const own: OfOne = { group, student, term, standing, fact: isNow ? '' : undefined };
+  const terms = (
+    <TermsOf
+      student={student}
+      terms={year?.terms ?? SCHOOL.terms.map((one) => classTerm(one, group.parts))}
+      now={year ? undefined : term.id}
+      onTerm={onTerm}
+    />
+  );
   return (
     <aside
       className="sc-card light"
@@ -180,47 +247,14 @@ function StudentCard({
       aria-hidden={isNow ? undefined : true}
       inert={!isNow}
     >
-      <header>
-        <Face student={student} size="lg" isEager />
-        <div>
-          <h2>{student.name}</h2>
-          <p>{isGone ? `Foi do ${group.label}` : `${group.label}, número ${student.number}`}</p>
-          <p className="sc-sum" data-fact={fact}>
-            <strong>{standing.sum === null ? '–' : pointsText(standing.sum)}</strong>
-            <small>de {pointsText(term.max)}</small>
-            <span
-              className="la-way"
-              style={inShares((standing.sum ?? 0) / term.max, term.min / term.max)}
-            >
-              <i />
-            </span>
-          </p>
-        </div>
-      </header>
+      <CardHead {...own} />
       {/* By this name the drawer leaves it to slide, and is not pulled down with it. */}
       {isWhole.current ? (
         <div className="sc-body" data-slot="drawer-body">
-          {year ? null : (
-            <TermsOf
-              student={student}
-              terms={SCHOOL.terms.map((one) => classTerm(one, group.parts))}
-              now={term.id}
-              onTerm={onTerm}
-            />
-          )}
-          <div className="sc-facts">
-            <p>
-              <b>Para chegar a {pointsText(term.min)}</b>
-              {end ? `${capital(endTold(end))}.` : outlook(standing, term)}
-            </p>
-            <p data-fact={fact} data-many={(ofMonth ?? 0) >= MANY_ABSENCES}>
-              <b>Faltas</b>
-              {year ? null : <span>{ofMonth ?? '–'} no mês</span>}
-              {year || ofYear !== null ? <span>{ofYear ?? '–'} no ano</span> : null}
-            </p>
-          </div>
+          {year ? null : terms}
+          <Facts {...own} yearAbsences={yearAbsences} />
           {year ? (
-            <TermsOf student={student} terms={year.terms} onTerm={onTerm} />
+            terms
           ) : (
             <MarksOf {...shared} student={student} isNow={isNow} isSpared={standing.spared} />
           )}
