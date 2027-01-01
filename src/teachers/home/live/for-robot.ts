@@ -12,9 +12,9 @@ import { asStart, asWords, plainly } from '../wordings';
  * request; without one it is of the room, and the page shows that it was heard. Nothing here says what is done.
  */
 /** `ask` may go to Claude, `room` is for somebody else, and is shown, and `murmur` only shows that somebody listens;
- * `hold` and `end` are for the conversation itself, to go on listening in silence or to stop; and `noise` is what
- * Whisper writes when nobody speaks. */
-export type Meant = 'ask' | 'room' | 'murmur' | 'hold' | 'end' | 'noise';
+ * `hold` and `end` are for the conversation itself, to go on listening in silence or not to listen any more, and `stop`
+ * does not say which of them; and `noise` is what Whisper writes when nobody speaks. */
+export type Meant = 'ask' | 'room' | 'murmur' | 'hold' | 'end' | 'stop' | 'noise';
 /** What there is on the page when it is said. */
 export type Now = {
   /** The robot asked something, and waits for it. */
@@ -74,17 +74,29 @@ const HOLDS = [
   ),
 ];
 const HOLDS_ROBOT = asWords('(?:es)?perai?|guenta|aguenta|segura|aguarda|calma|quiet[a-z]*');
+const AFTER =
+  '(?: (?:robo(?:zinho)?|por (?:favor|hoje|enquanto|agora|aqui)|obrigad[oa]|valeu|ai|agora|nao|tchau|a (?:conversa|partir de agora)|ta|bom|viu|ja))* *$';
+/** "Desligar", and what says in so many words that nobody is to be heard any more: nothing else ends it. */
 const ENDS = asStart(
   `${BEFORE}${any(
-    'pode (?:parar|encerrar|descansar)|(?:encerr|finaliz)(?:a|ar|e|ou)|nao (?:preciso|quero) (?:de )?mais(?: de)? nada',
-    '(?:pode )?(?:deslig|fech|par|encerr|finaliz|desativ)(?:a|ar|ue) (?:o |a |ess[ea] )?(?:microfone|robo|voz|escuta|conversa|gravacao)',
-    String.raw`(?:pode )?(?:par(?:a|e|ar) de|fica sem|nao precisa(?: mais)?) (?:me )?(?:ouvir|escutar|gravar)(?= *$| (?:que|agora|mais|por|a partir|a aula|a gente|o que a gente)\b).*|nao (?:me )?(?:ouve|escuta) mais|nao precisa mais`,
+    '(?:pode |quero )?deslig(?:a|ar|ue)(?: tudo)?',
+    '(?:pode |quero )?(?:deslig|fech|par|encerr|finaliz|desativ)(?:a|ar|e|ue) (?:com )?(?:o |a |ess[ea] )?(?:(?:modo |voz )?ao vivo|microfone|robo|escuta|conversa|gravacao)',
+    String.raw`(?:pode )?(?:par(?:a|e|ar) de|fica sem|nao precisa(?: mais)?) (?:me )?(?:ouvir|escutar|gravar)(?= *$| (?:que|agora|mais|por|a partir|a aula|a gente|o que a gente)\b).*|nao (?:me )?(?:ouve|escuta) mais`,
+  )}${AFTER}`,
+);
+/** "Não desliga", and "desliga não", as it is said in Bahia. */
+const STAYS = asWords('nao deslig[a-z]+|deslig[a-z]+(?: (?:tudo|ainda|agora))? nao');
+/** To stop, with no word of what: it goes on, and says how to end it. */
+const STOPS = asStart(
+  `${BEFORE}${any(
+    'pode (?:parar|encerrar|descansar)|(?:encerr|finaliz)(?:a|ar|e|ou)|nao (?:preciso|quero) (?:de )?mais(?: de)? nada|nao precisa mais',
+    '(?:pode )?(?:deslig|par|encerr|desativ)(?:a|ar|ue) (?:a |ess[ea] )?voz',
     'chega por hoje|por hoje (?:e |ta |chega)?(?:so|bom)?|so isso(?: mesmo)?|(?<=era )isso(?: mesmo)?|por enquanto e so|isso e tudo|acabamos|terminei com voce|sai do modo (?:de )?voz|(?<=(?:valeu|obrigad[oa]) )ate (?:mais|logo|amanha)',
-  )}(?: (?:robo(?:zinho)?|por (?:favor|hoje|enquanto|agora|aqui)|obrigad[oa]|valeu|ai|agora|nao|tchau|a (?:conversa|partir de agora)|ta|bom|viu|ja))* *$`,
+  )}${AFTER}`,
 );
 /** What is said to the class too: it is for the robot by its name. */
-const ENDS_ROBOT = asWords(
-  'tchau|falou|ate (?:mais|logo|amanha|depois|a proxima)|par[ae]|deslig[ae]r?|terminei|acabei|acabou|dorm(?:e|ir)|descans(?:a|ar)|chega|sai(?:r)?',
+const STOPS_ROBOT = asWords(
+  'tchau|falou|ate (?:mais|logo|amanha|depois|a proxima)|par[ae]|terminei|acabei|acabou|dorm(?:e|ir)|descans(?:a|ar)|chega|sai(?:r)?',
 );
 
 /** Calling all of them: "gente, silêncio", and not "tem gente" nor "da turma". */
@@ -195,11 +207,12 @@ const isAsking = (text: string) =>
 const wordsOf = (text: string) => plainly(bare(fluent(text)));
 /** What is of the conversation itself, whatever there is on the page, and is known before the request is read; null when
  * it is none of it. "Pera, e quem faltou na prova?" is a request. */
-export function orderIn(text: string): 'hold' | 'end' | 'noise' | null {
+export function orderIn(text: string): 'hold' | 'end' | 'stop' | 'noise' | null {
   const said = bare(text);
   if (!said || INVENTED.test(said)) return 'noise';
   const isToRobot = ROBOT.test(said) && said.split(' ').length <= FEW;
-  if (ENDS.test(said) || (isToRobot && ENDS_ROBOT.test(said))) return 'end';
+  if (ENDS.test(said)) return STAYS.test(said) ? 'stop' : 'end';
+  if (STOPS.test(said) || (isToRobot && STOPS_ROBOT.test(said))) return 'stop';
   const isHeld = HOLDS.some((one) => one.test(said)) || (isToRobot && HOLDS_ROBOT.test(said));
   const isMore = (isAsking(text) || ORDERS.test(said)) && THINGS.test(wordsOf(text));
   return isHeld && !isMore ? 'hold' : null;
