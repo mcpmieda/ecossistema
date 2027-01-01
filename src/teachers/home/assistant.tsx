@@ -2259,7 +2259,7 @@ export function useAssistant({
         : SCHOOL.terms.find(({ id }) => id === open?.term)?.name;
     const plain = opened ? `${nameOf(target)}, ${opened}.` : 'Pronto.';
     const line = (lens === 'ajuda' ? helpLine(target, students, term) : reading.line) || plain;
-    const isOfClass = Boolean(goes ?? open?.class);
+    const opening = openedSaid(goes, goes || open?.class ? target : null);
     setAnswer({
       kind: 'said',
       line: withNames(line, grades),
@@ -2272,7 +2272,7 @@ export function useAssistant({
       rooms,
       lesson: reading.lessons,
       aloud: reading.aloud,
-      says: line === plain ? openedSaid(goes, isOfClass ? target : null) : reading.says,
+      says: line === plain ? opening : reading.says,
       // A page that opens is its own answer, and one with something to choose waits for it.
       read: !stays && (cards.length > 0 || (reading.page === null && line !== plain)),
     });
