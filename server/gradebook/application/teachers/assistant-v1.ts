@@ -91,7 +91,10 @@ export const actionSchemaV1 = z.union([
     part: words,
     when,
     marks: list(
-      z.object({ who: z.string(), value: z.union([z.number(), z.enum(['NF', 'apagar'])]) }),
+      z.object({
+        who: z.string(),
+        value: z.union([z.number(), z.enum(['NF', 'apagar', 'tirar'])]),
+      }),
     ),
     rest: or(z.union([z.number(), z.literal('NF')]), null),
     all: flag,
@@ -353,7 +356,9 @@ export function isOfWhoWasSaidV1(
   };
   return (
     (rest === null || REST.test(said)) &&
-    marks.every(({ who }) => {
+    marks.every(({ who, value }) => {
+      // What only waits no more is nobody's grade.
+      if (value === 'tirar') return true;
       if (names.has(refsIn(who).join())) return true;
       const [, of, number] = /^(\w+):(\d+)$/u.exec(who) ?? [];
       if (number === undefined || of !== about) return false;

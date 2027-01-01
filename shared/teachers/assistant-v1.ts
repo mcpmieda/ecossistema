@@ -85,13 +85,13 @@ export type AssistantActionV1 =
   /** The school's room each class is in. */
   | { do: 'rooms'; classes: string[] }
   /** `rest` is the grade of whoever was not named and has none or, with `all`, of the whole class but for
-   * the `except`. With a `doubt` none is taken: half of the request could be the grade of somebody else. */
+   * the `except`. "tirar" is of a grade that waits for the yes, and is not of them any more. With a `doubt` none is taken: half of the request could be the grade of somebody else. */
   | {
       do: 'grade';
       class: string;
       part: string;
       when: WhenV1;
-      marks: { who: string; value: number | 'NF' | 'apagar' }[];
+      marks: { who: string; value: number | 'NF' | 'apagar' | 'tirar' }[];
       rest: number | 'NF' | null;
       all: boolean;
       except: string[];

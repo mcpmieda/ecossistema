@@ -34,6 +34,7 @@ import {
 } from '../school';
 import { subjectName } from '../subjects';
 import type { BookingsState } from './bookings';
+import type { Waiting } from './correction';
 import type { Counted, Draws, OfClasses, Seen } from './living/drawn';
 import {
   begun,
@@ -91,6 +92,8 @@ export type Known = {
   partOf: (group: SchoolClass) => Part | undefined;
   /** The new activity that waits in its card: what is asked next is first of it. */
   work?: Draft | null;
+  /** The grades that wait for a yes: what is asked next may put them right. */
+  waiting?: Waiting | null;
   /** The robot answers out loud. */
   isAloud?: boolean;
   /** How the year ended, once somebody asks and it is read; null when it could not be. */

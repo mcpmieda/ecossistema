@@ -45,6 +45,7 @@ import { Face } from '../ui';
 import { readAction } from './actions';
 import { notTheirs, Unread, type Known } from './answers';
 import { askedOf, LONGEST, numbersFor, withNames } from './asked';
+import { asAction, fixIn, waitingIn, type Doubt, type Fix } from './correction';
 import { browserDictation } from './dictation';
 import { AloudButton } from './aloud/aloud-button';
 import { earsBeside } from './aloud/echo';
@@ -57,7 +58,7 @@ import { recordedEars } from './live/recorded-ears';
 import { takenOf, type LiveRead } from './live/take';
 import { useLive, type Live } from './live/use-live';
 import { expectedWords } from './expected';
-import { aimAt, hear, type Aim, type Hearing } from './hearing';
+import { aimAt, hear, listener, type Aim, type Hearing } from './hearing';
 import { capital, nameOf, refOf, together } from './measures';
 import { NewWorkCard } from './new-work/card';
 import { ideasOf, isReady, lineOf } from './new-work/draft';
@@ -118,8 +119,9 @@ export type Shown = {
   }>[];
   /** Who answers a question, and with what. */
   found: ReadonlyMap<string, string>;
-  /** How many were already in sight before the last ones came. */
+  /** How many were already in sight before the last ones came, and whose those are. */
   from: number;
+  last: readonly string[];
   /** Of the papers they came from: the names that are of nobody in the class, the photos to compare them with and
    * where each student is in them. */
   lost?: readonly string[];
@@ -132,6 +134,7 @@ const EMPTY = {
   doubts: [],
   found: new Map(),
   from: 0,
+  last: [],
 } as const;
 /** How many of the grades that wait are of who already has another. */
 const changedIn = ({ marks, part }: Shown, students: readonly Student[]): number =>
@@ -177,6 +180,16 @@ const withGrades = (
     wrong.delete(student);
     if (typeof value === 'number' && value > maxOf(before)) wrong.set(student, value);
     else marks.set(student, value);
+  }
+  return { ...before, marks, wrong };
+};
+
+/** Without the grades that waited for some of them. */
+const withoutWaiting = (before: Shown, students: readonly string[]): Shown => {
+  const [marks, wrong] = [new Map(before.marks), new Map(before.wrong)];
+  for (const student of students) {
+    marks.delete(student);
+    wrong.delete(student);
   }
   return { ...before, marks, wrong };
 };
@@ -741,7 +754,10 @@ export function useAssistant({
   /** Whether it was one of the short answers, already obeyed. */
   const answers = (wanted: string): boolean => {
     const { current } = latest;
-    if (current?.marks.size && says(YES, wanted)) save();
+    // Whose a grade is, or which, comes before any of them is saved.
+    const isOfGrades = isTold && answer.cards?.some(({ action }) => action?.do === 'grade');
+    if (current?.marks.size && isOfGrades && says(YES, wanted)) setAnswer({ ...answer });
+    else if (current?.marks.size && says(YES, wanted)) save();
     else if (waits(current) && says([...DROP, ...NO], wanted)) decline(current, wanted);
     else if (says(BACK, wanted) && work.isOpen()) fail(WORK_FIRST);
     // What is in sight is undone first: it may not be a grade.
@@ -774,6 +790,7 @@ export function useAssistant({
     booked,
     partOf: (one) => usualPart(one, grades[one.id]!, termOf(one.id)),
     work: work.draft,
+    waiting: waits(shown) ? waitingIn(shown, grades[shown.group]!, maxOf(shown)) : null,
     isAloud: MOUTH.isOn,
   };
   const remember = (asked: string, did: AssistantActionV1 | null, said: string) => {
@@ -1167,6 +1184,38 @@ export function useAssistant({
     const said = isTold ? cardSaid(texts, isSpoken) : null;
     return said ?? workSaid(text) ?? (isTold ? null : studentSaid(texts, isSpoken));
   };
+  /** What a request puts right of the grades that wait, as the page understands it alone. */
+  const fixOf = (text: string, isSpoken: boolean): Fix | Doubt | null => {
+    const { current } = latest;
+    if (!waits(current) || work.isOpen()) return null;
+    const group = classOf(current.group);
+    const { said } = listener({ ...known, group, inSight: true }, isSpoken).listen(text);
+    return said.isSaid
+      ? null
+      : fixIn(said.masked, waitingIn(current, grades[current.group]!, maxOf(current)));
+  };
+  /** Puts the grades that wait right, or asks what is not sure; null when the request is another one. */
+  const corrected = (text: string, made: Made): Promise<Came | null> | null => {
+    const fix = made.action || made.isCard ? null : fixOf(text, made.spoken !== undefined);
+    if (!fix) return null;
+    const { group } = latest.current!;
+    if (!('ways' in fix))
+      return take(text, { ...made, action: asAction(fix, group), how: 'typed' });
+    const { line, ways } = fix;
+    setAnswer({
+      kind: 'said',
+      line,
+      mood: 'ask',
+      read: true,
+      cards: ways.map(({ label, of, fix: its }) => ({
+        label,
+        action: asAction(its, group),
+        who: of === undefined ? undefined : `{${classOf(group).label}:${of}}`,
+      })),
+    });
+    const asked = [line, ways.map(({ label }) => label).join(', ')].join(' ');
+    return Promise.resolve(cameOf(asked, UNREAD, true));
+  };
   /** A request for a new activity, or of the one that waits, that the page understands alone. */
   const withWork = (text: string, made: Made): Made => {
     if (made.action) return made;
@@ -1191,7 +1240,7 @@ export function useAssistant({
       const isSure = heard.isLost
         ? alone.isRead || isOnTheWay(heard.said.request)
         : is === 'sure' && alone.isRead;
-      return { hearing, isClear: isOfWork || isSure };
+      return { hearing, isClear: isOfWork || isSure || fixOf(text, true) !== null };
     } catch (cause) {
       // It is of how the year ended, which is only read when it is asked.
       if (cause instanceof Unread) return ANSWERED;
@@ -1273,6 +1322,7 @@ export function useAssistant({
     const from = performance.now();
     const came = await (made.act?.() ??
       replied(text, made) ??
+      corrected(text, made) ??
       (await ofFiles(text, made)) ??
       takeAfter(text, withWork(text, made)));
     if (came) report(text, came, from, made);
@@ -1349,7 +1399,16 @@ export function useAssistant({
   const land = (reading: Reading, aim: Aim): Done => {
     const { target, part: at, students } = aim;
     const given = givenIn(reading, students);
-    const before = waits(latest.current) ? latest.current : null;
+    const all = waits(latest.current) ? latest.current : null;
+    // By the name or the number, and only who waits there: of two that wait it is not known which.
+    const outs = (all?.group === target.id ? (reading.outs ?? []) : []).map((numbers) =>
+      numbers
+        .flatMap((number) => idsOf(students, number))
+        .filter((id) => all!.marks.has(id) || all!.wrong.has(id)),
+    );
+    if (outs.some(({ length }) => length > 1))
+      return { why: 'Há mais de uma nota com esse nome. Diga o nome inteiro de quem sai.' };
+    const before = all && withoutWaiting(all, outs.flat());
     // Whoever answers a question is lit where the class is in sight, or opens.
     const lit = reading.target ? reading.found : [];
     const why =
@@ -1376,8 +1435,9 @@ export function useAssistant({
         doubts: [...start.doubts.filter((one) => !isSettled(one)), ...doubts],
         found,
         from: list.length ? start.marks.size : 0,
+        last: list.length ? list.map(([student]) => student) : start.last,
       });
-    else show(before && { ...before, found: EMPTY.found });
+    else show(before && waits(before) ? { ...before, found: EMPTY.found } : null);
     const goes = pageFor(reading, inPlace, given.length);
     if (inPlace || goes || reading.open || reading.lens)
       onOpen({
@@ -1389,9 +1449,21 @@ export function useAssistant({
         term: reading.open?.term ?? undefined,
         lessons: reading.lessons,
       });
+    if (!given.length && all && outs.flat().length) return leave(all, outs.flat(), students);
     if (!given.length) return { said: tellFound(reading, aim, { found: [...found.keys()], goes }) };
     rest();
     return { said: `${count(given.length)} de ${at!.name} do ${nameOf(target)} para gravar.` };
+  };
+  /** Says who waits for a grade no more, and how to have it back. */
+  const leave = (all: Shown, outs: readonly string[], students: readonly Student[]): Done => {
+    const who = students.filter(({ id }) => outs.includes(id)).map((one) => nameIn(one, students));
+    const line = `Tirei ${outs.length === 1 ? 'a nota' : 'as notas'} de ${together.format(who)}.`;
+    const act = () => {
+      show(all);
+      rest();
+    };
+    setAnswer({ kind: 'said', line, mood: 'back', action: { label: UNDO, act } });
+    return { said: line };
   };
   /** The page asked for or, without one, where it is seen: a class, or a student beside it, in the room when no
    * page of a class is open; and grades, as `many` as they are, in whichever of the room and the sheet is there
@@ -1458,7 +1530,7 @@ export function useAssistant({
             { ...current, doubts, places: new Map([...(current.places ?? []), ...found]) },
             students.map((one) => [one, doubt.value] as const),
           );
-    show(waits(next) ? next : null);
+    show(waits(next) ? { ...next, last: students.length === 1 ? students : next.last } : null);
   };
   /** Whether this grade is one of those that wait for the teacher's yes: typed by hand, it is put right
    * among them. Any other is saved at once, whatever happens to these. */
@@ -1766,14 +1838,27 @@ const savedRow = ({ shown, answer, undo, rest }: Assistant): Row => {
     </>
   );
 };
-/** What goes in, in a few words: as many as they are, or whose the only one is and what it was before. */
+/** As many as are told one by one, for each to be seen with whom it is of. */
+const TOLD = 3;
+/** What goes in, in a few words: whose each grade is, and what it was before, or how many they are. */
 function goingIn({ group, part, marks }: Shown, students: readonly Student[]): string {
-  const [[id, mark] = ['', null]] = marks;
-  const before = students.find((one) => one.id === id)!;
-  const old = marks.size === 1 ? markOf(before, part) : null;
-  return old === null || mark === null || old === mark
-    ? `${count(marks.size)} do ${nameOf(classOf(group))}`
-    : `Mudar ${firstName(before)} de ${written(old)} para ${written(mark)}?`;
+  if (marks.size > TOLD) return `${count(marks.size)} do ${nameOf(classOf(group))}`;
+  const each = students.flatMap((student) => {
+    if (!marks.has(student.id)) return [];
+    const mark = marks.get(student.id)!;
+    const old = markOf(student, part);
+    return [{ who: nameIn(student, students), mark, old: old === mark ? null : old }];
+  });
+  const [one] = each;
+  if (each.length === 1 && one!.mark === null) return `Apagar a nota de ${one!.who}?`;
+  if (each.length === 1 && one!.old !== null)
+    return `Mudar ${one!.who} de ${written(one!.old)} para ${written(one!.mark)}?`;
+  return together.format(
+    each.map(({ who, mark, old }) => {
+      if (mark === null) return `${who} sem nota`;
+      return `${who} ${old === null ? '' : `de ${written(old)} para `}${written(mark)}`;
+    }),
+  );
 }
 const waitingRow = (
   { drop, save, isInSheet, seeIn }: Assistant,
@@ -1782,7 +1867,7 @@ const waitingRow = (
 ): Row => {
   const { group, part, marks, wrong } = shown;
   const { name, term } = partOf(group, part)!;
-  let next = `${name}, ${term}º tri`;
+  let next = `${name}, ${term}º tri${marks.size > TOLD ? '' : `, ${nameOf(classOf(group))}`}`;
   if (wrong.size)
     next = marks.size ? `${wrong.size} para corrigir` : 'Toque no aluno ou diga a nota certa';
   return (
