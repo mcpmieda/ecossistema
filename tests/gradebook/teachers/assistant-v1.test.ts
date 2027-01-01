@@ -93,6 +93,8 @@ const REQUEST: AssistantRequestV1 = {
   now: ['Agora: quarta-feira, 10 de março de 2027, 08:52.', 'Na tela: a tabela de notas do 6A.'],
   about: null,
   numbers: [],
+  touch: [],
+  steps: [],
 };
 const ask = (
   text: string,

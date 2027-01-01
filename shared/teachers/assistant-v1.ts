@@ -197,7 +197,7 @@ export type AsksLeftV1 = { many: number; until: 'day' | 'month'; ending: boolean
 export type AssistantAnswerV1 =
   /** What it `cost` is in millionths of a dollar. */
   /** With `more`, it is done and Claude wants to see the page again, to go on with the same request. */
-  | { state: 'read'; action: AssistantActionV1; more: boolean; left: AsksLeftV1; cost: number }
+  | { state: 'read'; action: AssistantActionV1; more?: boolean; left: AsksLeftV1; cost: number }
   | { state: 'over'; left: AsksLeftV1 }
   /** Claude did not answer, or not in a way that can be used. */
   | { state: 'away' }

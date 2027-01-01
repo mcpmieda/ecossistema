@@ -91,6 +91,8 @@ const asked: AssistantRequestV1[] = [];
 let claude: AssistantAnswerV1 | null = { state: 'off' };
 /** And with the grades it asked to see. */
 let thought: AssistantAnswerV1 | null = null;
+/** And once it sees what came of the first step. */
+let next: AssistantAnswerV1 | null = null;
 /** While it reads. */
 let reads: Promise<void> | undefined;
 /** What was changed in the 6A, from the newest. */
@@ -159,7 +161,9 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
     asked.push(request);
     await reads;
     if (!claude) throw new TypeError('offline');
-    return Response.json((request.numbers.length > 0 && thought) || claude);
+    return Response.json(
+      (request.numbers.length > 0 && thought) || (request.steps.length > 0 && next) || claude,
+    );
   }
   if (options?.method !== 'POST') {
     if (url.includes('historico')) return Response.json(HISTORY);
@@ -1073,6 +1077,7 @@ describe('the robot’s field', () => {
     afterEach(() => {
       claude = { state: 'off' };
       thought = null;
+      next = null;
     });
     const left = { many: 40, until: 'day' as const, ending: false };
     const answers = (action: AssistantActionV1) =>
@@ -1090,6 +1095,86 @@ describe('the robot’s field', () => {
       doubt: '',
     };
 
+    describe('with what there is on the page to be touched', () => {
+      // Nothing takes any room here, and so nothing would be seen.
+      beforeEach(() => {
+        const seen = vi
+          .spyOn(Element.prototype, 'getClientRects')
+          .mockReturnValue([{}] as unknown as DOMRectList);
+        onTestFinished(() => seen.mockRestore());
+      });
+      const numberOf = async (name: string) =>
+        (await import('../../src/teachers/home/touch/screen'))
+          .touchablesNow()
+          .findIndex((one) => one.name === name) + 1;
+      const touches = async (name: string): Promise<AssistantActionV1> => ({
+        do: 'touch',
+        n: await numberOf(name),
+        text: '',
+      });
+      const HISTORY_OF = 'Histórico da turma';
+      const isOpen = () => screen.findByRole('dialog', { name: 'Histórico do 6A' });
+      const said = () => document.querySelector('.ta-answer p')?.textContent;
+
+      it('touches what it chose, by its number', async () => {
+        open('notas');
+        answers(await touches(HISTORY_OF));
+        await ask('quem foi que andou fuçando nisso aqui');
+        expect(await isOpen()).toBeTruthy();
+        expect(said()).toBe(`Pronto: ${HISTORY_OF}.`);
+        expect(asked[0]!.touch.join('\n')).toMatch(/Páginas: .*“Notas” \(escolhido\)/u);
+        // Nobody of the class is there to be touched.
+        expect(asked[0]!.touch.join()).not.toMatch(/Breno|Camila/u);
+      });
+      it('sees the page again after each step, and goes on', async () => {
+        open('sala');
+        const notes = { do: 'open', page: 'notas', class: '6A', term: 0, lens: '', day: '' };
+        claude = { state: 'read', action: notes as AssistantActionV1, more: true, left, cost: 1 };
+        const ended = ask('quero saber quem andou fuçando nas notas daqui');
+        await vi.waitFor(() => expect(location.hash).toBe('#notas'), 3000);
+        next = { state: 'read', action: await touches(HISTORY_OF), left, cost: 2 };
+        await ended;
+        expect(await isOpen()).toBeTruthy();
+        expect(asked).toHaveLength(2);
+        expect(asked[1]).toMatchObject({ text: asked[0]!.text, steps: [JSON.stringify(notes)] });
+      });
+      it('does it when it was about to send the teacher to do it', async () => {
+        open('notas');
+        say(`Toque em ${HISTORY_OF} para ver quem mudou.`);
+        await ask('quem foi que andou fuçando nisso aqui');
+        expect(await isOpen()).toBeTruthy();
+        expect(asked).toHaveLength(1);
+      });
+      it('is asked once more when it says that it cannot', async () => {
+        open('notas');
+        say('Não consigo abrir o histórico.');
+        next = { state: 'read', action: await touches(HISTORY_OF), left, cost: 2 };
+        await ask('quem foi que andou fuçando nisso aqui');
+        expect(await isOpen()).toBeTruthy();
+        expect(asked[1]!.steps.join()).toContain('Não consigo abrir o histórico.');
+      });
+      it('asks before what has no way back', async () => {
+        open('notas');
+        answers(await touches('Sair'));
+        await ask('chega por hoje, me tira daqui');
+        expect(said()).toBe('Toco em “Sair”?');
+        expect(onLeave).not.toHaveBeenCalled();
+        await ask('não');
+        expect(onLeave).not.toHaveBeenCalled();
+      });
+      it('gives up on what waits, and goes back on what was done', async () => {
+        open('notas');
+        await ask('na prova o 26 tirou 7');
+        await screen.findByRole('button', { name: 'Gravar' });
+        answers({ do: 'drop' });
+        await ask('larga isso aí de mão, faço amanhã');
+        expect(await screen.findByText('1 nota descartada.')).toBeTruthy();
+        answers({ do: 'undo' });
+        await ask('ih volta aquilo que eu joguei fora');
+        expect(await screen.findByRole('button', { name: 'Gravar' })).toBeTruthy();
+        expect(sent).toHaveLength(0);
+      });
+    });
     it('asks it only what the robot does not understand', async () => {
       open('notas');
       await ask('na prova o 1 tirou 7');
