@@ -28,11 +28,10 @@ function worthOf({ lines }: Question): number | null | undefined {
   if (all.length && lines.some(([, text]) => IS_OF_EACH.test(plainV1(text)))) return null;
   if (all.length < 2) return all[0];
   const sum = (some: readonly number[]) => some.reduce((one, other) => one + other, 0);
-  const own = amountsIn(lines.slice(0, 1));
   // Its parts, each with its own, or all of it and then each of them.
-  if (!own.length) return sum(all);
-  const parts = sum(all.slice(1));
-  return own.length === 1 && Math.abs(own[0]! - parts) < 0.01 ? own[0]! : null;
+  if (!amountsIn(lines.slice(0, 1)).length) return sum(all);
+  const [whole, ...parts] = all;
+  return Math.abs(whole! - sum(parts)) < 0.01 ? whole : null;
 }
 type Sum = { readonly sum: number; readonly total: number | null; readonly isWhole: boolean };
 /** What the questions are worth together, and what the test says; null when one of them is not clear. */

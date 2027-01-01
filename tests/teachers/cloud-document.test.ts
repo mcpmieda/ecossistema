@@ -3,6 +3,7 @@ import type { CloudOrderV1 } from '../../shared/teachers/cloud-v1';
 import { linesNow, withEdits, type Written } from '../../src/teachers/cloud/editor/paper';
 import { isNamedV1 } from '../../shared/teachers/file-names-v1';
 import { isOfFilesFromAfar } from '../../src/teachers/cloud/robot/hand';
+import { mistakesIn, sumOf } from '../../src/teachers/cloud/robot/mistakes';
 import { choiceIn } from '../../src/teachers/cloud/robot/names';
 import { inDocument, partOf, questionsOf } from '../../src/teachers/cloud/robot/in-document';
 import { runSteps, type Step, type Tools, type Undone } from '../../src/teachers/cloud/robot/steps';
@@ -204,6 +205,65 @@ describe('what the page understands of the document that is open', () => {
       'mostra a pasta do aluno',
     ])
       expect(isOfFilesFromAfar(text), text).toBe(false);
+  });
+});
+
+describe('what the page sees to be wrong in a test', () => {
+  const test = (...lines: string[]): Line[] =>
+    lines.map((line, index) => [String(index + 1), line] as const);
+  const of = (...lines: string[]) => mistakesIn(test(...lines));
+  it('adds what the questions are worth, in the ways the school writes it', () => {
+    const wrong = ['As questões somam 9,5, e a prova diz 10.'];
+    expect(of('Valor: 10,0', '1. (4,5) Leia.', '2. (5,0) Cite.')).toEqual(wrong);
+    expect(of('VALOR » 10', '1) Leia. (Valor: 4,5/____)', '2) Cite. Vale 5 pontos')).toEqual(wrong);
+    // Each part with its own, and the question with what they add up to.
+    expect(
+      of('Valor: 10', '1. Leia.', 'a) Quem? (2,0)', 'b) Onde? (2,5)', '2. (5,0) Cite: (3,0) (2,0)'),
+    ).toEqual(wrong);
+    expect(of('Valor: 10,0', '1. (5,0) Leia.', '2. (5,0) Cite.')).toEqual([]);
+    expect(of('Valor: 10', '1. (8,0) Leia.', '2. (8,0) Cite.', '3. Diga.')).toEqual([
+      'As questões somam 16, e a prova diz 10.',
+    ]);
+  });
+  it('says nothing of a sum that is not clear', () => {
+    for (const lines of [
+      // One does not say, each part is worth so much, and what is in a question is not its worth.
+      ['Valor: 10', '1. (4,0) Leia.', '2. (4,0) Cite.', '3. Diga.'],
+      ['Valor: 10', '1. Marque (0,5 cada).', '2. (4,0) Cite.'],
+      ['Valor: 10', '1. Ligue: (1) sol (2) lua.', '2. O time fez 20 pontos. Explique.'],
+      ['1. (4,0) Leia.', '2. (4,0) Cite.'],
+    ])
+      expect(of(...lines), lines.join()).toEqual([]);
+    expect(sumOf(test('1. (4,0) Leia.', '2. (4,0) Cite.'))).toEqual({
+      sum: 8,
+      total: null,
+      isWhole: true,
+    });
+  });
+  it('sees a number that is not there or is there twice, and not two lists', () => {
+    expect(of('1. A', '2. B', '4. C')).toEqual(['Falta a questão 3: da 2 passa para a 4.']);
+    expect(of('1. A', '2. B', '2. C', '3. D')).toEqual(['Há duas questões 2.']);
+    expect(of('1º) Leia o texto', '1) A', '2) B', '3) C')).toEqual([]);
+    expect(of('1. A', '2. B', '1. C', '2. D', '1. E')).toEqual([]);
+  });
+  it('sees two ways to answer that are the same, and a day that does not exist', () => {
+    expect(of('1. Marque:', 'a) sol', 'b) lua', 'c) Sol.')).toEqual([
+      'Na questão 1, as letras a e c são iguais.',
+    ]);
+    expect(of('1. Marque:', 'a) sol', 'b) lua', 'b) mar')).toEqual([
+      'Na questão 1, a letra b aparece duas vezes.',
+    ]);
+    expect(of('1. Responda:', 'a) ____', 'b) ____', 'c) ____')).toEqual([]);
+    expect(of('Data: 31/02/2027')).toEqual(['A data 31/02/2027 não existe.']);
+    expect(of('Data: 28/02/2027', 'Some 31/40/2027')).toEqual(['A data 31/40/2027 não existe.']);
+  });
+  it('is asked for in many ways, and a question is not the test', () => {
+    for (const text of ['revisa a prova', 'tem algum erro?', 'vê se tem erro', 'está tudo certo?'])
+      expect(ask(text), text).toEqual({ do: 'review' });
+    for (const text of ['confere a soma', 'quanto vale a prova', 'a soma está certa?'])
+      expect(ask(text), text).toEqual({ do: 'sum' });
+    for (const text of ['corrige o português', 'confere a questão 2', 'tem quantas questões?'])
+      expect(ask(text), text).toBeNull();
   });
 });
 

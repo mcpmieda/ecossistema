@@ -465,7 +465,11 @@ export function useFilesRobot(files: Files): {
     type ByPage = Round & Pick<Plan, 'by'>;
     const byPage = (...queue: Queued[]): ByPage => ({ queue, more: false, cost: 0, by: 'page' });
     /** What the page understands by itself: what it had asked, of the document that is open, or of the list. */
-    async function ownPlan(text: string, seen: Seen): Promise<ByPage | null> {
+    async function ownPlan(
+      text: string,
+      seen: Seen,
+      onStep?: Tools['onStep'],
+    ): Promise<ByPage | null> {
       const list = seen.things.map(({ item }) => item);
       const choice = choiceIn(text, offered);
       offered = [];
@@ -474,7 +478,10 @@ export function useFilesRobot(files: Files): {
       const { open } = now.current;
       if (open && canEditHere(open.item) && mayBeOfDocument(text)) {
         const found = inDocument(text, await open.lines(), { isPending: open.isPending });
-        if (found?.do === 'review') return reviewAll(open, seen);
+        if (found?.do === 'review') {
+          onStep?.('Revisando a prova');
+          return reviewAll(open, seen);
+        }
         const order = found && ofDocument(found, seen);
         if (found) return order ? byPage({ order, seen }) : byPage();
       }
@@ -485,13 +492,14 @@ export function useFilesRobot(files: Files): {
     async function planOf(
       text: string,
       isSpoken: boolean,
+      onStep?: Tools['onStep'],
     ): Promise<(Round & Pick<Plan, 'by' | 'read'>) | { line: string; cost: number }> {
       const isWaited = expected;
       expected = null;
       const answered = isWaited?.(text);
       if (answered) return byPage(answered);
       const seen = await look();
-      const own = await ownPlan(text, seen);
+      const own = await ownPlan(text, seen, onStep);
       if (own) return own;
       const sought = await inOtherFolders(text).catch(() => null);
       if (sought?.n) return byPage({ order: { do: 'open', n: sought.n }, seen: sought.found });
@@ -551,7 +559,7 @@ export function useFilesRobot(files: Files): {
         if (isInstead && open && open.changedAt >= began) open.takeBack();
         began = performance.now();
         await putRight(text);
-        const plan = await planOf(text, isSpoken);
+        const plan = await planOf(text, isSpoken, onStep);
         if (signal?.aborted) return null;
         if ('line' in plan) return { ...plan, isFailed: true, by: 'claude' };
         const { queue, more, by, cost, read } = plan;

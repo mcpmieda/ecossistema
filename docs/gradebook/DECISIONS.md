@@ -4605,3 +4605,15 @@ porão. [...] Eu quis saber se a professora tinha salas ou turmas no porão, se 
 - **As palavras que só se dizem assim nesta escola** ficam numa lista no guia dos professores, para as próximas que ele trouxer.
 - **O número da chamada na página viva**, pedido dele no mesmo dia ("coloque pequeno o número do aluno, para a gente falar o número caso não
   dê para falar o nome"): "o 30 do 6D" abre o aluno que está na tela.
+
+## BN-DEC-215 - O robô avisa o erro grave que o professor não viu
+
+**Responsável, 01/01/2027,** ao ver o robô no canto da prova: "A IA ela pode revisar se existe algum erro grave no arquivo, por exemplo, nas
+perguntas, na somatória das notas, e ela pode avisar conforme for o pedido do professor. [...] às vezes ele nem percebe que cometeu um erro ou
+que a questão está errada [...] seria muito bacana e muito útil também."
+
+- **Quando:** só depois de o professor pedir algo naquela prova, e junto da resposta. Abrir para ver não confere nem gasta.
+- **O quê:** só erro grave e certo. Estilo, vírgula e dificuldade não são. Aviso falso é pior do que nenhum: na dúvida, ele se cala.
+- **Ele avisa, e não muda.** "Corrige" é outro pedido, que pergunta antes de salvar.
+- **Custo:** a soma, os números e as alternativas são conferidos pela página, de graça; o resto é um pedido ao Claude por prova, dentro do limite
+  que já existe.

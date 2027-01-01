@@ -480,7 +480,7 @@ const SUMS = whole(
   'som(?:a|ar|e) (?:os |as )?(?:pontos|valores|questoes|notas)(?: d[ao]s? (?:prova|questoes))?',
 );
 const IN_IT =
-  '(?: (?:aqui|nel[ea]|a|n?[ao]s?|n?ess[ea]|isso|tudo|tod[ao]|prova|avaliacao|atividade|documento|arquivo|texto|questoes|perguntas|grave|antes de imprimir))*';
+  '(?: (?:aqui|nel[ea]|a|n?[ao]s?|n?ess[ea]|isso|tudo|tod[ao]|prova|avaliacao|atividade|documento|arquivo|texto|questoes|perguntas|grave|de novo|outra vez|antes de imprimir))*';
 const REVIEWS = whole(
   `(?:revis|confer|verific|chec|analis)[a-z]*${IN_IT}(?: (?:se|e ve se|pra ver se) (?:ta|esta|tem) .+)?`,
   `(?:da|faz) uma (?:revis|olh|confer)[a-z]*${IN_IT}`,
