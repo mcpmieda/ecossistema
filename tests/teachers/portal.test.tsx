@@ -497,7 +497,7 @@ describe('the robot’s field', () => {
   const finger = (type: string, clientX = 0, clientY = 0) =>
     Object.assign(new MouseEvent(type, { bubbles: true, clientX, clientY }), { pointerId: 1 });
   const hold = async () => {
-    const microphone = await screen.findByLabelText('Segure para falar');
+    const microphone = await screen.findByLabelText('Toque para falar ao vivo, ou segure');
     await act(async () => void fireEvent(microphone, finger('pointerdown')));
   };
   const drag = (clientX: number, clientY: number) =>
@@ -663,7 +663,7 @@ describe('the robot’s field', () => {
   });
   it('sends by itself what was said when its two minutes are over', async () => {
     open('notas');
-    const microphone = await screen.findByLabelText('Segure para falar');
+    const microphone = await screen.findByLabelText('Toque para falar ao vivo, ou segure');
     vi.useFakeTimers();
     try {
       await act(async () => void fireEvent(microphone, finger('pointerdown')));

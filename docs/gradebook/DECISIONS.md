@@ -4236,3 +4236,19 @@ redefinir senha, a senha da Microsoft, né? E seria bem mais prático e seguiria
   que ficavam em Assistente. A chave de acesso continua também na lista, para liberar muitos de uma vez.
 - **Sessões:** o servidor guarda a última entrada, e não as sessões abertas de cada professor. Guardá-las pede migration e fica para quando o
   responsável quiser.
+
+## BN-DEC-193 - A voz ao vivo
+
+**Responsável, 31/12/2026:** "no clique, quero colocar a opção 'voz ao vivo' [...]. À medida que a pessoa vai falando, deve-se ir lendo e
+respondendo sem precisar ficar mandando áudio. [...] esperar um tempo de silêncio para não ir metade do pedido, limite de silêncio (veja se
+um limite de 2 minutos de silêncio, porque às vezes o professor tá pegando alguma coisa [...]). Deve funcionar tanto no navegador quanto na
+Cloudflare. [...] Tudo deve ser construído com calma e cuidado." E, no dia 01/01/2027: "a confirmação vem também de botões, normalmente,
+não só falando. Clicar em um botão pra confirmar não encerra o ao vivo".
+
+- **Toque abre a conversa contínua; segurar continua como antes.**
+- **Quem diz quando o pedido acabou é o silêncio e o que foi dito:** pedido inteiro, perto de 1 segundo; frase que não pode acabar ali,
+  3; notas em lista, 3,5. Ajusta-se ao ritmo de cada um.
+- **2 minutos sem pedido encerram,** contados do último pedido aceito, e não do último som: o barulho da sala não o mantém aberto.
+- **Nem tudo que se fala na sala é para o robô.** Sem sinal de pedido, ele mostra o que ouviu, não faz nada e não gasta IA.
+- **Navegar, abrir, rolar e fechar é livre por voz. Gravar nota, reserva ou atividade pede a palavra ou o toque:** "sim" solto não grava.
+- **Ele não responde em voz alta:** há alunos na sala, e nota é de cada um. Ligar isso é decisão da escola.

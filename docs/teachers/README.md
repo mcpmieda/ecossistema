@@ -115,7 +115,7 @@ Como o do WhatsApp: segurar grava, soltar envia, arrastar para a esquerda cancel
 
 | Situação | O que acontece |
 |---|---|
-| Toque rápido | ensina a segurar |
+| Toque rápido | abre a voz ao vivo (abaixo) |
 | Solta no meio da última palavra | ouve mais 0,3 s antes de parar |
 | Pausa longa, no Android | o navegador para sozinho; o botão fica branco até ele voltar a ouvir |
 | Arrasta para a esquerda até o fim | cancela na hora, sem esperar o navegador |
@@ -128,6 +128,27 @@ Como o do WhatsApp: segurar grava, soltar envia, arrastar para a esquerda cancel
 | Primeira vez | o toque só pede a permissão, e a gravação começa no seguinte |
 | O navegador demora a começar e não perguntou nada (iPhone) | começa travada, porque não se sabe se o dedo ainda está lá |
 | "Bloquear" no aviso do navegador | só o professor libera, no próprio navegador: nenhum site pode perguntar de novo |
+
+### A voz ao vivo (BN-DEC-193)
+
+Um toque no microfone abre a conversa contínua: o professor fala um pedido atrás do outro, sem apertar nada, e a página responde na tela. Segurar continua como sempre. A pasta é `src/teachers/home/live/`.
+
+| Peça | O que faz |
+|---|---|
+| `browser-ears.ts`, `recorded-ears.ts` | os dois jeitos de ouvir, o do navegador e o da Cloudflare, com a mesma forma (`LiveEars`) |
+| `turn.ts` | quanto silêncio encerra o pedido, conforme o que foi dito: 1 s para o que já se entende inteiro, 3 s para o que não pode acabar ali ("quem está abaixo no"), 3,5 s para notas em lista, nunca mais de 5 s; ajusta-se ao ritmo de quem fala |
+| `for-robot.ts` | se a fala é para o robô, para a sala, ou é invenção do Whisper; "espera aí" e "pode parar" |
+| `take.ts` | o que se faz com cada fala |
+| `use-live.ts` | o relógio: uma fala por vez, na ordem; 2 minutos sem pedido encerram, com aviso aos 90 segundos |
+| `live-field.tsx` | a linha vermelha no campo, que se enche enquanto o silêncio corre, e os botões Pausar e Encerrar |
+
+- **A página decide se entendeu** com as mesmas regras de sempre (`readLive`, em `assistant.tsx`), sem fazer nada. O que ela entende, obedece. O que não entende só vai à IA com sinal de que é pedido; sem ele, aparece "Ouvi “…”, mas não pareceu para mim", com o botão "Era para você".
+- **"Sim" solto não grava nota:** numa sala cheia, qualquer um diz "sim". Gravar pede a palavra ("grava") ou o toque. Um "sim" vale só até 15 segundos depois de uma pergunta do robô. Tocar num botão não encerra a voz ao vivo.
+- **Voltou a falar logo depois** (2,5 s) e o pedaço sozinho não faz sentido: junta com o pedido anterior e responde de novo ("quem está abaixo" … "no 7B").
+- **Na Cloudflare, silêncio não é enviado nem pago.** A gravação recomeça a cada 4 segundos de silêncio, para a primeira palavra não se perder; a cada pausa, tudo o que foi dito do pedido é escrito de novo. Sala barulhenta, sem pausa nenhuma, escreve a cada 5 segundos.
+- **No navegador, o menor número de reinícios:** cada um faz um som no Android, e nada desliga isso. Parado em silêncio, ele volta cada vez mais devagar (0,3 s, 1 s, 3 s).
+- **Pausar e Encerrar fecham o microfone na hora,** e a luz do celular apaga. Aba escondida pausa sozinha.
+- **Só o celular de verdade prova:** quantos sons o Android faz em 2 minutos de silêncio; se ele repete o que já disse; o iPhone com iOS 27, em que o reconhecimento do navegador pode ficar surdo depois da primeira vez (nele, prefira a Cloudflare); alunos falando perto.
 
 ### A fala escrita na Cloudflare (BN-DEC-170)
 
