@@ -52,6 +52,7 @@ import {
   readFolderV1,
   readSharedV1,
   readVersionsV1,
+  readWholeV1,
   searchV1,
 } from '../application/teachers/cloud/cloud-v1';
 import { enterCloudV1, type CloudEntryV1 } from '../application/teachers/cloud/folders-v1';
@@ -80,11 +81,13 @@ const trailOf = (asked: URLSearchParams): CloudTrailV1 =>
     ids: asked.get('trilha')?.split('/').filter(Boolean) ?? [],
   });
 
-/** A folder or, when asked for, the bin, what was sent, the versions of a file or small pictures. */
+/** A folder or, when asked for, the bin, what was sent, how much there is in all of a folder, the versions of a file or
+ * small pictures. */
 async function readV1(entry: CloudEntryV1, asked: URLSearchParams): Promise<unknown> {
   if (asked.has('lixeira')) return readBinV1(entry);
   if (asked.has('enviados')) return readSharedV1(entry);
   const trail = trailOf(asked);
+  if (asked.has('inteira')) return readWholeV1(entry, trail);
   if (asked.has('versoes')) return readVersionsV1(entry, trail);
   const pictures = asked.get('imagens');
   if (pictures !== null) {

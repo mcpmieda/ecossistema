@@ -1073,7 +1073,13 @@ body:has(.ta-answer[data-on='true']) .nv-told {
   font-size: 13.5px;
 }
 .nv-newfolder {
-  justify-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  color: var(--quiet);
+  font-size: 13px;
 }
 .nv-about {
   display: grid;
@@ -1145,7 +1151,8 @@ body:has(.ta-answer[data-on='true']) .nv-told {
   background: none;
   box-shadow: none;
   color: #fff;
-  grid-template-rows: auto minmax(0, 1fr);
+  /* A long name takes no more than the page has: what closes it stays in sight. */
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
 }
 .nv-viewer > header {
   display: flex;
@@ -1322,6 +1329,11 @@ body:has(.ta-answer[data-on='true']) .nv-told {
   }
 }
 @media (max-width: 759px) {
+  /* In a folder, only the picture of where the way begins: the name of the folder has the room. */
+  .nv-way .nv-steps li:first-child:not(:last-child) button {
+    font-size: 0;
+    gap: 0;
+  }
   .nv {
     padding: 0 0 calc(150px + var(--under));
   }

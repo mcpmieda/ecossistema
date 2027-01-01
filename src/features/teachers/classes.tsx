@@ -57,6 +57,7 @@ function Godparents({ group }: Readonly<{ group: SchoolClassV1 }>) {
   const { panel, busy, change } = usePanel();
   /** What is marked, from the list opening until the school has it. */
   const [marked, setMarked] = useState<readonly string[] | null>(null);
+  const [hasFailed, setHasFailed] = useState(false);
   const chosen = marked ?? group.godparents;
   const codes = new Set(group.offers.flatMap(({ teachers }) => teachers));
   const accounts = new Set(
@@ -64,45 +65,53 @@ function Godparents({ group }: Readonly<{ group: SchoolClassV1 }>) {
   );
   const teachers = panel.teachers.filter(({ oid }) => accounts.has(oid)).sort(byName);
   const names = chosen.flatMap((oid) => teachers.find((one) => one.oid === oid)?.name ?? []);
+  const open = () => {
+    setHasFailed(false);
+    setMarked(group.godparents);
+  };
   const close = async () => {
-    if (chosen.join() !== group.godparents.join())
-      await change({ operation: 'godparents', classId: group.id, oids: chosen });
+    const { id: classId, godparents: before } = group;
+    if (chosen.join() !== before.join())
+      setHasFailed(!(await change({ operation: 'godparents', classId, before, oids: chosen })));
     setMarked(null);
   };
   return (
-    <Select
-      className="tpanel-pick"
-      aria-label={`Padrinhos do ${group.code}`}
-      selectionMode="multiple"
-      value={[...chosen]}
-      disabledKeys={
-        chosen.length < GODPARENTS_MOST_V1
-          ? []
-          : teachers.map(({ oid }) => oid).filter((oid) => !chosen.includes(oid))
-      }
-      isDisabled={busy || !teachers.length}
-      onOpenChange={(isOpen) => (isOpen ? setMarked(group.godparents) : void close())}
-      onChange={(keys) => setMarked(keys.map(String))}
-    >
-      <Select.Trigger>
-        <Select.Value>
-          <span title={names.join(', ') || undefined}>
-            {names.map((name) => name.split(' ')[0]).join(', ') || 'Ninguém'}
-          </span>
-        </Select.Value>
-        <Select.Indicator />
-      </Select.Trigger>
-      <Select.Popover>
-        <ListBox>
-          {teachers.map(({ oid, name }) => (
-            <ListBox.Item key={oid} id={oid} textValue={name}>
-              {name}
-              <ListBox.ItemIndicator />
-            </ListBox.Item>
-          ))}
-        </ListBox>
-      </Select.Popover>
-    </Select>
+    <>
+      <Select
+        className="tpanel-pick"
+        aria-label={`Padrinhos do ${group.code}`}
+        selectionMode="multiple"
+        value={[...chosen]}
+        disabledKeys={
+          chosen.length < GODPARENTS_MOST_V1
+            ? []
+            : teachers.map(({ oid }) => oid).filter((oid) => !chosen.includes(oid))
+        }
+        isDisabled={busy || !teachers.length}
+        onOpenChange={(isOpen) => (isOpen ? open() : void close())}
+        onChange={(keys) => setMarked(keys.map(String))}
+      >
+        <Select.Trigger>
+          <Select.Value>
+            <span title={names.join(', ') || undefined}>
+              {names.map((name) => name.split(' ')[0]).join(', ') || 'Ninguém'}
+            </span>
+          </Select.Value>
+          <Select.Indicator />
+        </Select.Trigger>
+        <Select.Popover>
+          <ListBox>
+            {teachers.map(({ oid, name }) => (
+              <ListBox.Item key={oid} id={oid} textValue={name}>
+                {name}
+                <ListBox.ItemIndicator />
+              </ListBox.Item>
+            ))}
+          </ListBox>
+        </Select.Popover>
+      </Select>
+      {hasFailed ? <small role="alert">Não salvo. Confira e escolha de novo.</small> : null}
+    </>
   );
 }
 

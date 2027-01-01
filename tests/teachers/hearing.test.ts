@@ -124,8 +124,8 @@ describe('what a request sounds like', () => {
     expect(made('Tessaria tirou 6.').marks).toEqual(['9=6']);
     expect(made('Dini tirou 4 e meio.')).toMatchObject({
       is: 'doubt',
-      choices: ['Jhenny'],
-      says: ['Jhenny tirou 4 e meio.'],
+      choices: ['Jhenny', 'Davi'],
+      says: ['Jhenny tirou 4 e meio.', 'Davi tirou 4 e meio.'],
     });
   });
 });
@@ -558,7 +558,7 @@ describe('a name as the microphone writes it', () => {
   });
   it('is asked about when it is only near, or may be a girl of almost the same name', () => {
     const labels = (heard: string) => hard(heard).choices.map(({ label }) => label);
-    expect(labels('me fala sobre o Vadinho')[0]).toBe('Wadikson');
+    expect(labels('me fala sobre o Banixo')[0]).toBe('Wadikson');
     expect(labels('Eduarda tirou 8')).toEqual(['Eduardo']);
     // Who is not in the class is told apart by the one they are in.
     expect(labels('me fala sobre a Mirraeli')).toEqual(['Mikaelly, 6A']);

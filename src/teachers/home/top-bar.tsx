@@ -89,16 +89,18 @@ function Years({ onYear }: Readonly<{ onYear: (year: number) => void }>) {
 }
 
 export function Tabs({ tab, short = false }: Readonly<{ tab: Tab; short?: boolean }>) {
+  // The calendar of the year opens from the week.
+  const on = tab === 'calendario' ? 'semana' : tab;
   return tabsHere().map(([id, name, Icon]) => (
     <button
       key={id}
       type="button"
-      aria-current={id === tab ? 'page' : undefined}
+      aria-current={id === on ? 'page' : undefined}
       onClick={() => go(id)}
     >
       <Icon aria-hidden="true" />
       {short ? name.split(' ')[0] : name}
-      {id === tab ? <i aria-hidden="true" /> : null}
+      {id === on ? <i aria-hidden="true" /> : null}
     </button>
   ));
 }

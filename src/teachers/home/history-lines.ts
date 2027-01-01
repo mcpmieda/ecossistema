@@ -4,7 +4,17 @@ import type {
   ClassChangeV1,
   ClassHistoryV1,
 } from '../../../shared/teachers/portal-v1';
-import { dateOf, isoOf, longDay, pointsText, SCHOOL, shortDay, type ClassTerm } from '../school';
+import {
+  dateOf,
+  isoOf,
+  longDay,
+  personName,
+  pointsText,
+  SCHOOL,
+  shortDay,
+  type ClassTerm,
+} from '../school';
+import { together } from './measures';
 
 /*
  * The history of a class in plain words: what each person did in a day, one line for each thing.
@@ -103,6 +113,14 @@ function toldOf(
         title: 'Sala da turma',
         details: [`De ${change.before ?? 'nenhuma'} para ${change.after ?? 'nenhuma'}`],
       };
+    case 'godparents': {
+      const people = (names: readonly string[] | null) =>
+        names ? together.format(names.map(personName)) : 'ninguém';
+      return {
+        title: 'Padrinhos da turma',
+        details: changed('Padrinhos', people(change.before), people(change.after)),
+      };
+    }
   }
 }
 
