@@ -27,6 +27,24 @@ export const soundsOf = (text: string): string =>
     .map(({ word }) => wordSound(word))
     .join('')
     .replace(/[^a-zN]|(.)(?=\1)/gu, '');
+/** The letters of a name that are said in two ways, whoever it is of: the W of "Wesley" and of "Wagner", the X of
+ * "Alexandre" and of "Max", the CH of "Michele" and of "Michael", the H that is silent in "Heitor" and blown in
+ * "Hilary", and the Y of "Yan" and of "Dyana". */
+const IN_TWO_WAYS = [
+  [/w/giu, 'v'],
+  [/x/giu, 'cs'],
+  [/ch/giu, 'k'],
+  [/(?<!\p{L})h/giu, 'r'],
+  [/(?<=[b-df-hj-np-tv-z])y(?=[aeiou])/giu, 'ai'],
+] as const;
+/** The sounds of a name in each way it may be said. */
+export const waysOf = (name: string): readonly string[] => {
+  const ways = IN_TWO_WAYS.reduce(
+    (all, [letter, other]) => [...all, ...all.map((way) => way.replace(letter, other))],
+    [name],
+  );
+  return [...new Set(ways.map(soundsOf))];
+};
 
 const VOWELS = 'aeiou';
 /** Easily taken one for the other: "di" is said almost as "gi", "ti" as "tchi", and a W as either. */

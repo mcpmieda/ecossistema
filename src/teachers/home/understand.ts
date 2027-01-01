@@ -573,7 +573,7 @@ const FILLERS = new Set(
   gentileza aluno aluna alunos alunas lanca lancar lance coloca colocar coloque poe por ponha bota botar bote favor
   anota anotar anote marca marcar marque registra registrar registre agora tambem ai ja mas
   muda mudar mude corrige corrigir corrija altera alterar altere atualiza atualizar atualize arruma arrumar arrume
-  pode poderia voce eu quero queria preciso vou dou acabei terminei
+  pode poderia voce eu quero queria preciso vou dou acabei terminei oi ola olha ok entao
   , ; . : ! - " “ ”`.split(/\s+/u),
 );
 
