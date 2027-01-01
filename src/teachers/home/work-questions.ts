@@ -1,6 +1,7 @@
 import type {
   ActionV1,
   AssistantActionV1,
+  FloorV1,
   MeasureV1,
   WhenV1,
 } from '../../../shared/teachers/assistant-v1';
@@ -526,8 +527,68 @@ function theirRooms(
   const isOfThem = isAsked || isOfLessons || OF_A_CLASS.some((ways) => text.is(ways));
   return isOfThem ? roomsBy(places) : null;
 }
+/** A floor of the school, as teachers there say it: the rooms below are the "porão". */
+const FLOORS: readonly (readonly [words: RegExp, floor: FloorV1])[] = [
+  [
+    asWords(
+      '(?:(?:n|d|pr)?o |ao |para o |em )?porao|(?:la |aqui |ali )?(?:em ?baixo|(?:[nd]?[ao]|pr[ao]) (?:parte|andar) de baixo)|de baixo',
+    ),
+    'baixo',
+  ],
+  [
+    asWords('(?:la |aqui |ali )?(?:em ?cima|(?:[nd]?[ao]|pr[ao]) (?:parte|andar) de cima)|de cima'),
+    'cima',
+  ],
+];
+/** "O que tem embaixo?" is of the page, and "embaixo" alone moves it: these are of the school. */
+const OF_SCHOOL = /\b(?:porao|salas?|turmas?|aulas?|quem (?:e que )?(?:eu )?tenho)\b/u;
+const SOME = '(?:(?:algum|minh|noss)as? |mais )*';
+const I_TEACH = '(?:eu )?(?:tenho|dou|vou dar|pego|tem)';
+const LESSONS_THERE = inWays(
+  `(?:${I_TEACH} )?(?:${SOME}|quantas |quais |que )aulas?(?: (?:que )?(?:${I_TEACH}|sao|ficam))?(?: (?:em|n[ao]s?) ${SOME}(?:salas?|turmas?))?`,
+  `(?:qual )?(?:e )?(?:a )?(?:minha )?(?:primeira|proxima|ultima) aula`,
+  `(?:quando|(?:em )?que dias?) (?:e que )?(?:${I_TEACH} aulas?|(?:eu )?(?:desco|subo|vou|fico))`,
+);
+/** With a day said: "hoje eu desço pro porão?". */
+const GOES_THERE = inWays(
+  '(?:eu )?(?:(?:tenho que|preciso|vou) )?(?:des[cç]o|descer|subo|subir|vou|ir|fico|ficar|entro)',
+);
+const CLASSES_THERE = inWays(
+  // "Abre o porão", "na sala de baixo?".
+  '(?:abr(?:e|a|ir)|mostr(?:a|e|ar)|ver)?(?: ?(?:n?[ao]s? )?(?:minhas )?(?:salas?|turmas?))?',
+  `(?:quais|que|quantas)(?: sao)?(?: as)?(?: minhas)? (?:turmas?|salas?)(?: minhas?)?(?: (?:que )?(?:${I_TEACH}|${STAYS}))?`,
+  `(?:quem|o que) (?:e que )?(?:${I_TEACH}|${STAYS})`,
+  `(?:${I_TEACH} )?(?:aulas? (?:pra|para) )?${SOME}(?:turmas?|salas?)(?: minhas?)?(?: ${STAYS})?`,
+);
+const IS_THERE = inWays(
+  `(?:(?:a )?(?:sala|turma) )?${STAYS}(?: mesmo)?(?: (?:em|n?a) sala)?|(?:a )?sala`,
+);
+/** Which classes, or lessons, are on a floor of the school; null when none is said. */
+function onFloor(said: string, at: At): AssistantActionV1 | null {
+  const text = pieces(said);
+  const isOfSchool = text.has(OF_SCHOOL) || at.named !== '';
+  const floor = FLOORS.find(([words]) => text.take(words))?.[1];
+  const { last } = at;
+  if (!floor || isOfOne(at)) return null;
+  const day = dayIn(text);
+  const isAgain = (last?.do === 'rooms' || last?.do === 'lessons') && !at.named;
+  // "E em cima?", after one of them.
+  if (isAgain && text.knows(AGAIN)) {
+    const isOfLessons = day > 0 || last.do === 'lessons';
+    const same = last.do === 'lessons' ? { ...last, day: day || last.day } : lessonRooms(day);
+    return isOfLessons ? { ...same, floor } : { ...last, floor };
+  }
+  if (!isOfSchool) return null;
+  const places = at.all ? [...at.all] : [at.named].filter(Boolean);
+  if (places.length) return text.is(IS_THERE) ? { ...roomsBy(places), floor } : null;
+  if (text.is(LESSONS_THERE) || (day > 0 && text.is(GOES_THERE)))
+    return { ...lessonRooms(day), floor };
+  return !day && text.is(CLASSES_THERE) ? { ...roomsBy([ALL]), floor } : null;
+}
 /** The room each class is in, and the ones of the lessons of a day. */
 export function roomsIn(said: string, at: At): AssistantActionV1 | null {
+  const there = onFloor(said, at);
+  if (there) return there;
   const asked = ofRoom(said, at);
   if (!asked) return null;
   const { text, isTold, isHere, places } = asked;

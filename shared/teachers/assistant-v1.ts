@@ -66,6 +66,8 @@ export type SeatMoveV1 = {
   line: number;
   desk: number;
 };
+/** Of the school's rooms, the ones above and the ones below, which there they call "porão". */
+export type FloorV1 = 'cima' | 'baixo';
 /** What the teacher wants, before the page checks it against the classes. A class is as the page called it,
  * and a student "8A:4" or, when the name is of more than one, "8A:1|8A:2". Whatever was not said is empty
  * or zero. */
@@ -98,10 +100,11 @@ export type AssistantActionV1 =
       why: boolean;
       open: boolean;
     })
-  /** From 1, a Monday, to 7; without a day it is the week, with the next lesson. With `rooms`, where they are. */
-  | { do: 'lessons'; day: number; class: string; rooms: boolean }
-  /** The school's room each class is in. */
-  | { do: 'rooms'; classes: string[] }
+  /** From 1, a Monday, to 7; without a day it is the week, with the next lesson. With `rooms`, where they are, and with
+   * a `floor` only the ones there. */
+  | { do: 'lessons'; day: number; class: string; rooms: boolean; floor?: FloorV1 | undefined }
+  /** The school's room each class is in; with a `floor`, which of them are there. */
+  | { do: 'rooms'; classes: string[]; floor?: FloorV1 | undefined }
   /** `rest` is the grade of whoever was not named and has none or, with `all`, of the whole class but for
    * the `except`. "tirar" is of a grade that waits for the yes, and is not of them any more. With a `doubt` none is taken: half of the request could be the grade of somebody else. */
   | {

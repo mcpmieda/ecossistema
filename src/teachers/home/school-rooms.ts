@@ -1,6 +1,8 @@
+import type { FloorV1 } from '../../../shared/teachers/assistant-v1';
+
 /** On the ground, in metres: east and south of the school's gate. */
 export type Ground = readonly [x: number, z: number];
-export type Floor = 'cima' | 'baixo';
+export type Floor = FloorV1;
 /** A room's walls, as its corners go: the first two are the front's. */
 type Wall = 'front' | 'right' | 'back' | 'left';
 type Room = {
