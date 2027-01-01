@@ -1412,7 +1412,7 @@ describe('the robot’s field', () => {
           'na prova o 26 tirou 8',
           'a nota do 26 era do 2',
           'Tiro o 8,0 de Breno Figueira e ponho em Breno Barreto, no lugar do 7,0?',
-          ['1002: 7 → 8', '1026: 8 → null'],
+          ['1026: 8 → null', '1002: 7 → 8'],
         ],
         [
           'na prova o 2 tirou 8',
@@ -1431,7 +1431,7 @@ describe('the robot’s field', () => {
         await ask('sim');
         expect(await screen.findByText('Nota corrigida')).toBeTruthy();
         await vi.waitFor(() => expect(sent).toHaveLength(2), 3000);
-        expect(last().sort()).toEqual(marks);
+        expect(last()).toEqual(marks);
         // Both go back together.
         await ask('desfaz');
         await vi.waitFor(() => expect(sent).toHaveLength(3), 3000);
