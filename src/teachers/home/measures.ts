@@ -30,7 +30,7 @@ export function percentOf(some: number, all: number): string {
   return `${share.toLocaleString('pt-BR', { maximumFractionDigits: digits })}%`;
 }
 export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-const small = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+export const small = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
 /** A class as the teacher calls it: with the subject only when they have more than one there. */
 export const nameOf = ({ label, subject }: SchoolClass) =>

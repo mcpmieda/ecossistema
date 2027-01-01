@@ -1,15 +1,21 @@
-import type { MeasureV1 } from '../../../../shared/teachers/assistant-v1';
+import type { ActionV1, MeasureV1 } from '../../../../shared/teachers/assistant-v1';
 import { isMissing, markOf, pointsText, type SchoolClass, type Student } from '../../school';
 import { subjectName } from '../../subjects';
-import { many, sumOf, termsOf, valueOf, WORDS, type Period } from '../measures';
-import { MANY_ABSENCES, type Level } from '../standing';
+import { many, percentOf, sumOf, termsOf, WORDS, type Period } from '../measures';
+import { MANY_ABSENCES, passingShare, type Level } from '../standing';
 
 /*
  * An answer that has no page of its own is drawn from what was counted for it: everybody that was looked at, and
  * who fits. How it is drawn comes from the numbers, and never from the question.
  */
-/** Somebody that was looked at, in one subject. */
-export type Seen = { group: SchoolClass; student: Student; value: number | null; fits: boolean };
+/** Somebody that was looked at, in one subject, with what they are compared by or what stands `instead` of it. */
+export type Seen = {
+  group: SchoolClass;
+  student: Student;
+  value: number | null;
+  fits: boolean;
+  instead: string | null;
+};
 export type Counted = {
   /** What was asked, as it is said over the answer. */
   title: string;
@@ -20,11 +26,32 @@ export type Counted = {
   /** The first of a list, one after the other, and not whoever meets something. */
   isRanked: boolean;
 };
+export type OfClasses = {
+  kind: 'classes';
+  action: ActionV1<'classes'>;
+  title: string;
+  line: string;
+  /** What the students of each class are shown by. */
+  measure: MeasureV1;
+  period: Period;
+  /** In the order of the answer, each with who to look at first in it. */
+  rows: readonly {
+    group: SchoolClass;
+    text: string;
+    share: number | null;
+    people: readonly Seen[];
+  }[];
+};
+/** What an answer is drawn from, and the request it is of with its classes and its period said: whoever comes back
+ * to it has it counted again. */
+export type Draws =
+  | { kind: 'students'; action: ActionV1<'students'>; counted: Counted }
+  | OfClasses
+  | { kind: 'student'; action: ActionV1<'student'>; group: SchoolClass; student: Student };
 
 /** What somebody has, drawn: how far along to the least, one by one, from one to the other, or only said. */
 export type Figure =
   | { kind: 'way'; share: number; least: number }
-  | { kind: 'ones'; value: number }
   | { kind: 'step'; from: number; to: number }
   | { kind: 'said' };
 /** The number, large, and the word that goes with it before or after. */
@@ -53,29 +80,28 @@ export type Block = {
   people: Person[];
   text?: string;
   figure?: Figure;
-  level?: Level;
 };
-export type Cluster = { label: string; all: number; fits: number };
 export type Drawn = {
   title: string;
+  line: string;
   /** In giant letters behind them: how many they are, what the first has or the class at the front. */
   big: string;
   fits: number;
-  all: number;
-  clusters: Cluster[];
   blocks: Block[];
   isRanked: boolean;
+  isOfClasses: boolean;
   tone: 'low' | 'high' | 'plain';
 };
 
 const COUNTS = new Set<MeasureV1['of']>(['absences', 'undone', 'blank']);
 const LOW = new Set<MeasureV1['of']>([...COUNTS, 'missing', 'failed', 'missed', 'recovery']);
 const POINTS = new Set<MeasureV1['of']>(['sum', 'missing', 'share', 'below']);
+const HIGH = new Set<MeasureV1['of']>(['passed', 'mark', 'final']);
 
 function figureOf(one: Seen, { of }: MeasureV1, period: Period): Figure {
   const { group, student, value } = one;
   if (value === null) return { kind: 'said' };
-  if (COUNTS.has(of)) return { kind: 'ones', value };
+  if (COUNTS.has(of)) return { kind: 'said' };
   const terms = termsOf(group, period, of);
   if (of === 'change') {
     const [from, to] = [terms.slice(0, 1), terms.slice(-1)].map((some) =>
@@ -143,7 +169,7 @@ function peopleIn(seen: readonly Seen[], { measure, period }: Counted): Person[]
     const { group, student, value } = one;
     const line = {
       subject: subjectName(group.subject),
-      ...saidOf(measure.of, value),
+      ...(one.instead ? { before: one.instead, value: '', after: '' } : saidOf(measure.of, value)),
       figure: figureOf(one, measure, period),
     };
     const id = `${group.label} ${student.number}`;
@@ -162,83 +188,71 @@ function peopleIn(seen: readonly Seen[], { measure, period }: Counted): Person[]
   }
   return [...people.values()];
 }
-export function drawn(counted: Counted): Drawn {
+const classesOf = (groups: Iterable<SchoolClass>) => new Set([...groups].map(({ label }) => label));
+function ofStudents(counted: Counted): Drawn {
   const { title, measure, seen, isRanked } = counted;
   const people = peopleIn(
     seen.filter(({ fits }) => fits),
     counted,
   );
-  const everybody = new Map(
-    seen.map(({ group, student }) => [`${group.label} ${student.number}`, group.label]),
-  );
-  const labels = [...new Set(everybody.values())].sort();
-  const in_ = (label: string) => people.filter((one) => one.label === label);
-  const clusters = labels.map((label) => ({
+  const all = new Set(seen.map(({ group, student }) => `${group.label} ${student.number}`)).size;
+  const classes = classesOf(seen.map(({ group }) => group)).size;
+  const labels = classesOf(people.map(({ group }) => group));
+  const inClass = [...labels].map((label) => ({
     label,
-    all: [...everybody.values()].filter((one) => one === label).length,
-    fits: in_(label).length,
+    people: people.filter((one) => one.label === label),
   }));
-  const blocks = isRanked
-    ? [{ label: '', people }]
-    : clusters
-        .filter(({ fits }) => fits)
-        .sort((a, b) => b.fits - a.fits)
-        .map(({ label }) => ({ label, people: in_(label) }));
+  const fits = people.length;
+  let tone: Drawn['tone'] = 'plain';
+  if (LOW.has(measure.of)) tone = 'low';
+  else if (POINTS.has(measure.of) || HIGH.has(measure.of)) tone = 'high';
   return {
-    title,
-    big: isRanked ? (people[0]?.lines[0]?.value ?? '') : String(people.length),
-    fits: people.length,
-    all: everybody.size,
-    clusters,
-    blocks,
+    title: isRanked ? title : `${many(fits, 'aluno')} ${title}`,
+    line: isRanked
+      ? `${all} alunos, ${classes} turmas`
+      : `${percentOf(fits, all)} dos ${all} alunos de ${classes} turmas`,
+    big: isRanked ? (people[0]?.lines[0]?.value ?? '') : String(fits),
+    fits,
+    blocks: isRanked
+      ? [{ label: '', people }]
+      : inClass.sort((a, b) => b.people.length - a.people.length),
     isRanked,
-    tone: LOW.has(measure.of)
-      ? 'low'
-      : POINTS.has(measure.of) || measure.of === 'passed'
-        ? 'high'
-        : 'plain',
+    isOfClasses: false,
+    tone,
   };
 }
-/** The classes side by side, each with who is the furthest behind in it. */
-export function drawnClasses(
-  title: string,
-  rows: readonly { group: SchoolClass; share: number; least: number; low: readonly Seen[] }[],
-  period: Period,
-): Drawn {
-  const measure: MeasureV1 = { of: 'missing', part: '' };
-  const blocks = rows.map(({ group, share, least, low }) => ({
-    label: group.label,
-    text: `${Math.round(share)}%`,
-    level: share < least ? ('below' as const) : ('passing' as const),
-    figure: { kind: 'way', share: share / 100, least: least / 100 } as const,
-    people: peopleIn(low.slice(0, 3), { title, measure, period, seen: low, isRanked: false }),
-  }));
-  const clusters = rows.map(({ group, low }) => ({
-    label: group.label,
-    all: group.students.length,
-    fits: low.length,
-  }));
-  const all = clusters.reduce((sum, one) => sum + one.all, 0);
+/** As many of each class as are seen at once. */
+const FIRST = 3;
+/** The classes side by side, each with who to look at first in it. */
+function ofClasses({ title, line, measure, period, rows }: OfClasses): Drawn {
   return {
     title,
+    line,
     big: rows[0]!.group.label,
     fits: 0,
-    all,
-    clusters,
-    blocks,
-    isRanked: false,
-    tone: 'low',
-  };
-}
-export const valuesOf = (groups: readonly SchoolClass[], measure: MeasureV1, period: Period) =>
-  groups.flatMap((group) =>
-    group.students.map((student) => ({
-      group,
-      student,
-      value: valueOf(
-        { group, student, students: group.students, end: () => undefined },
+    blocks: rows.map(({ group, text, share, people }) => ({
+      label: group.label,
+      text,
+      figure:
+        share === null
+          ? undefined
+          : {
+              kind: 'way',
+              share: share / 100,
+              least: passingShare(termsOf(group, period)[0]!) / 100,
+            },
+      people: peopleIn(people.slice(0, FIRST), {
+        title,
         measure,
         period,
-      ),
+        seen: people,
+        isRanked: false,
+      }),
     })),
-  );
+    isRanked: false,
+    isOfClasses: true,
+    tone: 'plain',
+  };
+}
+export const drawn = (draws: Exclude<Draws, { kind: 'student' }>): Drawn =>
+  draws.kind === 'students' ? ofStudents(draws.counted) : ofClasses(draws);

@@ -92,6 +92,7 @@ function Line({ of: { line } }: Readonly<{ of: OfSubject }>) {
 /** One student on the stage and, under it, a card of each thing there is to know of them. */
 export function actOfOne(
   subjects: readonly OfSubject[],
+  id: string,
   { onSheet, onRoom }: Readonly<{ onSheet: () => void; onRoom: () => void }>,
 ): Act {
   const [first] = subjects as [OfSubject];
@@ -103,7 +104,7 @@ export function actOfOne(
   const look = { below: 'ajuda', passing: 'aula', none: 'escola' } as const;
   const moved = student.move ? movedLine(student, term) : '';
   return {
-    id: `${group.label} ${student.number}`,
+    id,
     look: look[standing.level],
     big: standing.sum === null ? group.label : pointsText(standing.sum),
     picture: <Portraits students={[student]} />,

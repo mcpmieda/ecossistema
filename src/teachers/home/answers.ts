@@ -34,6 +34,7 @@ import {
 } from '../school';
 import { subjectName } from '../subjects';
 import type { BookingsState } from './bookings';
+import type { Draws, Seen } from './living/drawn';
 import {
   begun,
   capital,
@@ -52,6 +53,7 @@ import {
   percentOf,
   refOf,
   round,
+  small,
   sumOf,
   termsOf,
   together,
@@ -77,6 +79,8 @@ export type Known = {
   /** The class the pages are on, and whether it is in sight: the day and the week are of all of them. */
   group: SchoolClass;
   inSight: boolean;
+  /** That class is in the sheet: a student of it opens beside the grades, and not in a page of their own. */
+  inSheet?: boolean;
   /** The minute of the day. */
   now: number;
   booked: BookingsState['mine'];
@@ -85,7 +89,11 @@ export type Known = {
   /** How the year ended, once somebody asks and it is read; null when it could not be. */
   finals?: TeachersFinalsV1 | null;
 };
-export type Told = Pick<Reading, 'line'> & Partial<Reading>;
+export type Told = Pick<Reading, 'line'> &
+  Partial<Reading> & {
+    /** With no page of its own, it is drawn from this (`living/`). */
+    draws?: Draws;
+  };
 /** The class is not one of theirs, or what was asked is not there: that is said, and nothing is done. */
 export class Unanswered extends Error {}
 /** How the year ended was not read yet: whoever asks reads it, and asks again. */
@@ -483,6 +491,24 @@ function columnOf({ of, part }: MeasureV1, period: Period, group: SchoolClass, k
   if (part) return partCalled(part, term)?.id;
   return isOfPoints({ of, part }) || of === 'mark' ? 'total' : undefined;
 }
+/** Everybody an answer looked at: first the ones in it, in their order. */
+function seenOf(
+  rows: readonly Row[],
+  many: number,
+  groups: readonly SchoolClass[],
+  known: Known,
+  textOf: (one: Row) => string | null,
+): Seen[] {
+  const fits = rows.slice(0, many);
+  const shown = new Set(fits.map(({ student }) => student));
+  const others = groups
+    .flatMap((group) => eachIn(group, known))
+    .filter(({ student }) => !shown.has(student));
+  return [
+    ...fits.map((one) => ({ ...one, fits: true, instead: textOf(one) })),
+    ...others.map((one) => ({ ...one, value: null, fits: false, instead: null })),
+  ];
+}
 /** Of what changed, the period is two of them. */
 const changesFirst = (one: MeasureV1, other: MeasureV1) =>
   Number(other.of === 'change') - Number(one.of === 'change');
@@ -490,7 +516,7 @@ export function studentsTold(asked: ActionV1<'students'>, known: Known): Told {
   if (asked.of === 'size' && !asked.where.length)
     return sizesTold(groupsOf(asked.classes, known), known, false);
   const action = inTerm(asCondition({ ...asMeasure(asked), where: asked.where.map(asMeasure) }));
-  const { of, part, first, where, open } = action;
+  const { of, part, first, where, open, top } = action;
   const all = groupsOf(action.classes, known);
   const looks = [action, ...where];
   const only = all.length === 1 || known.inSight ? all[0]! : null;
@@ -523,18 +549,34 @@ export function studentsTold(asked: ActionV1<'students'>, known: Known): Told {
   }
 
   const textOf = (one: Row) => insteadOf(one, action, period);
+  const title =
+    WORDS[of === 'mark' && period === 'year' ? 'sum' : of][first] + ofPart(nameIn(part));
+  /** In one class, they are lit where it is. */
+  const draws: Draws | undefined =
+    groups.length > 1
+      ? {
+          kind: 'students',
+          action: { ...asked, classes: groups.map(nameOf), when: period },
+          counted: {
+            title: (where.length ? conditions : title) + during,
+            measure: action,
+            period,
+            isRanked: !where.length,
+            seen: seenOf(rows, where.length ? rows.length : top || FEW, groups, known, textOf),
+          },
+        }
+      : undefined;
   const named = rows.map((one) => {
     const ref = refOf(one.group, one.student);
     const who = groups.length > 1 ? `${ref} (${calledIn(one.group)})` : ref;
     return { ref, who, label: one.group.label, text: textOf(one) ?? told(of, one.value) };
   });
   const fits = new Set(named.map(({ ref }) => ref)).size;
-  // Of an assessment, the year is the three of them together.
-  const title = WORDS[of === 'mark' && period === 'year' ? 'sum' : of][first];
   const head = where.length
     ? `${capital(conditions)}${at}: ${countTold(fits, where, groups, known)}${went}. ${eachTold(rows, groups, calledIn)}`
-    : `${title}${ofPart(nameIn(part))}${at}: `;
+    : `${title}${at}: `;
   return {
+    draws,
     line: head + whoTold(named, action) + firstsTold(named, action, groups) + isLast,
     cards,
     found: rows.slice(0, where.length ? undefined : action.top || FEW).map((one) => ({
@@ -693,7 +735,18 @@ export function studentTold(action: ActionV1<'student'>, known: Known): Told {
     return `${who}: ${line}.${absentLine(student)}`;
   };
   const [first] = people[0]!.found;
+  const isBeside = known.inSheet && known.group.label === first!.group.label;
+  const isDrawn = people.length === 1 && (open || !known.inSight) && !isBeside;
+  const { group, student } = first!;
   return {
+    ...(isDrawn && {
+      draws: {
+        kind: 'student' as const,
+        action: { ...action, who: [`${group.label}:${student.number}`] },
+        group,
+        student,
+      },
+    }),
     line:
       people
         .flatMap(({ found }) => (isOfAbsences ? [found[0]!] : everywhere(found[0]!)))
@@ -970,11 +1023,34 @@ export function classesTold(asked: ActionV1<'classes'>, known: Known): Told {
     const line = own + classTold(head.group, period, known) + reason;
     return { line: line + onlyOfMonth(action), ...more };
   }
+  const isOfAll = of === 'absences' || isEither(action) || of === 'undone';
+  /** Who to look at first in each: of the points, whoever is the furthest behind. */
+  const look: MeasureV1 = isOfAll ? action : { of: 'missing', part: '' };
+  const firstsIn = (group: SchoolClass): Seen[] =>
+    eachIn(group, known)
+      .map((one) => ({ ...one, value: valueOf(one, look, period), fits: true, instead: null }))
+      .filter(({ value }) => value !== null && value > 0)
+      .sort((a, b) => b.value! - a.value!);
+  const draws: Draws = {
+    kind: 'classes',
+    action: { ...asked, classes: groups.map(nameOf), when: period },
+    title: `${head.who}: ${small(WORDS[of][first])}${ofPart(name)}${isTimeless(action) ? '' : ` ${inPeriod(period, of)}`}`,
+    line: `Por último, ${rows.at(-1)!.who}, ${rows.at(-1)!.text}`,
+    measure: look,
+    period,
+    rows: rows.map(({ group, text, value }) => ({
+      group,
+      text,
+      share: of === 'share' ? value : null,
+      people: of === 'size' ? [] : firstsIn(group),
+    })),
+  };
   const list = isEither(action) || isNamed(action) ? eachOf(rows) : endsTold(rows);
   const title = capital(of === 'mark' ? `média${ofPart(name)}` : WORDS[of].noun);
   const at = isTimeless(action) ? '' : ` ${inPeriod(period, of)}`;
   return {
     line: `${title}${at}, ${placeOf(groups)}: ${list}${reason}${onlyOfMonth(action)}`,
+    draws,
     ...more,
   };
 }

@@ -2,7 +2,6 @@ import { useState, type CSSProperties } from 'react';
 import { nameWords } from '../../school';
 import { SchoolPicture, type Light } from '../../school-picture';
 import { Face } from '../../ui';
-import { many, percentOf } from '../measures';
 import type { Block, Drawn, Figure, Person } from './drawn';
 import { Portraits, type Act } from './living';
 
@@ -81,7 +80,7 @@ function Card({ one, at, place }: Readonly<{ one: Person; at: number; place: num
   );
 }
 function Part({
-  block: { label, people, text, figure, level },
+  block: { label, people, text, figure },
   from,
   isRanked,
   isDense,
@@ -96,7 +95,7 @@ function Part({
       data-alone={people.length === 1}
     >
       {label ? (
-        <h3 data-level={level}>
+        <h3>
           {label}
           {text ? (
             <b>{text}</b>
@@ -121,10 +120,8 @@ function Part({
 }
 
 /** Many students, or the classes side by side: who they are on the stage and, under it, each one in their class. */
-export function actOfMany(answer: Drawn, light: Light): Act {
-  const { title, big, fits, all, clusters, blocks, isRanked, tone } = answer;
-  const isOfClasses = blocks.some(({ text }) => text);
-  const isList = !isOfClasses && !isRanked;
+export function actOfMany(answer: Drawn, id: string, light: Light): Act {
+  const { title, line, big, fits, blocks, isRanked, isOfClasses, tone } = answer;
   let from = 0;
   const firsts = blocks.map(({ people }) => {
     const first = from;
@@ -132,22 +129,19 @@ export function actOfMany(answer: Drawn, light: Light): Act {
     return first;
   });
   return {
-    id: title,
-    look: isOfClasses ? 'escola' : LOOKS[tone],
+    id,
+    look: LOOKS[tone],
     big,
     picture: isOfClasses ? (
       <SchoolPicture light={light} className="th-object th-school" />
     ) : (
       <Portraits students={blocks.flatMap(({ people }) => people.map(({ student }) => student))} />
     ),
-    title: isList ? `${fits ? many(fits, 'aluno') : 'Ninguém'} ${title}` : title,
-    line:
-      isList && fits
-        ? `${percentOf(fits, all)} dos seus ${all} alunos`
-        : `${all} alunos, ${clusters.length} turmas`,
+    title,
+    line,
     under: blocks.map((block, at) => (
       <Part
-        key={block.label}
+        key={`${block.label} ${at}`}
         block={block}
         from={firsts[at]!}
         isRanked={isRanked}
