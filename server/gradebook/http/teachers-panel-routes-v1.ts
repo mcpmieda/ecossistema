@@ -39,7 +39,7 @@ const answer = (value: unknown, status = 200) =>
 const panelAnswer = (env: RuntimeEnv, panel: TeachersPanelV1) =>
   answer({ ...panel, assistant: { ...panel.assistant, ready: Boolean(env.ANTHROPIC_API_KEY) } });
 
-/** What is read of a year: the history of a subject in a class, the second assessment of a trimester, what
+/** What is read of a year: the history of the grades, the second assessment of a trimester, what
  * a teacher asked of the robot, a file sent to it or, when none is asked for, the panel itself. */
 async function readOfV1(
   env: RuntimeEnv,
@@ -48,8 +48,10 @@ async function readOfV1(
   asked: URLSearchParams,
 ): Promise<Response> {
   if (asked.has('historico')) {
-    const [classId, subject, before] = ['turma', 'materia', 'antes'].map((name) => asked.get(name));
-    const history = markHistorySchemaV1.safeParse({ classId, subject, before });
+    const [classId, subject, teacher, before] = ['turma', 'materia', 'professor', 'antes'].map(
+      (name) => asked.get(name),
+    );
+    const history = markHistorySchemaV1.safeParse({ classId, subject, teacher, before });
     if (!history.success) return answer({ state: 'invalid-request' }, 400);
     return answer(await database.transaction((tx) => readMarkHistoryV1(tx, year, history.data)));
   }

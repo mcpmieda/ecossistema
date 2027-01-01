@@ -4193,3 +4193,19 @@ material. Não só nessa turma né, de forma geral".
 - Caderno, mochila, estojo e garrafa só aparecem com um aluno sentado ali: na Sala, no Mapa de Sala, na cena "em alerta" da página Hoje e
   no voo da escola. A mesa do professor continua com os livros dela.
 - Na cena "em alerta", cada aluno fica na carteira do Mapa de Sala, e a do xerife, vazia.
+
+## BN-DEC-191 - A ficha do professor, na aba lateral
+
+Pedido do responsável em 31/12/2026: "lá no painel do professor, no centro de administração, eu queria que quando clicasse em um professor,
+abrisse uma aba lateral igual abre no painel do aluno, que abre mostrando as sessões, né? Aliás, a auditoria, abre mostrando o QR Code,
+redefinir senha, a senha da Microsoft, né? E seria bem mais prático e seguiria a linha de raciocínio do aluno."
+
+- **Uma ficha só por professor**, no mesmo desenho da do aluno: quem é, se entra no portal, a última entrada, a conta da Microsoft, o que
+  lançou e o que pediu ao robô.
+- **A senha é a da Microsoft**, pelo mesmo caminho e com a mesma trava de Configurações › Contas (BN-DEC-164). Editar, desativar e excluir
+  a conta continuam só lá.
+- **O QR abre o endereço do portal.** O professor entra com a conta da Microsoft; não há login por QR.
+- **O que foi para a ficha saiu do lugar antigo:** o atalho do portal e o "Desligar do Smecel", que ficavam na lista, e os pedidos de cada um,
+  que ficavam em Assistente. A chave de acesso continua também na lista, para liberar muitos de uma vez.
+- **Sessões:** o servidor guarda a última entrada, e não as sessões abertas de cada professor. Guardá-las pede migration e fica para quando o
+  responsável quiser.
