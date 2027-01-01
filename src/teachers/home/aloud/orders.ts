@@ -21,20 +21,19 @@ const POLITE = any(
 );
 const whole = (ways: string) => new RegExp(`^(?:${POLITE} )*${ways}(?: ${POLITE})*$`, 'u');
 const SPEAK =
-  '(?:fal(?:a|e|ar|ando)|respond(?:a|e|er|endo)|le(?:ia|r)?|diz(?:er)?|diga|convers(?:a|e|ar))';
+  '(?:fal(?:a|e|ar|ando|asse)|respond(?:a|e|er|endo|esse)|le(?:ia|r)?|diz(?:er)?|diga|convers(?:a|e|ar))';
 /** To speak from now on. */
 const SPEAKS = whole(
   any(
     `${SPEAK}(?: (?:comigo|pra mim|para mim|a resposta|as respostas|tudo|isso|ai))* (?:em |com |na |por )(?:voz(?: alta)?|som|audio)`,
-    `${SPEAK} (?:mais )?alto`,
     'respond(?:a|e|er) falando|fal(?:a|e|ar) (?:comigo|a resposta|as respostas|o que (?:achou|encontrou|deu))|volt(?:a|e|ar) a falar',
     `(?:lig(?:a|ue|ar)|ativ(?:a|e|ar)|coloc(?:a|ar)|us(?:a|e|ar)|abr(?:e|a|ir)) (?:a |o |sua |com )*(?:voz(?: alta)?|som|audio|fala)`,
-    '(?:quero|queria) (?:te |lhe )?ouvir(?: voce| a sua voz| sua voz| a resposta)?',
+    '(?:quero|queria) (?:te ouvir|lhe ouvir|ouvir (?:voce|a sua voz|sua voz|a resposta))',
   ),
 );
 /** What is said to a student too: for the robot by its name, or right after something was asked of it. */
 const SPEAKS_ROBOT = whole(
-  '(?:pode falar|(?:pode )?(?:fal(?:a|e|ar)|le(?:ia|r)?)(?: isso| a resposta)? (?:pra|para) mim)',
+  '(?:pode falar|fal(?:a|e|ar) (?:mais )?alto|quero ouvir|(?:pode )?(?:fal(?:a|e|ar)|le(?:ia|r)?)(?: isso| a resposta)? (?:pra|para) mim)',
 );
 const HUSH = any(
   '(?:(?:faz|faca|fica|fique|ficar|quero|preciso de|em|um|de) )*(?:silencio|cal(?:a|e)(?: a| essa)? boca|cal(?:a|e)(?: te| se)?|calad[oa]|caladinh[oa]|quiet[oa]|quietinh[oa]|sh{2,}|psiu)',
