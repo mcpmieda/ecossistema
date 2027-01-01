@@ -6,6 +6,7 @@ import { Blob } from 'node:buffer';
 import type { ComponentType } from 'react';
 import { utils, write } from 'xlsx';
 import { RELEASE_MS_V1 } from '../../src/platform/back-closes-overlay-v1';
+import { lendHand } from '../../src/teachers/cloud/robot/hand';
 import { GradesPhone } from '../../src/teachers/grades';
 import { factsOf } from '../../src/teachers/home/facts';
 import { Stage } from '../../src/teachers/home/stage';
@@ -573,6 +574,29 @@ describe('the robot’s field', () => {
       text: 'Quem não fez a prova no norma água?',
       refused: 'Você quis dizer? 9A',
     });
+  });
+  it('changes a file only with a yes that was heard first, and not with what it may have been', async () => {
+    const yes = vi.fn(async () => ({ line: 'Na lixeira.', by: 'page' as const, cost: 0 }));
+    const question = vi.fn(async () => ({
+      line: 'Mandar Prova.docx para a lixeira. Posso?',
+      ways: [
+        { label: 'Sim, excluir', act: yes },
+        { label: 'Não', act: async () => ({ line: 'Nada mudou.', by: 'page' as const, cost: 0 }) },
+      ],
+      by: 'page' as const,
+      cost: 0,
+    }));
+    lendHand({ ask: question, isOfFiles: () => true, mayBeOfFiles: () => true, drop: vi.fn() });
+    onTestFinished(() => lendHand(null));
+    open('hoje');
+    await speak('exclui a prova');
+    await screen.findByText(/Posso\?$/u, {}, { timeout: 3000 });
+    await speak('não exclui', 'sim', 'excluir');
+    await vi.waitFor(() => expect(question).toHaveBeenCalledTimes(2), 3000);
+    expect(yes).not.toHaveBeenCalled();
+    await speak('Sim.');
+    await vi.waitFor(() => expect(yes).toHaveBeenCalledTimes(1), 3000);
+    expect(await screen.findByText('Na lixeira.')).toBeTruthy();
   });
   it('keeps the class it opened when the teacher says that it was no other', async () => {
     asked.length = 0;
