@@ -1,4 +1,4 @@
-import { capital, many, nameOf, together } from '../measures';
+import { many, nameOf, together } from '../measures';
 import type { Unsent } from '../use-grades';
 import type { Row } from './plan';
 
@@ -16,18 +16,19 @@ export function savedTold(
   const away = rows.filter((row) => whyOf(row) === 'away');
   const stuck = rows.filter((row) => !saved.includes(row) && !away.includes(row));
   const total = saved.reduce((sum, { values }) => sum + values.size, 0);
-  const lines = [
-    total
-      ? `${many(total, 'nota')} ${total === 1 ? 'lançada' : 'lançadas'} em ${name}: ${classes(saved, 'no')}.`
-      : '',
-    away.length
-      ? `Sem conexão: as notas ${classes(away, 'do')} ficam guardadas neste aparelho e vão sozinhas quando a internet voltar.`
-      : '',
-    ...stuck.map((row) => {
-      const why = whyOf(row)!;
-      const reason = why === 'changed' ? 'outra pessoa mudou nota lá enquanto isso.' : why;
-      return `${capital(`o ${nameOf(row.group)}`)} não entrou: ${reason}`;
-    }),
-  ].filter(Boolean);
+  const lines: string[] = [];
+  if (total) {
+    const sent = total === 1 ? 'lançada' : 'lançadas';
+    lines.push(`${many(total, 'nota')} ${sent} em ${name}: ${classes(saved, 'no')}.`);
+  }
+  if (away.length)
+    lines.push(
+      `Sem conexão: as notas ${classes(away, 'do')} ficam guardadas neste aparelho e vão sozinhas quando a internet voltar.`,
+    );
+  for (const row of stuck) {
+    const why = whyOf(row)!;
+    const reason = why === 'changed' ? 'outra pessoa mudou nota lá enquanto isso.' : why;
+    lines.push(`O ${nameOf(row.group)} não entrou: ${reason}`);
+  }
   return { line: lines.join(' '), isToTry: stuck.length > 0 };
 }

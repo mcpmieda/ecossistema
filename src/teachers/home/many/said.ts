@@ -14,7 +14,7 @@ import { partsCalled, type GradeAll } from './plan';
 type Said = Hearing['heard']['said'];
 /** What may come before whom, or where, it is for. */
 const TO = '(?:(?:em|n[ao]s?|ao?s?|pr[ao]s?|para|de|d[ao]s?|[ao]s?) )*';
-const HOW_MANY = '(?:duas|tres|quatro|cinco|seis|sete|oito|nove|dez|\\d+)';
+const HOW_MANY = String.raw`(?:duas|tres|quatro|cinco|seis|sete|oito|nove|dez|\d+)`;
 const CLASSES = '(?:turmas|salas|classes)';
 /** All of the teacher's: "as minhas turmas", "nas três", "a escola toda". */
 const MINE = asWords(
@@ -52,8 +52,12 @@ const EVERYBODY = asWords(
   ].join('|'),
 );
 /** By itself, and not "2 turmas" nor the "3" of a name. */
-const A_GRADE =
-  /(?<![\d.,])(\d{1,2}(?:[.,]\d+)?|zero)(?: e (mei[oa]))?(?: pontos?)?(?: e (mei[oa]))?(?![\d.,]|[ºo°ª])/u;
+const POINTS = String.raw`(\d{1,2}(?:[.,]\d+)?|zero)`;
+const HALF = '(?: e (mei[oa]))?';
+const A_GRADE = new RegExp(
+  String.raw`(?<![\d.,])${POINTS}${HALF}(?: pontos?)?${HALF}(?![\d.,ºo°ª])`,
+  'u',
+);
 /** With a class that is said, the one in sight too: "aqui e no 8A". */
 const HERE = /\be (?:aqui|n?essa turma)\b|\b(?:aqui|n?essa turma) e\b/u;
 const AROUND = setOf(

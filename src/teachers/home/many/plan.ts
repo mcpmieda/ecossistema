@@ -73,7 +73,7 @@ function askWhich(action: GradeAll, all: readonly Of[]): Asked | null {
     })),
   };
 }
-/** "Todo mundo", with no class in sight: of which one, or of all that have it. */
+/** For everybody, with no class in sight: of which one, or of all that have it. */
 function askWhere(action: GradeAll, having: readonly Of[]): Asked {
   const name = having[0]!.parts[0]!.name;
   return {
@@ -109,7 +109,7 @@ export function askedOfOne(action: GradeAll, known: Known): Asked | null {
   return askWhich(action, [{ group, term, parts: partsCalled(action.part, term, action.exact) }]);
 }
 
-function rowOf({ group, term, parts }: Of, { rest, all }: GradeAll, { grades }: Known): Row {
+function rowOf({ group, parts }: Of, { rest, all }: GradeAll, { grades }: Known): Row {
   const [part] = parts as [Part];
   const students = grades[group.id]!.filter((one) => all || isMissing(one, part));
   const changed = students.filter((one) => markOf(one, part.id) !== rest);
@@ -118,11 +118,11 @@ function rowOf({ group, term, parts }: Of, { rest, all }: GradeAll, { grades }: 
 /** As many classes as are told one by one where it does not go. */
 const FEW = 4;
 /** "O 7C não tem Jogos.", "As outras 8 turmas não têm Jogos." */
-function toldOf(groups: readonly Of[], one: string, more: string): string {
+function toldOf(groups: readonly Of[], isAll: boolean, one: string, more: string): string {
   if (!groups.length) return '';
   const who =
     groups.length > FEW
-      ? `As outras ${groups.length} turmas`
+      ? `As ${isAll ? '' : 'outras '}${groups.length} turmas`
       : capital(classesTold(groups.map(({ group }) => group)));
   return `${who} ${groups.length === 1 ? one : more}.`;
 }
@@ -137,22 +137,20 @@ function sortedOf(action: GradeAll, known: Known, said: readonly Of[]) {
   const over = having.filter((one) => !isShut(one) && isOver(one));
   const open = having.filter((one) => !isShut(one) && !isOver(one));
   const rows = open.map((one) => rowOf(one, action, known));
-  const isDone = (_: Of, at: number) => !rows[at]!.values.size;
+  const done = open.filter((_, at) => !rows[at]!.values.size);
+  const told = (some: readonly Of[], one: string, more: string) =>
+    toldOf(some, some.length === said.length, one, more);
   const { name } = having[0]!.parts[0]!;
   const worth = together.format([...new Set(over.map(({ parts }) => pointsText(parts[0]!.max!)))]);
   const apart = [
-    toldOf(
+    told(
       said.filter(({ parts }) => !parts.length),
       `não tem ${name}`,
       `não têm ${name}`,
     ),
-    toldOf(
-      over,
-      `fica de fora: lá ${name} vale ${worth}`,
-      `ficam de fora: lá ${name} vale ${worth}`,
-    ),
-    toldOf(shut, 'não recebe notas agora', 'não recebem notas agora'),
-    toldOf(open.filter(isDone), 'já está com tudo lançado', 'já estão com tudo lançado'),
+    told(over, `fica de fora: lá ${name} vale ${worth}`, `ficam de fora: lá ${name} vale ${worth}`),
+    told(shut, 'não recebe notas agora', 'não recebem notas agora'),
+    told(done, 'já está com tudo lançado', 'já estão com tudo lançado'),
   ].filter(Boolean);
   return { name, apart, rows: rows.filter(({ values }) => values.size) };
 }

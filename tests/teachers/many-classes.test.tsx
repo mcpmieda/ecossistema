@@ -37,6 +37,8 @@ let server: InventedServer;
 /** The classes that take no grade, and the ones that are not reached. */
 let shut: Set<string>;
 let away: Set<string>;
+/** Until when the school takes to answer. */
+let slow: Promise<void> | null;
 const school = (): TeachersPortalV1 => {
   const whole = invented();
   return {
@@ -66,6 +68,7 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
   if (url.includes('pedido'))
     return Response.json({ state: url.includes('registro') ? 'kept' : 'off' });
   const change = JSON.parse(String(options.body)) as TeachersPortalChangeV1 & { id: string };
+  await slow;
   if (away.has(change.id)) throw new TypeError('offline');
   if (shut.has(change.id)) return Response.json({ state: 'refused', reason: 'closed' });
   return Response.json(server.take(change));
@@ -97,6 +100,7 @@ beforeEach(() => {
   server = new InventedServer();
   shut = new Set();
   away = new Set();
+  slow = null;
   localStorage.clear();
 });
 afterEach(cleanup);
@@ -228,6 +232,20 @@ describe('one grade in several classes', () => {
     await say('desfaz');
     await told(/^Certo: não gravei nada\./u);
     expect([has('1', 3), has('2', 3)]).toEqual([28, 24]);
+  });
+  it('is undone also while it is on its way, and does not say then that it was saved', async () => {
+    open('hoje');
+    await say('coloca 3 para todas as minhas turmas nos jogos');
+    await told(/Gravo\?/u);
+    let answer = () => undefined as void;
+    slow = new Promise((done) => (answer = done));
+    await touch('Sim, gravar');
+    await told(/^Gravando as notas$/u);
+    await say('desfaz');
+    await told(/^Desfiz: as 52 notas de Jogos/u);
+    await act(async () => answer());
+    await vi.waitFor(() => expect([has('1', null), has('2', null)]).toEqual([28, 24]), 4000);
+    expect(balloon()).toMatch(/^Desfiz: as 52 notas/u);
   });
   it('saves nothing for a no', async () => {
     open('hoje');

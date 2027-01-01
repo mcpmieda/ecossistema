@@ -296,6 +296,8 @@ type Answer = {
   line: string;
   /** What is being read, when it is not a request. */
   of?: string;
+  /** It is on its way to the school: there is nothing to stop. */
+  isSent?: boolean;
   /** How the robot tells it, when it is not in the usual way. */
   mood?: Mood;
   /** Something the robot told by itself: it goes with the page it was told on. */
@@ -1327,13 +1329,15 @@ export function useAssistant({
     // What the teacher said yes to is not what it would be by now: it is shown, and asked again.
     if (!('rows' in now) || now.line !== before.line)
       return (await latestTake.current(text, { action: did })) ?? cameOf('', UNREAD, false);
-    setAnswer({ kind: 'reading', line: 'Gravando', of: 'as notas' });
+    setAnswer({ kind: 'reading', line: 'Gravando', of: 'as notas', isSent: true });
     const done = onSaveMany(
       now.rows.map(({ group: of, part: { id }, values }) => ({ group: of.id, part: id, values })),
     );
     if (!done) return fail('Essas notas já estavam lançadas.', UNREAD, true);
     const tell = (unsent: readonly NotSent[]): Came => {
       const { line, isToTry } = savedTold(now.rows, unsent);
+      // Undone while they were on their way: that is what is told.
+      if (done.entry.isOver?.()) return cameOf(line, UNREAD, true);
       const again = async () => tell(await done.again());
       setAnswer({
         kind: 'said',
@@ -2554,9 +2558,11 @@ const readingRow = ({ answer, close }: Assistant): Row => (
     <p>
       <strong>{answer.line}</strong> {answer.of ?? 'o seu pedido'}
     </p>
-    <Button size="sm" variant="ghost" onPress={close}>
-      Parar
-    </Button>
+    {answer.isSent ? null : (
+      <Button size="sm" variant="ghost" onPress={close}>
+        Parar
+      </Button>
+    )}
   </>
 );
 const doubtRow = (
