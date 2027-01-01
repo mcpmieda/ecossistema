@@ -96,6 +96,10 @@ describe('what a thing of the page is', () => {
     ],
     ['notas', 'por que que tem nota azul e nota vermelha', /^Na nota, azul/u],
     ['hoje', 'e essa nuvem lá embaixo é pra guardar o que', /OneDrive/u],
+    ['sala', 'de quem é essa cor', /^Verde é quem/u],
+    ['notas', 'o verde é quem', /^Na nota, azul/u],
+    ['notas', 'pra que esse mais', /^O \+ cria/u],
+    ['mapa', 'que quadrado é esse vazio', /^São carteiras sem aluno/u],
   ])('%s: %s', (page, request, line) => {
     expect(thingIn(at(page, request))).toMatch(line);
   });

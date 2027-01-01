@@ -222,7 +222,18 @@ const isGrades = ({ marks, doubts }: Reading) => marks.length + doubts.length > 
 const GAP = /\s{4,}/u;
 const ALL_OF_THEM = /\b(?:todos|todo mundo|resto|outros|demais)\b/iu;
 const THEN = /(?:^|\s)(?:agora|depois|tamb[eé]m)(?!\p{L})/iu;
-const HERE = /\s*(?<!\p{L})(?:[nd]?es[st]a turma|d?aqui)(?!\p{L})\s*/giu;
+const HERE = /(?<!\p{L})(?:[nd]?es[st]a turma|d?aqui)(?!\p{L})/giu;
+/** "No simulado dessa turma todo mundo tirou 3": the class in sight is the one that grades are of anyway. */
+function withHere<Got extends { reading: Reading | null }>(
+  request: string,
+  inSight: boolean,
+  readOf: (words: string) => Got,
+): Got {
+  const as = readOf(request);
+  if (!inSight || !as.reading?.unread) return as;
+  const here = readOf(request.replace(HERE, ' '));
+  return here.reading?.unread === null && isGrades(here.reading) ? here : as;
+}
 /** What was done for the request before, whether its answer is still on the page, and if it had nobody. */
 type Talk = { last: AssistantActionV1 | null; isGoingOn?: boolean; isNobody?: boolean };
 const UNREAD: Alone = { isRead: false, reading: null, did: null };
@@ -315,10 +326,7 @@ function aloneIn(said: Said, { students, term, part }: Aim, known: Known, talk: 
   const isOpened = isToOpen(said, talk);
   if (isApart) return gradeApart(said, known) ?? { ...UNREAD, isRead: isOpened };
   const readOf = (words: string) => understand(words, students, term, part, isSpoken);
-  const as = readOf(request);
-  // "No simulado dessa turma todo mundo tirou 3": the class in sight is the one that grades are of anyway.
-  const here = known.inSight && as.reading?.unread ? readOf(request.replace(HERE, ' ')) : as;
-  const own = here.reading?.unread === null && isGrades(here.reading) ? here : as;
+  const own = withHere(request, known.inSight, readOf);
   // "Abre o 7A hoje" is of the class.
   const reading = isOpened && own.reading?.page === 'hoje' ? null : own.reading;
   // "E hoje?", after an answer, goes on from it, and is no page to open.

@@ -117,7 +117,7 @@ const THINGS: readonly Thing[] = [
   },
   {
     on: ['notas'],
-    said: asWords('(?:sinal de |botao de |ess[ea] )mais(?: (?:ai|aqui|em cima))+|cruzinha'),
+    said: asWords('(?:sinal de |botao de |ess[ea] )mais(?: (?:ai|aqui|em cima))*$|cruzinha'),
     line: 'O + cria uma atividade nova, com nome, valor e data. Ele não soma ponto em ninguém.',
   },
   {
@@ -133,18 +133,20 @@ const THINGS: readonly Thing[] = [
   },
   {
     on: ['sala', 'hoje'],
-    said: asWords('menos \\d[\\d ]*|sinal de menos'),
+    said: asWords(String.raw`menos \d[\d ]*|sinal de menos`),
     line: (at) =>
       `É quanto falta para o aluno chegar ao mínimo do ${termIn(at).name}, que é ${pointsText(termIn(at).min)}.`,
   },
   {
     on: ['hoje', 'sala'],
-    said: asWords('precisam? de (?:mim|ajuda|voce)|em alerta'),
+    said: asWords('precisam? de (?:mim|ajuda|voce)|em alerta|ess[ea] lista'),
     line: 'São os alunos abaixo do mínimo, com quanto falta, e os que faltaram muito no mês.',
   },
   {
     on: ['sala', 'mapa'],
-    said: asWords('(?:cadeiras?|carteiras?|lugar(?:es)?) vazi[oa]s?|buracos?|sem foto|sem ninguem'),
+    said: asWords(
+      '(?:cadeiras?|carteiras?|quadrad(?:o|os|inho|inhos)|lugar(?:es)?)(?: (?:e|ess[ea]))* vazi[oa]s?|buracos?|sem foto|sem ninguem',
+    ),
     line: 'São carteiras sem aluno. A do xerife, a primeira perto da porta, fica sempre vazia.',
   },
   {
@@ -155,7 +157,7 @@ const THINGS: readonly Thing[] = [
   },
   {
     on: ['notas', 'resposta', 'mapa'],
-    said: asWords('numeros? (?:na frente|do lado|antes|ao lado|(?:\\d{1,2}|quatro) e)'),
+    said: asWords(String.raw`numeros? (?:na frente|do lado|antes|ao lado|(?:\d{1,2}|quatro) e)`),
     line: 'É o número do aluno na chamada.',
   },
   {
@@ -202,7 +204,7 @@ const THINGS: readonly Thing[] = [
     line: 'Verde é quem tem 60% ou mais do que já foi lançado, vermelho é quem está abaixo disso, e cinza é quem ainda não tem nota.',
   },
   {
-    said: asWords('ano letivo|que ano|(?:dois|2) mil|20\\d\\d'),
+    said: asWords(String.raw`ano letivo|que ano|(?:dois|2) mil|20\d\d`),
     isCommon: true,
     line: () => `É o ano letivo de ${SCHOOL.year}. Toque nele, em cima, para ver outro.`,
   },
@@ -229,7 +231,7 @@ const ASKS = asWords(
 );
 const SAYS_IT_IS = /\?|(?<!\p{L})(?:é|são|era|né)(?!\p{L})|^\s*e ess[ea]s? /iu;
 const COMMANDS = asWords(
-  '(?:mud|troc|coloc|lanc|corrig|corrij|apag|alter|reserv|cancel|anot|exclu|abr|grav|diminu|aument|junt)[a-z]*|bot(?:a|ar|e|ou)|cri(?:a|ar|e)|marca|marcar|lista|listar|salvar|poe|ponha|tira|tirar|tirou|mostra|mostrar|desce|sobe|fecha|(?<!\\b(?:e|media) de )quem|quais|quant[oa]s|que horas|como (?:e que )?(?:ta|esta|foi|vai)|faz|senta (?:ai|direito|n[oa])|para de|silencio',
+  String.raw`(?:mud|troc|coloc|lanc|corrig|corrij|apag|alter|reserv|cancel|anot|exclu|abr|grav|diminu|aument|junt)[a-z]*|bot(?:a|ar|e|ou)|cri(?:a|ar|e)|marca|marcar|lista|listar|salvar|poe|ponha|tira|tirar|tirou|mostra|mostrar|desce|sobe|fecha|quem(?! (?:e|eh|que)\b)(?!$)|quais|quant[oa]s|os nomes?|que horas|como (?:e que )?(?:ta|esta|foi|vai)|faz|senta (?:ai|direito|n[oa])|para de|silencio`,
 );
 /** Who compares, doubts, supposes or misses something wants more than what a thing is: Claude answers that. */
 const IS_MORE = asWords(

@@ -27,8 +27,7 @@ const KNOWN = setOf(
 /** The button that is said, and nothing else; by its words alone. */
 export function pressIn(said: string): Pressed | null {
   if (!said.split(' ').every((word) => KNOWN.has(word))) return null;
-  const [found] = (Object.keys(BUTTONS) as Pressed[]).filter((one) => BUTTONS[one].said.test(said));
-  return found ?? null;
+  return (Object.keys(BUTTONS) as Pressed[]).find((one) => BUTTONS[one].said.test(said)) ?? null;
 }
 
 /** As long as the page it is on may take to be there. */

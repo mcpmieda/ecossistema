@@ -939,6 +939,14 @@ export function useAssistant({
     if (isOfGrades) setAnswer({ ...answer });
     else save();
   };
+  /** Whether it was what a finger does on the page, already done. */
+  const touches = (wanted: string): boolean => {
+    const move = moveOf(wanted);
+    const button = move || work.isOpen() ? null : pressIn(wanted);
+    if (move) go(move);
+    if (button) pushed(button);
+    return (move ?? button) !== null;
+  };
   /** Whether it was one of the short answers, already obeyed. */
   const answers = (wanted: string): boolean => {
     const { current } = latest;
@@ -950,13 +958,7 @@ export function useAssistant({
     else if (says(THANKS, wanted)) setAnswer({ kind: 'said', line: 'De nada!', mood: 'cheer' });
     else if (says(HELLO, wanted))
       note(`Oi, ${SCHOOL.teacher.first}! Pergunte das suas turmas ou diga as notas.`, 'greet');
-    else {
-      const move = moveOf(wanted);
-      const button = move || work.isOpen() ? null : pressIn(wanted);
-      if (move) go(move);
-      if (button) pushed(button);
-      return (move ?? button) !== null;
-    }
+    else return touches(wanted);
     return true;
   };
   /** The assessment of a request that does not say it: of the grades that wait, the one on the page or,
@@ -1691,7 +1693,7 @@ export function useAssistant({
     const heard = listener(known, true).listen(text).said;
     const { masked } = heard;
     // "Por que o Davi tá vermelho?" is of him, wherever he is.
-    const [who, ...others] = masked.match(NAMED) ?? [];
+    const [who, ...others] = [...masked.matchAll(NAMED)].map(([one]) => one);
     if (who) {
       const seen = others.length || who.includes('|') ? null : screenOf(who);
       return seen && toldOnScreen(masked.replace(who, ' '), seen);
