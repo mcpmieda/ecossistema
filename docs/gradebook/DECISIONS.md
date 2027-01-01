@@ -4544,9 +4544,13 @@ criar conteúdo: "Pode escrever tudo".
 
 - **"Editar aqui":** o professor toca no parágrafo ou na célula, muda e salva, no computador e no celular, sem sair do portal e sem perder a
   formatação.
-- **Na hora, com Desfazer:** criar pasta, e renomear ou mover um item só, chamado pelo nome inteiro. **Continuam perguntando:** mudar texto,
-  lixeira, enviar, mandar para todos, copiar, arquivo novo e qualquer coisa com vários itens.
-- **Um pedido pode ter vários passos,** e as perguntas vêm juntas, numa só. Se um falha, ele diz até onde foi.
+- **Faz direto o que tem volta** (ele, no mesmo dia, à tarde): "eu não quero que ele fique perguntando muito, porque eu sei que tem a opção de
+  desfazer. [...] Às vezes é mais fácil já fazer direto. [...] o professor vai estar vendo. Se achar que não, pede para desfazer." Mudar e
+  salvar texto, excluir, mover, renomear, copiar, arquivo novo, enviar e mandar para todos: sem perguntar, também com vários de uma vez.
+  Pergunta só o que não tem volta, ou quando não dá para saber qual arquivo ou trecho.
+- **O Desfazer é a proteção:** volta vários passos, também depois de salvar, de fechar e de recarregar, e diz o que voltou. O que não tem volta
+  pronta não entra como direto.
+- **Um pedido pode ter vários passos.** Se um falha, ele diz até onde foi, e "Desfazer" volta o que já foi feito.
 - **De qualquer guia:** pedido de arquivo abre a Nuvem e é feito lá. O arquivo aberto é o assunto da conversa.
 - **O robô no cantinho, por cima da prova** (ele, no mesmo dia, sobre um print do celular): "sem a caixa de texto, e por cima da prova, embaixo
   mesmo. Só ele, o microfone e o botão de pausar. Ele precisa entender os comandos daqui [...] Precisa ser rápido em fazer uma alteração."

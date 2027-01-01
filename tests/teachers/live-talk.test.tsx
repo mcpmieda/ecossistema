@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { invented, NOW } from './invented-school';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import type { ComponentType } from 'react';
 import type {
   AskedV1,
@@ -9,6 +9,7 @@ import type {
   AssistantRequestV1,
 } from '../../shared/teachers/assistant-v1';
 import type { PortalClassV1 } from '../../shared/teachers/portal-v1';
+import { lendHand } from '../../src/teachers/cloud/robot/hand';
 import { openSchool } from '../../src/teachers/school';
 
 // The robot is not drawn here: there is no 3D in the page of a test.
@@ -328,4 +329,38 @@ it('hears who speaks over its voice, and is never deaf after it', async () => {
   expect(classNow()).toBe('6A');
   expect(asked).toEqual([]);
   vi.stubGlobal('speechSynthesis', undefined);
+});
+
+it('does what is asked of the files one thing after the other, and tells both', async () => {
+  let answers = () => undefined as void;
+  const thinks = new Promise<void>((done) => {
+    answers = done;
+  });
+  const asks = vi.fn(async (text: string) => {
+    const isSlow = text.includes('quantas');
+    if (isSlow) await thinks;
+    const line = isSlow ? 'São 13 questões.' : 'Tirei a questão 4.';
+    return { line, by: 'page' as const, cost: 0 };
+  });
+  lendHand({
+    ask: asks,
+    isOfFiles: () => true,
+    mayBeOfFiles: () => true,
+    isAtOnce: () => false,
+    notice: () => null,
+    review: () => null,
+    drop: vi.fn(),
+  });
+  onTestFinished(() => lendHand(null));
+  await say('quantas questões tem essa prova');
+  await pass(2000);
+  expect(asks).toHaveBeenCalledTimes(1);
+  // Said while the first one is still being read.
+  await say('tira a questão quatro');
+  await pass(2500);
+  expect(asks).toHaveBeenCalledTimes(1);
+  answers();
+  await pass(500);
+  expect(asks).toHaveBeenCalledTimes(2);
+  expect(screen.getByText('São 13 questões. Tirei a questão 4.')).toBeTruthy();
 });

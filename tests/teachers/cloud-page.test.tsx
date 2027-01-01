@@ -168,10 +168,12 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
     const ids = url.searchParams.get('trilha')!.split('/');
     const version = url.searchParams.get('versao');
     const trail = { from: url.searchParams.get('em')!, ids };
-    if (version !== null) return openVersionV1(entry(), trail, version);
     // Only what was written by a test is not what every file has.
-    const { bytes } = drive.things.get(ids.at(-1)!)!;
-    return new Response(bytes!.some(Boolean) ? bytes : content);
+    const bytes =
+      version === null
+        ? drive.things.get(ids.at(-1)!)!.bytes!
+        : new Uint8Array(await (await openVersionV1(entry(), trail, version)).arrayBuffer());
+    return new Response(bytes.some(Boolean) ? bytes : content);
   }
   if (!url.pathname.includes('/teachers-portal')) return new Response(null, { status: 404 });
   return Response.json(url.search.includes('faltas') ? {} : invented());

@@ -30,7 +30,13 @@ import {
   DeskStatV1,
 } from '../../shared/ui/desk-v1';
 import { goToHashV1 } from '../../platform/back-closes-overlay-v1';
-import { comingHand, filesHand, isOfFilesFromAfar, type FilesAnswer } from '../cloud/robot/hand';
+import {
+  comingHand,
+  filesHand,
+  isOfFilesFromAfar,
+  type FilesAnswer,
+  type FilesHand,
+} from '../cloud/robot/hand';
 import { MarkField } from '../grades';
 import {
   classTerm,
@@ -2042,21 +2048,43 @@ export function useAssistant({
     if (!isOfFiles && answers(text)) return cameOf('', UNREAD, true);
     // What the page knows of the classes is answered here too, at once.
     if (!isOfFiles && !hand.mayBeOfFiles(text) && readLive(text).isClear) return null;
-    call.current?.abort();
-    const control = new AbortController();
+    // Another one may still be being done: this one is next, and both are told. Only who goes on with the same request
+    // leaves it behind.
+    const before = made.isInstead ? null : filesNow.current;
+    if (!before) call.current?.abort();
+    const control = (before && call.current) ?? new AbortController();
     call.current = control;
-    setAnswer({ kind: 'reading', line: 'Vendo', of: 'seus arquivos' });
-    const told = await hand.ask(text, {
-      isSpoken: made.spoken !== undefined,
-      isInstead: made.isInstead === true,
-      signal: control.signal,
-      onStep: (line) => setAnswer({ kind: 'reading', line }),
+    const work = filesIn(text, made, hand, control.signal, before);
+    filesNow.current = work;
+    const told = await work.finally(() => {
+      if (filesNow.current === work) filesNow.current = null;
     });
     if (control.signal.aborted) return cameOf('', UNREAD, false);
     if (!told) return null;
     const came = landFiles(text, told);
     void hand.review()?.then(tellNotice);
     return came;
+  };
+  /** The request of the files that is being done. */
+  const filesNow = useRef<Promise<FilesAnswer | null> | null>(null);
+  const filesIn = async (
+    text: string,
+    made: Made,
+    hand: FilesHand,
+    signal: AbortSignal,
+    before: Promise<FilesAnswer | null> | null,
+  ): Promise<FilesAnswer | null> => {
+    const first = await before?.catch(() => null);
+    if (signal.aborted) return null;
+    setAnswer({ kind: 'reading', line: 'Vendo', of: 'seus arquivos' });
+    const told = await hand.ask(text, {
+      isSpoken: made.spoken !== undefined,
+      isInstead: made.isInstead === true,
+      signal,
+      onStep: (line) => setAnswer({ kind: 'reading', line }),
+    });
+    // What came of the first one was there for no time.
+    return told && first ? { ...told, line: `${first.line} ${told.line}` } : told;
   };
   /** "Não é isso": back to where the last request was asked. */
   const notIt = ({ at }: { at: string }): Came => {
