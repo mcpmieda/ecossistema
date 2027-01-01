@@ -263,11 +263,15 @@ const DrawerFrame = steady(function DrawerFrame({
 /** The open student, over a page that has no place beside it. */
 function StudentDrawer({
   panel,
+  student,
   ...frame
 }: Readonly<{ panel: ReactNode }> & ComponentProps<typeof DrawerFrame>) {
+  /** Whom it opened on: the cards pass inside it, and it stays as it is. */
+  const first = useRef(student);
+  first.current = student && (first.current ?? student);
   return (
     <StudentPanel value={panel}>
-      <DrawerFrame {...frame} />
+      <DrawerFrame student={first.current} {...frame} />
     </StudentPanel>
   );
 }
@@ -332,7 +336,7 @@ export function HomePortal({
   const here = termOf(classId);
   const left = marks.gone[classId]!;
   const gone = useMemo(
-    () => left.filter(({ move }) => !isYear && move?.way === 'to' && move.term === here.id),
+    () => (isYear ? [] : left.filter(({ move }) => move?.way === 'to' && move.term === here.id)),
     [left, isYear, here.id],
   );
   const seating = useSeating(group, saved[classId]!);
@@ -578,9 +582,6 @@ export function HomePortal({
     onAway: () => answer.rooms && assistant.close(),
   });
   const openId = flight.still(studentId);
-  /** Whom the drawer opened on: the cards pass inside it, and it stays as it is. */
-  const openedOn = useRef(openId);
-  openedOn.current = openId && (openedOn.current ?? openId);
   const shownHere = flight.still(asked?.group === classId ? asked : null);
   const listed = [students, gone].find((list) => list.some(({ id }) => id === openId));
   const student = listed?.find(({ id }) => id === openId);
@@ -949,7 +950,7 @@ export function HomePortal({
         <StudentDrawer
           panel={studentPanel}
           isOpen={!besideRoom && !typing && studentPanel !== null}
-          student={openedOn.current}
+          student={openId}
           phone={phone}
           hasRobot={hasRobot}
           onClose={() => setStudentId(null)}
