@@ -8,7 +8,8 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 
 - **Responda em português do Brasil, curto e simples.** Ele acompanha pelo celular, não lê inglês e não quer textos longos.
 - **Decisão que é mesmo dele vai pela caixa de pergunta,** que aparece na notificação do celular; em texto, ele não vê. Uma pergunta curta, com a sua sugestão em primeiro. O resto, decida e conte.
-- **Ele está dormindo ou saiu?** Não abra a caixa, porque ela trava a conversa. O que se desfaz fácil: escolha e conte depois. O que não se desfaz ou é proteção: só essa parte espera.
+- **Caixa de pergunta trava a conversa que a abre.** Só o líder a usa, com ele por perto, e mostra antes o print ou o vídeo de que a pergunta fala; as outras mandam tudo ao líder e seguem trabalhando.
+- **Ele está dormindo ou saiu?** Não abra a caixa. O que se desfaz fácil: escolha e conte depois. O que não se desfaz ou é proteção: só essa parte espera.
 - **Mostre o resultado em tela,** em imagem ou vídeo, quando a mudança é visual. Não mande imagem de cada passo.
 - **Diga o que não foi conferido.** "Publicado" e "validado com uso de verdade" são coisas diferentes.
 - **Nos testes dele, um print vale como relato completo:** leia tudo o que aparece nele, inclusive o que ele não comentou.
@@ -16,7 +17,9 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 ## Conversas em paralelo
 
 - **Dois nunca no mesmo arquivo.** A líder entrega a cada uma a lista do que é dela e do que não pode tocar; arquivo disputado passa de mão por mensagem.
-- **Integra uma PR por vez.** A `main` avançou? A próxima traz a `main` e roda a bateria de novo. Menos PRs, um pouco maiores, andam mais rápido que muitas pequenas na fila.
+- **Integra uma PR por vez, ou um lote.** A `main` avançou? A próxima traz a `main` e roda a bateria de novo. Três PRs verdes que não se cruzam (`git merge-tree`) vão juntas num ramo só: uma bateria no lugar de três. A de maior espera não pode ficar sempre para trás: segure a `main` para ela.
+- **Junte o topo da PR que está na sua frente** antes da bateria final: a árvore testada já é a da `main` de depois, e ninguém repete nada.
+- **Nuvem:** a conversa aberta pela líder não consegue se mudar sozinha, e, com o responsável no celular, a líder não consegue abrir uma lá. Ele abre, com "Você é a conversa N. Leia a PR X e faça o que está nela". Comentário na PR chega à conversa da nuvem sozinho, em segundos; recado direto cai.
 - **Conversa que já conhece o assunto vem antes de uma nova.**
 - **O computador tem dois núcleos.** Coisa pesada, uma por vez entre todas; bateria inteira, só no GitHub. Feche a prévia que não usa.
 - **Pasta de trabalho separada não precisa de `npm ci`:** ligue `node_modules` à da pasta principal e, no fim, desfaça só a ligação.

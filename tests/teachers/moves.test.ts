@@ -92,6 +92,8 @@ it.each([
   'e o resto',
   'o de baixo',
   'final',
+  'fim de',
+  'volta pro',
   'tem turma embaixo',
   'abre o comeco do ano',
 ])('leaves the rest for whoever reads it: %s', (said) => {
