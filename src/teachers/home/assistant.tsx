@@ -2888,6 +2888,8 @@ function rowSeen(
   const row = rowOf(assistant, grades, isInCorner);
   return [row, row ? assistant.answer.kind : 'nada'];
 }
+const robotLabel = (isInCorner: boolean) =>
+  isInCorner ? 'Robô: toque para escrever o pedido' : 'Robô da turma: toque para ele contar algo';
 /** One field, always in the same place, with the class's robot at its end. What it understood, asks
  * or did comes right over it. */
 export function AssistantBar({
@@ -3178,11 +3180,7 @@ export function AssistantBar({
           <Robot
             mood={mood}
             word={word}
-            label={
-              isInCorner
-                ? 'Robô: toque para escrever o pedido'
-                : 'Robô da turma: toque para ele contar algo'
-            }
+            label={robotLabel(isInCorner)}
             onTouch={() => {
               voice.warm();
               if (isInCorner) return write();
