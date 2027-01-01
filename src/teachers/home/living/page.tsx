@@ -3,11 +3,13 @@ import { Armchair, Table2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { lightAt } from '../../entrance';
 import type { Light } from '../../school-picture';
-import { classOf } from '../../school';
+import { classOf, SCHOOL, type Term } from '../../school';
 import { readFinals } from '../../server';
 import { classesTold, studentsTold, studentTold, Unanswered, Unread, type Known } from '../answers';
 import { withNames } from '../asked';
 import { termsOf, type Period } from '../measures';
+import type { Tab } from '../pages';
+import type { Mood } from '../robot/moods';
 import { drawn, type Draws } from './drawn';
 import { Living, type Act } from './living';
 import { actOfMany } from './many';
@@ -70,6 +72,23 @@ export function askIn(action: Action, term: number, known: Known): boolean {
   const isThere = countedNow(other, known) !== 'gone';
   if (isThere) askAnew(other);
   return isThere;
+}
+type TermsOf = { term: Term; pickTerm: (next: Term | undefined) => void };
+/** The trimester at the top: of the answer in sight, when it is of one, and of the portal in any other page. */
+export function useTermAsked(
+  tab: Tab,
+  portal: TermsOf,
+  { known, note }: { known: Known; note: (line: string, mood: Mood) => void },
+): TermsOf {
+  const { action } = useAnswer();
+  if (tab !== 'resposta' || !action || !isOfTerm(action)) return portal;
+  return {
+    term: SCHOOL.terms.find(({ id }) => String(id) === action.when) ?? portal.term,
+    pickTerm: (next) => {
+      if (next && !askIn(action, next.id, known))
+        note(`Ainda não há nota no ${next.name}.`, 'sorry');
+    },
+  };
 }
 function actOf(draws: Draws, id: string, known: Known, light: Light, onOpen: OnOpen): Act {
   const term = Number(draws.action.when) || null;

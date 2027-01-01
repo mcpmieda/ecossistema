@@ -337,6 +337,11 @@ describe('the robot’s field', () => {
     await ask('quais alunos tiveram a maior nota?');
     await onPage(/^Os 5 com mais pontos no 1º trimestre$/u, /^81 alunos, 3 turmas$/u);
     expect(document.querySelector('.la-card')!.textContent).toMatch(/6A.*11,0/u);
+    // The trimester at the top is of the answer: with no grade in another, it stays as it was asked.
+    const atTop = () => screen.getByRole('tab', { selected: true, name: /trimestre$/u });
+    fireEvent.click(screen.getByRole('tab', { name: '2º trimestre' }));
+    expect(await screen.findByText('Ainda não há nota no 2º trimestre.')).toBeTruthy();
+    expect(atTop().textContent).toBe('1º trimestre');
     await ask('e no 8A?');
     // In one class they are lit in its room, which takes the place of the answer.
     expect(await screen.findByText(/^Maior soma no 1º trimestre, no 8A: /u)).toBeTruthy();
