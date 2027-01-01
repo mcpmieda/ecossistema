@@ -83,7 +83,9 @@ describe('an answer that is drawn', () => {
   it('has whoever fits in their class, the largest class first, and how many they are of all', () => {
     const { title, line, big, blocks, tone } = manyOf(studentsTold(STUDENTS, known()).draws);
     expect(title).toBe('11 alunos com 6 ou mais faltas no mês');
-    expect(line).toBe('11 de 81 alunos (14%), nas suas 3 turmas. Só tenho as faltas do mês.');
+    expect(line).toBe(
+      '11 de 81 alunos (14%), nas suas 3 turmas. As do ano estão em Notas, no botão Ano.',
+    );
     expect([big, tone]).toEqual(['11', 'low']);
     expect(blocks.map(({ label, people }) => [label, people.length])).toEqual([
       ['6A', 4],
