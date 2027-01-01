@@ -23,7 +23,7 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **Conversa que já conhece o assunto vem antes de uma nova.**
 - **O computador tem dois núcleos.** Coisa pesada, uma por vez entre todas; bateria inteira, só no GitHub. Feche a prévia que não usa.
 - **Pasta de trabalho separada não precisa de `npm ci`:** ligue `node_modules` à da pasta principal e, no fim, desfaça só a ligação.
-- **Revisor independente acha o que o autor não vê.** Entregue o código e o que procurar, sem a sua conclusão. Peça o passo a passo de cada achado e confirme no código antes de mexer.
+- **Revisor independente acha o que o autor não vê.** No motor do Word, com 35 testes verdes, ele reproduziu 12 defeitos em 12 minutos, montando documentos para quebrar o código. Entregue o código e o que procurar, sem a sua conclusão. Peça o passo a passo de cada achado e confirme no código antes de mexer.
 - **Conferir no site gasta o limite das outras conversas:** a mesma conta tem 120 gravações por minuto, somando todas as abas. Muitos pedidos em seguida (ouvir todas as vozes, rodar um roteiro) fazem o site responder 429 a quem estiver gravando em outra conversa.
 
 ## Testes, CI e publicação
@@ -39,6 +39,7 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **A prévia engana:** nomes curtos, turmas pequenas, banco rápido. Antes de dar uma tela por pronta, use nome comprido, sete avaliações, 33 alunos, três com o mesmo nome e semana sem aula.
 - **Medir o que se redesenha à toa:** antes de o React carregar, ponha na página um `__REACT_DEVTOOLS_GLOBAL_HOOK__` de mentira e, em cada `onCommitFiberRoot`, conte os componentes com `flags & 1`. O nome de quem redesenhou e o de quem o contém apontam a causa. Conte também na versão de produção (`vite build` com `professores-preview.html` de entrada): a contagem é a mesma, e o tempo é o que a pessoa sente. `tests/teachers/redraws.test.tsx` segura o resultado. Espere uns 6 segundos depois de abrir a página: a escola em 3D se prepara na primeira pausa, e o segundo que ela leva cai na conta do primeiro gesto. Nota digitada na medição fica no banco da prévia: reinicie antes de comparar telas.
 - **Gravar um gesto liso na prévia:** `Animation.setPlaybackRate` a 1/6, o dedo seis vezes mais devagar, com o `timestamp` no tempo de verdade, e o vídeo acelerado depois. Duas páginas no mesmo navegador não recebem toque ao mesmo tempo: um navegador para cada.
+- **Ver um `.docx` como página, na nuvem:** o LibreOffice já está lá (`soffice --headless --convert-to pdf`, e depois `pdftoppm -png`). Mostra figura órfã, coluna sobrando e quebra perdida, que o teste do texto não vê. Não substitui o Word.
 - **Confira no site depois de publicar,** no ano de teste, no computador e com a largura de um celular.
 - **Resposta que chega por partes continua depois que a função devolveu:** ali o banco já fechou, e quem fecha a página mata o trabalho. O que vem depois (registrar o gasto) vai em `waitUntil`, com um banco só dele (`later`, em `functions/[[path]].ts`).
 - **O `outboundService` do Miniflare não repassa o corte de uma ligação.** Para provar que um pedido para de verdade, ponha um servidor HTTP no lugar do serviço de fora.
@@ -70,6 +71,9 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **Função escondida é função que não existe:** se ele perguntou onde fica, o lugar está errado.
 - **`SELECT id::text … ORDER BY id` ordena como texto:** no PostgreSQL o nome vale para a coluna que sai. Escreva `ORDER BY m.id`. O "O que mudou" do OneDrive ficou fora de ordem por isso.
 - **Prove com arquivo de verdade, e não só com o inventado.** As provas da escola usam muito a numeração automática do Word, que não está no texto: sem ela, o robô não achava "a questão 3" em um terço delas.
+- **No Word, a caixa de texto está escrita duas vezes** (`mc:Choice` e `mc:Fallback`): mudar só uma deixa o texto velho em quem lê a outra. Use `bothOf`, em `robot/pages.ts`.
+- **A figura solta de uma prova costuma estar presa ao parágrafo da questão de cima.** De quem ela é se sabe por onde aparece, e não por quem a segura (`robot/figures.ts`).
+- **Ler um `.docx` sem entrar em `rPr` e `pPr`** corta metade do tempo: o Word põe cada palavra num pedaço, com o formato repetido.
 - **Uma cópia que a Microsoft faz não devolve o id na resposta:** ele vem depois, no endereço de `Location`. Quem precisa saber de quem é a cópia tem de esperar por ele.
 - **Uma tela redimensionada fica preta até acabar o desenho:** o pdf.js desenha num `canvas` opaco. Desenhe num que ninguém vê e copie pronto, e a folha não pisca ao ser atualizada.
 - **Ver e mudar na mesma tela usam os mesmos elementos:** trocar de componente ao entrar na edição redesenhava a folha inteira e custava um segundo na primeira mudança.

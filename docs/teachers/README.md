@@ -584,6 +584,22 @@ Word, PowerPoint, Excel e texto simples mudam dentro do portal, sem abrir outro 
 
 **Provado em 01/01/2027 com cópias de arquivos de verdade:** 52 Word, 4 PowerPoint e 2 Excel (tabela, duas colunas, caixa de texto, imagem, cabeçalho, numeração automática). Os 58 foram mudados, abriram no Office sem pedir reparo e ficaram com o mesmo número de páginas. Na folha, 99,3% dos 3.571 parágrafos ficam no lugar certo, e nenhum no lugar errado. Nenhum tinha equação: essa só foi provada com arquivo inventado.
 
+### O motor do Word (BN-DEC-217)
+
+O que se faz num `.docx` além de trocar palavras. São funções puras: entra o arquivo e a ordem, sai o arquivo mudado, o que foi acertado e o caminho de volta. Não têm tela nem sabem do robô.
+
+- **Uma questão é tudo o que é dela** (`exam.ts`): enunciado, figura, tabela, alternativas e linhas de resposta. Ela acaba na última linha de resposta; o que vem depois é das seguintes. Ficam com ela "Justifique sua resposta", a fonte do texto e a figura desenhada ao lado. `questionsOfWord` dá cada uma, com `isSure`: falso quer dizer que nada no papel diz onde ela acaba, que há ao lado uma figura sem dona, ou que parecem duas numa só; quem pede pode dizer onde acaba (`ends`).
+- **`changeWord(arquivo, ordens)`** (`word.ts`): `take` tira, `move` leva para antes ou depois de outra, `number` põe os números em ordem e `clear` tira linhas soltas, com a figura delas. A questão é chamada pelo lugar da primeira linha, o mesmo `at` das linhas do documento, e nunca só pelo número, que pode se repetir. Várias ordens de uma vez usam os lugares do arquivo como ele entrou.
+- **Onde ela começa** (`starts.ts`): "01 –", "04 _", "1-", "1.", "1)", "Questão 1", o número do Word e o número sozinho numa célula. Instrução numerada, lista dentro da questão, "7º ano" e "10:30" não são. A escolha é pela sequência inteira, e não linha por linha.
+- **A figura solta é da questão ao lado da qual ela aparece** (`figures.ts`), e não da que tem o parágrafo que a segura. A que vem por cima é da questão seguinte e das outras que também olham para ela ("na tirinha", "no texto"). Linha desenhada é linha de resposta, e o que está atrás do texto, ou em volta da página, é da página e fica (`drawn.ts`).
+- **O que é acertado junto** (`settling.ts`): cada número no jeito em que estava, à mão ou pelo Word; "responda às questões de 5 a 8" e "são 10 (dez) questões" (`notices.ts`); o cartão ou gabarito, com a resposta indo junto da questão (`card.ts`), e o que tem um formato que o motor não entende aparece em `left`; e o valor total, só quando antes ele era a soma das questões.
+- **O texto de apoio** sai com a questão quando é só dela ("responda à questão 5", ou a figura logo acima). O que não diz de quem é fica na folha, e `left` diz onde está, para o robô perguntar; o sim vira um `clear` com esses lugares.
+- **O que não deixa o arquivo quebrar** (`lifting.ts`): colunas, quebra de página, marcador e comentário ficam quando o outro lado deles ficou; célula não fica sem parágrafo. Metade de um campo não sai: a resposta é `tied`.
+- **Voltar** (`goBack`): as partes mudadas voltam byte por byte. Se outra coisa mudou as mesmas partes depois, devolve `null`, e nada é passado por cima.
+- **A caixa de texto está escrita duas vezes no arquivo** (`mc:Choice` e `mc:Fallback`), e as duas mudam juntas (`bothOf`), também no "Editar aqui".
+- **Medido em 01/01/2027** com a primeira versão, em 135 provas e atividades de 2026: nenhuma deu erro ao abrir, 28 de 1.459 questões ficaram em dúvida, e, de 217 conferidas entre as certas, 8 tinham algo fora do lugar. Os casos viraram testes. Mudou `exam.ts`, `starts.ts` ou `blocks.ts`? Meça de novo nas provas de verdade, só com contagem.
+- **Testar:** `tests/teachers/word-exam.ts` monta provas inventadas, e `faultsIn` confere o pacote (relações, tipos, ids repetidos, células vazias). Com `NUVEM_ARQUIVOS=<pasta>`, os testes guardam cada arquivo, antes e depois, para abrir no Word.
+
 ### O robô na Nuvem
 
 O pedido de arquivo fica com ela (`robot/`). De outra guia, o que é de arquivo com certeza ("abre a minha prova do 7B", "abre a planilha de entregas") abre a Nuvem e é feito lá (`isOfFilesFromAfar`). A página entende sozinha, sem custo, os mais comuns (`orders.ts`, `asks.ts`, `in-document.ts`); o resto vai ao Claude com o modelo e os tetos do Painel (`cloud-robot-v1.ts`, `cloud-robot-rules-v1.ts`).
