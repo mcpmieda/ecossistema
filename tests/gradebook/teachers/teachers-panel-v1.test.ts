@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { PGlite } from '@electric-sql/pglite';
 import {
   bringTeachersV1,
@@ -332,6 +332,9 @@ describe('changing the panel', () => {
     });
   });
   it('sends no second assessment before its trimester, nor in a year of workbooks', async () => {
+    // Before the classes of 2027: once the year is over, its trimesters are closed.
+    vi.setSystemTime('2027-01-15T12:00:00-03:00');
+    onTestFinished(() => void vi.useRealTimers());
     const panel = await open();
     expect(panel.terms.map(({ begun, secondName }) => [begun, secondName])).toEqual([
       [false, 'Avaliação 2'],

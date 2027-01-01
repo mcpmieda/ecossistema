@@ -225,7 +225,7 @@ export async function seedSchoolYearV1(
   year: number,
   startsOn: string | null,
 ): Promise<void> {
-  if (year > 2026) await seedYearV1(database, 2026, null);
+  for (let before = 2026; before < year; before += 1) await seedYearV1(database, before, null);
   await seedYearV1(database, year, startsOn);
 }
 
