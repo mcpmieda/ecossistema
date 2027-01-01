@@ -8,7 +8,7 @@ const UNDER = 84;
 /**
  * A phone's keyboard comes over the page without moving it. What is being typed goes up at once to stay
  * clear of it, as the keyboard opens and from one field to the next. `--keyboard` is how much of the
- * page it covers, so that the last line has where to go up to.
+ * page it covers, so that the last line has where to go up to, and `data-keyboard` that it is open.
  */
 export function useClearOfKeyboard(): void {
   useEffect(() => {
@@ -21,6 +21,7 @@ export function useClearOfKeyboard(): void {
       const covered = isCloser ? 0 : page.clientHeight - glass.height;
       const isOpen = covered > KEYBOARD;
       page.style.setProperty('--keyboard', isOpen ? `${covered}px` : '0px');
+      page.toggleAttribute('data-keyboard', isOpen);
       const field = document.activeElement;
       if (!isOpen || !field?.matches('main :is(input, textarea)')) return;
       const { bottom } = field.getBoundingClientRect();
