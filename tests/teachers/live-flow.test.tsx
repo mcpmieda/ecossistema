@@ -9,8 +9,13 @@ vi.mock('../../src/teachers/home/live/chime', () => ({ chime }));
 
 /** How long is waited for after each thing that is said. */
 const WAITS: Record<string, number> = { 'o 3 tirou': 3000 };
+/** What is done before it is over. */
+const EARLY: Record<string, number> = { 'as notas': 400, 'as notas dele': 400 };
 vi.mock('../../src/teachers/home/live/turn', () => ({
-  waitFor: (text: string) => WAITS[text] ?? 1000,
+  waitsFor: ({ text }: { text: string }) => {
+    const ends = WAITS[text] ?? 1000;
+    return { ends, acts: EARLY[text] ?? ends };
+  },
   ownPace: () => ({ paused: () => undefined, factor: () => 1 }),
 }));
 let told: Parameters<LiveEars['on']>[0];
@@ -22,9 +27,12 @@ const ears = {
   stop: vi.fn(),
   on: (handlers: typeof told) => void (told = handlers),
 };
-const take = vi.fn(async (_text: string, _spoken: object, _now: { before: string | null }) => true);
+const take = vi.fn(
+  async (_text: string, _spoken: object, _now: { before: string | null; instead: string | null }) =>
+    true,
+);
 const lost = vi.fn();
-const read = () => ({ hearing: null, isClear: true });
+const read = () => ({ hearing: null, isClear: true, isFree: false, what: '' });
 const begin = () => {
   const { result } = renderHook(() => useLive(ears, { words: () => '', read, take, lost }));
   act(() => result.current.start());
@@ -36,7 +44,7 @@ const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const say = (text: string, isWhole = true) =>
   act(() => {
     told.voice();
-    told.heard({ text, others: [], isWhole, cost: 0 });
+    told.heard({ text, others: [], isWhole, isOver: false, cost: 0 });
   });
 const taken = () => take.mock.calls.map(([text]) => text);
 
@@ -88,7 +96,7 @@ it('waits for what is still being written down', async () => {
   say('quem falt', false);
   await wait(3000);
   expect(taken()).toEqual([]);
-  act(() => told.heard({ text: 'quem faltou', others: [], isWhole: true, cost: 5 }));
+  act(() => told.heard({ text: 'quem faltou', others: [], isWhole: true, isOver: false, cost: 5 }));
   await wait(200);
   expect(taken()).toEqual(['quem faltou']);
 });
@@ -103,6 +111,31 @@ it('does one at a time, in the order they were said', async () => {
   expect(taken()).toEqual(['primeiro']);
   await act(async () => done[0]!());
   expect(taken()).toEqual(['primeiro', 'segundo']);
+});
+it('does at once what changes nothing, and again when more of it is said', async () => {
+  const live = begin();
+  say('as notas');
+  await wait(500);
+  expect(taken()).toEqual(['as notas']);
+  // It may go on: nothing is over yet.
+  expect([live.current.text, ears.next.mock.calls.length]).toEqual(['', 0]);
+  say('as notas dele');
+  expect(live.current.text).toBe('as notas dele');
+  await wait(500);
+  expect(taken()).toEqual(['as notas', 'as notas dele']);
+  expect(take.mock.calls.map(([, , { instead }]) => instead)).toEqual([null, 'as notas']);
+  await wait(1000);
+  expect(taken()).toHaveLength(2);
+  expect(ears.next).toHaveBeenCalledTimes(1);
+});
+it('does not make whoever speaks wait for what Claude reads', async () => {
+  take.mockImplementationOnce(() => new Promise(() => undefined));
+  begin();
+  say('me explica uma coisa');
+  await wait(1200);
+  say('abre o 7A');
+  await wait(1700);
+  expect(taken()).toEqual(['me explica uma coisa', 'abre o 7A']);
 });
 it('tells what was said a moment before, to whoever goes on from it', async () => {
   begin();
@@ -120,7 +153,7 @@ it('forgets a noise with no word in it', async () => {
   const live = begin();
   act(() => {
     told.voice();
-    told.heard({ text: '', others: [], isWhole: true, cost: 0 });
+    told.heard({ text: '', others: [], isWhole: true, isOver: false, cost: 0 });
   });
   expect(live.current.step).toBe('hearing');
   await wait(1300);

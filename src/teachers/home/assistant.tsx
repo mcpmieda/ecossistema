@@ -384,8 +384,9 @@ type Made = Pick<Card, 'act' | 'first' | 'how' | 'others' | 'refused' | 'teaches
   isCard?: boolean;
   /** It takes the place of the one before, which went on. */
   isInstead?: boolean;
-  /** The piece of the page that is to be seen. */
+  /** The piece of the page that is to be seen, and the class it is of, when it was said. */
   brings?: string | null;
+  of?: SchoolClass | null;
 };
 const requestOf = ({ label, says = label, action, ...how }: Card) =>
   [says, { ...how, action: action ?? undefined, isCard: true }] as const;
@@ -1039,6 +1040,7 @@ export function useAssistant({
       refused = '',
       isInstead,
       brings = null,
+      of = null,
     }: Made,
   ): Promise<Came | null> => {
     call.current?.abort();
@@ -1065,7 +1067,7 @@ export function useAssistant({
     const { is, heard } = hearing;
     const read = async (): Promise<Read> => {
       if (action) {
-        const reading = await withEnd(known, (seen) => readAction(action, seen), signal);
+        const reading = await withEnd(known, (seen) => readAction(action, seen, of), signal);
         return { ...UNREAD, reading, did: action };
       }
       if (is === 'doubt') return UNREAD;
@@ -1336,21 +1338,26 @@ export function useAssistant({
   const sightOf = (
     text: string,
     isInstead = false,
-  ): Pick<Made, 'action' | 'brings' | 'how'> | null => {
+  ): Pick<Made, 'action' | 'brings' | 'of' | 'how'> | null => {
     if (waits(latest.current) || work.isOpen()) return null;
     const inPage = page === 'resposta' ? actionNow() : undefined;
     const there = inPage?.do === 'student' ? inPage : null;
     const before = (isInstead ? eve.current.talk : talk.current).map(({ did }) => did).reverse();
     // "Deixa eu ver", alone, is of who thinks: it is taken out of what is heard.
     const { said, isLost } = listener(known, true).listen(text.replace(SEES, 'ver '));
-    // "Todas as notas do 7A" are of the class.
-    if ((said.named || isLost) && !said.masked.includes('{')) return null;
-    const inList = turnOf(said.masked, there, before);
-    const seen = inList ? { action: inList, piece: null } : seenIn(said.masked, there, before);
+    // "Todas as notas do 7A" are of the class, and "de Arte" may be of who was spoken of.
+    const { named, isSaid, masked } = said;
+    if ((isSaid || isLost) && !masked.includes('{')) return null;
+    const inList = named ? null : turnOf(masked, there, before);
+    const seen = inList
+      ? { action: inList, piece: null }
+      : seenIn(masked, there, before, named !== null);
     if (!seen) return null;
     const { action, piece } = seen;
+    if (named && !action.who[0]!.includes(`${named.label}:`)) return null;
     return {
       action,
+      of: named,
       how: 'typed',
       brings: piece && `.la-blocks[data-state="in"] [data-tile="${piece}"]`,
     };

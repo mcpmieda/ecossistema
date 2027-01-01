@@ -130,6 +130,16 @@ const CLASS_SAID = [
   /\b(sexto|s[ée]timo|oitavo|nono|[6-9]º?)\s(a)(?=\s(?:hoje|amanh|agora|n[ao]\s))/iu,
   /\b(sexto|s[ée]timo|oitavo|nono|[6-9]º?)\sano,?\s(a)(?=\s(?:n[ao]|d[ao]|em|est[aá]|t[aá]|com)\b)/iu,
 ];
+/** "A do oitavo", "arte do nono": the year alone is the class, when it is the only one of theirs in it. "O nono lugar"
+ * is of no class. */
+const YEAR_ALONE =
+  /(?<!\p{L})(?:(?:[dn]?[oa]|pr[oa])\s)(sexto|s[ée]timo|oitavo|nono)(?:\sano)?(?!\s?(?:lugar|alun|coloc|[a-h](?!\p{L}))|\p{L}|\d)/iu;
+function onlyIn(year: string, subject: string): string | undefined {
+  const ofYear = SCHOOL.classes.filter(({ label }) => label.startsWith(year));
+  const own = ofYear.filter((group) => group.subject === subject);
+  const labels = new Set((own.length ? own : ofYear).map(({ label }) => label));
+  return labels.size === 1 ? [...labels][0] : undefined;
+}
 /** The subject of theirs that a request names, and the request without it. */
 function subjectIn(text: string) {
   const subjects = [...new Set(SCHOOL.classes.map(({ subject }) => subject))];
@@ -160,17 +170,22 @@ export function classIn(
     label = `${YEARS[plainV1(year)] ?? year[0]!}${letter[0]!.toUpperCase()}`;
     whole = text.slice(0, said.index) + ' '.repeat(length) + text.slice(said.index + length);
   }
-  const { subject, rest } = subjectIn(whole);
+  const { subject, rest: left } = subjectIn(whole);
+  const year = said ? null : YEAR_ALONE.exec(left);
+  const only = year && onlyIn(YEARS[plainV1(year[1]!)]!, subject ?? open.subject);
+  if (only) label = only;
+  const rest = only ? left.replace(year[0], ' '.repeat(year[0].length)) : left;
+  const isSaid = said !== undefined || Boolean(only);
   const ofLabel = SCHOOL.classes.filter((group) => group.label === label);
   const wanted = subject ?? open.subject;
   const own = ofLabel.find((group) => group.subject === wanted);
   // "Abre Arte", with a class that has none in sight, is of the first one that has it, as the tab of the subject.
-  const first = said ? undefined : SCHOOL.classes.find((group) => group.subject === subject);
+  const first = isSaid ? undefined : SCHOOL.classes.find((group) => group.subject === subject);
   return {
     group: own ?? (subject ? first : ofLabel[0]),
     label: subject ? `${label} de ${subjectName(subject)}` : label,
     rest,
-    isSaid: said !== undefined,
+    isSaid,
     isOfSubject: subject !== undefined,
   };
 }

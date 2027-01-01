@@ -117,7 +117,7 @@ const OF_ROOM = asWords(
     // To somebody there, or to all of them.
     String.raw`voces|cal(?:a|e|em)|silencio|quiet[oa]s?|(?<!\b(?:onde|quem)\b.{0,30})sent(?:a|e|em|ar|ad[oa]s?)|levant(?:a|e|em|ar)|prest(?:a|e|em|ar|ando) atencao|convers(?:a|em|ando|inha)|barulho|bagunca|cuidado|de castigo|diretoria|vamos`,
     'copi(?:a|e|em|ar|ando)|escrev(?:a|e|am)|leiam?|le (?:o|a)|respond(?:a|am|e)|pint(?:a|e|em|ar)|desenh(?:a|e|em|ar)|guard(?:a|e|em|ar)|repit(?:a|am)|estudem|anotem|larg[ae]|cospe',
-    'abram|fechem|peg(?:a|ue|uem) (?:o|a|os|as|seu|sua|um|uma)|facam|formem|entreguem|arrum(?:a|em) (?:a|o|as|os|essa|esse|sua)|vir(?:a|em) (?:pra|a)|v(?:em|enha) (?:ca|aqui)|venham|fiquem|esperem|olhem|tragam',
+    'abram|fechem|peg(?:a|ue|uem) (?:o|a|os|as|seu|sua|um|uma)|facam|formem|entreguem|arrum(?:a|em) (?:a|o|as|os|essa|esse|sua)|vir(?:a|em) (?:pra|a)|v(?:em|enha) (?:ca|aqui)|venham|fiquem|esperem|esper[ae] [oa]s?|olhem|tragam|bone|celular|whatsapp',
     'devolv[ae] (?:a|o|isso|ess[ea])|par(?:a|e|em) (?:de|com) (?!me |ouv|escut)|(?:no |pr?o )?(?:seu|teu) (?:nome|lugar|caderno|lapis|livro|trabalho|grupo)|(?:sua|tua) (?:mae|prova|nota|mochila|folha|vez)|de lugar|lugar d(?:ele|ela)|lado d(?:ele|ela|a|o)',
     '(?:voce|tu) (?:tirou|ficou|passou|faltou|precisa|foi|fez|nao|viu|vai|esta|ta (?!me|ouv|escut)|e|tem que|trouxe|quer|pode (?:ficar|ir|sair|sentar|pegar|entregar|trazer))',
     // By them.
@@ -138,8 +138,8 @@ const TO_CLASS = asWords(
 );
 
 const IS = /(?<!\p{L})é(?!\p{L})/giu;
-const isOfClass = (text: string) =>
-  OF_ROOM.test(bare(text)) || TO_CLASS.test(bare(text.replace(IS, 'eh')));
+const isToClass = (text: string) => TO_CLASS.test(bare(text.replace(IS, 'eh')));
+const isOfClass = (text: string) => OF_ROOM.test(bare(text)) || isToClass(text);
 const isCalling = (text: string, { heard }: Hearing) =>
   CALLS.test(bare(text)) || TEACHER.test(text) || CALLED.test(plainV1(heard.said.masked));
 
@@ -186,7 +186,7 @@ const ALSO = asWords(
 const OF_SEATS = asWords('lugar|carteira|cadeira|fila|fileira|lado|atras|frente|fundo|mapa');
 /** What is seen, and who was spoken of: "dele", "essa tela". */
 const ON_PAGE = asWords(
-  'tela|pagina|lista|del[ea]s?|ess[ae]s?|ver|desc[a-z]+|sob[ea]|rol[ae]|volt[a-z]+|robo',
+  'tela|pagina|lista|del[ea]s?|ess[ae]s?|ver|desc[a-z]+|sob[ea]|rol[ae]|volta',
 );
 const NAMED_IN = new RegExp(NAMED.source, 'u');
 /** Somebody spoken of, "a Camila", "do Davi", and not spoken to. */
@@ -284,7 +284,11 @@ export function meantBy(text: string, hearing: Hearing, now: Now): Meant {
   if (isOnly(words, SOUNDS)) return 'murmur';
   if (isOnly(words, AGREES, SOUNDS)) return now.isAsked ? 'ask' : 'murmur';
   if (isRequest(text, said, hearing) || TO_ROBOT.test(said)) return 'ask';
-  if (isOfRoom(text, hearing) || !isTalking(now)) return 'room';
+  if (!isTalking(now) || isCalling(text, hearing)) return 'room';
+  // "Qual é a minha próxima aula depois do intervalo": the break is of the room, and the question is not.
+  const isAsked = (isAsking(text) || ORDERS.test(said)) && !isToClass(text);
+  if (isAsked && (THINGS.test(wordsOf(text)) || hearing.heard.said.isSaid)) return 'ask';
+  if (isOfRoom(text, hearing)) return 'room';
   const rest = bare(hearing.heard.said.masked.replace(NAMED, ' '));
   return isNext(rest, now) || hasSign(text, said, hearing) ? 'ask' : 'room';
 }

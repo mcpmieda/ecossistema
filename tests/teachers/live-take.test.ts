@@ -17,6 +17,8 @@ const CLEAR = [
   'quem está abaixo?',
   'quem está abaixo no 7B?',
   'abre o 7A',
+  'abre o 7A pra mim',
+  'abre o 7A de Arte',
   'na prova o 3 tirou 8',
   'grava',
   'gente, abre o 7A',
@@ -24,11 +26,17 @@ const CLEAR = [
 ];
 const taken = (said: string, now: Partial<Parameters<typeof takenOf>[1]> = {}) =>
   takenOf(said, {
-    read: (text) => ({ hearing: {} as Hearing, isClear: CLEAR.includes(text) }),
+    read: (text) => ({
+      hearing: {} as Hearing,
+      isClear: CLEAR.includes(text),
+      isFree: false,
+      what: text.replace(' pra mim', ''),
+    }),
     isAsked: false,
     isWaiting: false,
     sinceLast: Infinity,
     before: null,
+    instead: null,
     ...now,
   });
 beforeEach(() => {
@@ -61,6 +69,25 @@ describe('what is done with what is heard live', () => {
         do: 'keep',
       });
     }
+  });
+  it('does again, in its place, what went on after it was done', () => {
+    const instead = 'abre o 7A';
+    expect(taken('abre o 7A de Arte', { instead })).toEqual({
+      do: 'ask',
+      text: 'abre o 7A de Arte',
+      isInstead: true,
+    });
+    // Nothing else was asked for.
+    expect(taken('abre o 7A pra mim', { instead })).toEqual({ do: 'nothing' });
+    // It was over, and this is the next one.
+    expect(taken('abre o 7A quem está abaixo', { instead })).toEqual({
+      do: 'ask',
+      text: 'quem está abaixo?',
+    });
+    expect(taken('abre o 7A gente, senta aí', { instead })).toEqual({
+      do: 'show',
+      text: 'gente, senta aí',
+    });
   });
   it('shows what was said to the room, and asks Claude only what was for the robot', () => {
     expect(taken('gente, senta aí')).toEqual({ do: 'show', text: 'gente, senta aí' });

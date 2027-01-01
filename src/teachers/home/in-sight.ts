@@ -27,11 +27,12 @@ const AROUND = setOf(
 const NAMED = /\{(\w+:\d+)\}/gu;
 
 /** What is asked to be seen of a student. `there` is the page of one that is in sight, and `talk` what was asked
- * before, from the last one on. */
+ * before, from the last one on. "E em Arte", when a subject was said (`isOfSubject`), is the same of that one. */
 export function seenIn(
   masked: string,
   there: ActionV1<'student'> | null,
   talk: readonly (AssistantActionV1 | null)[],
+  isOfSubject = false,
 ): { action: ActionV1<'student'>; piece: Piece | null } | null {
   const [name, ...others] = [...masked.matchAll(NAMED)].map(([, who]) => who!);
   const words = plainV1(masked.replace(NAMED, ' ')).match(/[a-z\d|{}:]+/gu) ?? [];
@@ -41,9 +42,11 @@ export function seenIn(
   const isAll = words.every((word) => known.some((some) => some.has(word)));
   const isOfPage = has(PAGE);
   const isSeen = isOfPage || has(LOOKS) || has(WHOLE);
-  if (!isAll || !isSeen || others.length || pieces.length > 1 || !(pieces.length || isOfPage))
-    return null;
+  if (!isAll || others.length || pieces.length > 1) return null;
   const students = talk.map((one) => (one?.do === 'student' ? one : null));
+  const same = there ?? students[0];
+  if (isOfSubject && same && !name) return { action: same, piece: pieces[0] ?? null };
+  if (!isSeen || !(pieces.length || isOfPage)) return null;
   // "Todas as notas", with nobody in it, is of who was just told; and "mostra as notas" is of the class.
   const isOfLast = isOfPage || has(WHOLE);
   const before = has(OF_THEM) ? students.find(Boolean) : isOfLast && students[0];
