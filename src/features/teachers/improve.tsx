@@ -4,6 +4,7 @@ import { Check, Copy, GraduationCap, RotateCcw, Wrench } from 'lucide-react';
 import type { CaseGroupV1, CaseV1 } from '../../../shared/teachers/improve-v1';
 import { DeskCardV1, DeskChoiceV1, DeskValueV1 } from '../../shared/ui/desk-v1';
 import { askerOf } from './asked';
+import { FreeWeeks } from './free-weeks';
 import { howMuch, linesOf, REASONS, titleOf, toldToAi, wayOf } from './case-told';
 import { askLines, usePanel } from './panel-data';
 import { PagedLines, when } from './parts';
@@ -161,6 +162,7 @@ export function Improve({ onTeach }: Readonly<{ onTeach: (start: string) => void
       count={ofList('open')?.length}
       reading={!groups && !failed}
     >
+      <FreeWeeks weeks={panel.assistant.weeks} />
       <DeskChoiceV1<List>
         label="O que melhorar"
         items={LISTS}

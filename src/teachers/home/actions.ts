@@ -147,8 +147,9 @@ function toldOf(action: AssistantActionV1, known: Known, named: SchoolClass | nu
       return openRead(action, known);
     case 'activity':
       return { line: '', work: action };
-    // The page goes there by itself (`obey`, in `assistant.tsx`).
+    // The page goes there, or saves what waits, by itself (`moved` and `confirmed`, in `assistant.tsx`).
     case 'move':
+    case 'save':
       return { line: '' };
     case 'aloud':
       return { line: '', aloud: action.on };

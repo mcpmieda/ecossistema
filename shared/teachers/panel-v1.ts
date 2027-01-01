@@ -1,4 +1,4 @@
-import type { AssistantEarsV1, AssistantModelV1, EarsTriedV1 } from './assistant-v1';
+import type { AssistantEarsV1, AssistantModelV1, EarsTriedV1, FreeWeekV1 } from './assistant-v1';
 import type { RobotVoiceV1 } from './robot-voice-v1';
 import type { MarkChangeV1, MarkV1 } from './portal-v1';
 
@@ -100,6 +100,8 @@ type AssistantV1 = RobotVoiceV1 & {
   spent: number;
   /** Of what is kept, who wrote it down. */
   tried: readonly EarsTriedV1[];
+  /** The last weeks, this one the last of them. */
+  weeks: readonly FreeWeekV1[];
   /** By each person: how many requests the page understood by itself, how many went to Claude and how many
    * neither did. Without a name, they were never a teacher: somebody of the administration, in the place of one. */
   used: readonly {
@@ -165,7 +167,10 @@ export type TeachersPanelChangeV1 =
   /** Some of what was asked of the robot, by their numbers, as solved or not any more. */
   | { operation: 'solved'; ids: readonly string[]; isSolved: boolean }
   | ({ operation: 'assistant' } & Partial<
-      Omit<AssistantV1, 'ready' | 'sounds' | 'letters' | 'lessons' | 'spent' | 'tried' | 'used'>
+      Omit<
+        AssistantV1,
+        'ready' | 'sounds' | 'letters' | 'lessons' | 'spent' | 'tried' | 'weeks' | 'used'
+      >
     >);
 
 /** A grade as it was or became: blank, "Não fez", missed the recovery, or its points. */

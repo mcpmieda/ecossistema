@@ -658,7 +658,7 @@ const HELPS = inWays(
   `${YOU}(?:pode )?(?:me )?ajuda(?:r)?(?: (?:com|em) (?:uma|alguma) coisa| aqui)?`,
   '(?:mostra )?alguma coisa(?: entao| ai)*',
 );
-const HELP: AssistantActionV1 = {
+export const HELP: ActionV1<'ask'> = {
   do: 'ask',
   line: 'Mostro notas, faltas e como está cada aluno ou turma, e digo suas aulas e salas. Com o seu sim, lanço notas, crio atividades e reservo projetor. Por exemplo:',
   choices: [
@@ -674,11 +674,40 @@ const OF_COUNCIL = inWays(
   '(?:quem|quantos|quais)(?: alunos)? (?:foi|foram|passou|passaram)(?: aprovad[oa]s?)? (?:pelo|no) conselho',
 );
 const COUNCIL = 'O que o Conselho decidiu não aparece aqui no portal: quem tem é a Secretaria.';
+const YOU_ARE = '(?:(?:voce|ce) )?(?:esta|ta|vai|anda)(?: voce)?';
+const FINE =
+  '(?:(?:esta|ta) )?(?:tudo (?:bem|bom|certo|ok|joia)|beleza)(?: (?:com voce|contigo|por ai))?';
+/** What is said to the robot every day, as to anybody, and what it says back. Anything else of it Claude answers. */
+const SMALL_TALK: readonly (readonly [words: RegExp, line: string])[] = [
+  [
+    // Of "bom dia, tudo bem com você?" the greeting is taken first.
+    inWays(FINE, `como (?:que )?${YOU_ARE}(?: hoje)?|com voce`),
+    'Tudo certo por aqui, e com a bateria cheia! O que você precisa?',
+  ],
+  [
+    inWays(`${YOU_ARE} (?:ai|me ouvindo|me escutando)|alo|tem alguem ai`),
+    'Estou aqui! Pode falar.',
+  ],
+  [
+    inWays('(?:qual|como)(?: que)? (?:e )?(?:o )?(?:seu|teu) nome|como (?:que )?voce se chama'),
+    'Ainda não me deram um nome. Pode me chamar de robô, que eu atendo.',
+  ],
+  [
+    inWays('quem (?:(?:e|foi) )?(?:que )?(?:te (?:fez|criou)|(?:fez|criou) voce)'),
+    'Fui feito aqui na escola, para cuidar da parte repetitiva e deixar você com os alunos. Nas perguntas difíceis, peço ajuda ao Claude, uma inteligência artificial.',
+  ],
+];
+/** After an answer, it is only taken. */
+const THAT_IS_ALL = inWays(FINE, '(?:(?:esta|ta) )?certo');
 /** What is of no class: the date, and the robot itself. */
-export function plainIn(said: string, { named }: At): AssistantActionV1 | null {
+export function plainIn(said: string, { named, isGoingOn }: At): AssistantActionV1 | null {
   if (named) return null;
   const text = pieces(said);
   if (text.is(HELPS)) return HELP;
+  if (isGoingOn && !said.includes('?') && text.is(THAT_IS_ALL))
+    return { do: 'say', line: 'Certo! É só chamar.' };
+  const [, talk] = SMALL_TALK.find(([words]) => text.is(words)) ?? [];
+  if (talk) return { do: 'say', line: talk };
   const taught = LEARNS.test(plainV1(said)) ? TAUGHT_BY : null;
   const line = taught ?? (text.is(OF_COUNCIL) ? COUNCIL : dateIn(said));
   return line ? { do: 'say', line } : null;

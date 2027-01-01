@@ -1,9 +1,12 @@
 import { z } from 'zod';
+import { SCHOOL_TIME_ZONE_V1 } from '../../../../shared/school-time-zone-v1';
 import {
   ASKED_PAGE_V1,
+  FREE_WEEKS_V1,
   type AskedLineV1,
   type AskedV1,
   type EarsTriedV1,
+  type FreeWeekV1,
 } from '../../../../shared/teachers/assistant-v1';
 import {
   ACTS_V1,
@@ -226,6 +229,24 @@ export async function readAskedV1(
     written: msOf(row.escreveu_ms),
     answered: Number(row.respondeu_ms),
     file: row.file as PaperEndV1 | null,
+  }));
+}
+const WEEK = `interval '1 week'`;
+/** The day is the real one, also in the test year: written so, its school's day does not take the place of it. */
+const weekOf = (when: string) => `date_trunc('week',timezone('${SCHOOL_TIME_ZONE_V1}',${when}))`;
+/** How many of what was said and written each week the page understood by itself. What was touched always is, and a file
+ * never costs the same: neither says whether it learns. */
+export async function freeWeeksV1(tx: GradebookPostgresTransactionV1): Promise<FreeWeekV1[]> {
+  const rows = await tx.query<Record<string, unknown>>(
+    `SELECT to_char(w,'YYYY-MM-DD') AS week,count(p.id)::int AS many,count(p.id) FILTER (WHERE p.entendeu='portal')::int AS free
+    FROM generate_series(${weekOf('now()')}-${FREE_WEEKS_V1 - 1}*${WEEK},${weekOf('now()')},${WEEK}) w
+    LEFT JOIN gradebook.assistente_pedido p ON p.origem IN ('voz','texto') AND ${weekOf('p.em')}=w GROUP BY w ORDER BY w`,
+    [],
+  );
+  return rows.map(({ week, many, free }) => ({
+    week: String(week),
+    many: Number(many),
+    free: Number(free),
   }));
 }
 /** How each of those who write down what is said did, in what is kept. */

@@ -103,6 +103,16 @@ const LETTERS: Readonly<Record<string, string>> = { c: 'com', d: 'de', n: 'não'
 const WEEKDAY = /\b([2-6])[aª]?[\s-]{0,3}feira\b/giu;
 const WEEKDAYS = ['segunda', 'terça', 'quarta', 'quinta', 'sexta'];
 
+/** "O nono ano C" and "o nono ano D", as the microphone writes them: "o nono a não ser", "o nono a noite". It is no class
+ * with something left out of it, "a não ser que", "a não ser o 9B". */
+const AFTER_YEAR = String.raw`(?<=(?<!\p{L})(?:sexto|s[eé]timo|oitavo|nono|[6-9][ºo°]) )`;
+const THE_END = String.raw`(?=[\s.?!]*$|,? (?:na tela|na tabela|nas notas|(?:para|pra) mim|por favor|aí|agora|hoje|amanhã)(?!\p{L}))`;
+const YEAR_SPREAD = new RegExp(
+  `${AFTER_YEAR}a n[ãa]?o (ser|s[êe]|c[êe]?|b[êe]?|v[êe]|d[êe]?|h?[áa])${THE_END}`,
+  'giu',
+);
+const AT_NIGHT = new RegExp(`${AFTER_YEAR}a noit[ei]${THE_END}`, 'giu');
+
 /** A request as who thinks before speaking would make it, with its numbers in digits. What is said twice in
  * a row is there once, but for a number: that may be the student, and then the grade. */
 export function fluent(text: string): string {
@@ -112,6 +122,8 @@ export function fluent(text: string): string {
     .replace(/(?<=\p{L})([aeiouáâãàéêíóôõú])\1{2,}/gu, '$1')
     // "O oitavo", written as a fraction.
     .replace(/\b1\/([6-9])\b/gu, '$1º')
+    .replace(YEAR_SPREAD, (_, letter: string) => `ano ${letter}`)
+    .replace(AT_NIGHT, 'ano D')
     // "7-A".
     .replace(/(?<![\p{L}\d])([6-9][ºo°ª]?)-(?=[a-h](?![\p{L}\d]))/giu, '$1')
     // "Tirou oito", said in one breath.

@@ -4520,9 +4520,19 @@ disso, pode deixar ele mais espontâneo, e não muito sério, nas falas." O estu
   certo pode sim, para essas tarefas mais simples. Para as notas, continua perguntando". Na dúvida, pergunta. Muda a BN-DEC-195, em que tudo que
   muda um arquivo pedia licença.
 - **O jeito de falar:** "Mais solto, só que não com tanta gíria". Nunca brinca com nota baixa, falta, erro ou aluno.
+- **Pedir para gravar é o sim, e não se pergunta de novo.** Ele, ao robô, na mesma tarde: "sim quando eu pedi para gravar você pode gravar sem ficar
+  perguntando duas vezes". Com algo esperando, "pode gravar essa nota?" grava, com as palavras que for. Com "não" ou "espera", ou com uma coisa nova
+  junto, não. A IA entende o pedido e quem grava é a página, só o que já estava na tela.
 
-**Escolhas do agente, para o responsável rever:** mudar ou apagar mais de cinco notas já gravadas, ou excluir vários arquivos de uma vez, só no
-toque; 2 minutos para desfazer sem perguntar.
+**Decisões da conversa líder, 01/01/2027,** em nome dele, que pode mudá-las ("não deixe as suas conversas ficarem presas esperando o meu sim. Se
+você puder resolver, elas têm que mandar para você e você resolve"):
+
+- **"Desfaz" volta a última coisa feita,** qualquer que seja e de qualquer tela, e diz qual foi.
+- **Até 2 minutos depois, sem perguntar.** Passou disso, pergunta dizendo o que é e há quanto tempo.
+- **"Refaz"** traz de volta só a última coisa desfeita.
+- **Em lote, o "sim" falado também vale:** mais de cinco notas já gravadas, ou vários arquivos. A pergunta diz o número e mostra a lista ("São 12
+  notas da Prova do 6A. Mudo todas?"), e um só "desfaz" volta o lote inteiro. O motivo é o dele: "Sim ou pode também vale. Porque é natural". Só
+  pede o toque se ouviu mal o número ou se a lista não cabe na tela. O que não tem volta (apagar de vez, esvaziar a lixeira) continua fora do robô.
 
 ## BN-DEC-207 - A escola escolhe a voz do robô
 
@@ -4570,6 +4580,8 @@ deixar as respostas grátis. Pode até colocar isso no repositório como regra t
 - **"Copiar para a IA"** é da Secretaria, com os alunos trocados por turma e número. O que parece nome e não é de ninguém sai como "(palavra)",
   e a tela diz quantas saíram.
 - **"Resolvido"** tira o grupo da lista. Se acontecer de novo, ele volta sozinho.
+- **Quantos saem de graça, por semana,** aparece no alto de "O que melhorar", para ver se as correções funcionam (sugestão aceita por ele no
+  mesmo dia). Só a administração vê.
 - **A regra para quem mexe no robô** está no `AGENTS.md`.
 
 ## BN-DEC-211 - O "porão" e as palavras da escola
