@@ -98,7 +98,11 @@ describe('the pace of who speaks', () => {
     expect(after5(1000)).toBeGreaterThan(1);
     expect(after5(500)).toBeLessThan(1);
     expect(after5(60_000, 50)).toBe(1.4);
-    expect(after5(0, 50)).toBe(0.6);
+    expect(after5(450, 50)).toBeCloseTo(0.6);
+  });
+
+  it('does not count what is only between two words', () => {
+    expect(after5(300, 50)).toBe(1);
   });
 
   it('changes the silence, which never goes over five seconds', () => {
@@ -189,19 +193,6 @@ describe('whom something said in the classroom is for', () => {
     'Tchau, tchau.',
   ])('is nothing that anybody said: "%s"', (text) => {
     expect(meant(text)).toBe('noise');
-  });
-
-  it.each(['desce', 'sobe mais um pouco', 'vai pro começo', 'vai pro fim', 'volta', 'fecha'])(
-    'is an order for the screen: %s',
-    (text) => {
-      expect(meant(text)).toBe('ask');
-      expect(after(text)).toBe(1000);
-    },
-  );
-
-  it('is no order for the screen with more in it', () => {
-    for (const text of ['desce daí', 'fecha a porta', 'sobe na cadeira'])
-      expect(meant(text)).toBe('room');
   });
 
   it('knows a sound, and a request that begins by asking for a moment', () => {

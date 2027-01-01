@@ -1,9 +1,10 @@
 import { plainV1 } from '../../../../shared/teachers/names-v1';
 import { NAMED, type Hearing } from '../hearing';
+import { PAUSE_MS } from '../pauses';
 import { setOf } from '../question-text';
 import { fluent } from '../speech';
 import { asWords } from '../wordings';
-import { isOfScreen, orderIn } from './for-robot';
+import { orderIn } from './for-robot';
 
 /*
  * When a request said out loud is over. Nobody touches anything: it is the silence after the last word that
@@ -69,8 +70,8 @@ function usualAfter(text: string, hearing: Hearing): number {
   return isGrade || words.length < FEW || GOES_ON.has(last) ? WAITS.half : WAITS.whole;
 }
 
-/** Most people stop for this long in the middle of what they say, on average and in ms, counting only the stops that
- * are long enough to be seen (`PAUSE_MS`). */
+/** Most people stop for this long in the middle of what they say, on average and in ms, counting only the stops of
+ * `PAUSE_MS` or more: a shorter one is between two words. */
 const USUAL = 750;
 /** What each stop counts for beside the ones before. */
 const WEIGHT = 0.2;
@@ -84,6 +85,7 @@ export function ownPace(): { paused: (ms: number) => void; factor: () => number 
   let rest = USUAL;
   return {
     paused: (ms) => {
+      if (ms < PAUSE_MS) return;
       many += 1;
       rest += (Math.min(ms, LONGEST) - rest) * WEIGHT;
     },
@@ -95,7 +97,7 @@ export function ownPace(): { paused: (ms: number) => void; factor: () => number 
 /** How much silence, in ms, ends the request heard so far, for whoever speaks at this `pace`. There is no `hearing` of it
  * when nothing else is needed: a yes, a thank you, what the robot had asked. */
 export function waitFor(text: string, hearing: Hearing | null, pace = 1): number {
-  const isWhole = !hearing || orderIn(text) !== null || isOfScreen(text);
+  const isWhole = !hearing || orderIn(text) !== null;
   const wait = isWhole ? WAITS.whole : usualAfter(text, hearing);
   return Math.min(LONGEST, Math.round(wait * pace));
 }
