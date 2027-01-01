@@ -151,6 +151,8 @@ export type AssistantActionV1 =
     }
   /** The page itself, as with a finger on it. */
   | { do: 'move'; to: 'down' | 'up' | 'start' | 'end' | 'back' | 'close'; little: boolean }
+  /** The yes to what waits for it on the page. */
+  | { do: 'save' }
   /** To answer out loud from now on, or only on the page. */
   | { do: 'aloud'; on: boolean }
   | { do: 'study'; classes: string[]; who: string[]; when: WhenV1 }
@@ -240,6 +242,11 @@ export type EarsTriedV1 = {
   opened: number;
   written: number;
 };
+/** What was said or written to it in a week, which begins on that Monday ('AAAA-MM-DD'), and how many of them the page
+ * understood by itself. */
+export type FreeWeekV1 = { week: string; many: number; free: number };
+/** As many weeks as are kept whole. */
+export const FREE_WEEKS_V1 = 12;
 /** `at` is ISO, and `file` is how the name of what was sent ends, when it is kept. */
 export type AskedLineV1 = Omit<AskedV1, 'did' | 'moment' | 'instead'> & {
   id: string;

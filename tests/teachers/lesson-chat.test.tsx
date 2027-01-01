@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LessonAskV1 } from '../../shared/teachers/lesson-sheet-v1';
 import { useAssistant } from '../../src/teachers/home/assistant';
 import { useLesson } from '../../src/teachers/home/lesson/use-lesson';
+import { useNotebook } from '../../src/teachers/home/notebook';
 import { classTerm, SCHOOL } from '../../src/teachers/school';
 import { subjectName } from '../../src/teachers/subjects';
 
@@ -64,6 +65,7 @@ function robot(page = 'notas') {
       onParts: () => undefined,
       onNear: () => undefined,
       lesson,
+      notebook: useNotebook(),
     });
     return { lesson, assistant };
   });
