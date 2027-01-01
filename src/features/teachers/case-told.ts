@@ -43,6 +43,7 @@ const ACTS: Readonly<Record<ActV1, string>> = {
   ask: 'perguntar',
   say: 'responder',
   move: 'rolar a tela',
+  save: 'gravar o que esperava',
 };
 const WINDOWS: Readonly<Record<NonNullable<MomentV1['at']['window']>, string>> = {
   file: 'arquivo aberto',
@@ -155,7 +156,9 @@ export function linesOf(
   return all.flatMap(([label, value]) => (value ? [[label, value] as const] : []));
 }
 
-const count = (many: number, one: string, more: string) => `${many} ${many === 1 ? one : more}`;
+/** "1 vez", "3 vezes". */
+export const count = (many: number, one: string, more: string) =>
+  `${many} ${many === 1 ? one : more}`;
 /** "3 vezes · 2 pessoas · US$ 0,0030". */
 export const howMuch = ({ many, people, cost }: CaseGroupV1) =>
   joined([

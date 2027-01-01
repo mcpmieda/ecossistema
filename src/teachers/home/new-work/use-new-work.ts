@@ -5,11 +5,13 @@ import { classOf } from '../../school';
 import { saveChange } from '../../server';
 import { whyNot } from '../activity';
 import { Unanswered, type Known } from '../answers';
+import { together } from '../measures';
+import type { Done } from '../notebook';
 import { changeOf, drafted, isReady, lineOf, toldOf, type Draft } from './draft';
 
 type Parts = Readonly<Record<string, readonly PartV1[]>>;
 /** What came of saving it and, when it was made, the new one in each class and how to go back on it. */
-export type Made = { line: string; parts: Parts; undo?: () => Promise<string> };
+export type Made = { line: string; parts: Parts; done?: Done };
 
 const answerTo = (
   change: Parameters<typeof saveChange>[0],
@@ -28,14 +30,29 @@ export function useNewWork(onSaved: (parts: Parts) => void) {
     setDraft(next);
     setProblem('');
   };
-  /** Takes back what was just made. */
-  const undoOf = (made: Parts) => async () => {
-    for (const [id, [part]] of Object.entries(made)) {
-      const answer = await answerTo({ operation: 'drop-activity', id, part: part!.id });
-      if (answer?.state !== 'saved') return whyNot(answer);
-      onSaved(answer.parts!);
-    }
-    return 'Desfeito: a atividade saiu.';
+  /** What was just made, to be taken back of each class: where the school does not take it, it is told and stays to be
+   * tried again. */
+  const doneOf = (made: Parts): Done => {
+    const [[first] = []] = Object.values(made);
+    let left = Object.keys(made);
+    const isThere = (id: string) => classOf(id).parts.some((part) => part.id === made[id]![0]!.id);
+    const classes = (ids: readonly string[]) => together.format(ids.map((id) => classOf(id).label));
+    return {
+      what: `a atividade ${first!.name}, do ${classes(left)}`,
+      isThere: () => left.some(isThere),
+      back: async () => {
+        let why = '';
+        for (const id of left) {
+          const answer = await answerTo({ operation: 'drop-activity', id, part: made[id]![0]!.id });
+          if (answer?.state === 'saved') {
+            left = left.filter((one) => one !== id);
+            onSaved(answer.parts!);
+          } else why = whyNot(answer);
+        }
+        if (!left.length) return { line: 'Desfiz: a atividade saiu.' };
+        return { line: `A atividade continua no ${classes(left)}. ${why}`, isKept: true };
+      },
+    };
   };
   return {
     draft,
@@ -88,7 +105,7 @@ export function useNewWork(onSaved: (parts: Parts) => void) {
       const told = toldOf(current).join(', ');
       // The very same was there, and the school did not make it twice.
       return Object.keys(made).length
-        ? { line: `Atividade criada: ${told}.`, parts: made, undo: undoOf(made) }
+        ? { line: `Atividade criada: ${told}.`, parts: made, done: doneOf(made) }
         : { line: `Essa atividade já existia: ${told}.`, parts: made };
     },
   };
