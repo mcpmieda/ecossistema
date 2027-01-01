@@ -149,6 +149,16 @@ it('asks before a weekend, and a yes in any words is one', async () => {
   await say('é sábado mesmo');
   expect(sent).toEqual([{ ...CAED, from: '2027-03-13' }]);
 });
+it('asks before a holiday of the calendar', async () => {
+  (SCHOOL.daysOff as Map<string, string | null>).set('2027-03-15', 'Padroeiro da cidade');
+  await say('cria uma atividade chamada caedi valendo 5 pontos dia 15');
+  expect(balloon()).toMatch(
+    /Nesse dia não tem aula \(Padroeiro da cidade\)\. Gravo assim mesmo\?$/u,
+  );
+  expect(card()!.textContent).toContain('Só no dia 15 de março, sem aula (Padroeiro da cidade).');
+  await press('Gravar mesmo assim');
+  expect(sent).toEqual([{ ...CAED, from: '2027-03-15' }]);
+});
 it('is changed by hand too, and stays with the reason when the school does not take it', async () => {
   await say('cria uma atividade chamada caedi valendo 5 pontos pra sexta');
   await act(async () => {
