@@ -95,6 +95,8 @@ export type Known = {
   work?: Draft | null;
   /** The grades that wait for a yes: what is asked next may put them right. */
   waiting?: Waiting | null;
+  /** Who is drawn in the answer in sight, in its order: "{6D:30}". A name, and a number, is first of theirs. */
+  shown?: readonly string[];
   /** The robot answers out loud. */
   isAloud?: boolean;
   /** How the class in sight sits now, also before the school has it. */

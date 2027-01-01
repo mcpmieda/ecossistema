@@ -63,30 +63,34 @@ function calledIn(students: readonly Student[]): readonly Thing[] {
   CALLED.set(students, called);
   return called;
 }
-/** Everybody by name: who is in the class it is about and, each with where they are, who is not. */
-function everyone(about: SchoolClass | null, { grades }: Known): readonly Thing[] {
+/** Everybody by name: who is in the class it is about or, without one, drawn in the answer in sight and, each with where
+ * they are, who is not. */
+function everyone(about: SchoolClass | null, { grades, shown = [] }: Known): readonly Thing[] {
   const others = new Map(SCHOOL.classes.map(({ label, id }) => [label, grades[id]!]));
-  const here = about ? calledIn(others.get(about.label)!) : [];
-  const called = new Map(here.map((one) => [one.name, one]));
+  const drawn = [...others].flatMap(([label, people]) =>
+    people.filter(({ number }) => shown.includes(`{${label}:${number}}`)),
+  );
+  const here = about ? others.get(about.label)! : drawn;
+  const called = new Map(calledIn(here).map((one) => [one.name, one]));
   if (about) others.delete(about.label);
   for (const [label, people] of others)
     for (const one of calledIn(people)) {
       const known = called.get(one.name);
-      if (!about) called.set(one.name, one);
+      if (!here.length) called.set(one.name, one);
       // In two of the others, none of them is said.
       else if (known?.elsewhere !== undefined || !known)
         called.set(one.name, { ...one, elsewhere: known ? '' : label });
     }
   return [...called.values()];
 }
-/** Read once too, for each class there is to ask about. */
+/** Read once too, for each class there is to ask about, and each answer. */
 const EVERYONE = new WeakMap<Known['grades'], Map<string, readonly Thing[]>>();
 function peopleOf(about: SchoolClass | null, known: Known): readonly Thing[] {
   const read = EVERYONE.get(known.grades) ?? new Map<string, readonly Thing[]>();
   EVERYONE.set(known.grades, read);
-  const label = about?.label ?? '';
-  const people = read.get(label) ?? everyone(about, known);
-  read.set(label, people);
+  const where = about?.label ?? (known.shown ?? []).join();
+  const people = read.get(where) ?? everyone(about, known);
+  read.set(where, people);
   return people;
 }
 /** What has a name of its own is made once. */

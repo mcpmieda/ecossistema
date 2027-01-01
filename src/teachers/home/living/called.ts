@@ -1,5 +1,6 @@
 import { plainV1 } from '../../../../shared/teachers/names-v1';
 import type { SchoolClass } from '../../school';
+import { refOf } from '../measures';
 import { setOf } from '../question-text';
 import { fluent } from '../speech';
 import { classIn } from '../understand';
@@ -9,11 +10,11 @@ import { drawn, type Draws } from './drawn';
  * Whoever is drawn in an answer is asked for by the number in the call, "o 30", "número 30 da 6D": for when the name is
  * one that the microphone does not write.
  */
-/** Everybody that is drawn, as they are on the page: "6D:30". */
+/** Everybody that is drawn, as they are on the page: "{6D:30}". */
 export function shownIn(draws: Draws): string[] {
   const people =
     draws.kind === 'student' ? [draws] : drawn(draws).blocks.flatMap((block) => block.people);
-  return [...new Set(people.map(({ group, student }) => `${group.label}:${student.number}`))];
+  return [...new Set(people.map(({ group, student }) => refOf(group, student)))];
 }
 /** What may be said around it. */
 const AROUND = setOf(
@@ -34,7 +35,7 @@ export function calledOnPage(
   const others = (said.match(/[a-z\d]+/gu) ?? []).filter((one) => !AROUND.has(one));
   if (!number || others.length > 1) return null;
   const found = shown.filter(
-    (who) => who.endsWith(`:${Number(number)}`) && (!isSaid || who.startsWith(`${label}:`)),
+    (who) => who.endsWith(`:${Number(number)}}`) && (!isSaid || who.startsWith(`{${label}:`)),
   );
   return found.length ? found : null;
 }

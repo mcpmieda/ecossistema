@@ -14,6 +14,12 @@ const stepNow = () => Number(AT.exec(location.hash)?.[1] ?? 0);
 
 /** Whether an answer of this visit is in the address. */
 export const isOnAnswer = () => asked.length >= stepNow() && stepNow() > 0;
+/** Who is drawn in the one in sight, in its order: "{6D:30}". */
+let drawn: readonly string[] = [];
+export const shownNow = () => (isOnAnswer() ? drawn : []);
+export const showsThem = (people: readonly string[]) => {
+  drawn = people;
+};
 /** One that was there for less than this was not read: the next takes its place, and nobody goes back to it. In a
  * conversation they come one after the other. */
 const READ_MS = 4000;

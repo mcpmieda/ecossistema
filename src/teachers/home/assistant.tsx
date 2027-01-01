@@ -75,7 +75,7 @@ import type { Picture } from './papers/photo';
 import type { Place } from './papers/where';
 import { isInFront, Pointing, usePointing } from './pointing';
 import { headlineOf, type Draws } from './living/drawn';
-import { openAnswer, useAnswer } from './living/steps';
+import { openAnswer, shownNow, useAnswer } from './living/steps';
 import { isMove, moves } from './moves';
 import { asAsked } from './question-mark';
 import { setOf } from './question-text';
@@ -328,10 +328,12 @@ const SHORTS = [...YES, ...NO, ...DROP, ...BACK, ...SHUT, ...HELLO, ...THANKS];
 const says = (answers: readonly RegExp[], text: string) => answers.some((one) => one.test(text));
 /** What is asked of a request that may have been another one: first why it is not answered as it was heard, when the
  * page knows, as of a class or a year that is not theirs. */
-const doubtOf = ({ heard, alone }: Hearing): string => {
+const doubtOf = ({ heard, alone, choices, missed }: Hearing): string => {
   const why = heard.isLost ? notTheirs(heard.label) : alone.reading;
   const asks = 'Você quis dizer?';
-  return typeof why === 'string' ? `${why} ${asks}` : asks;
+  if (typeof why === 'string') return `${why} ${asks}`;
+  const one = choices.length > 1 ? 'É um destes?' : 'É este?';
+  return missed ? `Não achei “${missed}”. ${one} Se não for, diga a turma e o número.` : asks;
 };
 /** "Pode gravar as notas", when it is asked what comes first. */
 const FIRST = {
@@ -865,6 +867,7 @@ export function useAssistant({
       ? waitingIn(shown, grades[shown.group]!, partOf(shown.group, shown.part)!)
       : null,
     seating,
+    shown: page === 'resposta' ? shownNow() : undefined,
     isAloud: MOUTH.isOn,
   };
   const remember = (asked: string, did: AssistantActionV1 | null, said: string) => {
