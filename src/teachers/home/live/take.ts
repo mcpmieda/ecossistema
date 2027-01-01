@@ -16,9 +16,7 @@ export type Taken =
   | { do: 'ask'; text: string }
   /** Said to somebody else, it seems: it is shown, and is a touch away. */
   | { do: 'show'; text: string }
-  /** "Sim", said in a room full of people, puts no grade in: it takes the word. */
-  | { do: 'confirm' }
-  /** And "não", said to a student, throws none away. */
+  /** "Não", with nothing asked, throws no grade away: it takes the word. */
   | { do: 'keep' }
   | { do: 'hold' | 'end' | 'stop' | 'nothing' };
 type Now = {
@@ -32,8 +30,10 @@ type Now = {
   /** What was taken a moment before. */
   before: string | null;
 };
-const YES_ALONE =
-  /^(?:sim|t[áa](?: bom)?|ok|certo|isso(?: mesmo)?|é|pode|confirm\p{L}*|beleza)[\s.!]*$/iu;
+const YES_ALONE = [
+  /^(?:sim|t[áa](?: bom)?|ok|certo|isso(?: mesmo)?|é|confirm\p{L}*|beleza)[\s.!]*$/iu,
+  /^(?:sim,? )?(?:quero|pode)(?:,? sim)?[\s.!]*$/iu,
+];
 const NO_ALONE =
   /^(?:n[ãa]o|nada|deixa(?: pra l[áa])?|esque[cç]\p{L}*|cancela\p{L}*|apaga\p{L}*)[\s.!]*$/iu;
 /** What Whisper also writes over a noise. */
@@ -47,9 +47,9 @@ function shortOf(said: string, { isAsked, isWaiting, sinceLast }: Now): Taken | 
   const order = orderIn(said);
   if (order) return { do: ORDERS[order] };
   const isSoon = sinceLast < SOON_MS;
-  if (YES_ALONE.test(said)) {
-    if (isAsked && isSoon) return { do: 'ask', text: said };
-    return { do: isWaiting ? 'confirm' : 'nothing' };
+  if (YES_ALONE.some((one) => one.test(said))) {
+    // Grades that wait are a question for as long as they are there.
+    return isWaiting || (isAsked && isSoon) ? { do: 'ask', text: said } : { do: 'nothing' };
   }
   if (NO_ALONE.test(said)) {
     if (isAsked && isSoon) return { do: 'ask', text: said };

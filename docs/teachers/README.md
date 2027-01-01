@@ -158,7 +158,7 @@ No menu do clipe, "Voz ao vivo" abre a conversa contínua: o professor fala um p
 | `live-field.tsx` | a linha vermelha no campo, que se enche enquanto o silêncio corre, e os botões Pausar e Desligar |
 
 - **A página decide se entendeu** com as mesmas regras de sempre (`readLive`, em `assistant.tsx`), sem fazer nada. O que ela entende, obedece. O que não entende só vai à IA com sinal de que é pedido; sem ele, aparece "Ouvi “…”, mas não pareceu para mim", com o botão "Era para você".
-- **"Sim" solto não grava nota:** numa sala cheia, qualquer um diz "sim". Gravar pede a palavra ("grava") ou o toque. Um "sim" vale só até 15 segundos depois de uma pergunta do robô. Tocar num botão não encerra a voz ao vivo.
+- **Com notas esperando na tela,** "sim", "quero", "pode" e "grava" gravam. Um "não" solto não as joga fora: descartar pede "descarta as notas" ou o botão, e tem "Desfazer". Sem nota esperando, um "sim" vale até 15 segundos depois de uma pergunta do robô. Tocar num botão não encerra a voz ao vivo.
 - **Voltou a falar logo depois** (2,5 s) e o pedaço sozinho não faz sentido: junta com o pedido anterior e responde de novo ("quem está abaixo" … "no 7B").
 - **Na Cloudflare, silêncio não é enviado nem pago.** A gravação recomeça a cada 4 segundos de silêncio, para a primeira palavra não se perder; a cada pausa, tudo o que foi dito do pedido é escrito de novo. Sala barulhenta, sem pausa nenhuma, escreve a cada 5 segundos.
 - **Um som só, quando liga (BN-DEC-201):** dura 0,16 s, e o microfone só abre quando ele acaba; por isso não é gravado nem ouvido como fala. Voltar da pausa e desligar não tocam nada. No Android com a escuta do navegador, a página não toca (`rings`, em `dictation.ts`): o som é o do próprio celular.
