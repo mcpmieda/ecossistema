@@ -121,6 +121,13 @@ function inFront(): Element | undefined {
       /auto|scroll/u.test(getComputedStyle(one).overflowY),
   );
 }
+/** Closes what is open over the page, as with a touch on its own button; whether there was something. */
+export function closeFront(): boolean {
+  const open = [...document.querySelectorAll('[role="dialog"]')].at(-1);
+  const button = open?.querySelector<HTMLButtonElement>('button[aria-label="Fechar"]');
+  button?.click();
+  return Boolean(button);
+}
 /** What opens is seen from its top, and not from where what was there before was left: a card that is open already only
  * changes whose it is. What is pointed at, or asked for, is brought into sight after that. */
 export function fromTop(): void {

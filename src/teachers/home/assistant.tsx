@@ -77,7 +77,10 @@ import { thingIn } from './page-things';
 import { aimAt, hear, isPage, listener, NAMED, unsureOf, type Aim, type Hearing } from './hearing';
 import { capital, nameOf, refOf, together } from './measures';
 import { NewWorkCard } from './new-work/card';
+import { planOf, type Plan } from './many/plan';
+import { savedTold } from './many/told';
 import { agoOf, isLately, type Back, type Entry, type Notebook } from './notebook';
+import type { ManyMarks, Unsent as NotSent } from './use-grades';
 import { ideasOf, isReady, lineOf } from './new-work/draft';
 import { replyIn, WHAT, workIn } from './new-work/reading';
 import { useNewWork } from './new-work/use-new-work';
@@ -99,7 +102,7 @@ import type { Place } from './papers/where';
 import { isInFront, Pointing, usePointing } from './pointing';
 import { headlineOf, type Draws } from './living/drawn';
 import { actionNow, openAnswer, shownNow, useAnswer } from './living/steps';
-import { bringInSight, go, moveIn, pageBack, type Move } from './moves';
+import { bringInSight, closeFront, go, moveIn, pageBack, type Move } from './moves';
 import { toldOfPage, type OnPage } from './on-page';
 import { press, pressIn, type Pressed } from './press';
 import { toldOnScreen, type OnScreen } from './on-screen';
@@ -690,13 +693,13 @@ function heldLine(given: Given, { part, students }: Aim, isAsked: boolean): Held
   const there = `em ${part!.name}`;
   return own.length > 1 ? heldByAll(others, there, isAsked) : heldBy(own[0]!, there, isAsked);
 }
+const waitFirst = ({ group, part }: Shown) =>
+  `Antes, grave ou descarte as notas de ${partOf(group, part)?.name} do ${classOf(group).label} que esperam.`;
 /** The grades that wait in another class or assessment come first. */
 function firstLine(before: Shown | null, given: Given, isLit: boolean, aim: Aim) {
   if (!before || !(given.length || isLit)) return null;
   const isHere = before.group === aim.target.id && (!given.length || before.part === aim.part!.id);
-  if (isHere) return null;
-  const name = partOf(before.group, before.part)?.name;
-  return `Antes, grave ou descarte as notas de ${name} do ${classOf(before.group).label} que esperam.`;
+  return isHere ? null : waitFirst(before);
 }
 
 /** What was read of a paper, in words, to be compared with it. */
@@ -726,6 +729,7 @@ export function useAssistant({
   booked,
   onOpen,
   onSave,
+  onSaveMany,
   notebook,
   onBook,
   onParts,
@@ -759,6 +763,10 @@ export function useAssistant({
   }) => void;
   /** Whether any of them was another before. */
   onSave: (group: string, part: string, marks: ReadonlyMap<string, Mark>) => boolean;
+  /** The same of several classes, as one thing done; null when nobody had another before. */
+  onSaveMany: (
+    list: readonly { group: string; part: string; values: ReadonlyMap<string, Mark> }[],
+  ) => ManyMarks | null;
   /** What was done in the page, to go back on. */
   notebook: Notebook;
   /** Finds the class's lesson for what was asked, with the ways to book it, or gives it back; without either, it
@@ -912,8 +920,8 @@ export function useAssistant({
     });
   };
   /** The class that is there by now, for a yes to what was asked before. */
-  const here = useRef({ group: group.id, seating, onSeats, onOpen });
-  here.current = { group: group.id, seating, onSeats, onOpen };
+  const here = useRef({ group: group.id, seating, onSeats, onOpen, grades });
+  here.current = { group: group.id, seating, onSeats, onOpen, grades };
   /** The last grade of an assessment was typed by hand: that is worth a star too. */
   const finished = ({ id, label }: SchoolClass, at: string) =>
     setAnswer({
@@ -943,8 +951,9 @@ export function useAssistant({
     choose([]);
     rest();
   };
-  /** An answer that is a page is shut by going back. */
+  /** What is over the page, as the history, comes first. An answer that is a page is shut by going back. */
   const shut = () => {
+    if (closeFront()) return;
     if (page === 'resposta' && !isTold) pageBack();
     else close();
   };
@@ -968,8 +977,12 @@ export function useAssistant({
   /** What is in sight is undone first: it may not be a grade. */
   const goBack = () => {
     if (answer.action?.label === UNDO) return answer.action.act();
-    // A change that waits for the yes has not been made.
+    // A change that waits for the yes has not been made, and grades that wait are given up on.
     if (answer.plan) return close();
+    if (waits(latest.current)) return drop();
+    // Nor what is only asked: nothing else is undone for it.
+    if (isTold && answer.line.endsWith('Gravo?'))
+      return setAnswer({ kind: 'said', line: 'Certo: não gravei nada.', mood: 'back' });
     if (page !== 'mapa' || !onSeatsBack) return undo();
     onSeatsBack();
     setAnswer({
@@ -1192,8 +1205,8 @@ export function useAssistant({
     if (ofWork) return ofWork;
     const isElsewhere = (its.rooms !== undefined && page !== 'escola') || its.plan !== undefined;
     if (did && isElsewhere && waits(latest.current)) return askFirst(text, did, its, read);
-    const ofSeats = seatsOf(text, its, read);
-    if (ofSeats) return ofSeats;
+    const asks = seatsOf(text, its, read) ?? manyOf(text, its, read);
+    if (asks) return asks;
     const told = tellHeld(its, aim, heard.clean);
     if (told !== null) {
       remember(text, did, told);
@@ -1307,6 +1320,55 @@ export function useAssistant({
     );
     remember(text, did, its.line);
     return cameOf(its.line, read, true);
+  };
+  /** Puts one grade in several classes, and says what came of it: what one of them did not take may be tried again there. */
+  const saveMany = async (text: string, did: ActionV1<'grade'>, before: Plan): Promise<Came> => {
+    const now = planOf(did, { ...known, grades: here.current.grades });
+    // What the teacher said yes to is not what it would be by now: it is shown, and asked again.
+    if (!('rows' in now) || now.line !== before.line)
+      return (await latestTake.current(text, { action: did })) ?? cameOf('', UNREAD, false);
+    setAnswer({ kind: 'reading', line: 'Gravando', of: 'as notas' });
+    const done = onSaveMany(
+      now.rows.map(({ group: of, part: { id }, values }) => ({ group: of.id, part: id, values })),
+    );
+    if (!done) return fail('Essas notas já estavam lançadas.', UNREAD, true);
+    const tell = (unsent: readonly NotSent[]): Came => {
+      const { line, isToTry } = savedTold(now.rows, unsent);
+      const again = async () => tell(await done.again());
+      setAnswer({
+        kind: 'said',
+        line: isToTry ? `${line} Tento de novo?` : line,
+        mood: unsent.length ? 'sorry' : 'cheer',
+        read: true,
+        action: undoing(done.entry),
+        cards: isToTry ? [{ label: 'Tentar de novo', action: null, act: again }] : [],
+      });
+      return cameOf(line, UNREAD, !unsent.length);
+    };
+    return tell(await done.sent);
+  };
+  /** One grade for several classes is asked once, with everything it does; null when it is another thing. */
+  const manyOf = (text: string, { many: plan }: Reading, read: Read): Came | null => {
+    const { did } = read;
+    if (did?.do !== 'grade' || !plan) return null;
+    if (!SCHOOL.assistant.grades) return fail(NO_GRADES, read, true);
+    const waiting = waits(latest.current) ? latest.current : null;
+    if (waiting) return fail(waitFirst(waiting), read, true);
+    const { line, blanks } = plan;
+    const only = blanks && { label: 'Só quem está sem nota', action: blanks };
+    setAnswer({
+      kind: 'said',
+      line,
+      mood: 'ask',
+      read: true,
+      cards: [
+        { label: 'Sim, gravar', action: null, act: () => saveMany(text, did, plan) },
+        ...(only ? [only] : []),
+        { label: 'Não', action: null, act: refuse },
+      ],
+    });
+    remember(text, did, line);
+    return cameOf(line, read, true);
   };
   /** Says what somebody has, when that is what was asked, or what was told is there already. */
   const tellHeld = (reading: Reading, aim: Aim, text: string): string | null => {
@@ -1619,7 +1681,7 @@ export function useAssistant({
     }
     const [card] = (isTold && answer.line.endsWith('?') && answer.cards) || [];
     if (!card || !(answer.plan || card.act)) return null;
-    const isOther = !answer.plan && !/^sim, reservar/iu.test(card.label);
+    const isOther = !answer.plan && !/^sim, (?:reservar|gravar)/iu.test(card.label);
     return {
       labels: [],
       isOther,
@@ -2276,8 +2338,9 @@ type Assistant = ReturnType<typeof useAssistant>;
 /** Keeps in sight what the robot has on the page: the room while it reads or answers there, and in the
  * sheet the grade that cannot go in. What it said goes when the teacher goes on to something else. */
 export function useInSight({ shown, answer, close }: Assistant, page: string, phone: boolean) {
-  /** While the request is read or its answer is on the page. */
-  const held = shown !== null || (answer.kind !== 'rest' && !answer.tip);
+  const isOpened = answer.kind === 'said' && !answer.read && !answer.stays;
+  /** While the request is read or its answer is on the page. A page that only opened is seen from its top. */
+  const held = shown !== null || (answer.kind !== 'rest' && !answer.tip && !isOpened);
   useEffect(() => {
     if (phone && page === 'sala' && held)
       document

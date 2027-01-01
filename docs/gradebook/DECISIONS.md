@@ -4579,3 +4579,20 @@ porão. [...] Eu quis saber se a professora tinha salas ou turmas no porão, se 
 - **As palavras que só se dizem assim nesta escola** ficam numa lista no guia dos professores, para as próximas que ele trouxer.
 - **O número da chamada na página viva**, pedido dele no mesmo dia ("coloque pequeno o número do aluno, para a gente falar o número caso não
   dê para falar o nome"): "o 30 do 6D" abre o aluno que está na tela.
+
+## BN-DEC-214 - A mesma nota em várias turmas, com um sim só
+
+**Responsável, 01/01/2027:** "para ser mais específico, se o professor disser: coloca 3 para todas as minhas turmas na atividade jogos. Se
+ele estiver dentro de uma turma e falar para todo mundo, [é a turma]. Só se o professor falar que é para a escola toda, que no caso seria só
+para as turmas dele, ou que é para as turmas dele." E: "se tiver alguma atividade que também tenha o termo, ele vai perguntar."
+
+- **Turma aberta e "todo mundo"** é ela, sem perguntar. "Todas as minhas turmas", "a escola toda", "em todas" e "no 6C e no 6D" são as dele
+  que têm a atividade.
+- **Sem turma aberta,** e com mais de uma que tem a atividade, ele pergunta: uma delas ou "Em todas". Nunca prepara uma e cala as outras.
+- **Um cartão só** diz a nota, cada turma com quantos alunos, quantas notas que já existem vão mudar, e as turmas onde não entra, com o
+  motivo: não tem a atividade, a nota passa do valor dela lá, o prazo fechou ou já está tudo lançado. Um sim grava tudo, e um "Desfazer"
+  volta tudo, menos o que outra pessoa mudou depois.
+- **"Só quem está sem nota"** aparece quando alguma nota que já existe mudaria.
+- **Dois nomes parecidos** ("Jogos" e "Jogos Olímpicos") viram pergunta, também dentro de uma turma só.
+- **Turma que não entrou** é dita com o motivo, e "Tentar de novo" vai só nela. Sem internet, a nota fica guardada no aparelho e vai sozinha.
+- **"Desfaz" com algo esperando o sim** descarta o que esperava, e diz. Não mexe no que já foi gravado.

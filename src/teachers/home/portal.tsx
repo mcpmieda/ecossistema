@@ -305,6 +305,7 @@ export function HomePortal({
       else go(to.page);
     },
     onSave: setMarks,
+    onSaveMany: marks.setManyMarks,
     onParts: setParts,
     student: studentId,
     onNear: ({ room }) => bringRoom(phone, room),
