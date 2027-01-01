@@ -310,13 +310,13 @@ describe('the ruler', () => {
   });
 });
 
+const ask = async (text: string) => {
+  fireEvent.change(screen.getByLabelText('Peça ao portal'), { target: { value: text } });
+  await act(async () => {
+    fireEvent.click(screen.getByLabelText('Enviar'));
+  });
+};
 describe('the robot’s field', () => {
-  const ask = async (text: string) => {
-    fireEvent.change(screen.getByLabelText('Peça ao portal'), { target: { value: text } });
-    await act(async () => {
-      fireEvent.click(screen.getByLabelText('Enviar'));
-    });
-  };
   it('is on every page, the school’s too', async () => {
     open('hoje');
     for (const page of ['sala', 'mapa', 'notas', 'semana', 'escola']) {
