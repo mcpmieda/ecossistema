@@ -1,7 +1,4 @@
-import type {
-  AssistantActionV1,
-  AssistantAnswerV1,
-} from '../../shared/teachers/assistant-v1';
+import type { AssistantActionV1, AssistantAnswerV1 } from '../../shared/teachers/assistant-v1';
 
 /** What comes back from the school once Claude said what to do next or, with a `say`, its last words. Without `ends` it
  * wants to see what came of it. */

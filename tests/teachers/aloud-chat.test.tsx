@@ -4,11 +4,7 @@ import { invented, NOW } from './invented-school';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { ComponentType } from 'react';
-import type {
-  ActionV1,
-  AssistantAnswerV1,
-  AssistantRequestV1,
-} from '../../shared/teachers/assistant-v1';
+import type { AssistantAnswerV1, AssistantRequestV1 } from '../../shared/teachers/assistant-v1';
 import { openSchool } from '../../src/teachers/school';
 
 // The robot is not drawn here: there is no 3D in the page of a test.

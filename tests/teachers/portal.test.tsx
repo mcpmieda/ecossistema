@@ -1118,8 +1118,7 @@ describe('the robot’s field', () => {
           .mockReturnValue([{}] as unknown as DOMRectList);
         onTestFinished(() => seen.mockRestore());
       });
-      const numberOf = (name: string) =>
-        touchablesNow().findIndex((one) => one.name === name) + 1;
+      const numberOf = (name: string) => touchablesNow().findIndex((one) => one.name === name) + 1;
       const touches = (name: string): AssistantActionV1 => ({
         do: 'touch',
         n: numberOf(name),
@@ -1155,7 +1154,10 @@ describe('the robot’s field', () => {
         await ask('quero saber quem andou fuçando nas notas daqui');
         expect(await isOpen()).toBeTruthy();
         expect([asked.length, went.length]).toEqual([1, 1]);
-        expect(went[0]).toMatchObject({ thread: 'assinada', came: [{ id: 'call-open', isDone: true }] });
+        expect(went[0]).toMatchObject({
+          thread: 'assinada',
+          came: [{ id: 'call-open', isDone: true }],
+        });
         expect(went[0]!.touch.join('\n')).toMatch(/^Na tela: a tabela de notas do 6A/u);
         // However many steps it took, it is one request, and goes so with the next one.
         say('Foi você.');
@@ -1186,10 +1188,7 @@ describe('the robot’s field', () => {
       });
       it('saves nothing that it made ready in the same request, by no way', async () => {
         open('notas');
-        claude = claudeSays(
-          { ...GRADE, marks: [{ who: '6A:26', value: 7 }] },
-          { ends: false },
-        );
+        claude = claudeSays({ ...GRADE, marks: [{ who: '6A:26', value: 7 }] }, { ends: false });
         after = [claudeSays({ do: 'save' }), claudeSays({ do: 'say', line: 'Confira antes.' })];
         await ask('a nota da Breno Figueira na prova ficou sete, já joga no sistema');
         expect(await screen.findByText('Confira antes.')).toBeTruthy();
@@ -1206,7 +1205,9 @@ describe('the robot’s field', () => {
       it('offers only what there is for the teacher, and takes any answer to what it asks', async () => {
         open('hoje');
         answers({ do: 'ask', line: 'Qual turma?', choices: ['Abre o 7D', 'Abre o 8A'] });
-        after = [claudeSays({ do: 'ask', line: 'Qual delas?', choices: ['Abre o 6A', 'Abre o 8A'] })];
+        after = [
+          claudeSays({ do: 'ask', line: 'Qual delas?', choices: ['Abre o 6A', 'Abre o 8A'] }),
+        ];
         await ask('bota aí aquela turma difícil');
         await vi.waitFor(() => expect(said()).toBe('Qual delas?'), 3000);
         expect(went[0]!.came[0]).toMatchObject({

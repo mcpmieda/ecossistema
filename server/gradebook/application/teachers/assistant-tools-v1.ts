@@ -62,7 +62,12 @@ const KINDS = {
   }),
   lessons: z.object({ do: z.literal('lessons'), day: whole, class: words, rooms: flag, floor }),
   rooms: z.object({ do: z.literal('rooms'), classes: list(z.string()), floor }),
-  study: z.object({ do: z.literal('study'), classes: list(z.string()), who: list(z.string()), when }),
+  study: z.object({
+    do: z.literal('study'),
+    classes: list(z.string()),
+    who: list(z.string()),
+    when,
+  }),
   look: z.object({ do: z.literal('look') }),
   note: z.object({ do: z.literal('note'), text: z.string() }),
   open: z.object({

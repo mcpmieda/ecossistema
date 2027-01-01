@@ -468,7 +468,9 @@ async function goesOnV1(
     messages.push({ role: 'assistant', content: answer.content });
     if (answer.stop_reason === 'end_turn') {
       const line = saidIn(answer).trim();
-      return line ? read([], back(line), await sealThreadV1(apiKey, of, thread)) : { state: 'away' };
+      return line
+        ? read([], back(line), await sealThreadV1(apiKey, of, thread))
+        : { state: 'away' };
     }
     // Cut off or declined, nothing that it asked for is done.
     if (answer.stop_reason !== 'tool_use') return { state: 'away' };

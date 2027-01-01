@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asksFirst, isSent, putsIn, touch } from '../../src/teachers/home/touch/hand';
-import { readNow, toldTouch, touchablesNow, type Touchable } from '../../src/teachers/home/touch/screen';
+import {
+  readNow,
+  toldTouch,
+  touchablesNow,
+  type Touchable,
+} from '../../src/teachers/home/touch/screen';
 
 /** Nothing takes any room here, and so nothing would be seen. */
 beforeEach(

@@ -592,7 +592,9 @@ const CLASSES = /\b(\d)\s?[ºª°]?\s?(?:ano\s)?([A-H])\b/gu;
 /** Those of the ways to answer that are of no class of the teacher. */
 const notHis = (choices: readonly string[]): string[] =>
   choices
-    .flatMap((choice) => [...choice.matchAll(CLASSES)].map(([, year, letter]) => `${year}${letter}`))
+    .flatMap((choice) =>
+      [...choice.matchAll(CLASSES)].map(([, year, letter]) => `${year}${letter}`),
+    )
     .filter((label) => !SCHOOL.classes.some((one) => one.label === label));
 /** As it is said: "isso é do ano", "foi ele". */
 const IS_ASKED = /\?|(?<!\p{L})(?:é|são|era|foi)(?!\p{L})/iu;
@@ -1250,11 +1252,7 @@ export function useAssistant({
     return cameOf(line, read, true);
   };
   /** Does what was read of a request, or says why it cannot. */
-  const settle = (
-    text: string,
-    { aim, heard }: Hearing,
-    read: Read,
-  ): Came | Promise<Came> => {
+  const settle = (text: string, { aim, heard }: Hearing, read: Read): Came | Promise<Came> => {
     const { target, said } = heard;
     const { reading, did, asked } = read;
     // Only the class to open was said.
@@ -1549,9 +1547,7 @@ export function useAssistant({
     const meantRead = { ...read, reading, did: meant };
     // What is shut or given up on by it is not the request that asks for it.
     call.current = null;
-    return (
-      (await obeyed(text, meantRead)) ?? settle(text.trim(), hearing, openedAgain(meantRead))
-    );
+    return (await obeyed(text, meantRead)) ?? settle(text.trim(), hearing, openedAgain(meantRead));
   };
   /** As the page is by now, a step after the other: each changes it. */
   const latestOf = useRef({ does, sight: (): string[] => [] });

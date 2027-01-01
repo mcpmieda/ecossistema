@@ -407,14 +407,14 @@ describe('the steps of a request', () => {
     expect(now.messages.slice(0, 1)).toEqual(before.messages);
     expect(now.messages[1]!.content[0]).toEqual(THOUGHT);
     const results = now.messages[2]!.content;
-    expect(results.map(({ content, text, is_error: isError }) => [content ?? text, isError])).toEqual(
-      [
-        ['Feito.', false],
-        ['{6A:1}: 7,0. Tel. (número ou e-mail)', true],
-        ['Não foi feito, porque o de antes não deu certo ou já encerrou o pedido.', true],
-        ['A tela agora:\n<tela>\nNotas: 1 “Histórico”\n</tela>', undefined],
-      ],
-    );
+    expect(
+      results.map(({ content, text, is_error: isError }) => [content ?? text, isError]),
+    ).toEqual([
+      ['Feito.', false],
+      ['{6A:1}: 7,0. Tel. (número ou e-mail)', true],
+      ['Não foi feito, porque o de antes não deu certo ou já encerrou o pedido.', true],
+      ['A tela agora:\n<tela>\nNotas: 1 “Histórico”\n</tela>', undefined],
+    ]);
     // It is one request, and costs all of its steps.
     expect(await used()).toEqual([{ pedidos: 1, cost: 12_000 }]);
   });
