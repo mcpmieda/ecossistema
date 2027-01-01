@@ -96,9 +96,9 @@ function ofSum(lines: readonly Line[]): string[] {
   const [added, whole] = [amountText(sum), amountText(total)];
   if (!silent.length || sum > total) return [`As questões somam ${added}, e a prova diz ${whole}.`];
   if (silent.length > FORGOTTEN) return [];
-  const [last, ...before] = [...silent].reverse();
+  const [last, before] = [silent.at(-1), silent.slice(0, -1)];
   const which = before.length
-    ? `As questões ${before.reverse().join(', ')} e ${last} estão sem valor`
+    ? `As questões ${before.join(', ')} e ${last} estão sem valor`
     : `A questão ${last} está sem valor`;
   return [`${which}: as outras somam ${added}, e a prova diz ${whole}.`];
 }
