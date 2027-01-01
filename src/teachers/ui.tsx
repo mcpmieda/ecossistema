@@ -12,8 +12,14 @@ export const toneOf = (subject: string) => ({ '--tone': SUBJECTS[subject]!.tone 
 export function Face({
   student,
   size = 'md',
-}: Readonly<{ student: Pick<Student, 'id' | 'number' | 'name'>; size?: 'sm' | 'md' | 'lg' }>) {
-  const [near, root] = useNearScreenV1(false);
+  isEager = false,
+}: Readonly<{
+  student: Pick<Student, 'id' | 'number' | 'name'>;
+  size?: 'sm' | 'md' | 'lg';
+  /** It is what was asked for: the photo is read at once, before it is seen to be on the screen. */
+  isEager?: boolean;
+}>) {
+  const [near, root] = useNearScreenV1(isEager);
   const photo = usePhoto(student, near);
   return (
     <Avatar ref={root} size={size} className="tp-face" data-tint={student.number % 6}>

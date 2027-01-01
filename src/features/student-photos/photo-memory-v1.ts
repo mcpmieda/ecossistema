@@ -327,6 +327,11 @@ function retainV1(url: string, urgent: boolean, subject?: PhotoAdminSubjectV1) {
   };
 }
 
+/** Whether this browser already knows the image, or that there is none. */
+export const isPhotoKnownV1 = (url: string) => {
+  const entry = entries.get(url);
+  return entry !== undefined && (entry.src !== undefined || entry.blank === true);
+};
 /** Asks for images about to be shown before their rows exist, so both arrive together. */
 export function primePhotoMemoryV1(
   photos: readonly { url: string; subject?: PhotoAdminSubjectV1 }[],

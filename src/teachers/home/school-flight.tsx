@@ -1,6 +1,7 @@
 import { Button } from '@heroui/react';
 import { School, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { bringPhotos } from '../photo';
 import { SCHOOL, type SchoolClass } from '../school';
 import { go, type Tab } from './pages';
 import { desksOf, roomOn, type ClassPlan } from './plans';
@@ -157,10 +158,12 @@ export function useSchoolFlight({
         const plan = planFor(one, phone);
         if (plan) others.set(plan.room, plan);
       }
-    const prepare = () =>
+    const prepare = () => {
+      bringPhotos();
       void bringSchool()
         .then(({ prepareSchool }) => prepareSchool(planFor(group, phone), [...others.values()]))
         .catch(() => undefined);
+    };
     // With the school open, the next thing is to go into one of its rooms.
     const pause = tab === 'escola' ? 0 : PAUSE_MS;
     const timer = setTimeout(() => (window.requestIdleCallback ?? setTimeout)(prepare), pause);
