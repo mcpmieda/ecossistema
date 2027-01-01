@@ -321,6 +321,17 @@ export class Paper {
     if (canEditHere(this.item) && this.item.size <= SOON_BYTES) this.words().catch(() => undefined);
   };
 
+  /** Reads it only to be seen. */
+  looks = (): void => {
+    this.words().catch(() => undefined);
+  };
+  /** As it is in the school. */
+  file = async (): Promise<ArrayBuffer> => {
+    await this.saving;
+    await this.words();
+    return this.bytes!;
+  };
+
   open = async (isByHand = false): Promise<void> => {
     this.isOpen = true;
     this.isLarge = isByHand;

@@ -1,7 +1,9 @@
 import type { z } from 'zod';
 import {
+  CLOUD_EDIT_BYTES_V1,
   CLOUD_MINE_V1,
   CLOUD_PART_BYTES_V1,
+  CLOUD_PDF_BYTES_V1,
   TEACHERS_CLOUD_FILE_PATH_V1,
   TEACHERS_CLOUD_PANEL_PATH_V1,
   TEACHERS_CLOUD_PATH_V1,
@@ -32,6 +34,7 @@ import {
   openFileV1,
   type CloudViewV1,
 } from '../application/teachers/cloud/cloud-files-v1';
+import { showLightV1 } from '../application/teachers/cloud/cloud-light-v1';
 import {
   changeCloudPanelV1,
   openCloudPanelV1,
@@ -113,18 +116,24 @@ const PICTURES = 18;
 /** Of a search, with how far it went, and of a request of the robot, with what is in a file. */
 const LONG_BYTES = 512 * 1024;
 
+const bytesOf = async (request: Request, maxBytes: number) =>
+  new Uint8Array(
+    await readBoundedBytes(request, {
+      maxBytes,
+      allowedContentTypes: ['application/octet-stream'],
+      allowEmpty: true,
+    }),
+  );
 /** A whole file, one of the parts of a larger one or what goes over a file that is already there. */
 async function takeV1(
   request: Request,
   entry: CloudEntryV1,
   asked: URLSearchParams,
 ): Promise<CloudAnswerV1> {
-  const bytes = new Uint8Array(
-    await readBoundedBytes(request, {
-      maxBytes: CLOUD_PART_BYTES_V1,
-      allowedContentTypes: ['application/octet-stream'],
-      allowEmpty: true,
-    }),
+  const version = asked.get('versao');
+  const bytes = await bytesOf(
+    request,
+    version === null ? CLOUD_PART_BYTES_V1 : CLOUD_EDIT_BYTES_V1,
   );
   const pass = request.headers.get(PASS_HEADER);
   if (pass) {
@@ -134,7 +143,6 @@ async function takeV1(
   }
   const isRobot = asked.has('robo');
   const trail = trailOf(asked);
-  const version = asked.get('versao');
   if (version !== null) return writeOverV1(entry, { at: trail, version }, bytes, isRobot);
   const clash = formOf(cloudClashSchemaV1, asked.get('repetido') ?? 'fail');
   return uploadV1(entry, { into: trail, name: asked.get('nome') ?? '', clash }, bytes, isRobot);
@@ -166,6 +174,8 @@ async function serveCloudV1(request: Request, env: RuntimeEnv, url: URL): Promis
   const entry: CloudEntryV1 | CloudClosedV1 = await enterCloudV1(env, databaseOf(env), person);
   if ('state' in entry) return answer(entry, request.method === 'GET' ? 200 : 409);
   if (url.pathname === TEACHERS_CLOUD_FILE_PATH_V1) {
+    if (request.method === 'PUT' && asked.get('como') === 'leve')
+      return showLightV1(entry, trailOf(asked), await bytesOf(request, CLOUD_PDF_BYTES_V1));
     if (request.method === 'PUT') return answer(await takeV1(request, entry, asked));
     const version = asked.get('versao');
     if (version !== null)

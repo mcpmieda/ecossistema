@@ -15,7 +15,7 @@ const STEPS = [
   { side: 420, quality: 0.4 },
 ] as const;
 type Step = { readonly side: number; readonly quality: number };
-/** A picture that is open, to be drawn smaller as many times as it takes. */
+/** A picture that is open, to be drawn smaller. */
 export type Drawing = {
   readonly draw: (step: Step) => Promise<Bytes | null>;
   readonly close: () => void;
@@ -53,6 +53,17 @@ export async function openPicture(bytes: ArrayBuffer): Promise<Drawing | null> {
 const AROUND = 160;
 const weightOf = (parts: readonly { readonly body: Bytes }[]) =>
   parts.reduce((sum, { body }) => sum + body.length + AROUND, 0);
+/** As many as are open at once: each one takes in the memory all the dots it has, and a phone has little of it. */
+const OPEN = 3;
+async function fewAtATime<One, Made>(
+  some: readonly One[],
+  work: (one: One) => Promise<Made>,
+): Promise<Made[]> {
+  const made: Made[] = [];
+  for (let at = 0; at < some.length; at += OPEN)
+    made.push(...(await Promise.all(some.slice(at, at + OPEN).map(work))));
+  return made;
+}
 /** A copy of this file that is no larger than that, or null when its pictures are not what makes it so large. */
 export async function lightCopy(
   file: ArrayBuffer,
@@ -64,44 +75,29 @@ export async function lightCopy(
   const isPicture = (part: Part) => PICTURES.test(nameOf(part));
   const room = most - weightOf(parts.filter((part) => !isPicture(part))) - AROUND;
   if (room <= 0) return null;
-  const pictures = await Promise.all(
-    parts.filter(isPicture).map(async (part) => ({
-      name: nameOf(part),
-      old: part.body,
-      drawing: await open(await openedPart(part)),
-    })),
-  );
-  try {
-    for (const step of STEPS) {
-      const made = await Promise.all(
-        pictures.map(async ({ name, old, drawing }) => {
-          const next = await drawing?.draw(step);
-          return next && next.length < old.length
-            ? { name, body: next, isNew: true }
-            : { name, body: old, isNew: false };
-        }),
-      );
-      if (weightOf(made) > room) continue;
-      const fresh = made.filter(({ isNew }) => isNew);
-      const types = parts.find((part) => nameOf(part) === TYPES)!;
-      return withParts(
-        file,
-        new Map<string, string | Bytes>([
-          ...fresh.map(({ name, body }) => [name, body] as const),
-          [
-            TYPES,
-            asJpegs(
-              new TextDecoder().decode(await openedPart(types)),
-              fresh.map(({ name }) => name),
-            ),
-          ],
-        ]),
-      );
-    }
-    return null;
-  } finally {
-    pictures.forEach(({ drawing }) => drawing?.close());
+  for (const step of STEPS) {
+    const made = await fewAtATime(parts.filter(isPicture), async (part) => {
+      const drawing = await open(await openedPart(part));
+      const next = await drawing?.draw(step).finally(drawing.close);
+      const isNew = !!next && next.length < part.body.length;
+      return { name: nameOf(part), body: isNew ? next : part.body, isNew };
+    });
+    if (weightOf(made) > room) continue;
+    const fresh = made.filter(({ isNew }) => isNew);
+    const types = parts.find((part) => nameOf(part) === TYPES)!;
+    const told = asJpegs(
+      new TextDecoder().decode(await openedPart(types)),
+      fresh.map(({ name }) => name),
+    );
+    return withParts(
+      file,
+      new Map<string, string | Bytes>([
+        ...fresh.map(({ name, body }) => [name, body] as const),
+        [TYPES, told],
+      ]),
+    );
   }
+  return null;
 }
 /** Tells that they are JPEGs by now, whatever the ends of their names. */
 function asJpegs(types: string, names: readonly string[]): string {

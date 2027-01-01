@@ -146,20 +146,28 @@ export const contentOf = (
   /** As it was in one of before. */
   version: string | null = null,
 ) => addressOf(TEACHERS_CLOUD_FILE_PATH_V1, { ...trailIn(trail), como: how, versao: version });
-export async function readContent(
-  trail: CloudTrailV1,
-  how: 'file' | 'pdf',
-  signal?: AbortSignal,
-  version?: string,
-): Promise<ArrayBuffer> {
-  const response = await fetch(contentOf(trail, how, version), {
+async function bytesOf(address: string, init: RequestInit): Promise<ArrayBuffer> {
+  const response = await fetch(address, {
     credentials: 'same-origin',
     cache: 'no-store',
-    signal,
+    ...init,
   });
   if (!response.ok) await answerOf(response);
   return response.arrayBuffer();
 }
+export const readContent = (
+  trail: CloudTrailV1,
+  how: 'file' | 'pdf',
+  signal?: AbortSignal,
+  version?: string,
+): Promise<ArrayBuffer> => bytesOf(contentOf(trail, how, version), { signal });
+/** The pages of a file that is too large for Microsoft to draw, out of a copy of it that is not. */
+export const showLight = (trail: CloudTrailV1, copy: Blob): Promise<ArrayBuffer> =>
+  bytesOf(addressOf(TEACHERS_CLOUD_FILE_PATH_V1, { ...trailIn(trail), como: 'leve' }), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: copy,
+  });
 /** The browser saves it, as any other download. */
 export function save(trail: CloudTrailV1, name: string, how: 'file' | 'zip' = 'file'): void {
   const link = document.createElement('a');
