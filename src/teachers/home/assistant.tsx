@@ -257,7 +257,7 @@ const count = (many: number, one = 'nota') => `${many} ${one}${many === 1 ? '' :
 /** Whole answers, and nothing else: "não, o 27 tirou 5" is one more grade, and "volta para a sala" a
  * page. */
 const YES = [
-  /^(sim|ok|certo|ta bom|beleza|isso( mesmo)?|(sim )?(quero|pode)( sim)?|confirm\w*)$/u,
+  /^(sim|ok|certo|e|ta( bom)?|beleza|isso( mesmo)?|(sim )?(quero|pode)( sim)?|confirm\w*)$/u,
   /^(sim |ok |pode |quero )?(mud|lanc)\w+ (a|as|ess[ea]s?) notas?$/u,
   /^(sim |ok |pode )?(grav|salv)(a|ar|e|ei|ou)( tudo)?$/u,
 ];
@@ -2072,8 +2072,6 @@ export function AssistantBar({
       const isAsked =
         work.draft !== null ||
         (shown?.doubts.length ?? 0) > 0 ||
-        // Out loud it asks whether the grades are to go in.
-        (isWaiting && aloud.voice !== 'off') ||
         ((answer.cards?.length ?? 0) > 0 && answer.line.endsWith('?'));
       const taken = takenOf(left, { ...now, read: readLive, isWaiting, isAsked });
       const ask = (request: string) => {
@@ -2103,9 +2101,6 @@ export function AssistantBar({
         case 'keep':
           note('As notas continuam aqui. Para descartar, diga “descarta as notas”.', 'ask');
           return false;
-        case 'confirm':
-          note('Para gravar, diga “grava”.', 'ask');
-          return true;
         case 'ask':
           await ask(taken.text);
           return true;
