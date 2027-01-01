@@ -250,7 +250,7 @@ it('has the godparents of a class chosen among its teachers, three at most, all 
       },
     ],
   };
-  const user = await open('turmas', 'Padrinhos');
+  const user = await open('turmas', 'Padrinhos de turma');
   const trigger = screen.getByRole('button', { name: /Padrinhos do 6A/u });
   expect(trigger.textContent).toContain('Dalva');
   await user.click(trigger);

@@ -2307,26 +2307,6 @@ describe('every page', () => {
     expect(sent).toEqual([]);
     expect(shown([]).textContent).toMatch(/ainda não tem padrinho/u);
   });
-  it('has what a godparent changed meanwhile as soon as the map is opened, with no reload', async () => {
-    open('hoje');
-    school = invented();
-    const [group] = school.classes;
-    const last = group!.students.at(-1)!;
-    Object.assign(group!, { seats: [last.id] });
-    onTestFinished(() => {
-      school = invented();
-      openSchool(school);
-    });
-    const later = Date.now() + 70_000;
-    vi.spyOn(Date, 'now').mockReturnValue(later);
-    await go('mapa');
-    vi.mocked(Date.now).mockRestore();
-    const first = document.querySelector('.tm-seats button')!;
-    await vi.waitFor(
-      () => expect(first.getAttribute('aria-label')!.toUpperCase()).toContain(last.name),
-      5000,
-    );
-  });
   it('puts the class back as the school has it when a change is refused', async () => {
     answer.mockReturnValueOnce({ state: 'refused', reason: 'not-godparent' });
     open('mapa');

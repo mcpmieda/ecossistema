@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { PT_BR_COLLATOR_V1 } from '../../../shared/locale-format-v1';
 import { SCHOOL, type SchoolClass, type Student } from '../school';
 import { REFUSALS, saveChange } from '../server';
+import { together } from './measures';
 import { desksOf } from './plans';
 
 /** Who sits on each seat, from the front row, left to right; null on an empty one. */
@@ -14,6 +15,12 @@ export type Desks = ReturnType<typeof desksOf>;
 /** Whether the teacher is one of the class's godparents: nobody else moves a student (BN-DEC-196). */
 export const arranges = ({ godparents }: Pick<SchoolClass, 'godparents'>) =>
   godparents.some(({ oid }) => oid === SCHOOL.teacher.oid);
+
+/** Who moves the students of a class, for a teacher who does not. */
+export const whoArranges = ({ godparents }: Pick<SchoolClass, 'godparents'>) =>
+  godparents.length
+    ? `Só quem é padrinho da turma muda os lugares: ${together.format(godparents.map(({ name }) => name))}.`
+    : 'Esta turma ainda não tem padrinho: ninguém muda os lugares.';
 
 /** The arrangement as the class is now: nobody who has a seat moves, whoever left frees theirs and
  * whoever has none yet takes the first free one, by the call: who came last is the last of it. With nothing

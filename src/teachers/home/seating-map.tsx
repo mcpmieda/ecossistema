@@ -13,9 +13,8 @@ import { subjectName } from '../subjects';
 import { Face } from '../ui';
 import { RoomPicture, RoomScreen, useStage } from './room';
 import star from './assets/estrela-xerife.webp';
-import { together } from './measures';
 import { planOf, seatsFor, type Point } from './plans';
-import { arranges, freeDesks, seatName, type Desks, type Seating } from './seating';
+import { arranges, freeDesks, seatName, whoArranges, type Desks, type Seating } from './seating';
 import { nameIn } from './standing';
 
 /** From this many px a press on a student is a drag. */
@@ -35,12 +34,6 @@ function seatAt([x, y]: Point, seats: readonly Point[], ratio: number): number |
   const far = seats.map(([left, top]) => Math.hypot(left - x, (top - y) * ratio));
   return far.indexOf(Math.min(...far));
 }
-
-/** Who moves the students of a class, for a teacher who does not. */
-const whoArranges = ({ godparents }: SchoolClass) =>
-  godparents.length
-    ? `Só quem é padrinho da turma muda os lugares: ${together.format(godparents.map(({ name }) => name))}.`
-    : 'Esta turma ainda não tem padrinho: ninguém muda os lugares.';
 
 /**
  * Where each student sits, arranged by the godparents of the class: dragged with the finger or the mouse, or
