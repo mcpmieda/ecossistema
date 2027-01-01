@@ -26,8 +26,15 @@ const packed = async (bytes: Bytes): Promise<Bytes> =>
     ).arrayBuffer(),
   );
 
-type Part = { name: Bytes; way: number; time: number; check: number; size: number; body: Bytes };
-function partsIn(file: ArrayBuffer): Part[] {
+export type Part = {
+  name: Bytes;
+  way: number;
+  time: number;
+  check: number;
+  size: number;
+  body: Bytes;
+};
+export function partsIn(file: ArrayBuffer): Part[] {
   const view = new DataView(file);
   let end = file.byteLength - END_SIZE;
   while (view.getUint32(end, true) !== END) end -= 1;
@@ -53,28 +60,78 @@ function partsIn(file: ArrayBuffer): Part[] {
   });
 }
 
+export const nameOf = ({ name }: Part) => new TextDecoder().decode(name);
+/** What is in a part, once it is open. */
+export const openedPart = ({ way, body }: Part): Promise<ArrayBuffer> => {
+  const packed = new Blob([body]);
+  const open = new DecompressionStream('deflate-raw');
+  return new Response(way ? packed.stream().pipeThrough(open) : packed).arrayBuffer();
+};
+
+/** How to go back on a change: each part of the file that it changed, packed as it was, and how it left it. One of them is
+ * null when it put the part in, or took it out. */
+export type Back = readonly {
+  readonly name: string;
+  readonly was: Part | null;
+  readonly now: number | null;
+}[];
+const checksIn = (file: ArrayBuffer) =>
+  new Map(partsIn(file).map((part) => [nameOf(part), part.check]));
+export function backOf(before: ArrayBuffer, after: ArrayBuffer): Back {
+  const old = new Map(partsIn(before).map((part) => [nameOf(part), part]));
+  const now = checksIn(after);
+  const changed = [...new Set([...old.keys(), ...now.keys()])].filter(
+    (name) => old.get(name)?.check !== now.get(name),
+  );
+  return changed.map((name) => {
+    const was = old.get(name);
+    return {
+      name,
+      // By themselves, for the whole file not to be kept with them.
+      was: was ? { ...was, name: was.name.slice(), body: was.body.slice() } : null,
+      now: now.get(name) ?? null,
+    };
+  });
+}
+/** The file without that change, byte by byte; null when something else changed the same parts after it. */
+export async function goBack(file: ArrayBuffer, back: Back): Promise<Blob | null> {
+  const now = checksIn(file);
+  if (back.some((one) => (now.get(one.name) ?? null) !== one.now)) return null;
+  return withParts(file, new Map(back.map(({ name, was }) => [name, was])));
+}
+
 /** The first day a file of these can be of. */
 const DAY_ONE = 0x210000;
-/** The same file with these contents in the place of theirs, by their names inside it. One that is not there is put in
- * it. */
+const partOf = async (
+  part: Pick<Part, 'name' | 'time'>,
+  content: string | Bytes,
+): Promise<Part> => {
+  const isText = typeof content === 'string';
+  const bytes = isText ? new TextEncoder().encode(content) : content;
+  // A picture is packed already.
+  const how = isText ? { way: PACKED, body: await packed(bytes) } : { way: 0, body: bytes };
+  return { ...part, ...how, check: checkOf(bytes), size: bytes.length };
+};
+/** The same file with these contents in the place of theirs, by their names inside it, and without the ones that are
+ * null. A part that is not there is put in it. */
 export async function withParts(
   file: ArrayBuffer,
-  changed: ReadonlyMap<string, string | Bytes>,
+  changed: ReadonlyMap<string, string | Bytes | Part | null>,
 ): Promise<Blob> {
-  const before = new Map(
-    partsIn(file).map((part) => [new TextDecoder().decode(part.name), part] as const),
-  );
-  const names = new Set([...before.keys(), ...changed.keys()]);
-  const parts = await Promise.all(
-    [...names].map(async (name): Promise<Part> => {
-      const part = before.get(name) ?? { name: new TextEncoder().encode(name), time: DAY_ONE };
+  const before = new Map(partsIn(file).map((part) => [nameOf(part), part]));
+  const names = [...new Set([...before.keys(), ...changed.keys()])];
+  const some = await Promise.all(
+    names.map(async (name) => {
       const next = changed.get(name);
-      if (next === undefined) return part as Part;
-      const bytes = typeof next === 'string' ? new TextEncoder().encode(next) : next;
-      const body = await packed(bytes);
-      return { ...part, way: PACKED, check: checkOf(bytes), size: bytes.length, body };
+      const old = before.get(name);
+      if (next === undefined) return old!;
+      const fresh = { name: new TextEncoder().encode(name), time: DAY_ONE };
+      return typeof next === 'string' || next instanceof Uint8Array
+        ? partOf(old ?? fresh, next)
+        : next;
     }),
   );
+  const parts = some.filter((part) => part !== null);
   const pieces: Bytes[] = [];
   const list: Bytes[] = [];
   let at = 0;

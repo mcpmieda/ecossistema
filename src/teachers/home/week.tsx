@@ -39,6 +39,7 @@ import { toneOf } from '../ui';
 import { isOver, RESOURCES, type BookingsState, type Place } from './bookings';
 import { go } from './pages';
 import { useDayLine, type DayLine } from './day-line';
+import { steady } from './steady';
 import { agendaDays, DayPopover, markTold, YearCalendar, type Dated } from './year-calendar';
 
 const SHIFTS = [
@@ -201,8 +202,9 @@ function LessonButton({
   );
 }
 
+const FREE = <Plus size={13} aria-hidden="true" />;
 /** The projectors and the video room on one day, lesson by lesson: who has each, and what is free. */
-function Lent({
+const Lent = steady(function Lent({
   day,
   now,
   picked,
@@ -243,7 +245,7 @@ function Lent({
           bookings.book(resource.id, place);
         }}
       >
-        {held ? held.label : <Plus size={13} aria-hidden="true" />}
+        {held ? held.label : FREE}
       </button>
     );
   };
@@ -296,7 +298,7 @@ function Lent({
       </table>
     </section>
   );
-}
+});
 
 /** One lesson: when it is, its room, and what is booked for it. */
 function LessonPanel({
@@ -527,12 +529,13 @@ function toldOf(sight: readonly string[], { mine }: BookingsState): string {
   return `${lessons}, ${counted(mine.filter(({ day }) => sight.includes(day)).length, 'reserva')}`;
 }
 /** What is in sight, with the ways to another week, to today and to the year, and beside them what closes next. */
-function AgendaHead({
+const AgendaHead = steady(function AgendaHead({
   phone,
   day,
-  sight,
+  span,
   told,
-  line,
+  isStart,
+  isEnd,
   isAway,
   works,
   onDay,
@@ -541,10 +544,12 @@ function AgendaHead({
 }: Readonly<{
   phone: boolean;
   day: string;
-  sight: readonly string[];
-  /** How much there is in those days. */
+  /** The days in sight, and how much there is in them. */
+  span: string;
   told: string;
-  line: DayLine;
+  /** There is no week before it, or after it. */
+  isStart: boolean;
+  isEnd: boolean;
   /** Today is not the day chosen, or is not in sight. */
   isAway: boolean;
   works: readonly Dated[];
@@ -569,7 +574,7 @@ function AgendaHead({
           isIconOnly
           variant="ghost"
           aria-label="Semana anterior"
-          isDisabled={line.isStart}
+          isDisabled={isStart}
           onPress={() => onTurn(-1)}
         >
           <ChevronLeft size={26} aria-hidden="true" />
@@ -577,7 +582,7 @@ function AgendaHead({
         <DayPopover label="Escolher o dia" works={works} day={day} onDay={onDay}>
           <Button variant="ghost" className="tw-span">
             <span>
-              {spanOf(sight, phone)}
+              {span}
               <ChevronDown size={14} aria-hidden="true" />
             </span>
             <small>{told}</small>
@@ -587,7 +592,7 @@ function AgendaHead({
           isIconOnly
           variant="ghost"
           aria-label="Próxima semana"
-          isDisabled={line.isEnd}
+          isDisabled={isEnd}
           onPress={() => onTurn(1)}
         >
           <ChevronRight size={26} aria-hidden="true" />
@@ -608,7 +613,7 @@ function AgendaHead({
       </ul>
     </header>
   );
-}
+});
 
 /** The day chosen, with what the calendar has on it; of a Saturday with lessons, the sheet says it. */
 function DayTold({ day }: Readonly<{ day: string }>) {
@@ -687,9 +692,10 @@ function Agenda({
       <AgendaHead
         phone={phone}
         day={day}
-        sight={sight}
+        span={spanOf(sight, phone)}
         told={toldOf(sight, bookings)}
-        line={line}
+        isStart={line.isStart}
+        isEnd={line.isEnd}
         isAway={isAway}
         works={works}
         onDay={choose}
@@ -790,7 +796,7 @@ export function Week({
     'works'
   >
 >) {
-  const works = worksOf(parts);
+  const works = useMemo(() => worksOf(parts), [parts]);
   if (!isYear) return <Agenda {...agenda} works={works} />;
   const { at, phone, onAt } = agenda;
   return (
