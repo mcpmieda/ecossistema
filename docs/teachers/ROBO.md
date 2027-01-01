@@ -6,7 +6,7 @@ Estudo de 01/01/2027, a pedido do responsável (BN-DEC-206). Diz como o robô do
 
 ## Em uma tela
 
-1. **O risco decide, e não a tela.** Uma escada de cinco degraus serve para tudo. Ver é livre; o que se desfaz fácil é feito na hora; o que vale ou aparece para os outros pede o sim; muita coisa de uma vez, só com o dedo; e há o que ele nunca faz.
+1. **O risco decide, e não a tela.** Uma escada de cinco degraus serve para tudo. Ver é livre; o que se desfaz fácil é feito na hora; o que vale ou aparece para os outros pede o sim; muita coisa de uma vez pede o sim com a lista à vista; e há o que ele nunca faz.
 2. **O sim vale para uma mudança exata**, com "de quanto para quanto", e quem recusa é o servidor.
 3. **No ao vivo ele conversa.** O que se ouve é para ele, e "sim", "quero" e "pode" respondem à pergunta que está na tela, também para nota.
 4. **Um "desfaz" só**, que sabe qual foi a última coisa feita, em qualquer tela, e só diz "desfiz" depois que a escola confirmou.
@@ -20,7 +20,7 @@ Estudo de 01/01/2027, a pedido do responsável (BN-DEC-206). Diz como o robô do
 | **0. Mostra** | nada muda | na hora, sem perguntar |
 | **1. Faz** | uma coisa só, simples, que volta com certeza | na hora, **se entendeu com certeza**; diz o que fez e deixa "Desfazer" |
 | **2. Confirma** | vale nota, aparece para outros ou ocupa algo da escola, e dá para voltar | mostra a mudança e pergunta; vale o toque ou a voz |
-| **3. Só no toque** | muita coisa já gravada de uma vez, várias pessoas, ou difícil de voltar | mostra quantos e quais; a voz não basta |
+| **3. Confirma o lote** | muita coisa já gravada de uma vez, várias pessoas, ou difícil de voltar | diz quantos, mostra a lista e pergunta: "São 12 notas da Prova do 6A. Mudo todas?". O "sim" falado vale, e um só "desfaz" volta tudo. Só pede o toque se ouviu mal o número ou se a lista não cabe na tela |
 | **4. Não faz** | não se desfaz, ou não é do professor | diz por que e onde se faz |
 
 **Entendeu com certeza** quer dizer: um item só serve, e o nome foi dito igual, e não parecido. Na dúvida, o degrau 1 pergunta como o 2. Responsável, 01/01/2027: "se ele entender certo pode sim, para essas tarefas mais simples. Para as notas, continua perguntando".
@@ -318,7 +318,7 @@ Um colega de trabalho animado e gente boa, que conhece a escola e não enrola. F
 | Nenhum abaixo | Ninguém abaixo de 60% no 3º trimestre, no 7B. | Boa notícia: ninguém no vermelho no 7B este trimestre. |
 | **Alguns abaixo** | Abaixo de 60% no 3º trimestre, no 7B: 8 de 28 alunos (29%). | No 7B, 8 de 28 estão abaixo da média este trimestre. |
 | **Faltas** | Davi, 6 faltas no mês. | O Davi faltou 6 vezes este mês. |
-| **Apagar muitas** | 12 notas do 7B, Prova | Isso apaga 12 notas já gravadas da Prova do 7B. Se for isso, toque em "Apagar 12 notas". |
+| **Apagar muitas** | 12 notas do 7B, Prova | São 12 notas já gravadas da Prova do 7B. Apago todas? |
 | Não é com ele | Apagar de vez é só com você, na Lixeira. | Apagar de vez eu não faço: é com você, na Lixeira. |
 | Acabou a cota | Acabaram as perguntas à IA. Voltam à meia-noite. | Por hoje acabou minha cota de pensar; volta à meia-noite. Nota e turma continuam normais. |
 
