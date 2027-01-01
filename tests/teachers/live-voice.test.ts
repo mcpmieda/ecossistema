@@ -236,6 +236,17 @@ describe('whom something said in the classroom is for', () => {
     expect(orderIn('pera, quem faltou na prova')).toBeNull();
   });
 
+  it('takes who is to sit where, and not a student who is told to move', () => {
+    const isToRoom = (text: string) => isOfRoom(text, heard(text));
+    expect(isToRoom('põe o Davi do lado da Ana')).toBe(false);
+    expect(isToRoom('troca o Davi de lugar com a Ana')).toBe(false);
+    expect(isToRoom('Davi, troca de lugar com a Ana')).toBe(true);
+    expect(isToRoom('Davi, senta do lado da Ana')).toBe(true);
+    expect(meant('muda o Davi de lugar')).toBe('ask');
+    expect(meant('muda de lugar, menino')).toBe('room');
+    expect(meant('pode mudar', ASKED)).toBe('ask');
+  });
+
   it('tells the class from a request that the robot would understand alone', () => {
     for (const text of ['gente, quem faltou hoje', 'estudem pra recuperação'])
       expect(isOfRoom(text, heard(text))).toBe(true);

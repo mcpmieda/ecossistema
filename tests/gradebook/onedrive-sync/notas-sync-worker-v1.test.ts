@@ -482,6 +482,17 @@ describe('Student Portal minute of work, next to the database', () => {
   });
 });
 
+it('takes the notice of the tests with the clock ahead by POST, and only from GitHub', async () => {
+  const ask = (method: string) =>
+    worker.fetch(
+      new Request(`${origin}/bateria-falhou`, { method }) as Parameters<typeof worker.fetch>[0],
+      envV1(),
+      context().ctx,
+    );
+  expect((await ask('POST')).status).toBe(401);
+  expect((await ask('GET')).status).toBe(404);
+});
+
 describe('a coordinator left on older code after a deploy', () => {
   const older = { id: 'v1', timestamp: '2026-11-14T14:00:00Z' };
   const newer = { id: 'v2', timestamp: '2026-11-14T16:00:00Z' };

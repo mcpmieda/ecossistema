@@ -9,6 +9,10 @@ import {
 import type { PortalAdminServiceBindingV1 } from '../../shared/student-portal-contracts/ports-v1';
 import type { SheetJs } from '../../src/features/gradebook/import/spreadsheet-recognizer';
 import {
+  CLOCK_AHEAD_NOTICE_PATH_V1,
+  handleClockAheadNoticeV1,
+} from '../../server/platform/clock-ahead-notice-v1';
+import {
   graphCreateDriveSubscriptionV1,
   graphDeleteSubscriptionV1,
   graphDownloadWorkbookV1,
@@ -77,6 +81,8 @@ export { NotasSyncCoordinatorV1 };
  * - `NotasSyncReaderV1.fetch`: the same read through `SELF`, used when `/ler` is not available.
  * - `POST /portal-agendado` (same secret): the Student Portal's minute of work, asked by the cron
  *   here so it runs in São Paulo too (`PORTAL_SCHEDULER`, see the Portal's PortalSchedulerEntrypoint).
+ * - `POST /bateria-falhou` (token signed by GitHub): the tests with the clock ahead failed, and the
+ *   school is told (see handleClockAheadNoticeV1).
  */
 export interface NotasSyncEnvV1 extends Omit<SyncCoordinatorEnvV1, 'SELF'> {
   NOTAS_SYNC?: DurableObjectNamespace<NotasSyncCoordinatorV1>;
@@ -603,6 +609,8 @@ export default {
       return handleReadRequestV1(request, env);
     if (request.method === 'POST' && pathname === PORTAL_SCHEDULED_PATH_V1)
       return handlePortalScheduledRequestV1(request, env);
+    if (request.method === 'POST' && pathname === CLOCK_AHEAD_NOTICE_PATH_V1)
+      return handleClockAheadNoticeV1(request, env);
     return new Response('Not found', { status: 404 });
   },
   async scheduled(controller, env, ctx) {

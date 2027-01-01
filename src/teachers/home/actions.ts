@@ -15,6 +15,7 @@ import {
   type Told,
 } from './answers';
 import { nameOf } from './measures';
+import { seatsTold } from './seats/plan';
 import { classIn, NOTHING, partCalled, restOf, type Reading } from './understand';
 
 type Graded = { target: SchoolClass; people: ReturnType<typeof peopleOf>; doubt?: Told };
@@ -142,6 +143,8 @@ function toldOf(action: AssistantActionV1, known: Known, named: SchoolClass | nu
       return { line: '', work: action };
     case 'aloud':
       return { line: '', aloud: action.on };
+    case 'seat':
+      return seatsTold(action, named ? { ...known, group: named, inSight: true } : known);
     case 'book':
       return bookRead(action, known);
     case 'ask':

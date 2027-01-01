@@ -57,12 +57,14 @@ import { recordedEars } from './live/recorded-ears';
 import { takenOf, type LiveRead } from './live/take';
 import { useLive, type Live } from './live/use-live';
 import { expectedWords } from './expected';
-import { aimAt, hear, type Aim, type Hearing } from './hearing';
+import { aimAt, hear, listener, type Aim, type Hearing } from './hearing';
 import { capital, nameOf, refOf, together } from './measures';
 import { NewWorkCard } from './new-work/card';
 import { ideasOf, isReady, lineOf } from './new-work/draft';
 import { replyIn, WHAT, workIn } from './new-work/reading';
 import { useNewWork } from './new-work/use-new-work';
+import { isSame, type Seating } from './seating';
+import { seatsIn } from './seats/said';
 import type { SetMark } from './panels';
 import { Clip } from './papers/clip';
 import { NotRead } from './papers/file-kind';
@@ -247,6 +249,8 @@ type Answer = {
   lesson?: NonNullable<Reading['lessons']>;
   /** It is to answer out loud from now on, or only here. */
   aloud?: boolean;
+  /** How a class would sit, seen in its map while it waits for a yes. */
+  plan?: { group: string; seats: Seating };
 };
 /** With what the robot says out loud, when it is told to. */
 const MOUTH = mouthOf();
@@ -601,6 +605,8 @@ export function useAssistant({
   onUndo,
   onBook,
   onParts,
+  seating,
+  onSeats,
 }: {
   grades: Grades;
   group: SchoolClass;
@@ -633,6 +639,10 @@ export function useAssistant({
   ) => Booked & { ways?: readonly { label: string; book: () => Booked }[] };
   /** What some classes have a grade in now, once the school made a new activity. */
   onParts: Parameters<typeof useNewWork>[0];
+  /** How the class in sight sits now. */
+  seating: Seating;
+  /** Puts the class in sight as it was said, and gives how to go back on it; null when the school did not take it. */
+  onSeats: (seats: Seating) => Promise<(() => void) | null>;
 }) {
   const [shown, setShown] = useState(shownBefore);
   const [answer, setAnswer] = useState<Answer>(REST);
@@ -716,6 +726,9 @@ export function useAssistant({
   /** For what is undone from an answer that came after the page was drawn again. */
   const latestUndo = useRef(undo);
   latestUndo.current = undo;
+  /** The class that is there by now, for a yes to what was asked before. */
+  const here = useRef({ group: group.id, seating, onSeats, onOpen });
+  here.current = { group: group.id, seating, onSeats, onOpen };
   /** The last grade of an assessment was typed by hand: that is worth a star too. */
   const finished = ({ id, label }: SchoolClass, at: string) =>
     setAnswer({
@@ -785,6 +798,7 @@ export function useAssistant({
     booked,
     partOf: (one) => usualPart(one, grades[one.id]!, termOf(one.id)),
     work: work.draft,
+    seating,
     isAloud: MOUTH.isOn,
   };
   const remember = (asked: string, did: AssistantActionV1 | null, said: string) => {
@@ -838,7 +852,7 @@ export function useAssistant({
     const card = { says: text, action: did };
     setAnswer({
       kind: 'said',
-      line: `${line} Antes de abrir o mapa, quer ${marks.size ? 'gravar ou ' : ''}descartar ${what}?`,
+      line: `${withNames(line, grades)} Antes de abrir o mapa, quer ${marks.size ? 'gravar ou ' : ''}descartar ${what}?`,
       mood: 'ask',
       read: true,
       cards: [
@@ -869,8 +883,10 @@ export function useAssistant({
     const its = reading as Reading;
     const ofWork = workOf(text, its, read);
     if (ofWork) return ofWork;
-    const isElsewhere = its.rooms !== undefined && page !== 'escola';
+    const isElsewhere = (its.rooms !== undefined && page !== 'escola') || its.plan !== undefined;
     if (did && isElsewhere && waits(latest.current)) return askFirst(text, did, its, read);
+    const ofSeats = seatsOf(text, its, read);
+    if (ofSeats) return ofSeats;
     const told = tellHeld(its, aim, heard.clean);
     if (told !== null) {
       remember(text, did, told);
@@ -884,8 +900,9 @@ export function useAssistant({
   /** While a new activity waits in its card, over the page, nothing else is changed nor opened: what was only asked is
    * answered. */
   const besideWork = (text: string, its: Reading, read: Read): Came => {
-    const { line, cards, marks, doubts, booking } = its;
-    if (!line || booking || marks.length + doubts.length > 0) return fail(WORK_FIRST, read, true);
+    const { line, cards, marks, doubts, booking, plan } = its;
+    if (!line || booking || plan || marks.length + doubts.length > 0)
+      return fail(WORK_FIRST, read, true);
     setAnswer({
       kind: 'said',
       line: withNames(line, grades),
@@ -905,6 +922,79 @@ export function useAssistant({
     setAnswer(ideas.length ? { kind: 'said', line, mood: 'ask', read: true, cards: ideas } : REST);
     remember(text, read.did, line);
     return cameOf(line, read, true);
+  };
+  /** Puts the class as it was shown, once the teacher says yes. With another class there by now, or with this one
+   * arranged by somebody else meanwhile, it is shown and asked again. */
+  const sitThem = async (
+    text: string,
+    action: ActionV1<'seat'>,
+    { from, to }: NonNullable<Reading['plan']>,
+    asked: string,
+  ): Promise<Came> => {
+    const { group: now, seating: sits, onSeats: save } = here.current;
+    if (now !== asked || !isSame(from, sits)) {
+      const came = await latestTake.current(text, { action });
+      if (now === asked)
+        setAnswer((next) => ({ ...next, line: `O mapa mudou enquanto isso. ${next.line}` }));
+      return came ?? cameOf('', UNREAD, false);
+    }
+    const back = await save(to);
+    if (!back) return fail('Não consegui mudar os lugares agora. Tente de novo.', UNREAD, true);
+    const say = (line: string, act?: () => void) =>
+      setAnswer({
+        kind: 'said',
+        line,
+        mood: 'back',
+        read: true,
+        action: act && { label: UNDO, act },
+      });
+    say('Pronto: lugares mudados.', () => {
+      const { group: shown, seating: sit, onOpen: open } = here.current;
+      if (shown === asked && isSame(to, sit)) {
+        back();
+        return say('Desfeito: cada um voltou para o lugar de antes.');
+      }
+      // The map undoes its own last change, which by now is not this one.
+      open({ group: asked, page: 'mapa' });
+      say(`Para voltar atrás, use o Desfazer do mapa do ${action.class}.`);
+    });
+    return cameOf('Lugares mudados.', UNREAD, true);
+  };
+  /** Who sits where is seen in the map of the class. So is how it would be, which is asked before it is so. */
+  const seatsOf = (text: string, its: Reading, read: Read): Came | null => {
+    const { target, found, plan } = its;
+    const { did } = read;
+    if (did?.do !== 'seat' || !target || !found.length) return null;
+    const line = withNames(its.line, grades);
+    const isHere = !waits(latest.current);
+    if (isHere) onOpen({ group: target.id, page: 'mapa' });
+    const ids = found.flatMap(({ number }) => idsOf(grades[target.id]!, number));
+    const seen = {
+      kind: 'said',
+      read: true,
+      goes: 'mapa',
+      at: isHere ? ids.map((id) => `.tm-seats [data-student="${id}"]`) : undefined,
+    } as const;
+    setAnswer(
+      plan
+        ? {
+            ...seen,
+            line: `${line} Posso mudar?`,
+            mood: 'ask',
+            plan: { group: target.id, seats: plan.to },
+            cards: [
+              {
+                label: 'Sim, mudar',
+                action: null,
+                act: () => sitThem(text, { ...did, class: nameOf(target) }, plan, target.id),
+              },
+              { label: 'Não', action: null, act: refuse },
+            ],
+          }
+        : { ...seen, line, mood: 'show' },
+    );
+    remember(text, did, its.line);
+    return cameOf(its.line, read, true);
   };
   /** Says what somebody has, when that is what was asked, or what was told is there already. */
   const tellHeld = (reading: Reading, aim: Aim, text: string): string | null => {
@@ -986,6 +1076,8 @@ export function useAssistant({
     const goes = opened ? pageFor(opened, false) : pageOf(target);
     return offer(`Abri o ${nameOf(target)}. Era outra?`, text, ways, goes);
   };
+  const latestTake = useRef(take);
+  latestTake.current = take;
   /** The same, with what comes `first` done to the grades that wait: what was saved is said with the answer. */
   const takeAfter = async (text: string, made: Made): Promise<Came | null> => {
     const { first } = made;
@@ -1178,10 +1270,20 @@ export function useAssistant({
     const said = isTold ? cardSaid(texts, isSpoken) : null;
     return said ?? workSaid(text) ?? (isTold ? null : studentSaid(texts, isSpoken));
   };
-  /** A request for a new activity, or of the one that waits, that the page understands alone. */
+  /** Who sits where, or is to sit, as the page understands it alone. */
+  const seatIn = (texts: readonly string[], isSpoken: boolean): AssistantActionV1 | null => {
+    const { listen } = listener(known, isSpoken);
+    for (const text of texts) {
+      const found = seatsIn({ heard: listen(text) }, { isOnMap: page === 'mapa' });
+      if (found) return found;
+    }
+    return null;
+  };
+  /** A request for a new activity, or of the one that waits, or of the seats, that the page understands alone. */
   const withWork = (text: string, made: Made): Made => {
     if (made.action) return made;
-    const action = workIn([text, ...(made.spoken?.others ?? [])], known, work.draft);
+    const texts = [text, ...(made.spoken?.others ?? [])];
+    const action = workIn(texts, known, work.draft) ?? seatIn(texts, made.spoken !== undefined);
     return action ? { ...made, action, how: 'typed' } : made;
   };
   /** How the page reads what was heard while it is live, without doing any of it. */
@@ -1194,10 +1296,11 @@ export function useAssistant({
     try {
       const hearing = hear([text], 'heard', known, before);
       const { is, alone, heard } = hearing;
-      // Of a new activity: to begin one, or of the one that waits.
+      // Of a new activity, to begin one or of the one that waits, or of the seats.
       const isOfWork =
         (work.draft && replyIn(text, known, work.draft) !== null) ||
-        workIn([text], known, work.draft) !== null;
+        workIn([text], known, work.draft) !== null ||
+        seatsIn(hearing, { isOnMap: page === 'mapa' }) !== null;
       // Of a class that is not theirs, why not is what the page knows, also when it was only to open it.
       const isSure = heard.isLost
         ? alone.isRead || isOnTheWay(heard.said.request)

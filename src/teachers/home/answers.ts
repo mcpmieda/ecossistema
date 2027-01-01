@@ -64,6 +64,7 @@ import {
 import type { Draft } from './new-work/draft';
 import { forAll, hasStarted, meanOf, round, standingOf, sumOf, total } from './standing';
 import { classIn, partCalled, type Card, type Reading } from './understand';
+import type { Seating } from './seating';
 
 /*
  * What the page answers by itself. Claude, or the robot alone, only says what is wanted: the counting is
@@ -92,6 +93,8 @@ export type Known = {
   work?: Draft | null;
   /** The robot answers out loud. */
   isAloud?: boolean;
+  /** How the class in sight sits now, also before the school has it. */
+  seating?: Seating;
   /** How the year ended, once somebody asks and it is read; null when it could not be. */
   finals?: TeachersFinalsV1 | null;
 };
@@ -661,7 +664,7 @@ const CHOICES = 8;
  * is asked, and what is said next is of whoever is of it. */
 export function askWho(
   { name, found }: ReturnType<typeof peopleOf>[number],
-  action: ActionV1<'student'> | ActionV1<'grade'>,
+  action: ActionV1<'student' | 'grade' | 'seat'>,
 ): Told {
   if (found.length > CHOICES)
     return { line: `São ${found.length} alunos com esse nome. De qual turma?` };
