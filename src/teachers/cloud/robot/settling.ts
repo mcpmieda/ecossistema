@@ -118,8 +118,8 @@ export type Told = {
   readonly now: Now;
   /** How many lines that speak of the questions by their numbers were put right. */
   readonly notices: number;
-  /** Where the answers are marked was put right. */
-  readonly hasCard: boolean;
+  /** Where the answers are marked: put right or, when it is not as the others are, for the teacher to see. */
+  readonly card: 'right' | 'odd' | null;
   readonly left: readonly Element[];
   readonly hasCounted: boolean;
 };
@@ -144,10 +144,7 @@ export function settle(open: Open, { parts, left }: Done): Told {
     const map = maps.find((one) => slots.every(({ number }) => one.has(number)));
     return map ? cardAgain(slots, map) : 'odd';
   });
-  // One that is not as the others is for the teacher to see.
-  const lost = cards
-    .filter((_, nth) => ends[nth] === 'odd')
-    .flatMap((slots) => slots.map(({ place }) => around(place, 'tbl') ?? place));
+  const lost: Element[] = [];
   const places = cards.flat().map(({ place }) => place);
   const partOf = (paragraph: Element) =>
     exam.findIndex((part) =>
@@ -171,6 +168,6 @@ export function settle(open: Open, { parts, left }: Done): Told {
   }
   parts.forEach((part) => writeNumbers(part, now));
   const hasCounted = countAgain(open, parts.flat(), now);
-  const hasCard = ends.includes('right');
-  return { now, notices, hasCard, hasCounted, left: [...left, ...lost] };
+  const card = (['odd', 'right'] as const).find((one) => ends.includes(one)) ?? null;
+  return { now, notices, card, hasCounted, left: [...left, ...lost] };
 }

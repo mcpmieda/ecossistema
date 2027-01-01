@@ -23,6 +23,7 @@ import {
   under,
   WHY,
 } from './cloud-server';
+import { withoutStudent } from './copies';
 import { Empty } from './empty';
 import { Things, ThingsSkeleton, type Look } from './files';
 import { FolderBar, Found, NothingHere } from './folder-view';
@@ -660,7 +661,8 @@ export function CloudPage({
           onCopy={async () => {
             const { name } = viewed.item;
             try {
-              const body = new Blob([await readContent(viewed.trail, 'file')]);
+              const file = await readContent(viewed.trail, 'file');
+              const body = (await withoutStudent(viewed.item, file)) ?? new Blob([file]);
               const item = await sendFile(TOP, { name, body, clash: 'rename' });
               toEdit.current = item.id;
               setViewed({ trail: trailOf(TOP, item), item });

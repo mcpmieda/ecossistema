@@ -1,8 +1,9 @@
-import type { CloudEditV1 } from '../../../../shared/teachers/cloud-v1';
+import type { CloudEditV1, WordOrderV1 } from '../../../../shared/teachers/cloud-v1';
 import { inDigitsV1 } from '../../../../shared/teachers/numbers-v1';
 import { plainV1 } from '../../../../shared/teachers/names-v1';
 import type { Line } from './pages';
 import { any, asWords, whole, withoutEnd } from './ways';
+import type { WordQuestion } from './word';
 
 /*
  * What the page understands by itself of the document that is open, at once and for nothing: questions read or taken
@@ -11,6 +12,8 @@ import { any, asWords, whole, withoutEnd } from './ways';
  * part of the document that it is of.
  */
 export type DocumentOrder =
+  /** More than words, which only a Word document has. */
+  | { readonly do: 'arrange'; readonly orders: readonly WordOrderV1[]; readonly line: string }
   | { readonly do: 'edit'; readonly edits: readonly CloudEditV1[]; readonly line: string }
   | { readonly do: 'tell'; readonly line: string }
   /** What is still to be said, which goes after what `begins`. */
@@ -86,6 +89,8 @@ const OF_QUESTION = new RegExp(
 );
 export type Question = {
   readonly number: number;
+  /** Where it begins, in a Word document: with all that is of it, it goes out or to another place as one thing. */
+  readonly at?: string;
   /** Up to the next one. */
   readonly lines: readonly Line[];
   /** What is only of it: after where it is answered comes the text of the next ones. Null when nothing tells. */
@@ -118,6 +123,12 @@ export function questionsOf(lines: readonly Line[]): Question[] {
     return { number, lines: last, own: last };
   });
 }
+/** The questions of a Word document, which knows more of them than its lines tell. */
+export const questionsOfExam = (all: readonly WordQuestion[]): Question[] =>
+  all.map(({ at, number, lines, isSure }) => {
+    const own = lines.length ? lines : [[at, ''] as const];
+    return { at, number, lines: own, own: isSure ? own : null };
+  });
 const QUESTION_AS_IT_IS = /^\s*(?:quest[ãa]o\s*)?\d{1,2}\s*[.)ºª°:–_-]*\s*/iu;
 /** As much of it as tells it from another. */
 const BEGINS = 45;
@@ -171,10 +182,12 @@ const NTHS = ['primeira', 'segunda', 'terceira'];
 const OF_SAME = whole(
   String.raw`tira das questoes (\d{1,2}):? (?:e |foi )?a (${NTHS.join('|')}|ultima)`,
 );
-const beginsOf = ({ lines: [line] }: Question) => {
-  const text = line![1].replace(QUESTION_AS_IT_IS, '').replace(/\s+/gu, ' ').trim();
+export const beginsWith = (words: string) => {
+  const text = words.replace(/\s+/gu, ' ').trim();
   return text.length > BEGINS ? `${text.slice(0, BEGINS).trimEnd()}…` : text;
 };
+const beginsOf = ({ lines: [line] }: Question) =>
+  beginsWith(line![1].replace(QUESTION_AS_IT_IS, ''));
 function whichOne({ plain }: Said, all: readonly Question[]): DocumentOrder | null {
   const [, which, nth] = OF_SAME.exec(plain) ?? [];
   if (which) {
@@ -247,6 +260,8 @@ function inOrder(
   if (last && Number(last) !== all.length) return null;
   if (!wrong.length)
     return { do: 'tell', line: `A numeração já está certa: de 1 a ${all.length}.` };
+  if (all[0]!.at !== undefined)
+    return { do: 'arrange', orders: [{ do: 'number' }], line: 'Pus os números em ordem' };
   // What Word numbers by itself, and what is told of by its number, is not only to be written over.
   const isToldOf = lines.some((line) => !starts.has(line) && TELLS_NUMBERS.test(beside(line[1])));
   if (isToldOf || wrong.some(({ lines: [line] }) => line![2])) return null;
@@ -476,7 +491,12 @@ function takeQuestions({ plain }: Said, all: readonly Question[]): DocumentOrder
   if (!gone || gone.some(({ own }) => !own)) return null;
   return without(gone, all);
 }
+const said = (some: readonly Question[]) => some.map(({ number }) => number).join(' e ');
 function without(gone: readonly Question[], all: readonly Question[]): DocumentOrder {
+  const tells = `Tirei ${gone.length === 1 ? 'a questão' : 'as questões'} ${said(gone)}`;
+  const places = gone.flatMap(({ at }) => at ?? []);
+  if (places.length)
+    return { do: 'arrange', orders: [{ do: 'take', questions: places }], line: tells };
   const first = all.findIndex((one) => gone.includes(one));
   const after = all.slice(first);
   // Only when they go on from it: in a second list they begin again.
@@ -489,14 +509,56 @@ function without(gone: readonly Question[], all: readonly Question[]): DocumentO
     return { at, text: numbered(text, number - less), after: false };
   });
   const taken = gone.flatMap(({ own }) => own!.map(([at]) => ({ at, text: null, after: false })));
-  const numbers = gone.map(({ number }) => number).join(' e ');
   return {
     do: 'edit',
     edits: [...taken, ...renumbered],
-    line: [
-      `Tirei ${gone.length === 1 ? 'a questão' : 'as questões'} ${numbers}`,
-      `${others.length ? ' e acertei o número das outras' : ''}.`,
-    ].join(''),
+    line: `${tells}${others.length ? ' e acertei o número das outras' : ''}.`,
+  };
+}
+const THE = String.raw`(?:a )?(?:${QUESTIONS} ?)?(\S+)(?: (?:questao|pergunta))?`;
+/** "Passa a 3 para depois da 5", "põe a questão 2 no fim". */
+const MOVES = whole(
+  [
+    `(?:(?:pass|mov|coloc|bot|lev|jog|mud)[a-z]*|poe|por|ponha) ${THE} (?:de lugar )?`,
+    any(
+      `(?:(?:la )?(?:para|pra) )?(antes|depois) d${THE}`,
+      '(?:para|pra|pro|no|ao) (?:o )?(fim|final|comeco|inicio)(?: da prova)?',
+    ),
+  ].join(''),
+);
+const TRADES = whole(`(?:troc|invert)[a-z]* ${THE} (?:com|e|pela) ${THE}(?: de lugar)?`);
+/** A question to another place, in a Word document: what is of it goes along. */
+function moveIn({ plain }: Said, all: readonly Question[]): DocumentOrder | null {
+  const find = (word: string | undefined) => {
+    const one = word ? questionIn(word, all) : null;
+    return one?.own && one.at ? { ...one, at: one.at, place: all.indexOf(one) } : null;
+  };
+  const [, which, side, other, end] = MOVES.exec(plain) ?? [];
+  const one = find(which);
+  if (one) {
+    const of = end ? find(/^f/u.test(end) ? 'ultima' : 'primeira') : find(other);
+    if (!of || of.at === one.at) return null;
+    const to = side === 'antes' || (!side && of.place === 0) ? 'before' : 'after';
+    const where = to === 'before' ? 'antes' : 'depois';
+    return {
+      do: 'arrange',
+      orders: [{ do: 'move', question: one.at, to, of: of.at }],
+      line: `Pus a questão ${one.number} ${where} da ${of.number}`,
+    };
+  }
+  const [, first, second] = TRADES.exec(plain) ?? [];
+  const both = [find(first), find(second)].filter((each) => each !== null);
+  const [before, after] = both.sort((each, next) => each.place - next.place);
+  if (!before || !after || before.at === after.at) return null;
+  const last = all[after.place - 1]!;
+  const back = { do: 'move', question: before.at, to: 'after', of: last.at! } as const;
+  return {
+    do: 'arrange',
+    orders: [
+      { do: 'move', question: after.at, to: 'before', of: before.at },
+      ...(last.at === before.at ? [] : [back]),
+    ],
+    line: `Troquei a ${before.number} e a ${after.number} de lugar`,
   };
 }
 
@@ -654,19 +716,24 @@ export function inDocument(
   {
     isPending = false,
     thisYear = new Date().getFullYear(),
-  }: { isPending?: boolean; thisYear?: number } = {},
+    questions = questionsOf(lines),
+  }: { isPending?: boolean; thisYear?: number; questions?: readonly Question[] } = {},
 ): DocumentOrder | null {
   const said = saidIn(text);
   const bare = withoutEnd(said.plain, '.!?,;');
   const whole = { raw: said.raw.slice(0, bare.length), plain: bare };
   const short = withoutReason(whole);
-  const at = { isPending, thisYear };
+  const at = { isPending, thisYear, questions };
   return understood(whole, lines, at) ?? (short && understood(short, lines, at));
 }
 function understood(
   trimmed: Said,
   lines: readonly Line[],
-  { isPending, thisYear }: { isPending: boolean; thisYear: number },
+  {
+    isPending,
+    thisYear,
+    questions: all,
+  }: { isPending: boolean; thisYear: number; questions: readonly Question[] },
 ): DocumentOrder | null {
   const bare = trimmed.plain;
   if (isPending && SAVES.test(bare)) return { do: 'save' };
@@ -676,13 +743,13 @@ function understood(
   if (TO_EDIT.test(bare)) return { do: 'open' };
   if (SUMS.test(bare)) return { do: 'sum' };
   if (REVIEWS.test(bare)) return { do: 'review' };
-  const all = questionsOf(lines);
   return (
     readQuestion(trimmed, all) ??
     takeQuestions(trimmed, all) ??
     whichOne(trimmed, all) ??
     byWord(trimmed, all) ??
     manyIn(trimmed, all) ??
+    moveIn(trimmed, all) ??
     inOrder(trimmed, lines, all) ??
     worthIn(trimmed, all) ??
     dateIn(trimmed, lines, thisYear) ??
@@ -719,20 +786,19 @@ const SAID = new RegExp(
 );
 /** The part of the document that is spoken of, for Claude to answer sooner: the questions that were said, each with the
  * line that comes after it; null when it is of all of it. */
-export function partOf(text: string, lines: readonly Line[]): readonly Line[] | null {
+export function partOf(
+  text: string,
+  lines: readonly Line[],
+  all: readonly Question[] = questionsOf(lines),
+): readonly Line[] | null {
   const said = inDigitsV1(beside(text));
   if (OF_ALL.test(said)) return null;
-  const all = questionsOf(lines);
   const numbers = [...said.matchAll(SAID)].flatMap(([, one, other]) =>
     other ? [one, other] : [one],
   );
   const some = numbers.map((number) => questionIn(number!, all));
   if (!some.length || some.includes(null)) return null;
-  const places = new Set(
-    some.flatMap((one) => {
-      const last = lines.indexOf(one!.lines.at(-1)!);
-      return [...one!.lines, lines[last + 1]].map((line) => line?.[0]);
-    }),
-  );
-  return lines.filter(([at]) => places.has(at));
+  const placeOf = (line: Line) => lines.findIndex(([at]) => at === line[0]);
+  const parts = some.map((one) => [placeOf(one!.lines[0]!), placeOf(one!.lines.at(-1)!) + 1]);
+  return lines.filter((_, at) => parts.some(([first, last]) => at >= first! && at <= last!));
 }

@@ -10,7 +10,8 @@ import { newFile, type NewFile } from './new-files';
 import { PartsWindow } from './parts';
 import type { saveFolder, TooLarge } from './saving';
 import { trailOf, type FolderState } from './use-cloud';
-import { many, must, type Doing } from './use-doing';
+import { hasStudent, must } from './copies';
+import { many, type Doing } from './use-doing';
 
 /** What the page asks in a window of its own. */
 export type Asking =
@@ -113,8 +114,12 @@ function AskPlace({ items, way, from, school, doing, onChanged, onClose }: Aroun
 }
 function AskSend({ item, from, people, doing, onClose }: Around & Of<'send'>) {
   const send = async (to: readonly string[]) => {
-    must(await change({ operation: 'send', at: trailOf(from, item), to }));
-    doing.setDone({ line: `${item.name}: enviado.` });
+    const at = trailOf(from, item);
+    must(await change({ operation: 'send', at, to }));
+    const isNamed = await hasStudent(item, at).catch(() => false);
+    doing.setDone({
+      line: `${item.name}: enviado.${isNamed ? ' Há o nome de um aluno escrito nele.' : ''}`,
+    });
   };
   return <SendWindow item={item} people={people} onSend={send} onClose={onClose} />;
 }

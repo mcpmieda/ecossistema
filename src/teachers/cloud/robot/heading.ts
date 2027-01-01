@@ -1,3 +1,4 @@
+import type { WordHeadV1 } from '../../../../shared/teachers/cloud-v1';
 import { mergedIn, unlink } from './merging';
 import { around, inside } from './nodes';
 import { bothOf, piecesOf, replace, rewrite, textOf } from './pages';
@@ -15,9 +16,8 @@ const NAMES = {
   teacher: 'nome d[oa] (?:prof(?:essora?)?|docente)|prof(?:essora?|a)?|docente',
   subject: 'disciplina|componente(?: curricular)?|mat[ée]ria',
   year: 's[ée]rie|ano',
-} as const;
-export type HeadName = keyof typeof NAMES;
-export const HEAD_NAMES = Object.keys(NAMES) as readonly HeadName[];
+} as const satisfies Record<WordHeadV1, string>;
+export const HEAD_NAMES = Object.keys(NAMES) as readonly WordHeadV1[];
 /** "DATA:", "Valor da prova »", "Professor(a):", "Turma ____"; "Nome da escola:" is not of a student. */
 const labelOf = (names: string, more = '') =>
   String.raw`(?:${names})(?:\s?\([^)]{1,9}\)|\.ª?|ª)?${more}(?:\s{0,9}[:»›=]{1,3}|(?=\s{0,9}_{2}))`;
@@ -30,11 +30,11 @@ const LABELS = Object.fromEntries(
       'giu',
     ),
   ]),
-) as Record<HeadName, RegExp>;
+) as Record<WordHeadV1, RegExp>;
 /** In a cell of its own, the name needs nothing after it. */
 const ALONE = Object.fromEntries(
   HEAD_NAMES.map((name) => [name, new RegExp(String.raw`^\s*(?:${NAMES[name]})\s*$`, 'iu')]),
-) as Record<HeadName, RegExp>;
+) as Record<WordHeadV1, RegExp>;
 /** "Caro(a) aluno(a):" is said to them, and is of none. */
 const GREETING = /(?:car|querid|prezad|estimad)[oa]s?(?:\([ao]\))?\s*$/iu;
 /** What has a name of its own, whatever it is: "Nº:", "1º Bimestre:". Of more than one word only the ones that are known:
@@ -51,7 +51,7 @@ const ENDS = new RegExp(
 const DAY = /^[\d_]*\s{0,9}\/\s{0,9}[\d_]*(?:\s{0,9}\/\s{0,9}[\d_]*)?/u;
 
 export type HeadField = {
-  readonly name: HeadName;
+  readonly name: WordHeadV1;
   /** What is said there: nothing, when it is only the blank for it. */
   readonly value: string;
   /** Filled by Word, with the list of the students. */
@@ -59,7 +59,7 @@ export type HeadField = {
 };
 type Found = { readonly paragraph: Element; readonly start: number; readonly stop: number };
 /** Where what is said after one of these names is: after it in its line or, in a table, in the cell beside it. */
-function placeIn(paragraph: Element, name: HeadName, start: number): Found {
+function placeIn(paragraph: Element, name: WordHeadV1, start: number): Found {
   const text = textOf(paragraph);
   const rest = text.slice(start);
   const day = name === 'date' ? DAY.exec(rest)?.[0].trimEnd().length : undefined;
@@ -72,7 +72,7 @@ function placeIn(paragraph: Element, name: HeadName, start: number): Found {
     : { paragraph, start, stop: start };
 }
 /** All the places of a line that have this name, the last first: one that is written over moves the ones after it. */
-function foundIn(paragraph: Element, name: HeadName): Found[] {
+function foundIn(paragraph: Element, name: WordHeadV1): Found[] {
   const text = textOf(paragraph);
   if (ALONE[name].test(text))
     return around(paragraph, 'tc') ? [placeIn(paragraph, name, text.length)] : [];
@@ -108,7 +108,7 @@ export const headIn = (paragraphs: readonly Element[]): HeadField[] =>
 /** Writes it in every place that has that name; in how many. With `isSaid`, only where something is said. */
 export function setHead(
   paragraphs: readonly Element[],
-  name: HeadName,
+  name: WordHeadV1,
   value: string,
   isSaid = false,
 ): number {

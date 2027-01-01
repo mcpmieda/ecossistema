@@ -88,13 +88,13 @@ function Pages({
   onPick,
 }: Readonly<{ trail: CloudTrailV1; item: CloudItemV1 } & Editing>) {
   const { pages, why } = usePages(trail, item);
-  const { isOpen, drawn, written, settle } = document;
+  const { isOpen, isSaving, drawn, written, settle } = document;
   // What was saved is read again with the pages it has now, or without them.
   const isNow = why !== null || pages?.version === item.version;
   useEffect(() => {
     // A workbook is not seen as its pages.
-    if (drawn && (isNow || written?.kind === 'cells')) settle();
-  }, [drawn, isNow]);
+    if (drawn && !isSaving && (isNow || written?.kind === 'cells')) settle();
+  }, [drawn, isNow, isSaving]);
   if (isOpen && written?.kind === 'cells')
     return <EditCells document={document} at={at} onPick={onPick} />;
   if (isOpen && written && why) return <EditLines document={document} at={at} onPick={onPick} />;

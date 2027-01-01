@@ -7,7 +7,6 @@ import {
   type CloudDroppedV1,
   type CloudItemV1,
   type CloudOrderV1,
-  type CloudOutcomeV1,
   type CloudPersonV1,
   type CloudSentV1,
   type CloudTrailV1,
@@ -29,17 +28,19 @@ import {
   WHY,
   writeOver,
 } from '../cloud-server';
-import { copiesIn } from '../copies';
+import { copyInto, hasStudent, must, withoutStudent } from '../copies';
 import { canEditHere, type Paper } from '../editor/paper';
 import { personText, sizeText, whenText } from '../kinds';
 import { NEW_FILES } from '../new-files';
 import { bringFolder } from '../use-cloud';
+import { toldOf } from './arranging';
 import type { FilesAnswer } from './hand';
 import type { Way } from '../past';
+import { beginsWith } from './in-document';
 import type { Done, Queued, Seen, Step, Thing } from './steps';
 import type { Files } from './use-files-robot';
 import { withoutEnd } from './ways';
-import { canWrite, editWords, NotReadable, whyNotWritten } from './words';
+import { canWrite, editWords, isWord, NotReadable, whyNotWritten } from './words';
 
 /*
  * Each thing the robot does with the files, as a step: what it is called, how it is done and how it is undone. All that has
@@ -63,6 +64,9 @@ export type About = {
   readonly find: (words: string) => Promise<number>;
 };
 
+const IS_NO = /^(?:n[aã]o|nenhum|deixa|esquece|cancela)(?![\p{L}\d])/iu;
+const IS_YES =
+  /^(?:sim|pode|tira|tire|isso|quero|claro|ok)(?:[, ]+(?:pode|tirar?|tamb[ée]m|isso|tudo))*[.!]?$/iu;
 const stop = (line: string): Step => ({ kind: 'stop', line, isFailed: true });
 /** The teacher would rather stay in the file that is open, with what was not saved in it. */
 const STAYS = 'Fiquei no arquivo aberto: nele há mudança por salvar.';
@@ -102,11 +106,6 @@ const listed = (names: readonly string[]) => {
   if (!rest) return first.join(', ');
   const more = rest === 1 ? names.at(-1)! : `mais ${rest}`;
   return `${first.join(', ')} e ${more}`;
-};
-const must = (outcomes: readonly CloudOutcomeV1[]) => {
-  const failed = outcomes.find((one) => !one.done);
-  if (failed && !failed.done) throw new CloudError(failed.reason);
-  return outcomes;
 };
 const ask = (request: CloudChangeV1) => change({ ...request, robot: true }).then(must);
 const madeBy = async (request: CloudChangeV1): Promise<string> => {
@@ -202,18 +201,12 @@ async function copies(
   name: string,
   made: readonly Way[] = [],
 ): Promise<Done> {
-  const before = made.length ? [] : (await bringFolder(into, true)).items;
-  await ask({ operation: 'copy', items: some.map(trailOf), into });
+  const all = some.map((one) => ({ item: one.item, at: trailOf(one) }));
+  const { ways, told } = await copyInto(all, into, true);
   return {
-    line: `${many(some)}: cópia em ${name}.`,
+    line: `${many(some)}: cópia em ${name}.${told}`,
     undone: `a cópia em ${name} foi para a lixeira`,
-    ways: made.length
-      ? made
-      : copiesIn(
-          into,
-          before,
-          some.map(({ item }) => item),
-        ),
+    ways: made.length ? made : ways,
   };
 }
 
@@ -300,6 +293,57 @@ export function stepsFor(about: About) {
       },
     };
   }
+  /** More than the words of a Word document: the questions of an exam, its heading, its figures. It is done on the document
+   * itself, one after the other when there are several. */
+  async function arrange(
+    { n, orders, ends, line }: Order<'arrange'>,
+    thing: Thing,
+    seen: Seen,
+  ): Promise<Step> {
+    const { item } = thing;
+    if (!isWord(item)) return stop(`${item.name}: fora do Word, eu só mudo o que está escrito.`);
+    if (!canEditHere(item)) return stop(`${item.name} é grande demais para eu mudar.`);
+    const { open } = now.current;
+    const paper = open?.item.id === item.id ? open : await about.opensToEdit(thing);
+    if (!paper) return stop(STAYS);
+    const said = withoutEnd(line || 'Mudei o que você pediu.', '. ');
+    return {
+      kind: 'change',
+      line: said,
+      work: async () => {
+        const made = await paper.shape(orders, ends);
+        if (!made) return { line: 'A numeração já está certa.', isNothing: true };
+        const { left } = made.changed;
+        return {
+          line: toldOf(orders, said, made.changed),
+          undone: `${item.name} voltou ao que era`,
+          ways: [{ text: made.was }],
+          ...(left.length && { asks: asksOf(n, left, paper, seen) }),
+        };
+      },
+    };
+  }
+  /** What was over what went out may be of no other question: that only the teacher knows. */
+  function asksOf(n: number, left: readonly string[], paper: Paper, seen: Seen): Done['asks'] {
+    about.expect((words) => {
+      const line = 'Tirei também o que estava antes dela';
+      const order = { do: 'arrange', n, orders: [{ do: 'clear', lines: left }], ends: [], line };
+      if (IS_YES.test(words.trim())) return { order: order as Order<'arrange'>, seen };
+      return IS_NO.test(words.trim())
+        ? { order: { do: 'say', line: 'Ficou como está.' }, seen }
+        : null;
+    });
+    const way = (label: string, answer: string) => ({
+      label,
+      act: async () => (await about.choose(answer)) ?? NOT_NOW,
+    });
+    const text = left.map(paper.textAt).find((one) => one.trim());
+    const what = text ? `“${beginsWith(text)}”` : 'uma figura';
+    return {
+      line: `Ficou na folha o que estava antes: ${what}. Tiro também?`,
+      ways: [way('Tirar também', 'sim'), way('Deixar', 'não')],
+    };
+  }
   /** Puts a new file in a folder, which goes to the bin when it is undone. */
   const puts = async (
     into: CloudTrailV1,
@@ -345,8 +389,7 @@ export function stepsFor(about: About) {
     if (item.kind !== 'file') return stop('Isso eu só faço com um arquivo.');
     if (!name.trim()) {
       about.expect((words) => {
-        if (/^(?:n[aã]o|nenhum|deixa|esquece|cancela)(?![\p{L}\d])/iu.test(words.trim()))
-          return { order: { do: 'say', line: 'Nada mudou.' }, seen };
+        if (IS_NO.test(words.trim())) return { order: { do: 'say', line: 'Nada mudou.' }, seen };
         const said = withoutEnd(words, '.!').replace(
           /^(?:pode ser|com o nome(?: de)?|o nome (?:é|vai ser)|chama(?:r)?(?: de)?) /iu,
           '',
@@ -364,13 +407,15 @@ export function stepsFor(about: About) {
       work: async () => {
         const { open } = now.current;
         const paper = open?.item.id === item.id && open.isPending ? open : null;
-        const body = paper
-          ? await paper.made()
-          : new Blob([await readContent(under(from, item.id), 'file')]);
+        const file = paper
+          ? await (await paper.made()).arrayBuffer()
+          : await readContent(under(from, item.id), 'file');
+        const clean = await withoutStudent(item, file);
         // What was changed is in the new one, and the first stays as it was.
-        const { item: _, ...done } = await puts(from, whole, body, 'salvo');
+        const made = await puts(from, whole, clean ?? new Blob([file]), 'salvo');
         paper?.drop();
-        return done;
+        const { item: _, line, ...done } = made;
+        return { ...done, line: clean ? `${line} Nela, o nome do aluno saiu.` : line };
       },
     };
   }
@@ -506,9 +551,14 @@ export function stepsFor(about: About) {
       line: `Enviar ${item.name} a ${names}`,
       work: async () => {
         const to = people.map(({ oid }) => oid);
-        await ask({ operation: 'send', at: trailOf(thing), to });
+        const at = trailOf(thing);
+        await ask({ operation: 'send', at, to });
+        // It is the same file for both: what is in it only changes when the teacher says so.
+        const isNamed = await hasStudent(item, at).catch(() => false);
+        const named =
+          ' Há o nome de um aluno escrito nele: para tirar, diga “tira o nome do aluno”.';
         return {
-          line: `${item.name}: enviado a ${names}.`,
+          line: `${item.name}: enviado a ${names}.${isNamed ? named : ''}`,
           undone: `${item.name} saiu dos Compartilhados de ${names}`,
           ways: sendingsOf(item.id, to),
         };
@@ -607,6 +657,8 @@ export function stepsFor(about: About) {
         return send(order.to, some[0]!);
       case 'write':
         return write(order, some[0]!, isOnly);
+      case 'arrange':
+        return arrange(order, some[0]!, seen);
       case 'make':
         return make(order, seen);
       default:

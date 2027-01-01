@@ -1,3 +1,4 @@
+import type { WordEdgesV1 } from '../../../../shared/teachers/cloud-v1';
 import { Blocks } from './blocks';
 import type { Question } from './exam';
 import { drawnIn, hasFigure, isLine as isDrawnLine } from './drawn';
@@ -151,10 +152,9 @@ function overOf(first: Element, start: Element): Element[] {
   return over;
 }
 
-export type Edges = Partial<Readonly<Record<'top' | 'right' | 'bottom' | 'left', number>>>;
 const MM = 1440 / 25.4;
 /** How far from the edges of the paper the words are, in millimetres: only the ones that were said. */
-export function edge(xml: Document, edges: Edges): boolean {
+export function edge(xml: Document, edges: WordEdgesV1): boolean {
   const values = Object.fromEntries(
     Object.entries(edges).map(([side, mm]) => [side, String(Math.round(mm * MM))]),
   );

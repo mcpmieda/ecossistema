@@ -1,3 +1,4 @@
+import type { WordOrderV1 } from '../../../../shared/teachers/cloud-v1';
 import { drawnIn, isFigure } from './drawn';
 import { numberAt, putAtStart, takenOut, wideOf } from './figures';
 import { lift } from './lifting';
@@ -8,9 +9,8 @@ import { bothOf, textOf } from './pages';
  * The figures of a document, each by itself: to another place, out of it, larger or smaller. One is in a line, as a very
  * tall letter would be, or floats beside the words.
  */
-export type Side = 'left' | 'center' | 'right';
 /** Of a figure: under its paragraphs, over them or beside the words of one of them. */
-export type Spot = { readonly to: 'before' | 'after' | 'beside'; readonly side?: Side };
+export type Spot = Pick<Extract<WordOrderV1, { do: 'put-figure' }>, 'to' | 'side'>;
 
 const FIGURES = new Set(['drawing', 'pict', 'object']);
 /** A box of text alone is not one, and a figure in it is another. */
@@ -152,7 +152,7 @@ function changeFrame(
   return next;
 }
 /** At one of the sides, from the top of its paragraph. */
-function beside(frame: Element, side: Side): Element {
+function beside(frame: Element, side: NonNullable<Spot['side']>): Element {
   const simple = made(frame, 'simplePos');
   simple.setAttribute('x', '0');
   simple.setAttribute('y', '0');

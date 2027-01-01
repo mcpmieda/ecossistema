@@ -1,9 +1,10 @@
+import type { WordOrderV1 } from '../../../../shared/teachers/cloud-v1';
 import { ABOUT, cleanAbout, cleanWords } from './cleaning';
 import { hasFigure } from './drawn';
 import { bringHome, sectionOf } from './figures';
-import { headIn, setHead, type HeadField, type HeadName } from './heading';
-import { column, edge, ruleUnder, type Edges } from './layout';
-import { dress, enlist, sizesIn, type ListKind, type Looks, type Sizes } from './looks';
+import { headIn, setHead, type HeadField } from './heading';
+import { column, edge, ruleUnder } from './layout';
+import { dress, enlist, sizesIn, type Sizes } from './looks';
 import { carry, clear, isOnlyFor, type Carried, type WordProblem } from './moving';
 import { around } from './nodes';
 import {
@@ -29,7 +30,6 @@ import {
   resize,
   sizeInMm,
   takeFigure,
-  type Spot,
 } from './pictures';
 import { look, settle, setTotal, sumIn, type Open, type Told, type Total } from './settling';
 import { changeTable } from './tables';
@@ -42,48 +42,11 @@ export { goBack } from './zip-write';
  * it, and the numbers, what is said of them, where the answers are marked and the sum are put right. Each change tells how
  * to go back on it.
  */
-/** Questions and lines are called by their places, as `questionsOfWord` and the lines of the document give them: a question
- * by its first line. */
-export type WordOrder =
-  | Carried
-  /** Some lines out of it, and the figures in them: what was `left`, when it is not wanted either. */
-  | { readonly do: 'clear'; readonly lines: readonly string[] }
-  /** Of whom it is, of which class, how much it is worth: in every place over the exam that has that name. */
-  | { readonly do: 'head'; readonly name: HeadName; readonly value: string }
-  /** Nothing in it of a student, for it to go to somebody else or to be the beginning of another. */
-  | { readonly do: 'clean' }
-  | Drawn
-  /** How some lines look or, with `words`, only these in them. */
-  | {
-      readonly do: 'dress';
-      readonly lines: readonly string[];
-      readonly words?: string;
-      readonly looks: Looks;
-    }
-  /** Lines that Word marks one by one, or that it does not mark any more. */
-  | { readonly do: 'list'; readonly lines: readonly string[]; readonly kind: ListKind | null }
-  /** So many more lines to write on under a question, or fewer: -2. */
-  | { readonly do: 'rule'; readonly question: string; readonly more: number }
-  | { readonly do: 'columns'; readonly many: 1 | 2 }
-  /** In millimetres, only the ones that change. */
-  | { readonly do: 'edges'; readonly edges: Edges }
-  /** One more beside the cell of this line, or that one out. */
-  | {
-      readonly do: 'table';
-      readonly at: string;
-      readonly what: 'row' | 'column';
-      readonly to: 'before' | 'after' | 'out';
-    };
-type Drawn =
-  /** A figure, by its place among them, to another line: over it, under it, or beside its words. */
-  | ({ readonly do: 'put-figure'; readonly figure: number; readonly of: string } & Spot)
-  /** So many times as large as it is, with the same shape: 1.5 is half as much again. */
-  | { readonly do: 'size-figure'; readonly figure: number; readonly by: number }
-  | { readonly do: 'take-figure'; readonly figure: number };
+type Drawn = Extract<WordOrderV1, { do: 'put-figure' | 'size-figure' | 'take-figure' }>;
 /** `gone`: one of the places is not there, or is not what was asked for: a question, a name over the exam, a table;
  * `tied`: it is in a table, or in a field, that it cannot go out of. */
 export type { WordProblem } from './moving';
-export type Changed = Pick<Told, 'notices' | 'hasCard'> & {
+export type Changed = Pick<Told, 'notices' | 'card'> & {
   readonly file: Blob;
   readonly back: Back;
   /** The questions that have another number, in their order. */
@@ -114,7 +77,7 @@ const overOf = ({ paragraphs, exam }: Open, heads: readonly Page[]): Element[] =
     ...heads.flatMap((head) => head.paragraphs),
   ];
 };
-type Write = Exclude<WordOrder, Carried>;
+type Write = Exclude<WordOrderV1, Carried>;
 /** What a file has beside its lines: only what the orders are of is read. */
 type Beside = {
   /** What is at the top and at the foot of its pages. */
@@ -155,7 +118,7 @@ class Work {
     return lines.every((one) => one !== undefined) ? lines : null;
   }
   /** Does it, and tells what does not let it be. */
-  does(order: WordOrder): WordProblem | null {
+  does(order: WordOrderV1): WordProblem | null {
     if (order.do === 'take' || order.do === 'move' || order.do === 'number')
       return this.settles(order);
     const problem = this.writes(order);
@@ -259,21 +222,15 @@ class Work {
   }
 }
 /** The document with all of this done in it, one after the other, or what does not let it be. The places are the ones of
- * the file as it was given. `ends`: the last line of a question that was not sure of it, by its first one. */
+ * the file as it was given. `ends`: the last line of a question, by its first one, for the ones it is not sure of. */
 export async function changeWord(
   file: ArrayBuffer,
-  orders: readonly WordOrder[],
-  ends: ReadonlyMap<string, string> = new Map(),
+  orders: readonly WordOrderV1[],
+  ends: readonly { readonly first: string; readonly last: string }[] = [],
 ): Promise<Changed | WordProblem> {
   const [page] = await pagesOf(file);
   if (!page?.name.startsWith('word/')) return 'gone';
-  const has = (kind: WordOrder['do']) => orders.some((one) => one.do === kind);
-  const known = new Map(
-    [...ends].flatMap(([from, to]) => {
-      const [first, last] = [from, to].map((at) => page.paragraphs[Number(at) - 1]);
-      return first && last ? [[first, last] as const] : [];
-    }),
-  );
+  const has = (kind: WordOrderV1['do']) => orders.some((one) => one.do === kind);
   const lists = await listsOf(file);
   // The first list of a document brings with it where they are told of.
   const fresh = !lists && has('list') ? await freshNumbering(file) : [];
@@ -285,7 +242,16 @@ export async function changeWord(
     styles: has('dress') ? ((await pagesOf(file, STYLES))[0]?.xml ?? null) : null,
   };
   const numbering = lists ?? fresh.find(({ name }) => name === NUMBERING)?.xml ?? null;
-  const work = new Work(look({ xml: page.xml, lists: numbering }, known), page, beside, known);
+  const open = look({ xml: page.xml, lists: numbering });
+  // Where the paper tells where a question ends, nobody else does.
+  const unsure = open.exam.flat().flatMap(({ start, isSure }) => (isSure ? [] : [start]));
+  const known = new Map(
+    ends.flatMap((one) => {
+      const [first, last] = [one.first, one.last].map((at) => page.paragraphs[Number(at) - 1]);
+      return last && unsure.includes(first!) ? [[first!, last] as const] : [];
+    }),
+  );
+  const work = new Work(known.size ? look(open, known) : open, page, beside, known);
   const numbers = new Map(work.open.exam.flat().map(({ start, number }) => [start, number]));
   for (const order of orders) {
     const problem = work.does(order);
@@ -301,40 +267,13 @@ export async function changeWord(
       return was === undefined || was === now ? [] : [[was, now] as const];
     }),
     notices: told.reduce((all, one) => all + one.notices, 0),
-    hasCard: told.some((one) => one.hasCard),
+    card: (['odd', 'right'] as const).find((way) => told.some((one) => one.card === way)) ?? null,
     total,
     left,
     cleaned,
   };
 }
 
-/** The questions of a document, each with all that is of it. */
-export async function questionsOfWord(file: ArrayBuffer): Promise<WordQuestion[]> {
-  const [page] = await pagesOf(file);
-  if (!page?.name.startsWith('word/')) return [];
-  const { xml, paragraphs, marks, exam } = look({ xml: page.xml, lists: await listsOf(file) });
-  for (const part of exam) part.slice(1).forEach((one, at) => bringHome(xml, part[at]!, one));
-  const lines = linesIn(paragraphs, marks, (index) => String(index + 1));
-  return exam.flat().map((one) => {
-    const { number, start, blocks, above, isSure } = one;
-    return {
-      at: String(paragraphs.indexOf(start) + 1),
-      number,
-      lines: lines.filter(([at]) =>
-        blocks.some((block) => block.contains(paragraphs[Number(at) - 1]!)),
-      ),
-      hasFigure: [...blocks, ...(isOnlyFor(one, [number]) ? above : [])].some(hasFigure),
-      isSure,
-    };
-  });
-}
-/** What is said over an exam, and at the top of every page of it: of which class it is, how much it is worth. */
-export async function headOfWord(file: ArrayBuffer): Promise<HeadField[]> {
-  const [page] = await pagesOf(file);
-  if (!page?.name.startsWith('word/')) return [];
-  const open = look({ xml: page.xml, lists: await listsOf(file) });
-  return headIn(overOf(open, await pagesOf(file, HEADS)));
-}
 export type WordFigure = {
   /** Its place among the figures of the document, from 1. */
   readonly figure: number;
@@ -349,29 +288,49 @@ export type WordFigure = {
   /** Beside the words, and not in a line of its own. */
   readonly isBeside: boolean;
 };
-/** The figures of a document, each with the question it is of. */
-export async function figuresOfWord(file: ArrayBuffer): Promise<WordFigure[]> {
+/** What an exam is made of: its questions, each with all that is of it, and its figures, each with the question it is of. */
+export async function examOfWord(
+  file: ArrayBuffer,
+): Promise<{ questions: readonly WordQuestion[]; figures: readonly WordFigure[] }> {
+  const [page] = await pagesOf(file);
+  if (!page?.name.startsWith('word/')) return { questions: [], figures: [] };
+  const { xml, paragraphs, marks, exam } = look({ xml: page.xml, lists: await listsOf(file) });
+  const placeOf = (one: Element) => String(paragraphs.indexOf(one) + 1);
+  // Where each one is, before any goes to the question it is beside.
+  const drawn = figuresIn(xml).map((node) => ({ node, at: placeOf(around(node, 'p')!) }));
+  for (const part of exam) part.slice(1).forEach((one, at) => bringHome(xml, part[at]!, one));
+  const lines = linesIn(paragraphs, marks, (index) => String(index + 1));
+  const all = exam.flat().map((one) => {
+    const { blocks, above, number } = one;
+    return { ...one, all: [...blocks, ...(isOnlyFor(one, [number]) ? above : [])] };
+  });
+  return {
+    questions: all.map(({ start, number, blocks, isSure, all: own }) => ({
+      at: placeOf(start),
+      number,
+      lines: lines.filter(([at]) =>
+        blocks.some((block) => block.contains(paragraphs[Number(at) - 1]!)),
+      ),
+      hasFigure: own.some(hasFigure),
+      isSure,
+    })),
+    figures: drawn.map(({ node, at }, nth) => {
+      const question = all.find((one) => one.all.some((block) => block.contains(node)));
+      return {
+        figure: nth + 1,
+        at,
+        question: question ? placeOf(question.start) : null,
+        name: nameOf(node),
+        ...sizeInMm(node),
+        isBeside: floats(node),
+      };
+    }),
+  };
+}
+/** What is said over an exam, and at the top of every page of it: of which class it is, how much it is worth. */
+export async function headOfWord(file: ArrayBuffer): Promise<HeadField[]> {
   const [page] = await pagesOf(file);
   if (!page?.name.startsWith('word/')) return [];
-  const { xml, paragraphs, exam } = look({ xml: page.xml, lists: await listsOf(file) });
-  const placeOf = (one: Element) => String(paragraphs.indexOf(one) + 1);
-  const all = figuresIn(xml).map((node) => ({ node, at: placeOf(around(node, 'p')!) }));
-  for (const part of exam) part.slice(1).forEach((one, at) => bringHome(xml, part[at]!, one));
-  return all.map(({ node, at }, nth) => {
-    const question = exam
-      .flat()
-      .find((one) =>
-        [...one.blocks, ...(isOnlyFor(one, [one.number]) ? one.above : [])].some((block) =>
-          block.contains(node),
-        ),
-      );
-    return {
-      figure: nth + 1,
-      at,
-      question: question ? placeOf(question.start) : null,
-      name: nameOf(node),
-      ...sizeInMm(node),
-      isBeside: floats(node),
-    };
-  });
+  const open = look({ xml: page.xml, lists: await listsOf(file) });
+  return headIn(overOf(open, await pagesOf(file, HEADS)));
 }

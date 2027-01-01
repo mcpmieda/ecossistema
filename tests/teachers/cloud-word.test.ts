@@ -2,16 +2,15 @@
 import { Blob as NodeBlob } from 'node:buffer';
 import { writeFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import type { WordOrderV1 } from '../../shared/teachers/cloud-v1';
 import { toldAgain } from '../../src/teachers/cloud/robot/notices';
 import { editPages, linesOfHeads, linesOfPages } from '../../src/teachers/cloud/robot/pages';
 import {
   changeWord,
-  figuresOfWord,
+  examOfWord,
   goBack,
   headOfWord,
-  questionsOfWord,
   type Changed,
-  type WordOrder,
 } from '../../src/teachers/cloud/robot/word';
 import { withParts } from '../../src/teachers/cloud/robot/zip-write';
 import { filesIn } from '../../src/teachers/home/papers/zip';
@@ -39,6 +38,8 @@ import {
 vi.stubGlobal('Blob', NodeBlob);
 
 const DOCUMENT = 'word/document.xml';
+const questionsOfWord = async (file: ArrayBuffer) => (await examOfWord(file)).questions;
+const figuresOfWord = async (file: ArrayBuffer) => (await examOfWord(file)).figures;
 /** For a program of the Office to open them, where there is one. */
 const keep = (name: string, file: ArrayBuffer) =>
   process.env.NUVEM_ARQUIVOS &&
@@ -51,13 +52,13 @@ type Asked =
   | { move: number; before: number }
   | { move: number; after: number }
   | 'number';
-async function ordersFor(file: ArrayBuffer, asked: readonly Asked[]): Promise<WordOrder[]> {
+async function ordersFor(file: ArrayBuffer, asked: readonly Asked[]): Promise<WordOrderV1[]> {
   const all = await questionsOfWord(file);
   const at = (said: number) => {
     const nth = Math.round((said % 1) * 10);
     return all.filter(({ number }) => number === Math.floor(said))[Math.max(nth - 1, 0)]!.at;
   };
-  return asked.map((one): WordOrder => {
+  return asked.map((one): WordOrderV1 => {
     if (one === 'number') return { do: 'number' };
     if ('take' in one) return { do: 'take', questions: one.take.map(at) };
     return 'before' in one
@@ -174,7 +175,7 @@ describe('a question, with all that is of it', () => {
         [8, 7],
       ],
       notices: 4,
-      hasCard: true,
+      card: 'right',
       total: ['10,0', '9,0'],
       left: [],
       cleaned: 0,
@@ -242,7 +243,7 @@ describe('a question, with all that is of it', () => {
       'Leia o texto para responder às questões de 2 a 4.',
       'A raposa viu as uvas.',
     ]);
-    expect(first.hasCard).toBe(true);
+    expect(first.card).toBe('right');
     expect(first.total).toBeNull();
     const figures = await change(before, { move: 2, after: 7 });
     expect(await figuresIn(figures.file)).toEqual(['Caixa', 'Mapa', 'Balança', 'Tirinha']);
@@ -453,7 +454,11 @@ describe('a question, with all that is of it', () => {
       ),
     );
     expect((await questionsOfWord(open)).map(({ isSure }) => isSure)).toEqual([false, true]);
-    const made = await changeWord(open, [{ do: 'take', questions: ['1'] }], new Map([['1', '3']]));
+    const made = await changeWord(
+      open,
+      [{ do: 'take', questions: ['1'] }],
+      [{ first: '1', last: '3' }],
+    );
     expect(await wordsIn(await (made as Changed).file.arrayBuffer())).toEqual([
       'A feira',
       'Havia peixe.',
@@ -609,8 +614,8 @@ it('the page ends where it is cut, and a card without a title is not of the last
     ),
   );
   for (const number of [1, 3]) {
-    const { words, hasCard } = await change(bare, { take: [number] });
-    expect([words.slice(4), hasCard]).toEqual([['1', '2', 'Fim'], true]);
+    const { words, card: told } = await change(bare, { take: [number] });
+    expect([words.slice(4), told]).toEqual([['1', '2', 'Fim'], 'right']);
   }
   const { words } = await change(bare, { take: [1, 2, 3, 3] });
   expect(words).toEqual(['Fim']);
@@ -635,8 +640,11 @@ describe('where the answers are marked', () => {
     '',
   ]);
   const after = async (card: string, asked: Asked) => {
-    const { words, hasCard } = await change(await wordOf(text(...EIGHT, 'GABARITO') + card), asked);
-    expect(hasCard).toBe(true);
+    const { words, card: told } = await change(
+      await wordOf(text(...EIGHT, 'GABARITO') + card),
+      asked,
+    );
+    expect(told).toBe('right');
     return words.slice(words.indexOf('GABARITO') + 1).join(' ');
   };
   it.each([
@@ -678,9 +686,9 @@ describe('where the answers are marked', () => {
   it('is told of when its places are not alike, and stays as it was', async () => {
     const odd = table(['1', 'A', 'x'], ['2', 'B'], ['3', 'C'], ['4', 'D']);
     const made = await change(await wordOf(text(...EIGHT, 'GABARITO') + odd), { take: [2] });
-    expect(made.hasCard).toBe(false);
+    expect(made.card).toBe('odd');
     expect(made.words.slice(-9)).toEqual(['1', 'A', 'x', '2', 'B', '3', 'C', '4', 'D']);
-    expect(made.left).toHaveLength(9);
+    expect(made.left).toEqual([]);
   });
   it('is not a table of a question, nor of other numbers', async () => {
     const sums = [
@@ -689,8 +697,8 @@ describe('where the answers are marked', () => {
       text('', '2) Dois?', '____', '', '3) Três?', '____', ''),
       table(['7', '8', '9'], ['x', 'y', 'z']),
     ].join('');
-    const { hasCard, words } = await change(await wordOf(sums), { take: [2] });
-    expect(hasCard).toBe(false);
+    const { card, words } = await change(await wordOf(sums), { take: [2] });
+    expect(card).toBeNull();
     expect(words.slice(1, 5)).toEqual(['1', '2', '3', '10']);
   });
 });
@@ -740,7 +748,7 @@ describe('what is over an exam', () => {
       ),
     ),
   );
-  const after = async (file: ArrayBuffer, ...orders: readonly WordOrder[]) => {
+  const after = async (file: ArrayBuffer, ...orders: readonly WordOrderV1[]) => {
     const made = await changeWord(file, orders);
     if (typeof made === 'string') throw new Error(made);
     const next = await made.file.arrayBuffer();
@@ -763,7 +771,7 @@ describe('what is over an exam', () => {
     );
     return { file: next, cleaned: made.cleaned };
   };
-  const set = (name: 'class' | 'worth' | 'date', value: string): WordOrder => ({
+  const set = (name: 'class' | 'worth' | 'date', value: string): WordOrderV1 => ({
     do: 'head',
     name,
     value,
@@ -968,7 +976,7 @@ describe('what is over an exam', () => {
 });
 
 /** Does it, and proves that Word opens it and that there is a way back. */
-async function does(file: ArrayBuffer, ...orders: readonly WordOrder[]): Promise<ArrayBuffer> {
+async function does(file: ArrayBuffer, ...orders: readonly WordOrderV1[]): Promise<ArrayBuffer> {
   const made = await changeWord(file, orders);
   if (typeof made === 'string') throw new Error(made);
   const next = await made.file.arrayBuffer();
@@ -1216,7 +1224,7 @@ describe('how it looks', () => {
     const before = await wordOf(
       text('1) Um?', '________', '', '2) Dois?', 'Fim?', '3) Três?', 'a) sim'),
     );
-    const shape = async (...orders: readonly WordOrder[]) => {
+    const shape = async (...orders: readonly WordOrderV1[]) => {
       const words = await wordsIn(await does(before, ...orders));
       return words.map((one) => (/^_+$/u.test(one) ? '_' : one.slice(0, 2))).join(' ');
     };

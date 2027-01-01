@@ -1,3 +1,4 @@
+import type { WordOrderV1 } from '../../../../shared/teachers/cloud-v1';
 import { besideOf, Blocks } from './blocks';
 import type { Question } from './exam';
 import { bringHome } from './figures';
@@ -8,16 +9,7 @@ import type { Done, Open } from './settling';
 /*
  * Questions that go out of an exam, or to another place in it, with all that is of each.
  */
-export type Carried =
-  | { readonly do: 'take'; readonly questions: readonly string[] }
-  | {
-      readonly do: 'move';
-      readonly question: string;
-      readonly to: 'before' | 'after';
-      readonly of: string;
-    }
-  /** One after the other, each where it is. */
-  | { readonly do: 'number' };
+export type Carried = Extract<WordOrderV1, { do: 'take' | 'move' | 'number' }>;
 export type WordProblem = 'gone' | 'tied';
 
 const firstOf = ({ above, blocks }: Question, isWithAbove: boolean) =>
@@ -113,7 +105,15 @@ export function carry(
   order: Carried,
   lineAt: (at: string) => Element | undefined,
 ): Done | WordProblem {
-  const questionAt = (at: string) => open.exam.flat().find(({ start }) => start === lineAt(at));
+  const all = open.exam.flat();
+  /** By its first line or, when that one is of none, by another that is in it. */
+  const questionAt = (at: string) => {
+    const line = lineAt(at);
+    return (
+      all.find(({ start }) => start === line) ??
+      all.find(({ blocks }) => line && blocks.some((block) => block.contains(line)))
+    );
+  };
   if (order.do === 'number') return { parts: open.exam.map((part) => [...part]), left: [] };
   if (order.do === 'take') {
     const gone = [...new Set(order.questions)].map(questionAt);

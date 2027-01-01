@@ -7,6 +7,8 @@ export const TEACHERS_CLOUD_PANEL_PATH_V1 = '/api/gradebook/teachers-cloud-panel
 
 /** Sent at once up to this much, and above it in parts of this size: a multiple of 320 KiB, as Microsoft asks. */
 export const CLOUD_PART_BYTES_V1 = 5 * 1024 * 1024;
+/** As large as what is changed in the page is: it goes back whole. */
+export const CLOUD_EDIT_BYTES_V1 = 12 * 1024 * 1024;
 /** The largest file a teacher sends. */
 export const CLOUD_FILE_BYTES_V1 = 2 * 1024 ** 3;
 /** As many things as one request changes. */
@@ -333,6 +335,82 @@ export type CloudEditV1 = {
   readonly text: string | null;
   readonly after: boolean;
 };
+/* ---- What is done to a Word document beyond its words ---- */
+/** What an exam says over its questions: whose it is, of which class, how much it is worth. */
+export type WordHeadV1 = 'student' | 'class' | 'worth' | 'date' | 'teacher' | 'subject' | 'year';
+export type WordLooksV1 = {
+  readonly bold?: boolean;
+  readonly italic?: boolean;
+  readonly underline?: boolean;
+  /** In points, or so many more than each word has. */
+  readonly size?: number;
+  readonly larger?: number;
+  /** As in "FF0000"; null is the one of the document. */
+  readonly color?: string | null;
+  readonly align?: 'left' | 'center' | 'right' | 'both';
+  /** In points, over and under the line; and how many times as tall as its letters it is. */
+  readonly over?: number;
+  readonly under?: number;
+  readonly tall?: number;
+  /** It begins on another page. */
+  readonly isOnNewPage?: boolean;
+};
+/** In millimetres, only the ones that change. */
+export type WordEdgesV1 = Partial<Readonly<Record<'top' | 'right' | 'bottom' | 'left', number>>>;
+/** Questions and lines are called by their places, as the lines of the document have them: a question by its first line,
+ * and a figure by its place among all of them, from 1. */
+export type WordOrderV1 =
+  | { readonly do: 'take'; readonly questions: readonly string[] }
+  | {
+      readonly do: 'move';
+      readonly question: string;
+      readonly to: 'before' | 'after';
+      readonly of: string;
+    }
+  /** One after the other, each where it is. */
+  | { readonly do: 'number' }
+  /** Some lines out of it, and the figures in them: what was `left`, when it is not wanted either. */
+  | { readonly do: 'clear'; readonly lines: readonly string[] }
+  /** In every place over the exam that has that name. */
+  | { readonly do: 'head'; readonly name: WordHeadV1; readonly value: string }
+  /** Nothing in it of a student, for it to go to somebody else or to be the beginning of another. */
+  | { readonly do: 'clean' }
+  /** To another line: over it, under it, or beside its words. */
+  | {
+      readonly do: 'put-figure';
+      readonly figure: number;
+      readonly of: string;
+      readonly to: 'before' | 'after' | 'beside';
+      readonly side?: 'left' | 'center' | 'right';
+    }
+  /** So many times as large as it is, with the same shape: 1.5 is half as much again. */
+  | { readonly do: 'size-figure'; readonly figure: number; readonly by: number }
+  | { readonly do: 'take-figure'; readonly figure: number }
+  /** How some lines look or, with `words`, only these in them. */
+  | {
+      readonly do: 'dress';
+      readonly lines: readonly string[];
+      readonly words?: string;
+      readonly looks: WordLooksV1;
+    }
+  /** Lines that Word marks one by one, or that it does not mark any more. */
+  | {
+      readonly do: 'list';
+      readonly lines: readonly string[];
+      readonly kind: 'bullet' | 'number' | 'letter' | null;
+    }
+  /** So many more lines to write on under a question, or fewer: -2. */
+  | { readonly do: 'rule'; readonly question: string; readonly more: number }
+  | { readonly do: 'columns'; readonly many: 1 | 2 }
+  | { readonly do: 'edges'; readonly edges: WordEdgesV1 }
+  /** One more beside the cell of this line, or that one out. */
+  | {
+      readonly do: 'table';
+      readonly at: string;
+      readonly what: 'row' | 'column';
+      readonly to: 'before' | 'after' | 'out';
+    };
+
 /** As many steps as one request has, how many times Claude is asked along it, and how many files it reads at once. */
 export const CLOUD_STEPS_V1 = 12;
 export const CLOUD_ROUNDS_V1 = 5;
@@ -369,6 +447,15 @@ export type CloudOrderV1 =
   /** The same file, with what was changed in it, beside it and with another name. */
   | { do: 'save-as'; n: number; name: string }
   | { do: 'write'; n: number; edits: CloudEditV1[]; line: string }
+  /** In a Word document, what takes more than its words; `ends` is where a question ends, for the ones the page is not
+   * sure of. The places of all of them are the ones of the file as it was read. */
+  | {
+      do: 'arrange';
+      n: number;
+      orders: WordOrderV1[];
+      ends: { first: string; last: string }[];
+      line: string;
+    }
   | { do: 'make'; kind: 'word' | 'excel' | 'text'; name: string; lines: string[] }
   /** It is not about the files: the rest of the robot takes it. */
   | { do: 'other' };

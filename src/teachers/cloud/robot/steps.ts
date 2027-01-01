@@ -26,8 +26,13 @@ export type Seen = {
   readonly where: readonly string[];
   readonly things: readonly Thing[];
 };
-/** What was done, and how to go back on it; `isNothing`, when it was not needed. */
-export type Done = Made & { readonly isNothing?: boolean };
+/** What was done, and how to go back on it. */
+export type Done = Made & {
+  /** It was not needed. */
+  readonly isNothing?: boolean;
+  /** What only the teacher knows of what was done, asked once all of the request is. */
+  readonly asks?: Pick<FilesAnswer, 'line' | 'ways'>;
+};
 export type Step =
   /** Tells why not, or asks for more: the request ends there. */
   | {
@@ -111,6 +116,7 @@ class Run {
   /** What was done of it, as it is written down, and whether something of it may be undone. */
   private past: string | undefined;
   private mayGoBack = false;
+  private asked: Done['asks'];
 
   constructor(
     private readonly plan: Plan,
@@ -178,6 +184,7 @@ class Run {
       if (now.isNothing) return null;
       this.past = tools.keeps(now, this.past);
       this.mayGoBack ||= now.ways !== undefined;
+      this.asked = now.asks;
       return null;
     } catch (cause) {
       return this.stopped(tools.whyOf(cause), line);
@@ -231,7 +238,7 @@ class Run {
     const isSeen = this.isSeen && !said;
     return { line: said || 'Pronto.', by, cost, ...(isSeen && { isSeen }), ...more };
   }
-  private finish(more: Partial<FilesAnswer> = {}): FilesAnswer {
+  private finish(more: Partial<FilesAnswer> = this.asked ?? {}): FilesAnswer {
     const undo = this.mayGoBack ? this.past : undefined;
     return this.ended({ ...more, ...(undo && { undo }) });
   }
