@@ -182,6 +182,7 @@
   font-weight: 800;
 }
 .la-tile > :is(.la-columns, .la-bars, .la-lines) {
+  max-height: 300px;
   flex: 1;
 }
 .la-tile > strong,
@@ -443,7 +444,7 @@
   grid-column: span 7;
   grid-row: span 2;
 }
-.la-block[data-size='line']:nth-last-child(-n + 2),
+.la-block[data-size='line']:is(:nth-last-child(-n + 2), [data-whole='true']),
 .la-parts {
   grid-column: 1 / -1;
 }
@@ -490,6 +491,16 @@
 }
 .la-block[data-size='line'] ul {
   grid-template-columns: minmax(0, 1fr);
+}
+/* All that there is of each: side by side, over the pieces. */
+.la-block[data-size='line'][data-whole='true'] {
+  grid-row: auto;
+}
+.la-block[data-size='line'][data-whole='true'] ul {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr));
+}
+[data-size='line'][data-whole='true'] .la-card {
+  display: block;
 }
 
 /* A student: the photo from edge to edge, the name and the number. */

@@ -127,6 +127,7 @@ function Part({
       data-class={label || undefined}
       data-size={size}
       data-alone={people.length === 1}
+      data-whole={of.isWhole}
     >
       {label && size !== 'line' ? (
         <h3>
@@ -213,7 +214,7 @@ export function actOfMany(
     under: (
       <>
         {isLine ? parts : null}
-        <Pieces pieces={pieces} isBeside={isLine} more={of.guide.pieces} />
+        <Pieces pieces={pieces} isBeside={isLine && !of.isWhole} more={of.guide.pieces} />
         {isLine ? null : <div className="la-parts">{parts}</div>}
         {ways}
       </>

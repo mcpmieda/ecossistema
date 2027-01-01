@@ -356,7 +356,7 @@ function partsOf(people: readonly Somebody[], period: Period): OfPart[] {
     for (const term of termsOf(group, period))
       for (const part of forAll(term)) {
         const name =
-          period === 'year' && begun().length > 1 ? `${part.name} ${term.id}º` : part.name;
+          period === 'year' && begun().length > 1 ? inTerm(part.name, term.id) : part.name;
         const own = each.get(name) ?? { got: [], missing: 0, undone: 0, of: 0 };
         const mark = markOf(student, part.id);
         own.of += 1;
@@ -597,7 +597,7 @@ export function detailsOf({ group, student }: Person, period: Period): Details {
   );
   const marks = own.map(({ term, part }) => {
     const mark = markOf(student, part.id);
-    const name = isOfYear ? `${part.name} ${term.id}º` : part.name;
+    const name = isOfYear ? inTerm(part.name, term.id) : part.name;
     return { part: { ...part, name }, mark, level: levelIn(mark, part, term) };
   });
   const ofTerms = seen.map(({ id }, at): Bar => {
@@ -640,6 +640,8 @@ export function detailsOf({ group, student }: Person, period: Period): Details {
     say: sayingOf(marks, sharesOf),
   };
 }
+/** Of the year, each assessment says its trimester. */
+const inTerm = (name: string, term: number) => `${name} (${term}º tri)`;
 const textOf = (mark: ReturnType<typeof markOf>) => {
   if (mark === null) return '–';
   return mark === 'NF' ? 'não fez' : pointsText(mark);
