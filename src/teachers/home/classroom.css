@@ -524,7 +524,7 @@
 /* A trimester of the year, which opens. */
 .tr-marks button:not(.button) {
   display: flex;
-  width: 100%;
+  width: calc(100% + 16px);
   min-height: 44px;
   align-items: center;
   gap: 8px;

@@ -324,7 +324,7 @@ body {
     width: 240px;
   }
 }
-@media (min-width: 1360px) {
+@media (min-width: 1440px) {
   .th-bar .tp-choices--terms span span:last-child {
     display: inline;
   }

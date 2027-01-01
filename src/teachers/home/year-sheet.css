@@ -27,6 +27,8 @@
 }
 .ts-year tbody small {
   display: block;
+  margin: 0 -6px;
+  white-space: nowrap;
   color: var(--quiet);
   font-size: 11px;
   font-weight: 500;
@@ -112,11 +114,11 @@
     text-align: right;
   }
   .ts-year tbody td:not(:first-child, :last-child) {
-    height: 48px;
-    vertical-align: top;
+    align-self: start;
   }
   .ts-year td > button[data-label] {
     display: grid;
+    min-height: 48px;
     align-content: start;
     justify-items: center;
   }

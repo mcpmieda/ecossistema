@@ -62,16 +62,16 @@ function InTerm({
     );
   const { sum, level } = standingOf(student, term);
   const text = sum === null ? 'sem nota' : pointsText(sum);
-  const taken = recovery === undefined ? '' : `recup. ${recoveryTold(recovery)}`;
+  const isTaken = recovery !== undefined;
   return (
     <button
       type="button"
       data-label={label}
-      aria-label={[`${term.name}: ${text}`, taken].filter(Boolean).join(', ')}
+      aria-label={`${term.name}: ${text}${isTaken ? `, recuperação: ${recoveryTold(recovery)}` : ''}`}
       onClick={onOpen}
     >
       <b data-level={level}>{sum === null ? '–' : text}</b>
-      {taken ? <small>{taken}</small> : null}
+      {isTaken ? <small>rec. {recovery === null ? '–' : recoveryTold(recovery)}</small> : null}
     </button>
   );
 }

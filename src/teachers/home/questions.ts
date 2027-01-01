@@ -112,7 +112,9 @@ const SIGNS: Record<string, '>' | '<'> = {
 const PASSED = '(?:pass(?:ou|aram)|aprov(?:ei|ou|ad[oa]s?)|promovid[oa]s?|se salv(?:ou|aram))';
 const DID_NOT = `nao (?:(?:fo(?:i|ram)|fic(?:ou|aram)) )?${PASSED}`;
 const LOST = 'repet(?:iu|iram)|retid[oa]s?|perd(?:eu|eram) o ano';
-const FAILED = `(?:${DID_NOT}|reprov(?:ou|ei|aram|ad[oa]s?)|va(?:i|o) reprovar|${LOST})`;
+const RISK =
+  '(?:corr(?:e|em)|esta(?:o)?|ta|tao) (?:com |em |o )?(?:risco|perigo) de (?:reprov(?:ar|acao)|repetir)';
+const FAILED = `(?:${DID_NOT}|reprov(?:ou|ei|aram|ad[oa]s?)|va(?:i|o) reprovar|${RISK}|${LOST})`;
 /** Who took none: "direto", "por média", "pelo regimento", "não foi pra recuperação". */
 const DIRECT = '(?:direto|por media|pelo regimento)';
 const NEEDED_NONE =
