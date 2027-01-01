@@ -31,7 +31,9 @@ export function LitSchool({ light, room }: Readonly<{ light: Light; room: number
   }, [room]);
   return (
     <span className="th-object th-school la-school" data-open={sign !== null}>
-      <SchoolPicture light={light} className="la-roofs" />
+      <span className="la-roofs" inert={sign !== null}>
+        <SchoolPicture light={light} className="" />
+      </span>
       <canvas ref={day} {...SIZE} />
       <canvas ref={lit} {...SIZE} />
       {sign ? (

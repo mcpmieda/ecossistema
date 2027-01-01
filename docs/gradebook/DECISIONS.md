@@ -4237,6 +4237,18 @@ redefinir senha, a senha da Microsoft, né? E seria bem mais prático e seguiria
 - **Sessões:** o servidor guarda a última entrada, e não as sessões abertas de cada professor. Guardá-las pede migration e fica para quando o
   responsável quiser.
 
+## BN-DEC-192 - Virar o ano não muda nada até a escola criar o ano novo
+
+**Responsável, 01/01/2027:** "virar o ano não deve gerar problemas para o sistema, mesmo se a gente não fez 2027 ainda."
+
+- **O ano em curso é o último criado,** e não o da data de hoje. A bateria inteira rodou com o relógio em seis datas, de 01/01/2027 a
+  01/01/2028.
+- **Portal do Professor sem os anos anteriores:** cada professor fica no ano mais novo em que tem turma. Criar 2027 não esconde 2026 de quem
+  ainda não tem turma nele.
+- **Leitura das planilhas:** sem o calendário do ano novo, vale o do ano anterior, em que janeiro não tem aula.
+- **Relatórios da Biblioteca:** em janeiro e fevereiro o período começa no ano anterior.
+- **O aviso do fim do SMS** vale antes e depois de 01/02/2027.
+
 ## BN-DEC-193 - A voz ao vivo
 
 **Responsável, 31/12/2026:** "no clique, quero colocar a opção 'voz ao vivo' [...]. À medida que a pessoa vai falando, deve-se ir lendo e
@@ -4269,3 +4281,17 @@ coisa dinâmica e funcione para qualquer tipo de pergunta." O desenho foi aprova
 
 Pergunta que já tem tela (abrir a tabela, a Sala, a semana) continua abrindo a tela. Resposta de alerta é vermelha a qualquer hora, como na
 página Hoje: suposição avisada ao responsável, que ainda não respondeu. Quem redesenhar o portal redesenha esta página junto.
+
+## BN-DEC-196 - O padrinho de turma
+
+Pedido do responsável em 01/01/2027: "marcar o padrinho de turma. Somente o padrinho da turma consegue mover e reposicionar os alunos no mapa
+de sala. Pode escolher até 3 padrinhos por turma. Os demais professores não conseguem mudar aluno de cadeira. [...] Antes de configurar, ele
+vem em ordem alfabética na sala 3d. A partir do primeiro reposicionamento, já não fica em ordem alfabética automática."
+
+- **Quem escolhe:** a Secretaria, em Painel dos Professores › Turmas e salas, até três entre os professores que dão aula na turma.
+- **Quem muda:** só o padrinho, e só enquanto der aula na turma. Sem padrinho, ninguém muda. Vale também para o Desfazer do histórico e para a
+  Secretaria no lugar do professor: conta o professor.
+- **Quem vê:** todos os professores da turma, com os alunos onde o padrinho os pôs.
+- **A ordem** é a alfabética, e não mais a da chamada, até a primeira mudança. Depois dela, aluno novo ocupa a primeira carteira livre, e
+  ninguém sai do lugar.
+- Escolher outros padrinhos não mexe no mapa.

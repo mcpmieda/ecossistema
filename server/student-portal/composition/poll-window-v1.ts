@@ -58,8 +58,9 @@ export async function readSchoolDayWindowV1(
   if (!DAY_V1.test(day)) return null;
   const year = Number(day.slice(0, 4));
   return portalDatabaseV1(env, 'cleanup', async (sql) => {
+    // Until the new year is made, the calendar is the one before, in which January has no school day.
     const [calendar] = await sql.unsafe(
-      'SELECT days_json FROM student_portal.school_calendar_v1 WHERE academic_year=$1',
+      'SELECT days_json FROM student_portal.school_calendar_v1 WHERE academic_year<=$1 ORDER BY academic_year DESC LIMIT 1',
       [year],
     );
     return schoolDayWindowV1(

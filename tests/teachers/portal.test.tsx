@@ -21,6 +21,7 @@ import type {
 } from '../../shared/teachers/assistant-v1';
 import type { PaperPhotoV1, PaperReadV1 } from '../../shared/teachers/paper-v1';
 import type {
+  PortalClassV1,
   ClassHistoryV1,
   TeachersPortalAnswerV1,
   TeachersPortalChangeV1,
@@ -1930,7 +1931,7 @@ describe('who changed what', () => {
     await press(`Desfazer: Caderno de ${NAME}`);
     expect(field(NAME, CADERNO).value).toBe('3,0');
     await press('Desfazer: Caderno');
-    // Everyone back in the order of the call, as before the first change of the day.
+    // Everyone back in the alphabetical order, as before the first change of the day.
     await press('Desfazer: Mapa de Sala');
     expect(sent).toMatchObject([
       { operation: 'marks', marks: [{ part: CADERNO, student: '1026', from: 4, to: 3 }] },
@@ -2269,6 +2270,54 @@ describe('every page', () => {
     await go(page);
     expect(document.querySelector(`.tr[data-page="${page}"]`)).toBeTruthy();
     expect(screen.getByLabelText('Peça ao portal')).toBeTruthy();
+  });
+  it('only shows the map to who is not a godparent, and says who is', async () => {
+    const [group, ...others] = invented().classes;
+    const shown = (godparents: PortalClassV1['godparents']) => {
+      cleanup();
+      openSchool(invented({ classes: [{ ...group!, godparents }, ...others] }));
+      open('mapa');
+      return document.querySelector('.tr-caption')!;
+    };
+    onTestFinished(() => openSchool(invented()));
+    const caption = shown([
+      { oid: 'outra', name: 'MARCOS TAVARES' },
+      { oid: 'mais-uma', name: 'LÍVIA DE NOGUEIRA' },
+    ]);
+    expect(caption.textContent).toBe(
+      'Só quem é padrinho da turma muda os lugares: Marcos Tavares e Lívia de Nogueira.',
+    );
+    expect(screen.queryByRole('button', { name: 'Ordem alfabética' })).toBeNull();
+    const seats = () =>
+      [...document.querySelectorAll('.tm-seats button')].map((seat) =>
+        seat.getAttribute('aria-label'),
+      );
+    const before = seats();
+    const [first, second] = document.querySelectorAll('.tm-seats button[data-taken="true"]');
+    // A touch on a student only tells where they sit.
+    fireEvent.click(first!);
+    const [place, name] = first!.getAttribute('aria-label')!.split(': ');
+    expect(caption.textContent).toContain(name!.split(' ')[0]);
+    expect(caption.textContent).toContain(place);
+    fireEvent.click(second!);
+    expect(seats()).toEqual(before);
+    expect(sent).toEqual([]);
+    expect(shown([]).textContent).toMatch(/ainda não tem padrinho/u);
+  });
+  it('puts the class back as the school has it when a change is refused', async () => {
+    answer.mockReturnValueOnce({ state: 'refused', reason: 'not-godparent' });
+    open('mapa');
+    const labels = () =>
+      [...document.querySelectorAll('.tm-seats button')].map((seat) =>
+        seat.getAttribute('aria-label'),
+      );
+    const before = labels();
+    const [first, second] = document.querySelectorAll('.tm-seats button[data-taken="true"]');
+    fireEvent.click(first!);
+    fireEvent.click(second!);
+    expect(labels()).not.toEqual(before);
+    await vi.waitFor(() => expect(labels()).toEqual(before), 3000);
+    expect(screen.getByText('Só o padrinho da turma muda os alunos de lugar.')).toBeTruthy();
   });
   it('seats the class as the teacher arranged it', async () => {
     open('mapa');

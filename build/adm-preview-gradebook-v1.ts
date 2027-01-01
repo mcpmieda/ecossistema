@@ -337,6 +337,10 @@ const PORTAL_GRADES_SEED = `
   -- The one who came to the 9A did it all, in both classes: together it is more than there is.
   UPDATE gradebook.nota n SET valor=i.maximo FROM gradebook.instrumento i
     WHERE i.id=n.instrumento_id AND n.aluno_id=21501;
+  -- Two of the 6A's teachers are its godparents, and only one of the 6B's.
+  INSERT INTO gradebook.padrinho(turma_id,vaga,oid,por)
+    SELECT t.id,x.vaga,c.oid,'${ACTOR}' FROM (VALUES ('6A',1,'Helena Duarte'),('6A',2,'Marcos Tavares'),('6B',1,'Marcos Tavares'))
+      x(codigo,vaga,nome) JOIN gradebook.turma t ON t.ano=2027 AND t.codigo=x.codigo JOIN gradebook.professor_conta c ON c.nome=x.nome;
   -- What one of the teachers typed and asked of the robot, for their record in the Painel.
   INSERT INTO gradebook.nota_mudanca(oferta_id,aluno_id,trimestre,slot,instrumento_id,depois,por,nome,em)
     SELECT i.oferta_id,n.aluno_id,1,1,i.id,n.valor::text,c.oid,c.nome,now()-interval '2 days'

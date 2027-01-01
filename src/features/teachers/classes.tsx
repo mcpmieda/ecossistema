@@ -1,7 +1,14 @@
 import { Fragment, useState } from 'react';
-import { DoorOpen, School, TriangleAlert } from 'lucide-react';
+import { ListBox, Select } from '@heroui/react';
+import { Armchair, DoorOpen, School, TriangleAlert } from 'lucide-react';
 import { compareSourceSubjectPresentationV1 } from '../../../shared/gradebook-contracts/source/subject-abbreviations-v1';
-import { SCHOOL_ROOMS_V1, type OfferV1, type ShiftV1 } from '../../../shared/teachers/panel-v1';
+import {
+  GODPARENTS_MOST_V1,
+  SCHOOL_ROOMS_V1,
+  type OfferV1,
+  type SchoolClassV1,
+  type ShiftV1,
+} from '../../../shared/teachers/panel-v1';
 import {
   DeskCardV1,
   DeskChoiceV1,
@@ -13,7 +20,7 @@ import {
   DeskV1,
   DeskValueV1,
 } from '../../shared/ui/desk-v1';
-import { byCode, crowdedRooms, usePanel } from './panel-data';
+import { byCode, byName, crowdedRooms, usePanel } from './panel-data';
 import { Pick } from './parts';
 
 const SHIFTS = { M: 'Manhã', T: 'Tarde' } as const;
@@ -42,6 +49,60 @@ function OfferCell({ offer }: Readonly<{ offer: OfferV1 | undefined }>) {
     <span title={first.name} data-known={first.known}>
       {first.name.split(' ')[0]!.toLowerCase()}
     </span>
+  );
+}
+
+/** The godparents of a class, chosen among its own teachers: what was marked goes as the list closes. */
+function Godparents({ group }: Readonly<{ group: SchoolClassV1 }>) {
+  const { panel, busy, change } = usePanel();
+  /** What is marked, from the list opening until the school has it. */
+  const [marked, setMarked] = useState<readonly string[] | null>(null);
+  const chosen = marked ?? group.godparents;
+  const codes = new Set(group.offers.flatMap(({ teachers }) => teachers));
+  const accounts = new Set(
+    panel.smecel.filter(({ code }) => codes.has(code)).map(({ oid }) => oid),
+  );
+  const teachers = panel.teachers.filter(({ oid }) => accounts.has(oid)).sort(byName);
+  const names = chosen.flatMap((oid) => teachers.find((one) => one.oid === oid)?.name ?? []);
+  const close = async () => {
+    if (chosen.join() !== group.godparents.join())
+      await change({ operation: 'godparents', classId: group.id, oids: chosen });
+    setMarked(null);
+  };
+  return (
+    <Select
+      className="tpanel-pick"
+      aria-label={`Padrinhos do ${group.code}`}
+      selectionMode="multiple"
+      value={[...chosen]}
+      disabledKeys={
+        chosen.length < GODPARENTS_MOST_V1
+          ? []
+          : teachers.map(({ oid }) => oid).filter((oid) => !chosen.includes(oid))
+      }
+      isDisabled={busy || !teachers.length}
+      onOpenChange={(isOpen) => (isOpen ? setMarked(group.godparents) : void close())}
+      onChange={(keys) => setMarked(keys.map(String))}
+    >
+      <Select.Trigger>
+        <Select.Value>
+          <span title={names.join(', ') || undefined}>
+            {names.map((name) => name.split(' ')[0]).join(', ') || 'Ninguém'}
+          </span>
+        </Select.Value>
+        <Select.Indicator />
+      </Select.Trigger>
+      <Select.Popover>
+        <ListBox>
+          {teachers.map(({ oid, name }) => (
+            <ListBox.Item key={oid} id={oid} textValue={name}>
+              {name}
+              <ListBox.ItemIndicator />
+            </ListBox.Item>
+          ))}
+        </ListBox>
+      </Select.Popover>
+    </Select>
   );
 }
 
@@ -170,6 +231,22 @@ export function ClassesSection() {
             ))}
           </DeskTableV1>
         </div>
+      </DeskCardV1>
+      <DeskCardV1
+        icon={Armchair}
+        title="Padrinhos de turma"
+        note="Até três por turma. Só eles mudam os alunos de lugar no Mapa de Sala; sem padrinho, ninguém muda. Até a primeira mudança, vale a ordem alfabética."
+      >
+        <ul className="tpanel-godparents">
+          {shifts
+            .flatMap(({ classes }) => classes)
+            .map((item) => (
+              <li key={item.id}>
+                <strong>{item.code}</strong>
+                <Godparents group={item} />
+              </li>
+            ))}
+        </ul>
       </DeskCardV1>
     </DeskV1>
   );
