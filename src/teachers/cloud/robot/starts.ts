@@ -1,0 +1,128 @@
+import { hasFigure, type Blocks } from './blocks';
+import { all, around, inside, valueOf } from './nodes';
+
+/*
+ * Where the questions of an exam begin. Their numbers are written in many ways, and much that is numbered is not of them:
+ * the instructions, a list in a question, the class, the time.
+ */
+const NAME = 'quest(?:ão|ao)|pergunta|exerc[íi]cio';
+/** "Questão 3", "3ª questão"; "3.", "3)", "03 –", "04 _", and not "3,5" nor "10:30"; "3 Leia", which may be something else. */
+const MARKS = [
+  new RegExp(String.raw`^\s*(?:${NAME})\s*(?:n?[.º°o]*\s*)(\d{1,2})(?!\d)()`, 'diu'),
+  new RegExp(String.raw`^\s*(\d{1,2})\s*[ªºa°]\s*(?:${NAME})()`, 'diu'),
+  /^\s*(\d{1,2})\s*[ºª°]?\s*([.:–—-](?!\d)|\))/du,
+  /^\s*(\d{1,2})\s*(_)(?!\s*_)/du,
+  /^\s*(\d{1,2})()\s+(?=[\p{Lu}"“])/du,
+  /^\s*(\d{1,2})()\s*$/du,
+];
+/** From here on, only as one of a list; the last one, only in a cell beside what it asks. */
+const WEAK = MARKS.length - 2;
+const isBesideWords = (paragraph: Element) =>
+  /\p{L}{3}/u.test(around(paragraph, 'tc')?.nextElementSibling?.textContent ?? '');
+/** What is only a place for an answer, or an answer: "1- ____", "2) B", and is not a question. */
+const ONLY_ANSWER = /^[\s(]*(?:[a-e]|[vf]|_[\s_]*)?[\s).]*$/iu;
+
+/** A paragraph that may begin a question. */
+export type Start = {
+  readonly number: number;
+  readonly start: Element;
+  /** Where its number is in its letters: null when it is Word that draws it. */
+  readonly digits: readonly [from: number, to: number] | null;
+  /** Its place among the paragraphs. */
+  readonly at: number;
+  readonly isWeak: boolean;
+  /** How it looks: the ones of a list look alike. */
+  readonly way: string;
+  readonly isBold: boolean;
+  /** It is surely one: there is where to answer under it, or how much it is worth. */
+  readonly isAsked: boolean;
+};
+const WORTH = /\d[.,]\d+\s*(?:\)|\/|ponto|pt)|\d\s*pontos?(?!\p{L})/iu;
+const isBold = (paragraph: Element) => {
+  const first = all(paragraph, 'r').find((run) => run.textContent?.trim());
+  const bold = inside(inside(first, 'rPr'), 'b');
+  return bold !== undefined && !['0', 'false'].includes(valueOf(bold) ?? '');
+};
+function startIn(blocks: Blocks, start: Element, at: number): Start | null {
+  const [text, mark] = [blocks.wordsOf(start), blocks.markOf(start)];
+  const words = mark || text;
+  const nth = MARKS.findIndex((one) => one.test(words));
+  const found = MARKS[nth]?.exec(words);
+  if (!found) return null;
+  if (!mark && nth > WEAK && !isBesideWords(start)) return null;
+  const rest = words.slice(found[0].length);
+  if (!mark && nth > 1 && rest.trim() && ONLY_ANSWER.test(rest)) return null;
+  const list = valueOf(inside(inside(inside(start, 'pPr'), 'numPr'), 'numId'));
+  return {
+    number: Number(found[1]),
+    start,
+    digits: mark ? null : found.indices![1]!,
+    at,
+    isWeak: nth >= WEAK || (mark !== '' && !text.trim() && !hasFigure(start)),
+    way: [mark ? `list ${list}` : nth + found[2]!, start.parentElement?.localName].join(' '),
+    isBold: isBold(start),
+    isAsked: WORTH.test(text),
+  };
+}
+/** How well one goes after another, over so many that look like it and are left out; nothing when it does not. */
+function follows(before: Start, next: Start, over: number): number | null {
+  const looks = (before.way === next.way ? 1 : 0) + (before.isBold === next.isBold ? 0.3 : 0);
+  const step = next.number - before.number;
+  if (step === 1) return looks + 1 - over * 3;
+  // One that was given the number of another, or some that were taken out by hand.
+  if (step === 0) return over ? null : looks - 2.5;
+  return step > 1 && step < 5 ? looks - step - over * 3 : null;
+}
+const worthOf = ({ isWeak, isAsked }: Start) => (isWeak ? 0.2 : 2) + (isAsked ? 1.5 : 0);
+/** The best list there is among them: the one that goes on for longer, in order and looking alike. */
+function listIn(some: readonly Start[]): Start[] {
+  const best = some.map((one) => ({ score: worthOf(one) + (one.number === 1 ? 1 : 0), from: -1 }));
+  for (const [at, one] of some.entries()) {
+    let over = 0;
+    for (let from = at - 1; from >= 0; from -= 1) {
+      const before = some[from]!;
+      const step = follows(before, one, over);
+      const score = step === null ? 0 : best[from]!.score + step + worthOf(one);
+      if (score > best[at]!.score) best[at] = { score, from };
+      if (before.way === one.way && before.isAsked) over += 1;
+    }
+  }
+  const most = Math.max(...best.map(({ score }) => score));
+  const list: Start[] = [];
+  for (let at = best.findIndex(({ score }) => score === most); at >= 0; at = best[at]!.from)
+    list.unshift(some[at]!);
+  return list;
+}
+
+/** Whether there is where to answer under some of them: instructions are numbered too. */
+const isAnswered = (blocks: Blocks, list: readonly Start[], until: number) =>
+  blocks.paragraphs
+    .slice(list[0]!.at, until)
+    .some((one) => blocks.isToAnswer(one) && !list.some(({ start }) => start === one));
+/** The lists of questions: the best one and, before and after it, the ones of the other parts of the exam. */
+export function listsIn(blocks: Blocks): Start[][] {
+  const { paragraphs } = blocks;
+  const some = paragraphs
+    .flatMap((one, at) => startIn(blocks, one, at) ?? [])
+    .map((one, nth, every): Start => {
+      const under = paragraphs.slice(one.at + 1, every[nth + 1]?.at);
+      return { ...one, isAsked: one.isAsked || under.some(blocks.isToAnswer) };
+    });
+  const isPart = (list: readonly Start[], to: number, beside: Start) => {
+    const isAfter = beside.at < list[0]!.at;
+    if (isAfter && list[0]!.way === beside.way) return true;
+    return !list[0]!.isWeak && isAnswered(blocks, list, isAfter ? to : list.at(-1)!.at);
+  };
+  const within = (from: number, to: number, beside: Start | null): Start[][] => {
+    const here = some.filter(({ at }) => at >= from && at < to);
+    if (!here.length) return [];
+    const list = listIn(here);
+    const [first, last] = [list[0]!, list.at(-1)!];
+    return [
+      ...within(from, first.at, first),
+      ...(!beside || isPart(list, to, beside) ? [list] : []),
+      ...within(last.at + 1, to, last),
+    ];
+  };
+  return within(0, paragraphs.length, null);
+}

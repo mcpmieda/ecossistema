@@ -320,6 +320,38 @@ describe('a question, with all that is of it', () => {
       ...['3. Dois?', 'a) Sim'],
     ]);
   });
+  it('keeps what it says of another question, and what closes the page is of none', async () => {
+    const exam = await wordOf(
+      [
+        text('Total de questões: 3', 'Cada questão vale 1,0', 'Valor: 3,0', '1) Some 2 e 3.'),
+        text('Use o resultado na questão 2.', '____', '2) Dobre.', '____', '3) Leia a figura:'),
+        line(figure('F')) + text('', 'Boa prova!', 'Assinatura: ________'),
+      ].join(''),
+    );
+    expect((await questionsOfWord(exam)).map(({ lines }) => lines.length)).toEqual([3, 2, 1]);
+    const { words, file, total } = await change(exam, { take: [3] });
+    expect(words.slice(0, 5)).toEqual([
+      'Total de questões: 3',
+      'Cada questão vale 1,0',
+      'Valor: 2,0',
+      '1) Some 2 e 3.',
+      'Use o resultado na questão 2.',
+    ]);
+    expect(words.slice(-2)).toEqual(['Boa prova!', 'Assinatura: ________']);
+    expect([total, await figuresIn(file)]).toEqual([['3,0', '2,0'], []]);
+  });
+  it('is found inside what a control of the document wraps, which goes when it is empty', async () => {
+    const wrapped = (...lines: readonly string[]) =>
+      `<w:sdt><w:sdtPr><w:tag w:val="t"/></w:sdtPr><w:sdtContent>${text(...lines)}</w:sdtContent></w:sdt>`;
+    const { words, file } = await change(
+      await wordOf(
+        text('1) Um?', '____') + wrapped('2) Dois?', '____') + wrapped('3) Três?') + text('____'),
+      ),
+      { take: [2] },
+    );
+    expect(words).toEqual(['1) Um?', '____', '2) Três?', '____']);
+    expect((await partOf(file, DOCUMENT)).match(/<w:sdt>/gu)).toHaveLength(1);
+  });
   it('ends where it is told to, when nothing in it tells', async () => {
     const open = await wordOf(
       text(
@@ -362,6 +394,18 @@ describe('the numbers of an exam', () => {
     ]);
     expect(fresh).toEqual(['3- Quatro?', '2- Três?']);
     expect((await change(parts, { take: [3.2] })).words).toContain('2- Três?');
+    const hole = await wordOf(
+      text(
+        'Leia antes de responder às questões 1 a 4.',
+        '1- Um?',
+        '____',
+        '2- Dois?',
+        '____',
+      ).concat(text('4- Quatro?', '____')),
+    );
+    expect((await change(hole, 'number')).words[0]).toBe(
+      'Leia antes de responder às questões 1 a 3.',
+    );
   });
   it('of Word go on around the ones written by hand', async () => {
     const auto = ['Um?', 'Dois?', 'Três?'].map(

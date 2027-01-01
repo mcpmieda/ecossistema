@@ -1,4 +1,3 @@
-import { any } from './ways';
 
 /*
  * What an exam says of its own questions by their numbers: "responda às questões de 5 a 8", "a prova tem 10 questões".
@@ -121,8 +120,8 @@ export function toldAgain(
   let [next, lost] = [text, false];
   for (const one of citedIn(text).reverse()) {
     const { numbers, found } = one;
-    // The number of a question, and not something said of it; or numbers of something else.
-    if (found.index < from || !numbers.every((number) => now.has(number))) continue;
+    // The number of a question, and not something said of it; or of something else. One in the middle may not be there.
+    if (found.index < from || !now.has(numbers[0]!) || !now.has(numbers.at(-1)!)) continue;
     const left = numbers.flatMap((number) => now.get(number) ?? []).sort((a, b) => a - b);
     if (!left.length) lost = true;
     else if (left.join() !== numbers.join())

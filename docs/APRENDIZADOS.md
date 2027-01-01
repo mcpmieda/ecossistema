@@ -38,6 +38,7 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **Medir tempo na prévia: alterne as versões** (antes, depois, antes, depois), cada uma numa porta. A mesma versão deu 130 e 430 ms em minutos diferentes, só por causa da máquina.
 - **A prévia engana:** nomes curtos, turmas pequenas, banco rápido. Antes de dar uma tela por pronta, use nome comprido, sete avaliações, 33 alunos, três com o mesmo nome e semana sem aula.
 - **Gravar um gesto liso na prévia:** `Animation.setPlaybackRate` a 1/6, o dedo seis vezes mais devagar, com o `timestamp` no tempo de verdade, e o vídeo acelerado depois. Duas páginas no mesmo navegador não recebem toque ao mesmo tempo: um navegador para cada.
+- **Ver um `.docx` como página, na nuvem:** o LibreOffice já está lá (`soffice --headless --convert-to pdf`, e depois `pdftoppm -png`). Mostra figura órfã, coluna sobrando e quebra perdida, que o teste do texto não vê. Não substitui o Word.
 - **Confira no site depois de publicar,** no ano de teste, no computador e com a largura de um celular.
 
 ## Celular
@@ -65,6 +66,9 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **Função escondida é função que não existe:** se ele perguntou onde fica, o lugar está errado.
 - **`SELECT id::text … ORDER BY id` ordena como texto:** no PostgreSQL o nome vale para a coluna que sai. Escreva `ORDER BY m.id`. O "O que mudou" do OneDrive ficou fora de ordem por isso.
 - **Prove com arquivo de verdade, e não só com o inventado.** As provas da escola usam muito a numeração automática do Word, que não está no texto: sem ela, o robô não achava "a questão 3" em um terço delas.
+- **No Word, a caixa de texto está escrita duas vezes** (`mc:Choice` e `mc:Fallback`): mudar só uma deixa o texto velho em quem lê a outra. Use `bothOf`, em `robot/pages.ts`.
+- **A figura solta de uma prova costuma estar presa ao parágrafo da questão de cima.** De quem ela é se sabe por onde aparece, e não por quem a segura (`robot/figures.ts`).
+- **Ler um `.docx` sem entrar em `rPr` e `pPr`** corta metade do tempo: o Word põe cada palavra num pedaço, com o formato repetido.
 - **Uma cópia que a Microsoft faz não devolve o id na resposta:** ele vem depois, no endereço de `Location`. Quem precisa saber de quem é a cópia tem de esperar por ele.
 - **Uma tela redimensionada fica preta até acabar o desenho:** o pdf.js desenha num `canvas` opaco. Desenhe num que ninguém vê e copie pronto, e a folha não pisca ao ser atualizada.
 - **Ver e mudar na mesma tela usam os mesmos elementos:** trocar de componente ao entrar na edição redesenhava a folha inteira e custava um segundo na primeira mudança.
