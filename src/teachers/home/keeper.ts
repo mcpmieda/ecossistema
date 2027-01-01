@@ -57,6 +57,8 @@ const RETRY_MS = [3000, 8000, 20_000, 45_000];
 const BATCH = 150;
 /** What one grade alone may be refused for. */
 const OF_ONE = new Set<PortalRefusalV1>(['not-yours', 'over-maximum', 'no-recovery']);
+/** The same one each time, for who shows them to know that there is still nothing. */
+const NONE: readonly Stuck[] = [];
 export const keyOf = ({ group, part, student }: Place) => `${group} ${part} ${student}`;
 
 const changeOf = (typed: readonly Typed[]): TeachersPortalChangeV1 => {
@@ -183,7 +185,7 @@ export function createKeeper({
       kind,
       waiting: many,
       isKept,
-      stuck: [...stuck.values()],
+      stuck: stuck.size ? [...stuck.values()] : NONE,
       saved: new Map(saved),
       failed: new Set([...stuck.keys(), ...(failures ? here : [])]),
     });

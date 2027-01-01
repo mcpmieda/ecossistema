@@ -237,12 +237,16 @@ export function useSeating({ classId, room, seats }: SchoolClass, students: read
     setTrouble({ classId, line: LATE });
   }, [classId, isLate]);
 
+  /** The same one while nobody moves, for the room not to be drawn again. */
+  const there = now.sharing.length ? inSchool.seats : now.seats;
+  const same = useRef(there);
+  if (!isSame(same.current, there)) same.current = there;
   const last = before.at(-1);
   const kept = [...before.slice(1 - KEPT), now];
   return {
     desks,
     /** With each one on a seat of their own: as the school has it while one is shared. */
-    seating: now.sharing.length ? inSchool.seats : now.seats,
+    seating: same.current,
     arrangement: now,
     trouble: trouble?.classId === classId ? trouble.line : null,
     onMove: (student: string, to: number) => change(placed(now, student, to), kept),

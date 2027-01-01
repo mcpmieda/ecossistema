@@ -171,7 +171,7 @@ export const ALL = 'todas';
 const isNamed = ({ classes }: { classes: readonly string[] }) =>
   classes.length > 0 && !classes.includes(ALL);
 /** The classes a request names; without one the class in sight or, with none in sight, all. */
-function groupsOf(names: readonly string[], known: Known): readonly SchoolClass[] {
+export function groupsOf(names: readonly string[], known: Known): readonly SchoolClass[] {
   if (names.includes(ALL)) return SCHOOL.classes;
   if (names.length) return [...new Set(names.flatMap((name) => groupsCalled(name, known)))];
   return known.inSight ? [known.group] : SCHOOL.classes;

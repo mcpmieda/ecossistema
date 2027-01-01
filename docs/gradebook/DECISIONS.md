@@ -4626,6 +4626,25 @@ Além disso, quero fazer eles tipo aquele deslizar do tinder, pra ir para o pró
   passar por dez alunos, e deixa a Sala onde estava.
 - **Nota que não pode ser gravada como está** segura o cartão, para não se perder ao passar.
 
+## BN-DEC-214 - A mesma nota em várias turmas, com um sim só
+
+**Responsável, 01/01/2027:** "para ser mais específico, se o professor disser: coloca 3 para todas as minhas turmas na atividade jogos. Se
+ele estiver dentro de uma turma e falar para todo mundo, [é a turma]. Só se o professor falar que é para a escola toda, que no caso seria só
+para as turmas dele, ou que é para as turmas dele." E: "se tiver alguma atividade que também tenha o termo, ele vai perguntar."
+
+- **Turma aberta e "todo mundo"** é ela, sem perguntar. "Todas as minhas turmas", "a escola toda", "em todas" e "no 6C e no 6D" são as dele
+  que têm a atividade.
+- **Sem turma aberta,** e com mais de uma que tem a atividade, ele pergunta: uma delas ou "Em todas". Nunca prepara uma e cala as outras.
+- **Um cartão só** diz a nota, o trimestre, cada turma com quantos alunos, quantas notas que já existem vão mudar, e as turmas onde não entra, com o
+  motivo: não tem a atividade, a nota passa do valor dela lá, o prazo fechou ou já está tudo lançado. Um sim grava tudo, e um "Desfazer"
+  volta tudo, menos o que outra pessoa mudou depois.
+- **"Só quem está sem nota"** aparece quando alguma nota que já existe mudaria.
+- **Dois nomes parecidos** ("Jogos" e "Jogos Olímpicos") viram pergunta, também dentro de uma turma só.
+- **Turma que não entrou** é dita com o motivo, e "Tentar de novo" vai só nela. Sem internet, a nota fica guardada no aparelho e vai sozinha.
+- **Nota que outra pessoa mudou enquanto isso** não é trocada: o aviso diz quantas, e a tela pergunta qual das duas fica.
+- **Duas atividades com o mesmo nome** na mesma turma: ele não escolhe, e manda lançar na tabela.
+- **"Desfaz" com algo esperando o sim** descarta o que esperava, e diz. Não mexe no que já foi gravado.
+
 ## BN-DEC-215 - Quem fala com o robô manda, também por cima dele
 
 **Responsável, 01/01/2027,** com o print do ao vivo na escola em 3D, com a resposta em voz alta ligada: "não aceitou mais minha voz com a
@@ -4665,5 +4684,9 @@ mesmo com a página, falar com as suas palavras, e não palavras só gravadas." 
 - **Quem põe o nome é o servidor,** e só de aluno do professor. Frase com nome não fica guardada no banco.
 - **O nome só vai ao Google ou à voz do próprio aparelho.** Navegador que só tem voz de outra empresa diz a frase sem o nome.
 - **Curto:** uma frase. Nunca brinca com nota baixa, falta ou aluno (BN-DEC-206).
-- **O texto livre que a IA escreve** ainda não é falado. Ele autorizou no mesmo dia, com a turma e as faltas ("Sim"), e vem em outra entrega, com
-  filtro no servidor.
+- **O que a IA escreve também é falado** (resposta dele, no mesmo dia, a falar também a turma e as faltas de um aluno: "Sim"). Ao Google podem ir o
+  primeiro nome, a nota, a turma e as faltas. Só as primeiras frases, até 140 letras.
+- **O filtro é do servidor, e na dúvida não fala:** a frase só sai se todas as palavras dela forem de uma lista de notas, turmas, aulas e faltas.
+  Sobrenome, parente, motivo de falta, saúde, ocorrência, endereço, telefone e documento têm sempre uma palavra que não está lá. Aí a frase fica só
+  na tela, e ele diz quantos alunos são, ou que está na tela.
+- **O que vem de um arquivo da Nuvem** continua só na tela.

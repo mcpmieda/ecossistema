@@ -8,6 +8,7 @@ import { go, type Tab } from './pages';
 import { desksOf, roomOn, type ClassPlan } from './plans';
 import type { Flying } from './school-map';
 import { freeDesks, seated } from './seating';
+import { steady } from './steady';
 
 /** The 3D comes by itself while nobody is waiting for anything, or when it is opened. */
 export const bringSchool = async () => (schoolHere = await import('./school-map'));
@@ -44,23 +45,25 @@ const NoSchool: SchoolMap = ({ flying, onLanded, onClose }) => {
 /** A pause this long and nothing else to do: time to have the school ready. */
 const PAUSE_MS = 1500;
 
-export const SchoolButton = ({
+export const SchoolButton = steady(function SchoolButton({
   isShort,
   isWaiting,
   onPress,
-}: Readonly<{ isShort: boolean; isWaiting: boolean; onPress: () => void }>) => (
-  <Button
-    size="sm"
-    className="sm-open"
-    isIconOnly={isShort}
-    aria-label="Ver as turmas na escola"
-    data-waiting={isWaiting}
-    onPress={onPress}
-  >
-    <School size={16} aria-hidden="true" />
-    {isShort ? null : 'Na escola'}
-  </Button>
-);
+}: Readonly<{ isShort: boolean; isWaiting: boolean; onPress: () => void }>) {
+  return (
+    <Button
+      size="sm"
+      className="sm-open"
+      isIconOnly={isShort}
+      aria-label="Ver as turmas na escola"
+      data-waiting={isWaiting}
+      onPress={onPress}
+    >
+      <School size={16} aria-hidden="true" />
+      {isShort ? null : 'Na escola'}
+    </Button>
+  );
+});
 
 /** The class's own room as on its page, for the camera to fly to; none while it has no room. */
 const planFor = ({ room, seats, students }: SchoolClass, phone: boolean): ClassPlan | null =>

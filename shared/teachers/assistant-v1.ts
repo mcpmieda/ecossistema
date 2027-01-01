@@ -1,3 +1,4 @@
+import type { AloudOwnV1 } from './aloud-v1';
 import type { MomentV1 } from './moment-v1';
 import type { PaperEndV1 } from './paper-v1';
 
@@ -119,6 +120,10 @@ export type AssistantActionV1 =
       all: boolean;
       except: string[];
       doubt: string;
+      /** The same grade (`rest`) in several classes at once: which of them, or "todas" for all of the teacher's. */
+      classes?: string[];
+      /** Only by its whole name: the teacher said which of two it is. */
+      exact?: boolean;
     }
   /** A new activity, or what changes in the one that waits on the page for the teacher's yes. The days are
    * 'AAAA-MM-DD', and one alone is the whole period. The name "apagar" takes the one there is out, and the `ideas`
@@ -189,7 +194,8 @@ export type AssistantRequestV1 = {
 export type AsksLeftV1 = { many: number; until: 'day' | 'month'; ending: boolean };
 export type AssistantAnswerV1 =
   /** What it `cost` is in millionths of a dollar. */
-  | { state: 'read'; action: AssistantActionV1; left: AsksLeftV1; cost: number }
+  /** With what of it may be said out loud, when it is a line of its own. */
+  | { state: 'read'; action: AssistantActionV1; left: AsksLeftV1; cost: number; aloud?: AloudOwnV1 }
   | { state: 'over'; left: AsksLeftV1 }
   /** Claude did not answer, or not in a way that can be used. */
   | { state: 'away' }

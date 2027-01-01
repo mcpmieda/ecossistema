@@ -14,6 +14,7 @@ import { subjectName, SUBJECTS } from '../subjects';
 import { RESOURCES } from './bookings';
 import { calendarIn } from './calendar-said';
 import type { Draws } from './living/drawn';
+import type { Plan } from './many/plan';
 import type { Arrangement } from './seating';
 import type { Lens } from './standing';
 import { asWords, setOf } from './wordings';
@@ -89,6 +90,8 @@ export type Reading = {
   cards: readonly Card[];
   /** What the answer is drawn from, when it has no page of its own (`living/`). */
   draws?: Draws;
+  /** One grade for several classes at once, for the teacher to say yes to. */
+  many?: Plan;
   /** The class as it sits and as it would sit, for the teacher to say yes to. */
   plan?: { from: Arrangement; to: Arrangement };
   /** What was said and is not understood. Then nothing of the request is taken: half of it could be the

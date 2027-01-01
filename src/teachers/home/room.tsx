@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { memo, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { SchoolClass } from '../school';
 import { subjectPhoto } from '../subjects';
 import { bareDesk, squareTo, type Plan, type Point } from './plans';
@@ -24,7 +24,7 @@ export function useStage(first: number) {
 
 /** The picture of a room, with nothing on the desks nobody sits at or by them (BN-DEC-189). It says when
  * all of it has come, or will not. */
-export function RoomPicture({
+export const RoomPicture = memo(function RoomPicture({
   plan,
   free,
   className = '',
@@ -86,7 +86,7 @@ export function RoomPicture({
         : null}
     </span>
   );
-}
+});
 
 /** The projection that takes a w by h rectangle to four corners: the photo on the room's screen. */
 export function projection(
@@ -102,7 +102,7 @@ export function projection(
     .join(',')})`;
 }
 /** The subject's photo and a few words on the screen of a picture of the room. */
-export function RoomScreen({
+export const RoomScreen = memo(function RoomScreen({
   view,
   group,
   headline,
@@ -131,4 +131,4 @@ export function RoomScreen({
       </div>
     </div>
   );
-}
+});
