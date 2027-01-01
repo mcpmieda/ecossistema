@@ -8,7 +8,8 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 
 - **Responda em português do Brasil, curto e simples.** Ele acompanha pelo celular, não lê inglês e não quer textos longos.
 - **Decisão que é mesmo dele vai pela caixa de pergunta,** que aparece na notificação do celular; em texto, ele não vê. Uma pergunta curta, com a sua sugestão em primeiro. O resto, decida e conte.
-- **Ele está dormindo ou saiu?** Não abra a caixa, porque ela trava a conversa. O que se desfaz fácil: escolha e conte depois. O que não se desfaz ou é proteção: só essa parte espera.
+- **Caixa de pergunta trava a conversa que a abre.** Só o líder a usa, e em último caso; as outras perguntam ao líder e seguem trabalhando.
+- **Ele está dormindo ou saiu?** Não abra a caixa. O que se desfaz fácil: escolha e conte depois. O que não se desfaz ou é proteção: só essa parte espera.
 - **Mostre o resultado em tela,** em imagem ou vídeo, quando a mudança é visual. Não mande imagem de cada passo.
 - **Diga o que não foi conferido.** "Publicado" e "validado com uso de verdade" são coisas diferentes.
 - **Nos testes dele, um print vale como relato completo:** leia tudo o que aparece nele, inclusive o que ele não comentou.
