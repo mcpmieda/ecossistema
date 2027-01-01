@@ -446,10 +446,14 @@ function blank(people: readonly Somebody[], period: Period): Piece | null {
   };
 }
 
-/** As many as are beside who they are of: with more of them the page is long, and says less. */
+const there = (some: readonly (Piece | null)[]) => some.filter((one) => one !== null);
+/** As many as are seen of them: with more the page is long, and says less. */
 const MOST = 4;
-const there = (some: readonly (Piece | null)[]) =>
-  some.filter((one) => one !== null).slice(0, MOST);
+/** The first ones, and whatever else the robot told of. */
+export const shownOf = (
+  pieces: readonly Piece[],
+  told: Readonly<Partial<Record<PieceId, string>>>,
+) => pieces.filter(({ id }, at) => at < MOST || told[id]);
 function ofStudents({ seen, measure, period, isRanked, isNamed }: Counted): Piece[] {
   const people = once(seen.filter(({ fits }) => fits));
   const { of } = measure;
@@ -575,7 +579,7 @@ function absencesOf(people: readonly Somebody[]): Piece | null {
     },
   };
 }
-/** The pieces of an answer, the first one the most of what was asked. */
+/** All the pieces there may be of an answer, the first one the most of what was asked. */
 export const piecesOf = (draws: Exclude<Draws, { kind: 'student' }>, known: Known): Piece[] =>
   draws.kind === 'students' ? ofStudents(draws.counted) : ofClasses(draws, known);
 

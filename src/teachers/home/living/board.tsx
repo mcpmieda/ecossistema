@@ -157,8 +157,8 @@ export const Tile = ({
 function spansOf(many: number, isBeside: boolean): number[] {
   const besides = isBeside ? Math.min(2, many) : 0;
   const left = many - besides;
-  const each = { 1: [12], 2: [7, 5], 3: [4, 4, 4], 4: [7, 5, 5, 7] }[left] ?? [];
-  return [...Array.from({ length: besides }, () => 5), ...each];
+  const each = { 1: [12], 2: [7, 5], 3: [4, 4, 4], 4: [7, 5, 5, 7], 5: [7, 5, 4, 4, 4] }[left];
+  return [...Array.from({ length: besides }, () => 5), ...(each ?? Array<number>(left).fill(4))];
 }
 /** `more` is what the robot said besides of each of them. */
 export function Pieces({

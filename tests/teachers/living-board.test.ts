@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { ActionV1 } from '../../shared/teachers/assistant-v1';
 import { classesTold, studentsTold, type Known } from '../../src/teachers/home/answers';
 import { guideOf, isOfIt, wantsMore } from '../../src/teachers/home/living/guide';
-import { detailsOf, piecesOf, type Chart } from '../../src/teachers/home/living/pieces';
+import { detailsOf, piecesOf, shownOf, type Chart } from '../../src/teachers/home/living/pieces';
 import { partToType } from '../../src/teachers/home/standing';
 import { classTerm, openSchool, SCHOOL, type Grades } from '../../src/teachers/school';
 
@@ -64,15 +64,15 @@ const CLASSES: ActionV1<'classes'> = {
   open: false,
 };
 const BELOW = { of: 'below', part: '', is: '=', value: 1 } as const;
-const ofStudents = (change: Partial<typeof ASKED>) => {
+const ofStudents = (change: Partial<typeof ASKED>, told: Parameters<typeof shownOf>[1] = {}) => {
   const { draws } = studentsTold({ ...ASKED, ...change }, known());
   if (draws?.kind !== 'students') throw new Error('not drawn');
-  return piecesOf(draws, known());
+  return shownOf(piecesOf(draws, known()), told);
 };
-const ofClasses = (change: Partial<typeof CLASSES>) => {
+const ofClasses = (change: Partial<typeof CLASSES>, told: Parameters<typeof shownOf>[1] = {}) => {
   const { draws } = classesTold({ ...CLASSES, ...change }, known());
   if (draws?.kind !== 'classes') throw new Error('not drawn');
-  return piecesOf(draws, known());
+  return shownOf(piecesOf(draws, known()), told);
 };
 const idsOf = (pieces: ReturnType<typeof piecesOf>) => pieces.map(({ id }) => id);
 
@@ -82,6 +82,14 @@ describe('the pieces of an answer', () => {
   it('are of what was asked, and never one that has nothing to say', () => {
     // There is one trimester: nobody went from one to the next.
     expect(idsOf(ofStudents({}))).toEqual(['against', 'places', 'spread', 'absences']);
+    // The robot told of one more: it is there too.
+    expect(idsOf(ofStudents({}, { parts: 'A prova foi pior.' }))).toEqual([
+      'against',
+      'places',
+      'spread',
+      'absences',
+      'parts',
+    ]);
     expect(idsOf(ofStudents({ of: 'missing', top: 0, where: [BELOW] }))).toEqual([
       'places',
       'parts',

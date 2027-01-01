@@ -18,7 +18,7 @@ import { guideOf, NO_GUIDE } from './guide';
 import { actOfMany } from './many';
 import { subjectsOf } from './one';
 import { actOfOne, OF_ONE } from './one-page';
-import { piecesOf } from './pieces';
+import { piecesOf, shownOf } from './pieces';
 import { askAnew, showsThem, useAnswer, type Besides } from './steps';
 
 /** Opens the class of an answer, on the student it is about. */
@@ -118,12 +118,13 @@ function actOf(
     const pieces = piecesOf(draws, known);
     // The pieces tell the rest of a class.
     const line = draws.kind === 'classes' && isOne ? answer.line.split('. ')[0]! : answer.line;
+    const told = guide({
+      people: answer.blocks.flatMap(({ people }) => people.map((one) => one.id)),
+      pieces: pieces.map((one) => one.id),
+    });
     return actOfMany({ ...answer, line: withNames(line, known.grades) }, id, light, {
-      pieces,
-      guide: guide({
-        people: answer.blocks.flatMap(({ people }) => people.map((one) => one.id)),
-        pieces: pieces.map((one) => one.id),
-      }),
+      pieces: shownOf(pieces, told.pieces),
+      guide: told,
       isWhole: more.isWhole,
       period: (draws.kind === 'classes' ? draws : draws.counted).period,
       ways: isOne ? <Ways onOpen={(page) => onOpen(groups[0]!.id, page, null, term)} /> : undefined,
