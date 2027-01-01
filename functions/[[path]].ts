@@ -72,6 +72,7 @@ import {
   handleTeachersCloudPanelRequestV1,
   handleTeachersCloudRequestV1,
 } from '../server/gradebook/http/teachers-cloud-routes-v1';
+import type { LaterV1 } from '../server/gradebook/application/teachers/lesson-sheet-v1';
 import { handleTeachersPortalRequestV1 } from '../server/gradebook/http/teachers-portal-routes-v1';
 import { TEACHER_PHOTO_PATH_V1 } from '../shared/teachers/portal-v1';
 import { handleOneDriveSyncRequestV1 } from '../server/gradebook/http/onedrive-sync-routes-v1';
@@ -219,6 +220,7 @@ async function routeOfficialGradebookRequestV1(
   request: Request,
   env: RuntimeEnv,
   afterCommit: GradebookAfterCommitV1,
+  later: LaterV1<RuntimeEnv>,
 ): Promise<Response | null> {
   const viewPreferencesResponse = await handleViewPreferencesRequestV1(request, env);
   if (viewPreferencesResponse) return viewPreferencesResponse;
@@ -234,7 +236,7 @@ async function routeOfficialGradebookRequestV1(
 
   const teachersPanelResponse = await handleTeachersPanelRequestV1(request, env, afterCommit);
   if (teachersPanelResponse) return teachersPanelResponse;
-  const teachersPortalResponse = await handleTeachersPortalRequestV1(request, env);
+  const teachersPortalResponse = await handleTeachersPortalRequestV1(request, env, later);
   if (teachersPortalResponse) return teachersPortalResponse;
   const teachersCloudResponse =
     (await handleTeachersCloudRequestV1(request, env)) ??
@@ -591,6 +593,14 @@ async function routeGradebookV1(
         request,
         executionEnv,
         gradebookAfterCommitV1(env, (work) => context.waitUntil(work)),
+        // With a database of its own: this one closes as the answer begins.
+        (work) =>
+          context.waitUntil(
+            withOfficialGradebookDatabaseV1(env, async (open) => {
+              await work(open);
+              return null;
+            }).catch(() => undefined),
+          ),
       ),
     );
     // Finished even when the browser gives up on the answer: a transaction dropped halfway keeps

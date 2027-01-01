@@ -396,6 +396,18 @@ Em **Painel dos Professores › Assistente › O que melhorar** ficam os pedidos
 
 Para desligar: "Assistente ligado", no Painel, na hora; ou apague a chave na Claude Platform.
 
+## O conteúdo de aula (BN-DEC-200)
+
+O robô escreve atividade, prova, plano de aula e texto. **Por enquanto existe só o servidor:** a folha em que o professor vê e muda é a entrega seguinte, e nada aparece no portal.
+
+- **O pedido** é `POST …?folha=1`, com o texto, a turma na tela e a folha que já está aberta, se houver (`LessonAskV1`, em `shared/teachers/lesson-sheet-v1.ts`). A resposta vem por partes, um JSON por linha: peça nova ou mudada (`put`), peça que sai (`drop`), a frase ao professor (`say`) e o fim (`end`), com o custo. `withChangeV1` monta a folha, na página e no servidor.
+- **Cada peça tem um número só dela,** que não muda quando ela sai do lugar. O Claude fala da peça pela posição, e vê ao lado o número da questão: "tira a dois" é a questão 2, e não a segunda peça.
+- **Conferido linha a linha** (`lesson-sheet-v1.ts`, no servidor): quatro alternativas diferentes, letra certa que existe, peça que existe. O que está fora disso não aparece. Se faltou questão ou a resposta foi cortada, o servidor pede mais uma vez, só o que falta; se ainda faltar, `isWhole` é falso e a página avisa. **Conta errada ele não descobre:** quem confere é o professor.
+- **Os nomes:** o do aluno vira `{P1}` e volta igual, como na Nuvem. Como uma aula também fala de gente, um nome sozinho só é trocado quando é o primeiro nome de um aluno do professor: "era Vargas", "Dom Pedro I" e "Cecília Meireles" vão como estão. Dois nomes do mesmo aluno são sempre trocados, de qualquer turma e também de quem já saiu.
+- **As regras** ficam em `lesson-sheet-rules-v1.ts`, separadas das do robô, para cada nota lançada não pagar por elas.
+- **Tempo e custo:** até 90 segundos. O esforço do modelo é médio, e não mínimo como no resto, porque ele resolve cada questão antes de escrever. No ensaio, com o Sonnet, um pedido comum levou de 5 a 11 segundos e custou perto de US$ 0,008; o valor certo sai dos primeiros pedidos no ano de teste.
+- **Fechou no meio?** O Claude para na hora, e o que já foi escrito é pago: o custo é contado pelo tamanho do texto.
+
 ## O clipe: as notas de um documento (BN-DEC-177)
 
 O clipe, na caixa do robô, abre três escolhas: **Tirar foto** (só no celular, com a câmera dele), **Escolher foto** e **Documento**. Excel, Word e PDF com texto são lidos no próprio navegador (`src/teachers/home/papers/`), sem IA e sem custo. A foto, e a página de PDF que é foto, o Claude copia (BN-DEC-182). Cada nota fica no lugar, à espera do "Gravar", como as que o professor dita. Enquanto lê, o robô pega a folha e passa a luz do olho pelas linhas (`read`, em `robot/moods.ts`); o documento, que é lido na hora, espera uma passada.

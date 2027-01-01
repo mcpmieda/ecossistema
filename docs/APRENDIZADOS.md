@@ -38,6 +38,8 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **Medir tempo na prévia: alterne as versões** (antes, depois, antes, depois), cada uma numa porta. A mesma versão deu 130 e 430 ms em minutos diferentes, só por causa da máquina.
 - **A prévia engana:** nomes curtos, turmas pequenas, banco rápido. Antes de dar uma tela por pronta, use nome comprido, sete avaliações, 33 alunos, três com o mesmo nome e semana sem aula.
 - **Confira no site depois de publicar,** no ano de teste, no computador e com a largura de um celular.
+- **Resposta que chega por partes continua depois que a função devolveu:** ali o banco já fechou, e quem fecha a página mata o trabalho. O que vem depois (registrar o gasto) vai em `waitUntil`, com um banco só dele (`later`, em `functions/[[path]].ts`).
+- **O `outboundService` do Miniflare não repassa o corte de uma ligação.** Para provar que um pedido para de verdade, ponha um servidor HTTP no lugar do serviço de fora.
 
 ## Celular
 

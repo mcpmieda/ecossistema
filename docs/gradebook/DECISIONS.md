@@ -4400,6 +4400,22 @@ Muda a BN-DEC-193, que dizia que ele não fala.
   houver chave ou se o Google falhar.
 - **Falando, só obedece à ordem de calar e a "desligar",** para não obedecer a si mesmo. Com a voz ligada, "pode parar" também cala.
 
+## BN-DEC-200 - O robô escreve conteúdo de aula
+
+**Responsável, 01/01/2027,** ao ser perguntado se o robô devia ajudar com questões, planos e recados: "Pode escrever tudo". No mesmo dia, na
+caixa de perguntas, fechou o que faltava:
+
+- **O que ele escreve:** atividade, prova, plano de aula e texto de leitura, com o gabarito só para o professor. Vem numa folha no meio da
+  tela, que o professor confere e muda. Nada está salvo enquanto ele não mandar, e nada vai a um aluno.
+- **Gabarito: "Perguntar toda vez".** Ao salvar, o robô pergunta se vai no fim da prova ou em outro arquivo.
+- **Timbre da escola** só em provas e atividades. Plano de aula e rascunho saem sem.
+- **"Nenhum recado":** nem para uma família, nem para todas. Recado continua sendo da Secretaria, e ele diz isso em uma frase.
+- **Também não escreve** relatório sobre um aluno, propaganda de político, partido ou religião, nem obra de outra pessoa.
+- **Nenhum nome de aluno vai à inteligência artificial.** Da turma vão só o ano e a matéria.
+- **Modelo:** o mesmo do robô. Conta como um pedido do dia e entra no teto do mês, também quando o professor fecha no meio.
+
+São três entregas: o servidor que escreve e confere; a folha; salvar na Nuvem, com o gabarito, o timbre e a coluna da nota.
+
 ## BN-DEC-201 - Um som só, a turma que não é do professor e o nome parado na tabela
 
 **Responsável, 01/01/2027,** nas caixas de perguntas daquele dia, aprovou quatro ajustes:

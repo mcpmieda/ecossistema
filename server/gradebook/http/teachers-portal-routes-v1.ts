@@ -48,6 +48,11 @@ import {
 } from '../application/teachers/portal-v1';
 import { RefusedV1 } from '../application/teachers/portal-scope-v1';
 import { readFinalsV1, readRecoveriesV1 } from '../application/teachers/recoveries-v1';
+import {
+  lessonAskSchemaV1,
+  writeLessonV1,
+  type LaterV1,
+} from '../application/teachers/lesson-sheet-v1';
 import { teacherPhotoV1 } from '../application/teachers/teacher-photo-v1';
 import {
   SPOKEN_MOST_V1,
@@ -179,10 +184,14 @@ const PATHS_V1 = new Set<string>([
   ALOUD_PATH_V1,
   PAPER_PATH_V1,
 ]);
-/** The teachers' portal: what a teacher sees and saves of their own classes. */
+const databaseOf = (env: RuntimeEnv) =>
+  requireTransactionDatabaseV1(env.GRADEBOOK_DATABASE as GradebookPostgresWritePortV1);
+/** The teachers' portal: what a teacher sees and saves of their own classes. What goes on after the answer began is of
+ * `later`, where the database closes with the request. */
 export async function handleTeachersPortalRequestV1(
   request: Request,
   env: RuntimeEnv,
+  later: LaterV1<RuntimeEnv> = (work) => void work(env),
 ): Promise<Response | null> {
   const url = new URL(request.url);
   if (!PATHS_V1.has(url.pathname)) return null;
@@ -192,9 +201,7 @@ export async function handleTeachersPortalRequestV1(
     const person = personOf(await requireAuth(request, env), url.searchParams);
     // Asked by a page that is open: whoever gets here is still in.
     if (url.searchParams.has('presente')) return answer({ state: 'in' });
-    const database = requireTransactionDatabaseV1(
-      env.GRADEBOOK_DATABASE as GradebookPostgresWritePortV1,
-    );
+    const database = databaseOf(env);
     if (url.searchParams.has('registro')) return await keepOfV1(request, env, database, person);
     if (url.pathname === TEACHER_PHOTO_PATH_V1) return await photoAnswerV1(env, database, person);
     if (url.pathname === SPOKEN_PATH_V1) {
@@ -214,6 +221,15 @@ export async function handleTeachersPortalRequestV1(
     if (url.searchParams.has('pedido')) {
       const asked = await sentV1(request, assistantRequestSchemaV1);
       return answer(await askAssistantV1(database, env.ANTHROPIC_API_KEY, person, asked));
+    }
+    if (url.searchParams.has('folha')) {
+      const asked = await sentV1(request, lessonAskSchemaV1);
+      const sheet = await writeLessonV1(database, env.ANTHROPIC_API_KEY, person, asked, (work) =>
+        later((open) => work(databaseOf(open))),
+      );
+      return new Response(sheet, {
+        headers: { ...NO_STORE_HEADERS_V1, 'Content-Type': 'application/x-ndjson; charset=utf-8' },
+      });
     }
     const change = teachersPortalChangeSchemaV1.safeParse(await readBoundedJson(request, 65_536));
     if (!change.success)

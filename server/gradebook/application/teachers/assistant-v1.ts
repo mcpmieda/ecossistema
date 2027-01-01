@@ -31,7 +31,7 @@ type Row = Record<string, unknown>;
 /** What each model costs is in US$ for a million tokens, which is also millionths of a dollar for each
  * one; `again` is of what it has read in the last minutes. A request declined by a safety check goes to
  * another model by itself where that exists. */
-const MODELS = {
+export const MODELS = {
   opus: { id: 'claude-opus-5-6', input: 4, again: 0.2, output: 20, fallbacks: 'default' },
   sonnet: { id: 'claude-sonnet-5-6', input: 2, again: 0.1, output: 10, fallbacks: 'default' },
   haiku: { id: 'claude-haiku-5-5', input: 0.1, again: 0.01, output: 0.5 },
@@ -39,6 +39,21 @@ const MODELS = {
 /** What is kept for an hour, to be read again by whoever asks next, costs twice as much the first time. */
 const KEPT = 2;
 const TOO_LONG_MS = 20_000;
+/** What was used of a model, in millionths of a dollar. */
+export const microsOfV1 = (
+  { input, again, output }: Record<'input' | 'again' | 'output', number>,
+  usage: {
+    input_tokens: number;
+    output_tokens: number;
+    cache_creation_input_tokens?: number | null;
+    cache_read_input_tokens?: number | null;
+  },
+) =>
+  Math.ceil(
+    (usage.input_tokens + (usage.cache_creation_input_tokens ?? 0) * KEPT) * input +
+      (usage.cache_read_input_tokens ?? 0) * again +
+      usage.output_tokens * output,
+  );
 
 const text = (most: number) => z.string().trim().min(1).max(most);
 /** Of Claude's own answer, where what it leaves out is what was not said. */
@@ -184,6 +199,8 @@ type SchoolV1 = {
   /** The class the request is about, if it is of one, and all of the teacher's. */
   about: number | null;
   own: ReadonlySet<number>;
+  /** What the teacher gives, and to which class. */
+  taught: { id: string; code: string; subject: string }[];
   /** How many study in each class of the school. */
   facts: string[];
 };
@@ -248,14 +265,20 @@ export async function takeTurnV1(
     const of = about === null ? null : (await subjectV1(tx, entry, about)).classId;
     const asks = await takeAskV1(tx, person.oid);
     if ('state' in asks) return asks;
-    const own = await tx.query<Row>(`SELECT DISTINCT turma_id FROM (${MINE_SQL_V1}) m`, [
-      entry.year,
-      entry.offers,
-    ]);
+    const own = await tx.query<Row>(
+      `SELECT m.id,m.turma_id,t.codigo,d.nome AS subject FROM (${MINE_SQL_V1}) m JOIN gradebook.turma t ON t.id=m.turma_id
+      JOIN gradebook.disciplina d ON d.id=m.disciplina_id ORDER BY d.nome,t.codigo`,
+      [entry.year, entry.offers],
+    );
     return {
       ...asks,
       about: of,
       own: new Set(own.map((row) => Number(row.turma_id))),
+      taught: own.map(({ id, codigo, subject }) => ({
+        id: String(id),
+        code: String(codigo),
+        subject: String(subject),
+      })),
       ...(await peopleV1(tx, entry.year)),
     };
   });
@@ -313,12 +336,7 @@ export async function readRequestV1<Form extends { action: unknown }>(
           },
         ],
       });
-      const { usage } = answer;
-      micros += Math.ceil(
-        (usage.input_tokens + (usage.cache_creation_input_tokens ?? 0) * KEPT) * input +
-          (usage.cache_read_input_tokens ?? 0) * again +
-          usage.output_tokens * output,
-      );
+      micros += microsOfV1({ input, again, output }, answer.usage);
       return answer;
     };
     const answer = await ask();
