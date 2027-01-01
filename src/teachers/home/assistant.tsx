@@ -47,7 +47,7 @@ import { askedOf, LONGEST, numbersFor, withNames } from './asked';
 import { browserDictation } from './dictation';
 import { browserEars } from './live/browser-ears';
 import type { Lost } from './live/ears';
-import { LiveEnd, LiveLine, livePlaceholder } from './live/live-field';
+import { LiveEnd, liveLook, livePlaceholder } from './live/live-field';
 import { recordedEars } from './live/recorded-ears';
 import { takenOf, type LiveRead } from './live/take';
 import { useLive, type Live } from './live/use-live';
@@ -1943,6 +1943,7 @@ export function AssistantBar({
             readOnly={reading || voice.listening || isLive}
             aria-label="Peça ao portal"
             placeholder={placeholderOf(voice, live)}
+            {...liveLook(live)}
             onFocus={() => {
               setOpen(true);
               voice.warm();
@@ -1964,7 +1965,6 @@ export function AssistantBar({
               onFile={(file) => void assistant.attach(file)}
             />
           )}
-          <LiveLine live={live} />
         </form>
         <Robot
           mood={mood}
