@@ -23,6 +23,7 @@ export const ACTS_V1 = [
   'ask',
   'say',
   'move',
+  'press',
   'save',
   'drop',
   'undo',

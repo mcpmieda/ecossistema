@@ -151,6 +151,8 @@ export type AssistantActionV1 =
     }
   /** The page itself, as with a finger on it. */
   | { do: 'move'; to: 'down' | 'up' | 'start' | 'end' | 'back' | 'close'; little: boolean }
+  /** A button that only opens or shows something, by its name. */
+  | { do: 'press'; button: 'historico' | 'sorteio' | 'umporum' | 'avisos' }
   /** The yes to what waits for it on the page, and the no. */
   | { do: 'save' }
   | { do: 'drop' }

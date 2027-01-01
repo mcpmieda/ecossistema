@@ -27,9 +27,9 @@ import { YearSheet } from './year-sheet';
 /*
  * The two pages of a class: its room and its grades, each with the panel at the side.
  */
-const LENSES: { id: Lens; label: string }[] = [
+const LENSES: { id: Lens; label: string; short?: string }[] = [
   { id: 'todos', label: 'Todos' },
-  { id: 'ajuda', label: 'Precisam de ajuda' },
+  { id: 'ajuda', label: 'Precisam de ajuda', short: 'Ajuda' },
   { id: 'falta', label: 'Falta nota' },
   { id: 'regua', label: 'Régua' },
 ];
@@ -174,7 +174,9 @@ export function ClassroomPage({
                 label="Ver na sala"
                 strong
                 // What is still to be typed is of a trimester.
-                items={LENSES.filter(({ id }) => id !== 'falta' || !term.year)}
+                items={LENSES.filter(({ id }) => id !== 'falta' || !term.year).map(
+                  ({ id, label, short = label }) => ({ id, label: phone ? short : label }),
+                )}
                 value={lens}
                 onChange={onLens}
               />

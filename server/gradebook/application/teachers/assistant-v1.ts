@@ -185,12 +185,13 @@ async function claudeV1(
     Anthropic.Beta.MessageCreateParamsNonStreaming,
     'system' | 'messages' | 'tools' | 'tool_choice' | 'cache_control'
   >,
+  within = TOO_LONG_MS,
 ): Promise<{ micros: number; answer: MessageV1 | null }> {
   const { id: model, input, again, output, ...more } = MODELS[chosen];
   try {
     // Only here: the rest of the Centro starts without the library.
     const { default: Anthropic } = await import('@anthropic-ai/sdk');
-    const client = new Anthropic({ apiKey, timeout: TOO_LONG_MS, maxRetries: 1 });
+    const client = new Anthropic({ apiKey, timeout: within, maxRetries: 1 });
     const answer = await client.beta.messages.create({
       ...more,
       ...what,
@@ -246,13 +247,19 @@ export async function readRequestV1<Form extends { action: unknown }>(
     school,
     request,
     form,
-  }: { rules: string; school: string; request: string; form: z.ZodType<Form> },
+    within,
+  }: {
+    rules: string;
+    school: string;
+    request: string;
+    form: z.ZodType<Form>;
+    /** In ms: what is long to write takes longer. */
+    within?: number;
+  },
 ): Promise<{ micros: number; action: Form['action'] | null }> {
+  const content = [keptV1(school), { type: 'text', text: request } as const];
   const ask = () =>
-    claudeV1(apiKey, chosen, {
-      system: rules,
-      messages: [{ role: 'user', content: [keptV1(school), { type: 'text', text: request }] }],
-    });
+    claudeV1(apiKey, chosen, { system: rules, messages: [{ role: 'user', content }] }, within);
   const { micros, answer } = await ask();
   const found = answer && formIn(answer, form);
   if (found || answer?.stop_reason !== 'end_turn') return { micros, action: found?.action ?? null };

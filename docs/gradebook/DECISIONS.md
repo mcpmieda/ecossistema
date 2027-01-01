@@ -4473,6 +4473,8 @@ de forma rápida." Muda a BN-DEC-193 nas esperas e em quem é para o robô.
   inteligente." Com a espera menor ele enche mais depressa, e termina junto com a ação.
 - **Pergunta sobre o que está na tela** se responde com o que ela mostra: "esse três é do terceiro trimestre mesmo?", "de onde saiu esse
   21?", "por que tá vermelho?". O que for além disso vai à IA com a tela junto, pela turma e pelo número, sem nome.
+  Vale em qualquer tela: a turma, o trimestre, os números, as cores e cada sinal. Comparação, dúvida e suposição vão à IA, que sabe o que há
+  em cada tela. Pergunta nunca muda de turma. Nome de botão dito ("abre o histórico") é botão apertado, se ele só abre ou mostra.
 - **Mexer na página é com ele:** "desce um pouco para mim ver o restante" foi à IA, que respondeu que não consegue rolar a tela. Agora a
   página aceita qualquer motivo depois do movimento, e a IA também sabe rolar, voltar, fechar e abrir a agenda num dia. Gravar, descartar e
   desfazer, ela pede, com um botão ou um "sim".
@@ -4533,6 +4535,32 @@ você coloca lá pra gente mexer. Tipo, velocidade da voz, estilo, essas coisas 
     chave. O jeito de falar muda com a voz escolhida. Trocar é decisão do responsável, com o custo na frente.
   - *Lista "fala assim"* (CAED se fala "kaedi"): hoje nenhuma frase da lista tem sigla nem nome, e a opção não mudaria nada ao ouvir. Entra
     junto com os nomes.
+
+## BN-DEC-208 - Editar o arquivo no portal, e o robô da Nuvem em passos
+
+**Responsável, 01/01/2027,** sobre o robô: "Principalmente quando ele for agêntico no OneDrive, precisa ser mais permissivo e mais eficiente.
+Em tudo." Sobre perguntar antes: "Se ele entender certo pode sim, para essas tarefas mais simples. Para as notas, continua perguntando". Sobre
+criar conteúdo: "Pode escrever tudo".
+
+- **"Editar aqui":** o professor toca no parágrafo ou na célula, muda e salva, no computador e no celular, sem sair do portal e sem perder a
+  formatação.
+- **Na hora, com Desfazer:** criar pasta, e renomear ou mover um item só, chamado pelo nome inteiro. **Continuam perguntando:** mudar texto,
+  lixeira, enviar, mandar para todos, copiar, arquivo novo e qualquer coisa com vários itens.
+- **Um pedido pode ter vários passos,** e as perguntas vêm juntas, numa só. Se um falha, ele diz até onde foi.
+- **De qualquer guia:** pedido de arquivo abre a Nuvem e é feito lá. O arquivo aberto é o assunto da conversa.
+- **O robô no cantinho, por cima da prova** (ele, no mesmo dia, sobre um print do celular): "sem a caixa de texto, e por cima da prova, embaixo
+  mesmo. Só ele, o microfone e o botão de pausar. Ele precisa entender os comandos daqui [...] Precisa ser rápido em fazer uma alteração."
+  A folha ocupa a tela, e os botões ficam no alto. Meta: 1 segundo do fim da fala até a folha mudar, sem IA, e 4 com ela.
+- **O robô passa a escrever conteúdo** (questões, textos, roteiros). Troca a regra da BN-DEC-195, "não cria conteúdo de aula". Nota, falta e
+  fato sobre aluno ele continua sem inventar.
+- **O Word de verdade não fica dentro do portal,** por três motivos: o OneDrive só aceita ser embutido em sites da Microsoft, e o navegador
+  recusa o nosso; o endereço que editava pelo Graph só existiu na versão de testes, com remoção marcada para 28/09/2026, e agiria com a
+  permissão do aplicativo, que alcança o OneDrive inteiro; e o programa para hospedar o Office no próprio site é fechado a clientes do
+  Microsoft 365. "Abrir no Word" continua ao lado.
+- **O que falta salvar não se perde:** fica guardado no aparelho, como as notas que esperam, e volta ao abrir a Nuvem. Se o arquivo mudou
+  nesse meio-tempo, nada é passado por cima, e o texto aparece para ser copiado.
+- **Não muda:** cada professor só na pasta dele, o que está num arquivo nunca é ordem, nada é apagado de vez, e nome de aluno, CPF, telefone e
+  e-mail não saem da escola.
 
 ## BN-DEC-209 - Dia passado mostra o horário de aulas daquela época
 

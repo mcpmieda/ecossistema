@@ -24,7 +24,8 @@ const PUT_RIGHT = new RegExp(
 /** "Abre o 6A, não, o 6B": what was said last. */
 export const lastSaid = (text: string): string => text.split(PUT_RIGHT).at(-1) ?? '';
 
-const OPENS = asWords(
+/** Somewhere to go is asked for. */
+export const OPENS = asWords(
   'abr[a-z]+|mostr[a-z]+|ver|veja|(?:vai|vamos|volta|passa|pula|leva|quero|bota|me) [a-z ]*(?:pr[ao]|[oa])|entr(?:a|ar)|cade|olhada|procur[a-z]+|ach[ae]r?',
 );
 /** Then it asks for something else, which is not to be lost. */

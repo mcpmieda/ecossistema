@@ -44,6 +44,7 @@ const ACTS: Readonly<Record<ActV1, string>> = {
   ask: 'perguntar',
   say: 'responder',
   move: 'rolar a tela',
+  press: 'apertar o botão',
   save: 'gravar o que esperava',
   drop: 'descartar o que esperava',
   undo: 'desfazer',

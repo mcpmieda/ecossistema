@@ -7,10 +7,12 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
 } from 'react';
+import { flushSync } from 'react-dom';
 import type {
   ActionV1,
   AsksLeftV1,
@@ -28,7 +30,8 @@ import {
   DeskStatsV1,
   DeskStatV1,
 } from '../../shared/ui/desk-v1';
-import { filesHand, type FilesAnswer } from '../cloud/robot/hand';
+import { goToHashV1 } from '../../platform/back-closes-overlay-v1';
+import { comingHand, filesHand, isOfFilesFromAfar, type FilesAnswer } from '../cloud/robot/hand';
 import { MarkField } from '../grades';
 import {
   classTerm,
@@ -70,12 +73,20 @@ import { mouthOf } from './aloud/mouth';
 import { useAloud, type Aloud } from './aloud/use-aloud';
 import { browserEars } from './live/browser-ears';
 import type { Lost } from './live/ears';
-import { isListening, LiveEnd, liveLook, livePlaceholder, useLastWords } from './live/live-field';
+import {
+  isListening,
+  LiveCorner,
+  LiveEnd,
+  liveLook,
+  livePlaceholder,
+  useLastWords,
+} from './live/live-field';
 import { recordedEars } from './live/recorded-ears';
 import { takenOf, type LiveRead } from './live/take';
 import { useLive, type Live } from './live/use-live';
 import { expectedWords } from './expected';
-import { aimAt, hear, isPage, listener, unsureOf, type Aim, type Hearing } from './hearing';
+import { thingIn } from './page-things';
+import { aimAt, hear, isPage, listener, NAMED, unsureOf, type Aim, type Hearing } from './hearing';
 import { capital, nameOf, refOf, together } from './measures';
 import { NewWorkCard } from './new-work/card';
 import { agoOf, isLately, type Back, type Entry, type Notebook } from './notebook';
@@ -100,12 +111,14 @@ import type { Place } from './papers/where';
 import { isInFront, Pointing, usePointing } from './pointing';
 import { headlineOf, type Draws } from './living/drawn';
 import { actionNow, openAnswer, shownNow, useAnswer } from './living/steps';
-import { bringInSight, go, moveIn, pageBack, type Move } from './moves';
+import { bringInSight, closeFront, go, moveIn, pageBack, type Move } from './moves';
+import { toldOfPage, type OnPage } from './on-page';
+import { press, pressIn, type Pressed } from './press';
 import { toldOnScreen, type OnScreen } from './on-screen';
 import { asksFirst, isOfRobot, settled, touch } from './touch/hand';
 import { readNow, toldTouch, touchablesNow, type Touchable } from './touch/screen';
 import { rightIn } from './put-right';
-import { lastSaid, nearestOf, withName } from './read-again';
+import { lastSaid, nearestOf, OPENS, withName } from './read-again';
 import { asAsked } from './question-mark';
 import { recordedDictation } from './recording';
 import { agreedIn, chosenIn } from './replies';
@@ -581,6 +594,11 @@ const notHis = (choices: readonly string[]): string[] =>
   choices
     .flatMap((choice) => [...choice.matchAll(CLASSES)].map(([, year, letter]) => `${year}${letter}`))
     .filter((label) => !SCHOOL.classes.some((one) => one.label === label));
+/** As it is said: "isso é do ano", "foi ele". */
+const IS_ASKED = /\?|(?<!\p{L})(?:é|são|era|foi)(?!\p{L})/iu;
+/** "Esse três é do terceiro trimestre mesmo?" opens no other class. */
+const isMisled = (did: AssistantActionV1, text: string): boolean =>
+  did.do === 'open' && did.class !== '' && IS_ASKED.test(text) && !OPENS.test(plain(text));
 /** The robot takes a paper and goes once down it, however fast it is read. */
 const onceDown = () => soon(reducedMotion() ? 0 : 1500);
 /** What to say when nothing can be done with a request, for now or as it was said. */
@@ -767,6 +785,8 @@ export function useAssistant({
     student?: string;
     term?: number;
     lessons?: NonNullable<Reading['lessons']>;
+    /** It is seen from its top, wherever the page was left. */
+    isFromTop?: boolean;
   }) => void;
   /** Whether any of them was another before. */
   onSave: (group: string, part: string, marks: ReadonlyMap<string, Mark>) => boolean;
@@ -808,6 +828,8 @@ export function useAssistant({
   };
   const work = useNewWork(onParts);
   const call = useRef<AbortController | null>(null);
+  /** What goes back on the files, when it is what is in sight. */
+  const ofFilesNow = useRef<{ done: FilesAnswer['done']; entry: Entry } | undefined>(undefined);
   /** What was just talked about: the next question may be of it. */
   const talk = useRef<AssistantRequestV1['before']>([]);
   /** What was saved last, and what had been talked about by then. */
@@ -962,8 +984,9 @@ export function useAssistant({
     choose([]);
     rest();
   };
-  /** An answer that is a page is shut by going back. */
+  /** What is over the page, as the history, comes first. An answer that is a page is shut by going back. */
   const shut = () => {
+    if (closeFront()) return;
     if (page === 'resposta' && !isTold) pageBack();
     else close();
   };
@@ -972,11 +995,16 @@ export function useAssistant({
     work.isOpen()
       ? null
       : moveIn(wanted, () => listener(known, true).listen(wanted).said.masked.includes('{'));
-  /** The page goes where Claude understood, with nothing to say of it. */
-  const moved = (move: Move, read: Read): Came => {
+  /** Of the class in sight, on the page where the button is. */
+  const pushed = (button: Pressed) => press(button, (to) => onOpen({ group: group.id, page: to }));
+  /** What Claude understood that a finger does on the page, with nothing to say of it; null when it is not that. */
+  const byHand = (read: Read): Came | null => {
+    const { did } = read;
+    if (did?.do !== 'move' && did?.do !== 'press') return null;
     rest();
-    if (move.to === 'close') shut();
-    else go(move);
+    if (did.do === 'press') pushed(did.button);
+    else if (did.to === 'close') shut();
+    else go(did);
     return cameOf('', read, true);
   };
   /** It touches what Claude chose, or writes in it, as the teacher would, and sees whether anything came of it. What has
@@ -1036,6 +1064,14 @@ export function useAssistant({
     setAnswer(isOpen ? { ...answer, line } : { kind: 'said', line, mood: 'show' });
     return cameOf(line, UNREAD, true);
   };
+  /** Whether it was what a finger does on the page, already done. */
+  const touches = (wanted: string): boolean => {
+    const move = moveOf(wanted);
+    const button = move || work.isOpen() ? null : pressIn(wanted);
+    if (move) go(move);
+    if (button) pushed(button);
+    return (move ?? button) !== null;
+  };
   /** Whether it was one of the short answers, already obeyed. */
   const answers = (text: string): boolean => {
     const wanted = bare(fluent(text));
@@ -1049,11 +1085,7 @@ export function useAssistant({
     else if (says(THANKS, wanted)) setAnswer({ kind: 'said', line: 'De nada!', mood: 'cheer' });
     else if (says(HELLO, wanted))
       note(`Oi, ${SCHOOL.teacher.first}! Pergunte das suas turmas ou diga as notas.`, 'greet');
-    else {
-      const move = moveOf(wanted);
-      if (move) go(move);
-      return move !== null;
-    }
+    else return touches(wanted);
     return true;
   };
   /** The assessment of a request that does not say it: of the grades that wait, the one on the page or,
@@ -1067,23 +1099,27 @@ export function useAssistant({
     return target.id === group.id ? part : partToType(students, term);
   };
   const inSight = OF_CLASS.has(page);
-  /** The student whose page or panel is there or, with none, who was told last, while that is there. */
-  const seenNow = (): OnScreen | null => {
-    const inPage = page === 'resposta' ? actionNow() : undefined;
-    const told = isTold ? talk.current.at(-1)?.did : undefined;
-    const asked = [inPage, told].find((one) => one?.do === 'student');
-    const [label = '', number] =
-      asked?.do === 'student' ? asked.who[0]!.replace(/[{}]/gu, '').split(/[:|]/u) : [];
+  /** A student by the class and the number, in the trimester that was asked or in the one in sight. */
+  const screenOf = (ref: string, when = ''): OnScreen | null => {
+    const [label, number] = ref.replace(/[{}]/gu, '').split(/[:|]/u);
     const own = (one: SchoolClass) => one.subject === group.subject;
     const named = SCHOOL.classes.filter((one) => one.label === label);
-    const at = named.find(own) ?? named[0] ?? group;
-    const who = grades[at.id]!.find((one) =>
-      number === undefined ? inSight && one.id === student : one.number === Number(number),
-    );
-    const when =
-      asked?.do === 'student' && SCHOOL.terms.find(({ id }) => id === Number(asked.when));
-    const term = when ? classTerm(when, at.parts) : termOf(at.id);
-    return who ? { group: at, student: who, term } : null;
+    const at = named.find(own) ?? named[0];
+    const who = at && grades[at.id]!.find((one) => one.number === Number(number));
+    const asked = SCHOOL.terms.find(({ id }) => id === Number(when));
+    return who
+      ? { group: at, student: who, term: asked ? classTerm(asked, at.parts) : termOf(at.id) }
+      : null;
+  };
+  /** What the answers that are there are of: the page of one, and what is said over it. */
+  const toldNow = () =>
+    [page === 'resposta' && actionNow(), isTold && talk.current.at(-1)?.did].filter((one) => !!one);
+  /** The student whose page or panel is there or, with none, who was told last, while that is there. */
+  const seenNow = (): OnScreen | null => {
+    const asked = toldNow().find((one) => one.do === 'student');
+    if (asked) return screenOf(asked.who[0]!, asked.when);
+    const open = inSight ? grades[group.id]!.find(({ id }) => id === student) : undefined;
+    return open ? { group, student: open, term: termOf(group.id) } : null;
   };
   const known: Known = {
     grades,
@@ -1225,7 +1261,7 @@ export function useAssistant({
     if (!reading && !asked && said.named) {
       if (work.isOpen()) return fail(WORK_FIRST, read, true);
       const line = `Abri o ${nameOf(target)}.`;
-      onOpen({ group: target.id, page: pageOf(target) });
+      onOpen({ group: target.id, page: pageOf(target), isFromTop: true });
       remember(text, null, line);
       close();
       return cameOf(line, read, true);
@@ -1500,6 +1536,8 @@ export function useAssistant({
     const { named, exact } = hearing.heard.said;
     // The class was said, and of its subjects none.
     const isOpen = action.do === 'grade' && !action.class && named !== null && !exact;
+    if (!named && isMisled(action, text))
+      return { ...cameOf('', read, false), told: 'Ele fez uma pergunta: não abri outra turma.' };
     const meant = isOpen ? { ...action, class: named.label } : action;
     const reading = await withEnd(known, (seen) => readAction(meant, seen, exact), signal);
     // Something else comes after it, and the page stays as it is.
@@ -1681,7 +1719,7 @@ export function useAssistant({
         ...[...places].map(([id, place]) => [id, after(place)] as const),
       ]),
     });
-    onOpen({ group: target.id, page: 'sala', part: part.id });
+    onOpen({ group: target.id, page: 'sala', part: part.id, isFromTop: true });
     rest();
     return null;
   };
@@ -1864,8 +1902,6 @@ export function useAssistant({
   const obeyed = (text: string, read: Read): Came | Promise<Came> | null => {
     const { did } = read;
     switch (did?.do) {
-      case 'move':
-        return moved(did, read);
       case 'save':
         return confirmed(text, read);
       case 'touch':
@@ -1883,7 +1919,7 @@ export function useAssistant({
         else close();
         return cameOf('', read, true);
       default:
-        return null;
+        return byHand(read);
     }
   };
   /** What came of a request that only answers what the robot asks; null when it is another one. */
@@ -2019,11 +2055,32 @@ export function useAssistant({
       brings: piece && `.la-blocks[data-state="in"] [data-tile="${piece}"]`,
     };
   };
+  /** What somebody who asks is looking at, and the classes they name. */
+  const lookingAt = ({ named, request, list }: Hearing['heard']['said']): OnPage => ({
+    known,
+    page,
+    named: list?.labels ?? (named ? [named.label] : []),
+    request,
+    last: toldNow()[0] ?? null,
+  });
+  const saidAtOnce = (line: string): LiveRead => ({ ...ANSWERED, isFree: true, what: line, line });
   /** What the page answers at once: of the student that is in sight, by what is seen of them, and of the day. */
   const onScreen = (text: string): string | null => {
     if (waits(latest.current)) return null;
     const said = fluent(text);
-    return studentsInDay(said, known) ?? (known.seen ? toldOnScreen(said, known.seen) : null);
+    const heard = listener(known, true).listen(text).said;
+    const { masked } = heard;
+    // "Por que o Davi tá vermelho?" is of him, wherever he is.
+    const [who, ...others] = [...masked.matchAll(NAMED)].map(([one]) => one);
+    if (who) {
+      const seen = others.length || who.includes('|') ? null : screenOf(who);
+      return seen && toldOnScreen(masked.replace(who, ' '), seen);
+    }
+    return (
+      studentsInDay(said, known) ??
+      (known.seen ? toldOnScreen(said, known.seen) : null) ??
+      toldOfPage(lookingAt(heard))
+    );
   };
   /** Of a new activity, to begin one or of the one that waits. */
   const isOfNewWork = (text: string): boolean =>
@@ -2034,12 +2091,16 @@ export function useAssistant({
     const wanted = bare(fluent(text));
     const move = moveOf(wanted);
     if (move) return { ...ANSWERED, isFree: true, what: JSON.stringify(move) };
+    const button = work.isOpen() ? null : pressIn(wanted);
+    if (button) return { ...ANSWERED, isFree: true, what: button };
     if (says(SHORTS, wanted)) return { ...ANSWERED, isFree: says(SHUT, wanted), what: wanted };
     const now = awaited();
     if (now && isToSave(text, true, known, now)) return { ...ANSWERED, what: 'grava' };
-    if (filesHand()?.isOfFiles(text)) return ANSWERED;
+    const hand = filesHand();
+    if (hand?.isOfFiles(text) ?? (SCHOOL.cloud && isOfFilesFromAfar(text)))
+      return { ...ANSWERED, isFree: hand?.isAtOnce(text) === true, what: wanted };
     const line = onScreen(text);
-    if (line) return { ...ANSWERED, isFree: true, what: line };
+    if (line) return saidAtOnce(line);
     const sight = sightOf(text, isInstead);
     return sight && { ...ANSWERED, isFree: true, what: JSON.stringify(sight) };
   };
@@ -2064,7 +2125,9 @@ export function useAssistant({
       const isFree = ofSeats ? ofSeats.asks : isSure && !isOfWork && opens;
       const what = JSON.stringify([heard.target.id, fix ?? ofSeats ?? did ?? reading]);
       const isClear = isOfWork || ofSeats !== null || isSure || fix !== null;
-      return { hearing, isClear, isFree: isFree && fix === null, what };
+      // Who sits where is asked before it is changed: two numbers in it are no grades that go on.
+      const waitsOn = ofSeats && !fix ? null : hearing;
+      return { hearing: waitsOn, isClear, isFree: isFree && fix === null, what };
     } catch (cause) {
       // It is of how the year ended, which is only read when it is asked.
       if (cause instanceof Unread) return ANSWERED;
@@ -2091,6 +2154,9 @@ export function useAssistant({
       const its = words && words !== own.text ? as(words) : null;
       if (its?.isFree) return its;
     }
+    // With nothing else that it may be, a word is enough to know what of the page is asked about.
+    const thing = own.hearing && thingIn(lookingAt(own.hearing.heard.said));
+    if (thing) return { ...saidAtOnce(thing), text: own.text };
     // "Não é pra apagar" goes to Claude with its "não".
     return right === null ? own : as(text);
   };
@@ -2135,7 +2201,24 @@ export function useAssistant({
   };
   /** What came of a request in the Nuvem, whose page has the files at hand. */
   const landFiles = (asked: string, answer: FilesAnswer): Came => {
-    const { line, ways = [], undo: action, isFailed, isSeen, by, cost } = answer;
+    const { line, ways = [], undo, done, isFailed, isSeen, by, cost } = answer;
+    // A request in steps gives the same way back with each thing that it says.
+    const last = ofFilesNow.current;
+    const before = last?.done === done ? last?.entry : undefined;
+    const entry =
+      done &&
+      notebook.add(
+        {
+          what: 'o que fiz nos seus arquivos',
+          back: async () => {
+            const { line: told, isFailed: isKept } = await done();
+            return { line: told, isKept };
+          },
+        },
+        before,
+      );
+    ofFilesNow.current = entry && { done, entry };
+    const action = entry && undo && undoing(entry);
     const came = { isDone: !isFailed, said: line, by, did: null, cost };
     if (isSeen) rest();
     else if (isFailed) setAnswer({ kind: 'failed', line });
@@ -2155,24 +2238,38 @@ export function useAssistant({
     remember(asked, null, line);
     return came;
   };
-  /** A request of the files, while the Nuvem is open; null when it is of something else. */
+  /** The hand on the files: of the Nuvem when it is open or, for what is of the files for sure, opening it. */
+  const handFor = (text: string) => {
+    const here = filesHand();
+    if (here || !SCHOOL.cloud || !isOfFilesFromAfar(text)) return here;
+    goToHashV1('#nuvem');
+    return comingHand();
+  };
+  /** A request of the files; null when it is of something else. */
   const ofFiles = async (text: string, made: Made): Promise<Came | null> => {
-    const hand = filesHand();
     const wanted = bare(fluent(text));
-    if (!hand || made.action || made.isCard || says(HELLO, wanted)) return null;
-    if (answers(text)) return cameOf('', UNREAD, true);
+    if (made.action || made.isCard || says(HELLO, wanted)) return null;
+    const hand = await handFor(text);
+    if (!hand) return null;
+    // What was changed in a text and not saved is only there; all else is in the list of what was done.
+    const undone = says(BACK, wanted) ? hand.undo(notebook.last()?.at ?? 0) : null;
+    if (undone) return landFiles(text, undone);
+    const isOfFiles = hand.isOfFiles(text);
+    if (!isOfFiles && answers(text)) return cameOf('', UNREAD, true);
     // What the page knows of the classes is answered here too, at once.
-    if (!hand.mayBeOfFiles(text) && readLive(text).isClear) return null;
+    if (!isOfFiles && !hand.mayBeOfFiles(text) && readLive(text).isClear) return null;
     call.current?.abort();
     const control = new AbortController();
     call.current = control;
     setAnswer({ kind: 'reading', line: 'Vendo', of: 'seus arquivos' });
-    const answer = await hand.ask(text, {
+    const told = await hand.ask(text, {
       isSpoken: made.spoken !== undefined,
+      isInstead: made.isInstead === true,
       signal: control.signal,
+      onStep: (line) => setAnswer({ kind: 'reading', line }),
     });
     if (control.signal.aborted) return cameOf('', UNREAD, false);
-    return answer && landFiles(text, answer);
+    return told && landFiles(text, told);
   };
   /** "Não é isso": back to where the last request was asked. */
   const notIt = ({ at }: { at: string }): Came => {
@@ -2191,9 +2288,10 @@ export function useAssistant({
     if (made.isInstead) talk.current = past.talk;
     else eve.current = { talk: talk.current, isTold, at: location.hash };
     const taken = async () => {
-      const { text: said } = made.action || made.isCard ? { text } : readAs(text, made.isInstead);
+      const isSaid = !made.action && !made.isCard;
+      const read = isSaid ? readAs(text, made.isInstead) : null;
+      const { text: said, line } = read ?? { text, line: undefined };
       if (!said) return notIt(past);
-      const line = made.action || made.isCard ? null : onScreen(said);
       if (line) {
         setAnswer({ kind: 'said', line, mood: 'show', read: true });
         // Of the same student, what comes next goes on from them.
@@ -2333,6 +2431,8 @@ export function useAssistant({
         // No grade is typed in the year: they wait in their trimester.
         term: reading.open?.term ?? (isYear && given.length > 0 ? aim.term.id : undefined),
         lessons: reading.lessons,
+        // Grades that are said one after the other leave the page where it is.
+        isFromTop: given.length === 0,
       });
     if (!given.length)
       return {
@@ -2478,8 +2578,9 @@ type Assistant = ReturnType<typeof useAssistant>;
 /** Keeps in sight what the robot has on the page: the room while it reads or answers there, and in the
  * sheet the grade that cannot go in. What it said goes when the teacher goes on to something else. */
 export function useInSight({ shown, answer, close }: Assistant, page: string, phone: boolean) {
-  /** While the request is read or its answer is on the page. */
-  const held = shown !== null || (answer.kind !== 'rest' && !answer.tip);
+  const isOpened = answer.kind === 'said' && !answer.read && !answer.stays;
+  /** While the request is read or its answer is on the page. A page that only opened is seen from its top. */
+  const held = shown !== null || (answer.kind !== 'rest' && !answer.tip && !isOpened);
   useEffect(() => {
     if (phone && page === 'sala' && held)
       document
@@ -2809,8 +2910,13 @@ const waitingRow = (
     </>
   );
 };
-const saidRow = ({ answer, close, rest, ask }: Assistant): Row => {
-  const { kind, line, action, cards = [], stays, read } = answer;
+/** What tells that it ends by itself: in the corner all but what asks, for the sheet to be seen again. */
+const leaves = ({ kind, line, cards, stays, read }: Answer, isInCorner: boolean) => {
+  if (isInCorner) return !cards?.length && !line.endsWith('?');
+  return kind === 'said' && !stays && !read;
+};
+const saidRow = ({ answer, close, rest, ask }: Assistant, isInCorner: boolean): Row => {
+  const { kind, line, action, cards = [] } = answer;
   return (
     <>
       {kind === 'failed' ? (
@@ -2841,16 +2947,16 @@ const saidRow = ({ answer, close, rest, ask }: Assistant): Row => {
           ))}
         </div>
       ) : null}
-      {kind === 'said' && !stays && !read ? <TimeLeft key={line} leaves onEnd={rest} /> : null}
+      {leaves(answer, isInCorner) ? <TimeLeft key={line} leaves onEnd={rest} /> : null}
     </>
   );
 };
 /** What stands over the field now: what it understood, asks or did; nothing at rest. */
-function rowOf(assistant: Assistant, grades: Grades): Row {
+function rowOf(assistant: Assistant, grades: Grades, isInCorner: boolean): Row {
   const { shown, answer } = assistant;
   if (answer.kind === 'reading') return readingRow(assistant);
   if (answer.kind === 'saved') return savedRow(assistant);
-  if (answer.kind !== 'rest') return saidRow(assistant);
+  if (answer.kind !== 'rest') return saidRow(assistant, isInCorner);
   const { draft, busy } = assistant.work;
   if (draft) return <p data-alone="true">{busy ? 'Gravando…' : lineOf(draft)}</p>;
   const [doubt] = shown?.doubts ?? [];
@@ -2951,6 +3057,8 @@ function Suggestions({
   );
 }
 
+/** How long an answer takes to be read, in the corner. */
+const readsFor = (line: string) => Math.max(6000, 2500 + 60 * line.length);
 /** What is in the empty field: that it is where to ask, or that it listens. */
 function placeholderOf({ listening, open }: Voice, live: Live): string {
   if (live.step !== 'off') return livePlaceholder(live);
@@ -2963,6 +3071,7 @@ function FieldEnd({
   aloud,
   isEmpty,
   isReading,
+  isInCorner,
   onLive,
   onFile,
   onDeaf,
@@ -2971,6 +3080,8 @@ function FieldEnd({
   aloud: Aloud;
   isEmpty: boolean;
   isReading: boolean;
+  /** With no clip. */
+  isInCorner: boolean;
   onLive: (() => void) | null;
   onFile: (file: File) => void;
   /** The microphone was touched where nothing can hear. */
@@ -2979,7 +3090,7 @@ function FieldEnd({
   const isSpoken = voice.listening || (isEmpty && !isReading);
   return (
     <>
-      {voice.listening ? null : (
+      {voice.listening || isInCorner ? null : (
         <Clip
           isDisabled={isReading}
           aloud={aloud}
@@ -2999,6 +3110,8 @@ function FieldEnd({
           className="ta-send"
           aria-label="Enviar"
           disabled={isReading || isEmpty}
+          // The field keeps the focus until it goes.
+          onMouseDown={(event) => event.preventDefault()}
         >
           <ArrowUp size={18} strokeWidth={2.4} />
         </button>
@@ -3006,6 +3119,33 @@ function FieldEnd({
     </>
   );
 }
+/** What is over the field and, for one to go as another comes, which it is. */
+function rowSeen(
+  assistant: Assistant,
+  grades: Grades,
+  {
+    voice,
+    live,
+    isInCorner,
+    hasField,
+  }: { voice: Voice; live: Live; isInCorner: boolean; hasField: boolean },
+): readonly [row: Row, step: string] {
+  if (voice.listening) return [<ListeningRow key="ouvindo" voice={voice} />, 'ouvindo'];
+  if (voice.asking) return [<AskingRow key="pedindo" />, 'pedindo'];
+  // What is heard is seen in the field, when there is one.
+  if (!hasField && live.text && !live.isGone) {
+    const heard = (
+      <p key="ouvido" className="ta-heard" data-alone="true">
+        {live.text}
+      </p>
+    );
+    return [heard, 'ouvido'];
+  }
+  const row = rowOf(assistant, grades, isInCorner);
+  return [row, row ? assistant.answer.kind : 'nada'];
+}
+const robotLabel = (isInCorner: boolean) =>
+  isInCorner ? 'Robô: toque para escrever o pedido' : 'Robô da turma: toque para ele contar algo';
 /** One field, always in the same place, with the class's robot at its end. What it understood, asks
  * or did comes right over it. */
 export function AssistantBar({
@@ -3013,18 +3153,25 @@ export function AssistantBar({
   grades,
   examples,
   tips,
+  isInCorner,
 }: Readonly<{
   assistant: Assistant;
   grades: Grades;
   examples: readonly Example[];
   /** What the robot has to tell, only when it is touched. */
   tips: readonly Tip[];
+  /** Over a file that is open: only the robot and the microphone, for the sheet to have the page. Who would rather write
+   * touches the robot. */
+  isInCorner: boolean;
 }>) {
   const { shown, answer, work } = assistant;
   const [text, setText] = useState('');
   /** The suggestions only come when the field is touched: at rest they would be over the students. */
   const [open, setOpen] = useState(false);
   const typing = useRef(0);
+  /** In the corner the field is only there while something is written in it. */
+  const [isWriting, setWriting] = useState(false);
+  const hasField = !isInCorner || isWriting;
   /** The request that is still in the field after its answer. */
   const unmet = useRef('');
   const field = useRef<HTMLTextAreaElement>(null);
@@ -3046,6 +3193,7 @@ export function AssistantBar({
     if (made.spoken || FINGER.matches) field.current?.blur();
     else field.current?.focus({ preventScroll: true });
     setOpen(false);
+    setWriting(false);
     const left = aloud.left(request, true);
     if (left === null) return setText('');
     if (live.offered && goesLive(bare(request))) {
@@ -3069,7 +3217,12 @@ export function AssistantBar({
       void send(asked, { spoken: { ...spoken, others: others.map((one) => asAsked(one)) } });
     },
     words: () => expectedWords(assistant.known),
-    unheard: (why) => assistant.note(UNHEARD[why], UNHEARD_MOODS[why], TO_READ.has(why)),
+    unheard: (why) => {
+      // With no clip there, a touch is for the live voice.
+      if (why === 'touch' && isInCorner && live.offered) return live.start();
+      if (why === 'cut') setWriting(true);
+      assistant.note(UNHEARD[why], UNHEARD_MOODS[why], TO_READ.has(why));
+    },
   });
   const live = useLive(LIVE_EARS, {
     words: () => expectedWords(assistant.known),
@@ -3164,6 +3317,13 @@ export function AssistantBar({
       window.setTimeout(() => void send(example.text, { action }), 350);
     }, 34);
   };
+  /** The keyboard of a phone only opens in the touch itself. */
+  const write = () => {
+    // Who writes is not going to speak.
+    if (isLive) live.stop();
+    flushSync(() => setWriting(true));
+    field.current?.focus({ preventScroll: true });
+  };
   /** Closed, the answer goes with what was written for it. */
   const close = () => {
     setText('');
@@ -3172,6 +3332,7 @@ export function AssistantBar({
   const onKey = (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
       setOpen(false);
+      setWriting(false);
       if (voice.listening) return voice.finish('drop');
       if (isLive) return live.stop();
       close();
@@ -3187,12 +3348,13 @@ export function AssistantBar({
     ? (['light'] as const)
     : moodOf(assistant, isListening(live, open), voice.listening || voice.asking);
 
-  let row = rowOf({ ...assistant, close }, grades);
-  let step: string = row ? answer.kind : 'nada';
-  if (voice.asking) [row, step] = [<AskingRow key="pedindo" />, 'pedindo'];
-  if (voice.listening) [row, step] = [<ListeningRow key="ouvindo" voice={voice} />, 'ouvindo'];
-  if (reading) step = 'lendo';
-
+  const [row, step] = rowSeen({ ...assistant, close }, grades, {
+    voice,
+    live,
+    isInCorner,
+    hasField,
+  });
+  const Ends = isInCorner ? LiveCorner : LiveEnd;
   return (
     <>
       <NewWorkCard work={work} onSave={() => void assistant.saveWork()} />
@@ -3202,10 +3364,17 @@ export function AssistantBar({
         data-reading={reading}
         data-row={row !== null}
         data-live={isLive}
+        data-corner={isInCorner}
+        data-writing={isInCorner && isWriting}
+        style={{ '--reads': `${readsFor(answer.line)}ms` } as CSSProperties}
         data-front={isInFront(lit[0])}
-        onBlur={(event) => event.currentTarget.contains(event.relatedTarget) || setOpen(false)}
+        onBlur={(event) => {
+          if (event.currentTarget.contains(event.relatedTarget)) return;
+          setOpen(false);
+          setWriting(false);
+        }}
       >
-        {open && !row && !text && !isLive ? (
+        {open && !row && !text && !isLive && !isInCorner ? (
           <Suggestions examples={examples} ending={leftLine(assistant.left)} onShow={show} />
         ) : null}
         <div className="ta-box">
@@ -3215,7 +3384,7 @@ export function AssistantBar({
             </svg>
           ) : null}
           <div className="ta-answer" data-on={row !== null} aria-live="polite" aria-atomic="true">
-            <div key={step}>{row}</div>
+            <div key={reading ? 'lendo' : step}>{row}</div>
           </div>
           <form
             onSubmit={(event) => {
@@ -3223,38 +3392,41 @@ export function AssistantBar({
               submit();
             }}
           >
-            <div className="ta-field" {...liveLook(live)}>
-              <i aria-hidden="true" />
-              <textarea
-                id="pedido"
-                ref={field}
-                rows={1}
-                maxLength={LONGEST}
-                value={isLive ? live.text : text}
-                readOnly={reading || voice.listening || isLive}
-                aria-label="Peça ao portal"
-                placeholder={placeholderOf(voice, live)}
-                onFocus={() => {
-                  setOpen(true);
-                  voice.warm();
-                }}
-                onChange={(event) => {
-                  setText(event.target.value);
-                  // Who writes is not going to speak.
-                  voice.rest();
-                }}
-                onKeyDown={onKey}
-              />
-            </div>
+            {hasField ? (
+              <div className="ta-field" {...liveLook(live)}>
+                <i aria-hidden="true" />
+                <textarea
+                  id="pedido"
+                  ref={field}
+                  rows={1}
+                  maxLength={LONGEST}
+                  value={isLive ? live.text : text}
+                  readOnly={reading || voice.listening || isLive}
+                  aria-label="Peça ao portal"
+                  placeholder={placeholderOf(voice, live)}
+                  onFocus={() => {
+                    setOpen(true);
+                    voice.warm();
+                  }}
+                  onChange={(event) => {
+                    setText(event.target.value);
+                    // Who writes is not going to speak.
+                    voice.rest();
+                  }}
+                  onKeyDown={onKey}
+                />
+              </div>
+            ) : null}
             <AloudButton aloud={aloud} />
             {isLive ? (
-              <LiveEnd live={live} />
+              <Ends live={live} />
             ) : (
               <FieldEnd
                 voice={voice}
                 aloud={aloud}
                 isEmpty={!text.trim()}
                 isReading={reading}
+                isInCorner={isInCorner}
                 onLive={live.offered ? live.start : null}
                 onFile={(file) => void assistant.attach(file)}
                 onDeaf={() => assistant.note(UNHEARD.unavailable, 'sorry', true)}
@@ -3264,9 +3436,10 @@ export function AssistantBar({
           <Robot
             mood={mood}
             word={word}
-            label="Robô da turma: toque para ele contar algo"
+            label={robotLabel(isInCorner)}
             onTouch={() => {
               voice.warm();
+              if (isInCorner) return write();
               if (!busy) tellNext();
             }}
           />

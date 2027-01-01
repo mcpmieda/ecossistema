@@ -77,6 +77,10 @@ const KINDS = {
     day: words,
   }),
   touch: z.object({ do: z.literal('touch'), n: whole, text: words }),
+  press: z.object({
+    do: z.literal('press'),
+    button: z.enum(['historico', 'sorteio', 'umporum', 'avisos']),
+  }),
   move: z.object({
     do: z.literal('move'),
     to: z.enum(['down', 'up', 'start', 'end', 'back', 'close']),
@@ -155,6 +159,8 @@ const ABOUT: Readonly<Record<Exclude<KindV1, 'say'>, string>> = {
   open: 'Abre uma página, uma turma, um trimestre (4 é a recuperação final; 5, o ano inteiro), um dia da agenda ou um jeito de ver a sala: ajuda, quem precisa; falta, quem está sem nota; regua, todos numa régua de pontos. Páginas: hoje, sala, mapa (lugares da sala), notas (tabela), semana (agenda e reservas), calendario (o ano em meses: feriados, sábados letivos, atividades), nuvem (os arquivos dele), escola (em 3D). day, como 2027-03-12, vai com page semana. line é o que dizer ao abrir.',
   touch:
     'Toca no que está em <tela>, pelo número, como ele faria com o dedo: aba, filtro, histórico, janela, opção, próxima semana. Num campo, text é o que escrever nele. Apagar e sair a página pergunta antes, sozinha. line é o que dizer quando der certo. Nota, atividade nova, reserva e lugares têm ferramenta própria, mais certa.',
+  press:
+    'Abre, de qualquer página: historico (quem mudou cada nota da turma), sorteio (sorteia um aluno), umporum (lançar as notas aluno por aluno) ou avisos (os avisos da escola). line é o que dizer quando der certo.',
   move: 'Rola e fecha: down (mostra o resto), up, start (o começo), end (o fim), back (a página de antes), close (fecha a resposta ou o cartão). little é true para só um pouco.',
   grade: `Prepara as notas que ele mandou lançar, corrigir ou apagar. A página põe cada uma no lugar, mostra o que havia antes e pergunta: nada é gravado aqui.
 - marks: uma por aluno. "Não fez", "faltou", "NF" é "NF"; apagar a que existe é "apagar". rest é a nota do "resto", dos "outros" ou de "todos", sem contar quem foi citado; all é true quando ele diz todos ou a turma toda, e false quando é só quem ainda não tem nota; except, quem fica de fora.
@@ -182,7 +188,7 @@ const ABOUT: Readonly<Record<Exclude<KindV1, 'say'>, string>> = {
 const READS: ReadonlySet<KindV1> = new Set(['study', 'look']);
 const ENDS: ReadonlySet<KindV1> = new Set(['ask']);
 /** Of these the page has little to say by itself. */
-const TOLD: ReadonlySet<KindV1> = new Set(['open', 'touch']);
+const TOLD: ReadonlySet<KindV1> = new Set(['open', 'touch', 'press']);
 
 /** What may be left out is so in the form, and not also a null. */
 const withoutNull = (value: unknown): unknown => {
