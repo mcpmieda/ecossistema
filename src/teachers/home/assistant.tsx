@@ -86,7 +86,15 @@ import { fluent } from './speech';
 import { firstName, nameIn, partToType, standingOf, withoutMark, type Lens } from './standing';
 import { TimeLeft } from './time-left';
 import { NEAR, type Tip } from './tips';
-import { isOnTheWay, NOTHING, type Came, type Card, type Page, type Reading } from './understand';
+import {
+  isOnTheWay,
+  NOTHING,
+  YEAR_TERM,
+  type Came,
+  type Card,
+  type Page,
+  type Reading,
+} from './understand';
 import {
   AskingRow,
   ListeningRow,
@@ -583,6 +591,7 @@ export function useAssistant({
   grades,
   group,
   termOf,
+  isYear,
   part,
   page,
   now,
@@ -595,8 +604,9 @@ export function useAssistant({
 }: {
   grades: Grades;
   group: SchoolClass;
-  /** The trimester in sight, as each class has it. */
+  /** The trimester in sight, as each class has it: with the year there, the one grades go to. */
   termOf: (group: string) => ClassTerm;
+  isYear: boolean;
   /** The assessment chosen on the page. */
   part: Part | undefined;
   page: string;
@@ -642,7 +652,7 @@ export function useAssistant({
   /** Another class or trimester was chosen while a request was read: its answer is not of this one. */
   useEffect(() => {
     if (answer.kind === 'reading') close();
-  }, [group.id, termOf(group.id).id]);
+  }, [group.id, termOf(group.id).id, isYear]);
 
   const rest = () => setAnswer(REST);
   /** Closes the answer in sight. The grades that wait go on waiting. */
@@ -767,6 +777,7 @@ export function useAssistant({
   const known: Known = {
     grades,
     termOf,
+    isYear,
     group,
     inSight,
     inSheet: page === 'notas',
@@ -1280,7 +1291,13 @@ export function useAssistant({
   };
   /** Does what was understood, and what was said of it; or why not, when it cannot. */
   type Done = { said: string } | { why: string };
-  const put = (reading: Reading, aim: Aim, isClassSaid: boolean): Done => {
+  const put = (asked: Reading, aim: Aim, isClassSaid: boolean): Done => {
+    const { open } = asked;
+    // "O ano todo do 7A" opens it, and not only the year.
+    const reading =
+      isClassSaid && open?.term === YEAR_TERM
+        ? { ...asked, open: { ...open, class: aim.target.id } }
+        : asked;
     const { booking, marks, doubts } = reading;
     const other = classFor(reading);
     if (booking) {
@@ -1386,7 +1403,8 @@ export function useAssistant({
         lens: reading.lens ?? undefined,
         part: list.length ? at?.id : undefined,
         student: idsOf(students, reading.open?.student ?? 0)[0],
-        term: reading.open?.term ?? undefined,
+        // No grade is typed in the year: they wait in their trimester.
+        term: reading.open?.term ?? (isYear && given.length > 0 ? aim.term.id : undefined),
         lessons: reading.lessons,
       });
     if (!given.length) return { said: tellFound(reading, aim, { found: [...found.keys()], goes }) };
@@ -1403,6 +1421,10 @@ export function useAssistant({
   ): Page | undefined => {
     if (asked) return asked;
     const opens = (open?.class ?? open?.student ?? null) !== null;
+    // The year of a class is seen in full in its grades, and not at all where there is no trimester. Over an answer
+    // that stays it is of that answer.
+    const ofYear = ['sala', 'notas', ...(opens ? [] : ['hoje', 'resposta'])];
+    if (open?.term === YEAR_TERM && !ofYear.includes(page)) return 'notas';
     if (lens !== null || (opens && !inSight)) return 'sala';
     if (!inPlace || page === 'notas') return undefined;
     return many > FACES && page !== 'sala' ? 'notas' : 'sala';
@@ -1410,7 +1432,7 @@ export function useAssistant({
   /** The grades that wait, where they are not now: in the sheet or in the room. */
   const seeIn = (where: 'notas' | 'sala') => {
     const { group: at, part: of } = latest.current!;
-    onOpen({ group: at, part: of, page: where });
+    onOpen({ group: at, part: of, page: where, term: isYear ? termOf(at).id : undefined });
   };
   /** Says what was found, or that the page or the lens asked for is there. */
   const tellFound = (
@@ -1422,8 +1444,11 @@ export function useAssistant({
     const at = pointsOf(reading, found, goes ?? page);
     const isLit = rooms !== undefined || (found.length > 0 && (goes ?? page) === 'sala');
     const stays = lens !== null || isLit;
-    const opened = SCHOOL.terms.find(({ id }) => id === open?.term);
-    const plain = opened ? `${nameOf(target)}, ${opened.name}.` : 'Pronto.';
+    const opened =
+      open?.term === YEAR_TERM
+        ? 'ano inteiro'
+        : SCHOOL.terms.find(({ id }) => id === open?.term)?.name;
+    const plain = opened ? `${nameOf(target)}, ${opened}.` : 'Pronto.';
     const line = (lens === 'ajuda' ? helpLine(target, students, term) : reading.line) || plain;
     setAnswer({
       kind: 'said',
@@ -2264,8 +2289,11 @@ const ABSENT = 2;
 /** What is worth asking now, of the class in sight or of all of them: only what has an answer, the three
  * most useful. */
 export function examplesFor(known: Known): readonly Example[] {
-  const { group, grades, termOf } = known;
+  const { group, grades, termOf, isYear } = known;
   const [term, students] = [termOf(group.id), grades[group.id]!];
+  const [min, period] = isYear
+    ? [SCHOOL.points.minimumApprovalMilli / 1000, 'year' as const]
+    : [term.min, String(term.id) as WhenV1];
   const asks = (
     id: string,
     label: string,
@@ -2274,7 +2302,7 @@ export function examplesFor(known: Known): readonly Example[] {
     first: 'most' | 'least' = 'most',
   ): Example[] => {
     // The absences are only of the month.
-    const when = (of === 'absences' ? '' : String(term.id)) as WhenV1;
+    const when = of === 'absences' ? '' : period;
     const what = { classes: [], when, of, part: '', first, top: 0, where, open: false };
     const action: AssistantActionV1 = { do: 'students', ...what };
     const read = readAction(action, known);
@@ -2290,7 +2318,7 @@ export function examplesFor(known: Known): readonly Example[] {
       : []),
     ...asks(
       'quase',
-      `Quem está quase nos ${pointsText(term.min)}?`,
+      `Quem está quase nos ${pointsText(min)}?`,
       'missing',
       [
         { ...more, of: 'missing', value: 0 },
