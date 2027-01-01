@@ -96,8 +96,8 @@ export type CloudSentV1 = {
 export type CloudSharedV1 = {
   readonly received: readonly CloudSentV1[];
   readonly sent: readonly CloudSentV1[];
-  /** What the OneDrive of the school itself shares with the account. */
-  readonly onDrive: readonly CloudItemV1[];
+  /** What the OneDrive of the school itself shares with the account; `isCut` when there is more. */
+  readonly onDrive: { readonly items: readonly CloudItemV1[]; readonly isCut: boolean };
   /** Who may be sent something; null when the school has that off. */
   readonly people: readonly CloudPersonV1[] | null;
 };

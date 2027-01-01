@@ -690,7 +690,7 @@ describe('the panel of the Centro', () => {
 describe('what the OneDrive itself shares', () => {
   const shared = async (who: Who) =>
     (await (await ask(who, `${TEACHERS_CLOUD_PATH_V1}?enviados=1`)).json()) as CloudSharedV1;
-  const seen = async (who: Who) => (await shared(who)).onDrive.map(({ name }) => name);
+  const seen = async (who: Who) => (await shared(who)).onDrive.items.map(({ name }) => name);
   const from = (...ids: string[]): CloudTrailV1 => ({ from: `onedrive.${ids[0]}`, ids });
   const withThem = (id: string, ...people: string[]) => {
     drive.things.get(id)!.people = people.map((name) => `${name}@example.invalid`);
@@ -715,7 +715,8 @@ describe('what the OneDrive itself shares', () => {
     expect(await seen(IS.paula)).toEqual([]);
     const { onDrive } = await shared(IS.paulo);
     // It opens at Microsoft, with the account it is shared with.
-    expect(onDrive.every(({ web }) => web !== null)).toBe(true);
+    expect(onDrive.items.every(({ web }) => web !== null)).toBe(true);
+    expect(onDrive.isCut).toBe(false);
     expect(names(await open(IS.helena, from(books)))).toEqual(['Capítulo 1.pdf']);
     expect(await (await content(IS.helena, from(books, chapter))).text()).toBe('livro');
   });
@@ -790,7 +791,7 @@ describe('what the OneDrive itself shares', () => {
 
   it('asks some at a time, with a rest between them, and a longer one when it is too much', async () => {
     for (let index = 0; index < 40; index += 1)
-      withThem(drive.add(books, `Livro ${index}`), 'paula');
+      withThem(drive.add(null, `Livro ${index}`), 'paula');
     const asks = vi.spyOn(drive, 'sharedWith');
     const first = await panel({ operation: 'index' });
     expect(first.index!.next).toBeGreaterThan(10);
@@ -806,6 +807,12 @@ describe('what the OneDrive itself shares', () => {
     expect((await panel({ operation: 'index' })).index!.next).toBeGreaterThan(50);
     await wake();
     expect((await panel({ operation: 'index' })).index!.next).toBeGreaterThan(10);
+    // More than are shown are not left out in silence.
+    await school.exec(
+      `UPDATE gradebook.nuvem_indice SET contas='{paula@example.invalid}' WHERE partilhada`,
+    );
+    const { onDrive } = await shared(IS.paula);
+    expect([onDrive.items.length > 20, onDrive.isCut]).toEqual([true, true]);
   });
 
   it('is not there in the test year', async () => {

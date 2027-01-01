@@ -181,15 +181,18 @@ export async function readOnV1(
 const FRESH = '5 minutes';
 const GLANCE_MS = 2_500;
 const MOST = 30;
+const NOTHING = { items: [], isCut: false };
 /** What the OneDrive shares with the teacher out of their own folder, as Microsoft says it now. */
-export async function sharedOnDriveV1(entry: CloudEntryV1): Promise<CloudItemV1[]> {
+export async function sharedOnDriveV1(
+  entry: CloudEntryV1,
+): Promise<{ items: CloudItemV1[]; isCut: boolean }> {
   const { env, drive, database, folder } = entry;
-  if (env.TEACHERS_CLOUD_TEST) return [];
+  if (env.TEACHERS_CLOUD_TEST) return NOTHING;
   const [reading] = await database.query<Row>(
     `SELECT (pronta_em<now()-interval '${FRESH}')::int AS is_old FROM gradebook.nuvem_leitura WHERE pronta_em IS NOT NULL`,
     [],
   );
-  if (!reading) return [];
+  if (!reading) return NOTHING;
   if (yesV1(reading.is_old))
     // What is known already is better than nothing.
     await readOnV1(drive, database, GLANCE_MS).catch((cause: unknown) =>
@@ -203,15 +206,18 @@ export async function sharedOnDriveV1(entry: CloudEntryV1): Promise<CloudItemV1[
       above(item,id) AS (SELECT item,pai FROM mine UNION SELECT a.item,i.pai FROM above a JOIN gradebook.nuvem_indice i ON i.item=a.id)
     SELECT m.item FROM mine m WHERE NOT EXISTS(SELECT 1 FROM above a WHERE a.item=m.item AND (a.id=$2
       OR a.id IN(SELECT item FROM mine) OR a.id IN(SELECT lixeira FROM gradebook.nuvem_professor WHERE lixeira IS NOT NULL)))
-    LIMIT ${MOST}`,
+    LIMIT ${MOST + 1}`,
     [JSON.stringify(calledV1(entry)), folder],
   );
-  if (!rows.length) return [];
-  const ids = rows.map(({ item }) => String(item));
+  if (!rows.length) return NOTHING;
+  const ids = rows.slice(0, MOST).map(({ item }) => String(item));
   const [{ items }, sharing] = await Promise.all([drive.look(ids), drive.sharedWith(ids)]);
-  return items
-    .flatMap((item, index) =>
-      item && isWithV1(sharing[index]!.people, entry) ? cloudItemV1(item) : [],
-    )
-    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  return {
+    items: items
+      .flatMap((item, index) =>
+        item && isWithV1(sharing[index]!.people, entry) ? cloudItemV1(item) : [],
+      )
+      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+    isCut: rows.length > MOST,
+  };
 }

@@ -132,7 +132,7 @@ export function SharedPage({
   return (
     <div className="nv-places-in">
       {why ? <Missing why={why} read={read} /> : null}
-      {found && !found.received.length && !found.sent.length && !found.onDrive.length ? (
+      {found && !found.received.length && !found.sent.length && !found.onDrive.items.length ? (
         <Empty title="Ninguém enviou nada ainda." />
       ) : null}
       {school.length ? (
@@ -156,9 +156,9 @@ export function SharedPage({
           ))}
         </Part>
       ) : null}
-      {found?.onDrive.length ? (
+      {found?.onDrive.items.length ? (
         <Part title="Compartilhados com você no OneDrive">
-          {found.onDrive.map((item) => (
+          {found.onDrive.items.map((item) => (
             <li key={item.id}>
               <button
                 type="button"
@@ -186,6 +186,9 @@ export function SharedPage({
             />
           ))}
         </Part>
+      ) : null}
+      {found?.onDrive.isCut ? (
+        <p className="nv-cut">Há mais do que cabe aqui. Veja todos na página da Microsoft:</p>
       ) : null}
       {found ? (
         <a className="nv-microsoft" href={MICROSOFT} target="_blank" rel="noopener noreferrer">

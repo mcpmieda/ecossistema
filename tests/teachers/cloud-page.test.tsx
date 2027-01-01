@@ -89,7 +89,7 @@ async function cloud(url: URL, options?: RequestInit): Promise<unknown> {
       return {
         received: [],
         sent: [],
-        onDrive: (await drive.look(lent)).items,
+        onDrive: { items: (await drive.look(lent)).items, isCut: true },
         people: [{ oid: 'paulo', name: 'PAULO NUNES' }],
       };
     if (has('imagens')) return {};
@@ -298,6 +298,7 @@ it('has what the OneDrive shares with the teacher, to see and to copy, and nothi
   lent = [books];
   fireEvent.click(screen.getByRole('radio', { name: 'Compartilhados' }));
   await screen.findByText('Compartilhados com você no OneDrive');
+  expect(screen.getByText(/Há mais do que cabe aqui/u)).toBeTruthy();
   press(/^LIVROS DIDÁTICOS/u);
   await screen.findByText('Capítulo 1.pdf');
   expect(location.hash).toBe(`#nuvem/de:onedrive.${books}/${books}`);
