@@ -66,6 +66,7 @@ Tocar num professor, em Painel › Professores, ou em alguém de Assistente › 
 - **Cada página está num ano só** (`src/shared/test-year/test-year-v1.ts`): cada pedido dela leva o cabeçalho `x-ano-teste`, e o que o aparelho guarda (nota por enviar, conversa com o robô) fica separado. A tira laranja na borda diz que é teste; tocada, mostra o botão de sair. O que abre em outra aba leva o teste no endereço (`inThisYearV1`), e continua com ele: o Android apaga o que é da aba ao reabrir o navegador. No Centro, o ano escolhido fica no aparelho até escolher outro ou sair da conta (`year-choice-v1.ts`).
 - **O dia** é o da escola algumas semanas atrás. O servidor dá o dia; a tela que precisa da hora usa `schoolNowV1`, nunca `new Date()`.
 - **Mudou o sistema depois de criar o teste?** Se veio migration, crie o teste de novo.
+- **Os arquivos da Nuvem são os de verdade,** também no teste: o que se muda ou exclui ali muda para todos. A tela avisa.
 
 ## Como a nota é gravada
 
@@ -364,7 +365,7 @@ O aplicativo alcança o OneDrive **inteiro** da Secretaria, também as planilhas
 **Compartilhados com você, do próprio OneDrive** (`cloud-index-v1.ts`): a Microsoft não responde a um aplicativo o que está compartilhado com uma conta. Por isso o OneDrive inteiro é lido uma vez, no Centro ("Ler agora"), e depois só o que mudou, quando alguém abre a guia (`delta`). O índice (`nuvem_indice`) só tem ids, nunca nome de arquivo, e **não autoriza nada**: em cada pedido a Microsoft diz de novo com quem o item está compartilhado. A trilha começa no item (`onedrive.<id>`). A leitura vai em partes, com descanso entre elas, e para quando a Microsoft diz que é demais: o limite por minuto é o mesmo da leitura das planilhas de notas.
 
 - No portal, esses itens são só para ver, baixar e copiar, mesmo para quem pode gravar: para mudar, a pessoa abre no Word ou no Excel, com a própria conta. As planilhas de notas aparecem aí, e um "excluir" pelo portal quebraria a leitura delas.
-- Ficam de fora a pasta do próprio professor, o que está numa lixeira do portal, o que foi compartilhado com um grupo que não é o dos professores ou só por link aberto a todos da escola, e o que outra pessoa compartilhou do OneDrive dela (o botão leva à página da Microsoft). O ano de teste não tem essa lista.
+- Ficam de fora a pasta do próprio professor, o que está numa lixeira do portal, o que foi compartilhado com um grupo que não é o dos professores ou só por link aberto a todos da escola, e o que outra pessoa compartilhou do OneDrive dela (o botão leva à página da Microsoft).
 - Se alguém só compartilhou um arquivo, sem mexer nele, a Microsoft pode não avisar: "Ler de novo", no Centro, lê tudo outra vez. Tirar o compartilhamento vale na hora, com ou sem aviso.
 - Quando a Microsoft não diz com quem uma pasta está compartilhada, o Centro mostra "Não sei" e avisa acima da lista; o código da resposta fica no `data-answer` dessa linha.
 
@@ -385,7 +386,7 @@ Com a guia aberta, o pedido de arquivo fica nela (`robot/`): `orders.ts` entende
 ### Conferir
 
 - **Prévia:** tem um OneDrive inventado (`memory-drive-v1.ts`), que some ao fechar.
-- **No site, sem tocar em arquivo de ninguém:** pelo ano de teste. Nele a raiz é sempre a pasta "TESTE DO PORTAL", no começo do OneDrive, criada na primeira vez.
+- **No site, sem tocar em arquivo de ninguém:** com a conta "Teste do Centro" e uma pasta só dela. **O ano de teste não serve para isso:** nele os arquivos são os de verdade (`asksTestYearV1` deixa a rota da Nuvem na escola), também para quem só tem o portal do teste aberto.
 
 ## Prévia
 

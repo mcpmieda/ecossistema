@@ -4312,7 +4312,10 @@ uma aba só do OneDrive.
 - **O que vai à inteligência artificial:** só o texto do arquivo que o professor pediu, sem nome de aluno, CPF, telefone e e-mail. Endereço, nome
   de responsável e o resto do texto vão como estão. O Centro diz isso ao lado do botão que liga o robô nos arquivos.
 - **Nasce desligada.** A Secretaria escolhe a pasta, confere as ligações e liga, em Painel dos Professores › OneDrive.
-- **No ano de teste** tudo acontece numa pasta própria, "TESTE DO PORTAL": nenhum arquivo de professor é tocado.
+- **No ano de teste a Nuvem é a mesma,** com os arquivos de verdade. Responsável, 01/01/2027, usando o "2026 teste": "No ano teste, mostre os
+  arquivos de verdade do professor, ou seja, coloque pra funcionar aqui também." Substitui a regra da manhã do mesmo dia, em que o teste tinha
+  uma pasta só dele. A tela avisa que o que se muda ali é de verdade, e a pasta, a lixeira, os compartilhados, o histórico e os botões do
+  Centro são os da escola.
 
 ## BN-DEC-196 - O padrinho de turma
 
