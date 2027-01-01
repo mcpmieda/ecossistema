@@ -60,3 +60,23 @@ jobs:
         run: |
           read -r -a part <<< "$PART"
           bash scripts/ci/clock-ahead.sh "$DAYS" "${part[@]}"
+
+  notice:
+    name: Tell the school
+    needs: tests
+    if: failure() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+    steps:
+      - name: Ask the Worker for the e-mail
+        run: |
+          set -euo pipefail
+          token="$(curl --fail --silent --show-error --retry 3 \
+            --header "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=notas-onedrive-sync" | jq --raw-output .value)"
+          echo "::add-mask::$token"
+          curl --fail --silent --show-error --retry 3 --retry-all-errors --request POST \
+            --header "Authorization: Bearer $token" \
+            https://notas-onedrive-sync.adminn-40c.workers.dev/bateria-falhou

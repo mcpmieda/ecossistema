@@ -88,17 +88,18 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+const balloon = () => document.querySelector('.ta-answer')!.textContent;
+const pass = () => act(() => new Promise<void>((done) => setTimeout(done, 60)));
 const say = async (text: string) => {
   const field = screen.getByLabelText('Peça ao portal');
   fireEvent.change(field, { target: { value: text } });
-  await act(async () => {
-    fireEvent.submit(field.closest('form')!);
-    await new Promise((done) => setTimeout(done, 60));
-  });
+  fireEvent.submit(field.closest('form')!);
+  await pass();
+  // While it still reads this one, the next would not be taken.
+  while (balloon().startsWith('Entendendo')) await pass();
 };
 const spoken = () => said.splice(0);
 const button = () => screen.queryByRole('button', { name: 'Calar o robô' });
-const balloon = () => document.querySelector('.ta-answer')!.textContent;
 
 it('answers only on the page until it is told to speak, and never a name or a grade', async () => {
   await say('quem está abaixo?');
