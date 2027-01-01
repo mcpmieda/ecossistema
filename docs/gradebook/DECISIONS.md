@@ -4334,6 +4334,17 @@ vem em ordem alfabética na sala 3d. A partir do primeiro reposicionamento, já 
   ninguém sai do lugar.
 - Escolher outros padrinhos não mexe no mapa.
 
+**Dois na mesma carteira** (responsável, 01/01/2027): "o professor tira um aluno da cadeira e pode colocar em outra que já tem aluno. Ficam os
+2 na mesma cadeira até ele decidir onde colocar o outro. Porque essa troca acaba confundindo o professor. Aí se tiver mais de um aluno na
+cadeira, o chãozinho da cadeira do aluno fica amarelo e só salva automático quando um dos alunos saem e fica em cadeira única."
+
+- **Arrastar não troca mais ninguém:** quem estava continua ali. Cabem até três na mesma carteira.
+- **O chão fica amarelo,** com "2 alunos" na carteira e os nomes embaixo da sala: "leve um para outra. O mapa ainda não foi gravado."
+- **Só grava quando cada um tem a sua,** sozinho e de uma vez. Até lá os outros professores veem o último mapa gravado.
+- **Nada se perde no meio:** fica guardado no aparelho do padrinho, mesmo com a página fechada ou sem internet. Se outro padrinho gravar
+  antes, vale o dele, e a página avisa.
+- Desfazer e "Ordem alfabética" valem a qualquer momento.
+
 ## BN-DEC-197 - O robô muda aluno de cadeira, com o sim do padrinho
 
 **Responsável, 01/01/2027:** "ver se a IA muda o aluno de cadeira no chat e no ao vivo da fala". Não mudava: mandava arrastar no mapa.
@@ -4344,7 +4355,10 @@ vem em ordem alfabética na sala 3d. A partir do primeiro reposicionamento, já 
   palavra, também no ao vivo. Depois de gravar há "Desfazer".
 - **O sim é da turma e do mapa da pergunta:** com outra turma na tela, ou com o mapa já mudado por outro padrinho, ele mostra de novo e
   pergunta outra vez. O "Desfazer" também só desfaz aquela mudança.
-- **Carteira ocupada troca os dois.** A do xerife fica sempre vazia. Entre dois alunos com o mesmo nome, ele pergunta qual.
+- **Pelo robô, carteira ocupada troca os dois,** porque ele diz a troca antes e espera o sim; arrastando, os dois ficam na mesma (BN-DEC-196).
+  A do xerife fica sempre vazia. Entre dois alunos com o mesmo nome, ele pergunta qual.
+- **Com dois na mesma carteira,** entende "põe ele no fundo", "acha um lugar pra ele", "separa os dois" ("ele" é quem chegou por último),
+  "qual tá vazia?" e "deixa como estava".
 - **Só o padrinho muda (BN-DEC-196).** Aos outros o robô diz quem pode. Quem recusa de verdade é o servidor.
 - **Perguntar qualquer professor da turma pode:** "onde senta a Ana?", "quem senta do lado do Davi?".
 - **Não é pedido de lugar:** "primeiro lugar da turma" e "troca a nota do Davi com a da Ana" são de notas, e "muda de lugar, menino" é
