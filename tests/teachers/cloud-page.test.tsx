@@ -618,10 +618,12 @@ it('changes a file on the page, and saves it only over what was read', async () 
   await screen.findByText('Recados.txt: salvo.');
   expect(written('Recados.txt')).toBe('Linha um\nLinha 2\nLinha três');
   // Somebody else saves it, and then the teacher does.
-  fireEvent.click(await screen.findByRole('button', { name: 'Linha um' }));
-  fireEvent.change(screen.getByRole('textbox', { name: 'Texto escolhido' }), {
-    target: { value: 'Linha 1' },
+  // The pages of before stay for a moment, and take no touch.
+  const chosen = await waitFor(() => {
+    fireEvent.click(screen.getByRole('button', { name: 'Linha um' }));
+    return screen.getByRole('textbox', { name: 'Texto escolhido' });
   });
+  fireEvent.change(chosen, { target: { value: 'Linha 1' } });
   thingOf('Recados.txt').version += 1;
   press('Salvar (1)');
   await screen.findByText(/Outra pessoa salvou este arquivo enquanto isso/u);
