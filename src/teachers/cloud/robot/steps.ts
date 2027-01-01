@@ -73,8 +73,10 @@ export type Tools = {
   /** What is being done now, while the teacher waits. */
   readonly onStep: (line: string) => void;
   readonly whyOf: (cause: unknown) => string;
-  /** Something changed, and how to go back on all of it. */
-  readonly onDone: (undo: (() => Promise<void>) | null) => void;
+  /** What is on the page is not what there is any more. */
+  readonly onChanged: () => void;
+  /** Something changed, and how to go back on all of it; gives how the teacher does it. */
+  readonly onDone: (undo: () => Promise<void>) => NonNullable<FilesAnswer['undo']>;
 };
 export type Plan = {
   queue: Queued[];
@@ -126,9 +128,7 @@ export async function runSteps(plan: Plan, tools: Tools): Promise<FilesAnswer> {
   };
   const finish = (more: Parameters<typeof ended>[0] = {}): FilesAnswer => {
     if (!undos.length) return ended(more);
-    const undo = undoAll;
-    tools.onDone(undo);
-    return ended({ ...more, undo: { label: 'Desfazer', act: undo } });
+    return ended({ ...more, undo: tools.onDone(undoAll) });
   };
   /** What did not go on, and how far it went. */
   const stopped = (why: string, at?: string): FilesAnswer => {
@@ -139,6 +139,7 @@ export async function runSteps(plan: Plan, tools: Tools): Promise<FilesAnswer> {
     try {
       tools.onStep(line);
       const { line: now, undo } = await work();
+      tools.onChanged();
       told.push(now);
       done.push(now);
       if (undo) undos.push(undo);

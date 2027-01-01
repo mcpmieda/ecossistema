@@ -24,6 +24,7 @@ import {
   DeskStatsV1,
   DeskStatV1,
 } from '../../shared/ui/desk-v1';
+import { goToHashV1 } from '../../platform/back-closes-overlay-v1';
 import { comingHand, filesHand, isOfFilesFromAfar, type FilesAnswer } from '../cloud/robot/hand';
 import { MarkField } from '../grades';
 import {
@@ -699,6 +700,8 @@ export function useAssistant({
   };
   const work = useNewWork(onParts);
   const call = useRef<AbortController | null>(null);
+  /** What goes back on the files, when it is what is in sight. */
+  const ofFilesNow = useRef<Answer['action']>(undefined);
   /** What was just talked about: the next question may be of it. */
   const talk = useRef<AssistantRequestV1['before']>([]);
   const [left, setLeft] = useState(SCHOOL.asks);
@@ -1450,7 +1453,10 @@ export function useAssistant({
   };
   /** What came of a request in the Nuvem, whose page has the files at hand. */
   const landFiles = (asked: string, answer: FilesAnswer): Came => {
-    const { line, ways = [], undo: action, isFailed, isSeen, by, cost } = answer;
+    const { line, ways = [], undo, isFailed, isSeen, by, cost } = answer;
+    const act = async () => void landFiles(UNDO, await undo!());
+    const action = undo && { label: UNDO, act };
+    ofFilesNow.current = action;
     const came = { isDone: !isFailed, said: line, by, did: null, cost };
     if (isSeen) rest();
     else if (isFailed) setAnswer({ kind: 'failed', line });
@@ -1484,7 +1490,8 @@ export function useAssistant({
     const hand = await handFor(text);
     if (!hand) return null;
     // The last thing done is of the files while they are on the page.
-    const undone = says(BACK, wanted) && answer.action?.label !== UNDO ? hand.undo() : null;
+    const isOfOther = answer.action?.label === UNDO && answer.action !== ofFilesNow.current;
+    const undone = says(BACK, wanted) && !isOfOther ? hand.undo() : null;
     if (undone) return landFiles(text, await undone);
     const isOfFiles = hand.isOfFiles(text);
     if (!isOfFiles && answers(wanted)) return cameOf('', UNREAD, true);

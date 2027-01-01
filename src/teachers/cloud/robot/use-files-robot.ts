@@ -55,8 +55,6 @@ export type Files = {
   /** All there is in the folder on the page. */
   onSaveHere: () => void;
   onChanged: () => void;
-  onDone: (line: string) => void;
-  onTell: (line: string) => void;
 };
 
 const AT_MOST = {
@@ -240,9 +238,10 @@ export function useFilesRobot(files: Files): {
             }),
           );
         },
+        onChanged: () => now.current.onChanged(),
         onDone: (back) => {
-          if (back) past.push({ at: Date.now(), back });
-          now.current.onChanged();
+          past.push({ at: Date.now(), back });
+          return undo;
         },
       };
     }
@@ -373,29 +372,6 @@ export function useFilesRobot(files: Files): {
         return { line: `Não desfiz. ${why(cause)}`, isFailed: true, ...FREE };
       }
     };
-    /** With the button that goes back telling the page too, whatever is in the balloon by then. */
-    const withTold = (answer: FilesAnswer): FilesAnswer =>
-      answer.undo
-        ? {
-            ...answer,
-            undo: {
-              label: answer.undo.label,
-              act: async () => {
-                const { line, isFailed } = await undo();
-                (isFailed ? now.current.onTell : now.current.onDone)(line);
-              },
-            },
-          }
-        : {
-            ...answer,
-            ...(answer.ways && {
-              ways: answer.ways.map(({ label, act }) => ({
-                label,
-                act: async () => withTold(await act()),
-              })),
-            }),
-          };
-
     const hand: FilesHand = {
       async ask(text, how) {
         const answer = await take(text, how);
@@ -406,7 +382,7 @@ export function useFilesRobot(files: Files): {
           ...talk.current.slice(1 - REMEMBERED),
           { asked: text.slice(0, LONGEST), said: said.slice(0, LONGEST) },
         ];
-        return withTold(answer);
+        return answer;
       },
       undo: () => (past.length || now.current.document.isPending ? undo() : null),
       isOfFiles: (text) => {

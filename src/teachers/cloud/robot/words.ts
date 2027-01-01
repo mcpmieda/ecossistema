@@ -18,6 +18,20 @@ export const CELLS = new Set(['xlsx', 'xlsm']);
 const ONLY_READ = new Set(['xls', 'xlsb', 'ods', 'pdf']);
 const PLAIN = new Set(['txt', 'md', 'csv']);
 
+/** Of before 2007: nothing here opens them to write, and their own program turns them into the ones of now. */
+const OLD: Readonly<Record<string, string>> = {
+  doc: 'do Word antigo',
+  xls: 'do Excel antigo',
+  ppt: 'do PowerPoint antigo',
+};
+export const isOld = ({ name }: Pick<CloudItemV1, 'name'>) => endOf(name) in OLD;
+/** Why a file is not changed here, when it is for what it is. */
+export function whyNotWritten({ name }: Pick<CloudItemV1, 'name'>): string {
+  const old = OLD[endOf(name)];
+  return old
+    ? `é ${old} (.${endOf(name)}): abra no programa dele e salve como .${endOf(name)}x`
+    : 'é de um tipo que eu só leio';
+}
 export class NotReadable extends Error {}
 export const canWrite = ({ name }: Pick<CloudItemV1, 'name'>) =>
   [WORDS, CELLS, PLAIN].some((ends) => ends.has(endOf(name)));
@@ -95,7 +109,7 @@ export async function editWords(
     if (typeof made === 'string') throw new NotReadable(CANNOT[made]);
     return made;
   }
-  if (!PLAIN.has(end)) throw new NotReadable('neste tipo de arquivo eu só leio');
+  if (!PLAIN.has(end)) throw new NotReadable(whyNotWritten(item));
   const text = new TextDecoder().decode(bytes);
   const lines: (string | null)[][] = text.split(/\r?\n/u).map((line) => [line]);
   for (const { at, text: next, after } of edits) {

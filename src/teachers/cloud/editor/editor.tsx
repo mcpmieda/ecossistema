@@ -1,10 +1,18 @@
 import { Button } from '@heroui/react';
-import { CornerDownRight, FunctionSquare, Trash2, X } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  CornerDownRight,
+  FunctionSquare,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { Pdf } from '../pdf-pages';
 import { PdfPage } from '../pdf-page';
 import { placesIn, type Box } from './places';
-import { cellAt, columnName, type Sheet } from './sheets';
+import { cellAt, columnName, underCell } from './cell-names';
+import type { Sheet } from './sheets';
 import type { Edit, OpenDocument, Written } from './use-document';
 
 /** What is being changed: the place of a paragraph or of a cell. */
@@ -19,7 +27,10 @@ function PagePlaces({
   at,
   onPick,
 }: Readonly<{ boxes: readonly Box[]; written: Written; edits: OpenDocument['edits'] }> & Picked) {
-  const texts = useMemo(() => new Map(written.kind === 'cells' ? [] : written.lines), [written]);
+  const texts = useMemo(
+    () => new Map(written.kind === 'cells' ? [] : written.lines.map(([at, text]) => [at, text])),
+    [written],
+  );
   return (
     <div className="ne-places">
       {boxes.map((box, index) => {
@@ -222,6 +233,14 @@ export function EditCells({ document, at, onPick }: Readonly<{ document: OpenDoc
   );
 }
 
+/** All that may be touched, in the order it is seen. */
+const touchable = () => [
+  ...new Set(
+    [...window.document.querySelectorAll<HTMLElement>('.nv-viewer [data-at]')].map(
+      (one) => one.dataset.at!,
+    ),
+  ),
+];
 /** What is changed of the one that was touched, over the page and clear of the keyboard. */
 export function EditPanel({
   document: { written, edits, edit, textAt },
@@ -243,7 +262,7 @@ export function EditPanel({
     const place = [...window.document.querySelectorAll<HTMLElement>('[data-at]')].find(
       (one) => one.dataset.at === at,
     );
-    place?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    place?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
   }, [at]);
   useLayoutEffect(() => {
     const element = field.current;
@@ -252,10 +271,22 @@ export function EditPanel({
     element.style.height = `${element.scrollHeight}px`;
   }, [at, now.text]);
   const name = cell ? `Célula ${cell}` : 'Texto escolhido';
+  /** To the one beside it: on a phone they are close to each other. */
+  const go = (step: number) => {
+    const all = touchable();
+    const next = all[all.indexOf(at) + step];
+    if (next) onPick(next);
+  };
   return (
     <section className="ne-panel" aria-label={name}>
       <header>
         <strong>{name}</strong>
+        <Button isIconOnly size="sm" variant="ghost" aria-label="Anterior" onPress={() => go(-1)}>
+          <ChevronLeft size={18} />
+        </Button>
+        <Button isIconOnly size="sm" variant="ghost" aria-label="Próximo" onPress={() => go(1)}>
+          <ChevronRight size={18} />
+        </Button>
         <Button
           isIconOnly
           size="sm"
@@ -280,11 +311,13 @@ export function EditPanel({
           disabled={now.text === null}
           onChange={({ target }) => edit(at, { ...now, text: target.value })}
           onKeyDown={(event) => {
-            if (event.key === 'Escape' || (event.key === 'Enter' && !event.shiftKey)) {
-              event.preventDefault();
-              event.stopPropagation();
-              onPick(null);
-            }
+            const isDone = event.key === 'Enter' && !event.shiftKey;
+            if (event.key !== 'Escape' && !isDone) return;
+            event.preventDefault();
+            event.stopPropagation();
+            // As in Excel, to the one under it.
+            const under = isDone && isCell ? underCell(at) : null;
+            onPick(under && touchable().includes(under) ? under : null);
           }}
         />
       )}

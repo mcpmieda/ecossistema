@@ -488,7 +488,6 @@ export function CloudPage({
     return item ? offerOf(item) : offerHere();
   }, onTell);
   const robot = useFilesRobot({
-    ...tells,
     trail,
     sort,
     found: search.isOn ? search.found : null,

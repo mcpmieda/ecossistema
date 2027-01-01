@@ -214,7 +214,11 @@ describe('a request in steps', () => {
       read: async () => [{ name: 'a.txt', isCells: false, lines: [['1', 'a']], isCut: false }],
       onStep: () => undefined,
       whyOf: () => 'O OneDrive não respondeu.',
-      onDone: (undo) => undo && undos.push(undo),
+      onChanged: () => undefined,
+      onDone: (undo) => {
+        undos.push(undo);
+        return async () => ({ line: 'Desfeito.', by: 'page', cost: 0 });
+      },
     };
     const plan = (orders: CloudOrderV1[], more = false) =>
       runSteps({ queue: queue(...orders), more, by: 'claude', cost: 1 }, tools);

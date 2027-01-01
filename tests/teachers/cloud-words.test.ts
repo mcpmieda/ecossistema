@@ -190,7 +190,7 @@ it('a text goes line by line, and a file that is only read stays as it is', asyn
   const text = await bytesOf(new Blob(['um\r\ndois\r\n\r\nquatro']) as never);
   const after = await change('a.txt', text, edit('2', null), edit('4', 'cinco', true));
   expect(new TextDecoder().decode(after)).toBe('um\r\n\r\nquatro\r\ncinco');
-  await expect(change('a.xls', text, edit('1', 'x'))).rejects.toThrow('eu só leio');
+  await expect(change('a.xls', text, edit('1', 'x'))).rejects.toThrow('salve como .xlsx');
   await expect(readWords(item('a.exe'), async () => text)).rejects.toThrow('tipo que eu não leio');
   await expect(readWords(item('a.docx'), async () => text)).rejects.toThrow('não abriu para mim');
   const cut = await readWords(item('a.txt'), async () => text, 7);

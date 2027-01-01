@@ -33,7 +33,7 @@ import type { FilesAnswer } from './hand';
 import { isNamedIn } from './orders';
 import type { Queued, Seen, Step, Thing } from './steps';
 import type { Files, Proposal } from './use-files-robot';
-import { canWrite, editWords, NotReadable } from './words';
+import { canWrite, editWords, NotReadable, whyNotWritten } from './words';
 
 /*
  * Each thing the robot does with the files, as a step: what it is called, whether it waits for a yes, how it is done
@@ -169,7 +169,7 @@ export function stepsFor(about: About) {
     { item, from }: Thing,
     read: readonly CloudReadV1[],
   ): Promise<Step> {
-    if (!canWrite(item)) throw new NotReadable(`${item.name}: neste tipo de arquivo eu só leio`);
+    if (!canWrite(item)) throw new NotReadable(`${item.name} ${whyNotWritten(item)}`);
     const count = edits.length === 1 ? 'uma linha' : `${edits.length} linhas`;
     const said = (line || `Mudei ${count}.`).replace(/[.\s]+$/u, '');
     const { open, document } = now.current;
@@ -191,7 +191,8 @@ export function stepsFor(about: About) {
       };
     }
     const at = under(from, item.id);
-    const was = new Map(read.find(({ name }) => name === item.name)?.lines);
+    const { lines = [] } = read.find(({ name }) => name === item.name) ?? {};
+    const was = new Map(lines.map(([place, one]) => [place, one]));
     // What was read is what is changed: another one may have been saved meanwhile.
     const made = await editWords(item, await readContent(at, 'file'), edits);
     about.propose({

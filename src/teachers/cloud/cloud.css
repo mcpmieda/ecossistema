@@ -1455,7 +1455,10 @@ body:has(.ta-answer[data-on='true']) .nv-told {
 .ne-panel > header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 2px;
+}
+.ne-panel > header strong {
+  margin-right: auto;
 }
 .ne-panel strong {
   font-size: 13px;
@@ -1592,6 +1595,11 @@ body:has(.ta-answer[data-on='true']) .nv-told {
   }
   .nv-viewer .nv-pages {
     padding-bottom: calc(170px + var(--under));
+  }
+  /* Large enough for a finger to find a line: it goes to the sides too. */
+  .nv-viewer .ne-pages {
+    width: 165%;
+    justify-self: start;
   }
   /* In a folder, only the picture of where the way begins: the name of the folder has the room. */
   .nv-way .nv-steps li:first-child:not(:last-child) button {

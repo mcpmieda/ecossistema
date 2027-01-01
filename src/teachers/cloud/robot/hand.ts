@@ -9,8 +9,8 @@ export type FilesAnswer = {
   readonly line: string;
   /** What may be answered to it, the yes first; each goes on from there. */
   readonly ways?: readonly { readonly label: string; readonly act: () => Promise<FilesAnswer> }[];
-  /** How to go back on what was done. */
-  readonly undo?: { readonly label: string; readonly act: () => Promise<void> };
+  /** Goes back on what was done, and tells it. */
+  readonly undo?: () => Promise<FilesAnswer>;
   /** It could not be done. */
   readonly isFailed?: boolean;
   /** The page shows it by itself: nothing else has to be said. */

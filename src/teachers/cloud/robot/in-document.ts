@@ -200,7 +200,7 @@ const AT_END = [
 ];
 /** What only tells what to write, and is for Claude to write. */
 const TO_CREATE =
-  /^(?:mais )?(?:uma?s?|dois|duas|tres|\d+) (?:\S+ )?(?:quest|pergunt|linha|espaco|texto|frase|paragraf|exercici)|^(?:um )?gabarito|^(?:a |o |as |os )?(?:mesm|quest|pergunt|resposta)/u;
+  /^(?:mais )?(?:uma?s?|dois|duas|tres|\d+) (?:\S+ )?(?:quest|pergunt|linha|espaco|texto|frase|paragraf|exercici)|^(?:um |o )?gabarito|^(?:a |o |as |os )?(?:mesm|quest|pergunt|resposta)/u;
 function atEndIn(said: Said, lines: readonly Line[]): DocumentOrder | null {
   for (const way of AT_END) {
     const words = groupsOf(said, way)?.[0];

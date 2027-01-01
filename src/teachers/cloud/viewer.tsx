@@ -11,6 +11,7 @@ import { EditCells, EditLines, EditPages, EditPanel } from './editor/editor';
 import { canEditHere, type OpenDocument } from './editor/use-document';
 import { KindPicture, kindOf, sizeText } from './kinds';
 import { PdfPage } from './pdf-page';
+import { isOld } from './robot/words';
 import { pictureOf } from './use-cloud';
 import type { Pdf } from './pdf-pages';
 
@@ -226,6 +227,11 @@ function Content({
   }
 }
 
+/** What is said under its name: also why it is not changed here, when a newer one of the same would be. */
+const aboutOf = (item: CloudItemV1) =>
+  isOld(item)
+    ? `${sizeText(item.size)}. Formato antigo: para mudar, abra no programa`
+    : sizeText(item.size);
 /** What is done with the document that is being changed. */
 function EditBar({ document, onLeave }: Readonly<{ document: OpenDocument; onLeave: () => void }>) {
   const { edits, isSaving, isSettling, save, written } = document;
@@ -307,7 +313,7 @@ export function Viewer({
         <KindPicture item={item} />
         <p>
           <strong>{item.name}</strong>
-          <span>{isEditing ? 'Toque no que quer mudar' : sizeText(item.size)}</span>
+          <span>{isEditing ? 'Toque no que quer mudar' : aboutOf(item)}</span>
         </p>
         {isEditing ? (
           <EditBar document={document} onLeave={onClose} />

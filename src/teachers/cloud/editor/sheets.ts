@@ -60,5 +60,3 @@ export function sheetsOf(bytes: ArrayBuffer): Sheet[] {
     ];
   });
 }
-export const cellAt = (r: number, c: number) => utils.encode_cell({ r, c });
-export const columnName = (c: number) => utils.encode_col(c);
