@@ -27,6 +27,10 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **Tipos: `npm run typecheck`.** `npx tsc --noEmit -p .` e `-p tsconfig.app.json` saem limpos mesmo com erro.
 - **Sonar com zero apontamento antes de a análise terminar não prova nada.** Espere "SonarCloud Code Analysis" aparecer como aprovado.
 - **Teste que não fecha o banco de mentira** come vários GB: feche no `afterEach`.
+- **Teste que depende do dia: prove com `scripts/ci/clock-ahead.sh <dias>`,** e não lendo o código. Um conserto revisado e com CI verde continuou falhando em 01/01/2028, porque ninguém o rodou naquela data.
+- **Agendamento do GitHub atrasa até 7 horas.** Não conte com a hora, só com o dia.
+- **`student-photo-codec-provenance-mismatch` no CI** é outra PR que entrou na `main` no mesmo minuto, não defeito: traga a `main` e envie de novo.
+- **Papel do PostgreSQL é do servidor inteiro, não do banco:** nas suítes do Portal, ele nasce em `tests/student-portal/admin/server-roles-v1.ts`, e não em cada teste.
 - **A prévia engana:** nomes curtos, turmas pequenas, banco rápido. Antes de dar uma tela por pronta, use nome comprido, sete avaliações, 33 alunos, três com o mesmo nome e semana sem aula.
 - **Confira no site depois de publicar,** no ano de teste, no computador e com a largura de um celular.
 
