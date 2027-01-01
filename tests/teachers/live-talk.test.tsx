@@ -114,6 +114,7 @@ beforeEach(async () => {
   asked.length = 0;
   told.length = 0;
   claude = null;
+  localStorage.clear();
   scrolled.mockClear();
   vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1 });
   history.replaceState(null, '', '#sala');
@@ -307,15 +308,16 @@ it('hears who speaks over its voice, and is never deaf after it', async () => {
   await say('fale em voz alta');
   expect(spoken).toEqual(['Agora eu falo com você.']);
   const field = () => screen.getByLabelText<HTMLTextAreaElement>('Peça ao portal');
-  act(() => Listener.now!.hear('abre o 8A', false));
+  // Over the first phrase, which is not over yet.
+  act(() => Listener.now!.hear('abre as notas do 8A', false));
   await pass(700);
-  expect([classNow(), field().placeholder]).toEqual(['8A', 'Falando…']);
+  expect([spoken.at(-1), field().placeholder]).toEqual(['Pronto.', 'Falando…']);
   cancel.mockClear();
   // The microphone writes what it answers again, and its own voice after it: nothing stops it.
-  act(() => Listener.now!.hear('abre o 8 A pronto', false));
+  act(() => Listener.now!.hear('abre as notas do 8 A pronto', false));
   await pass(600);
   expect(cancel).not.toHaveBeenCalled();
-  act(() => Listener.now!.hear('abre o 8 A pronto abre o 9A', false));
+  act(() => Listener.now!.hear('abre as notas do 8 A pronto abre a sala do 9A', false));
   await pass(1200);
   expect([cancel.mock.calls.length > 0, classNow()]).toEqual([true, '9A']);
   // All of the phrase, and nobody says that it is over.

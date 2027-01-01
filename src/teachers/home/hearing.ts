@@ -358,15 +358,16 @@ function askedFor(
   const did = ask(said.list?.rest ?? said.masked) ?? numberOfWhom(said, known, ask);
   return did && { isRead: true, reading: readAction(did, known, said.exact), did };
 }
+/** "Sétimo": which class of it, or that there is none. With a class in sight "o 7" may be somebody in it. */
+function yearAlone({ request }: Said, { inSight }: Known): Alone | null {
+  const year = inSight ? null : askYear(request);
+  if (!year) return null;
+  const told = typeof year === 'string' ? { line: notTheirs(year) } : year;
+  return { isRead: true, reading: { ...NOTHING, ...told }, did: null };
+}
 function aloneIn(said: Said, { students, term, part }: Aim, known: Known, talk: Talk): Alone {
   const { isSpoken, request, named, isSaid, exact, masked, list, isApart } = said;
   if (isToThem(masked, said.text)) return UNREAD;
-  // With a class in sight "o 7" may be somebody in it.
-  const year = known.inSight ? null : askYear(request);
-  if (year) {
-    const told = typeof year === 'string' ? { line: notTheirs(year) } : year;
-    return { isRead: true, reading: { ...NOTHING, ...told }, did: null };
-  }
   const label = exact ? nameOf(exact) : (named?.label ?? '');
   const ask = (words: string) =>
     questionIn(words, {
@@ -379,7 +380,10 @@ function aloneIn(said: Said, { students, term, part }: Aim, known: Known, talk: 
       ...talk,
     });
   const asked =
-    inSheet(said, known, ask) ?? askedFor(said, known, ask) ?? gradeOfHim(said, known, talk);
+    yearAlone(said, known) ??
+    inSheet(said, known, ask) ??
+    askedFor(said, known, ask) ??
+    gradeOfHim(said, known, talk);
   if (asked) return asked;
   const isOpened = isToOpen(said, talk);
   if (isApart) return gradeApart(said, known) ?? { ...UNREAD, isRead: isOpened };
