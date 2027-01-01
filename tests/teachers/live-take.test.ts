@@ -59,6 +59,10 @@ describe('what is done with what is heard live', () => {
     expect(taken('abre o 7A pra mim', { instead })).toEqual({ do: 'nothing' });
     // It was over, and this is the next one.
     expect(taken('abre o 7A quem está abaixo', { instead })).toEqual(ask('quem está abaixo?'));
+    // What answers the robot is a request of its own, though it may go on from one.
+    const asked = { instead: 'sete', isAsked: true };
+    expect(taken('sete abre o 7A', asked)).toEqual(ask('abre o 7A'));
+    expect(taken('sete no 7C', asked)).toEqual({ ...ask('sete no 7C'), isInstead: true });
   });
   it.each(['sim', 'tá', 'tá bom', 'ok', 'certo', 'pode', 'quero', 'Sim, pode.', 'aham'])(
     'takes “%s” for what is asked on the page, for as long as it is there, and for nothing else',

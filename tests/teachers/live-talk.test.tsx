@@ -289,6 +289,18 @@ it('asks by itself which class of a year is meant, and only of theirs', async ()
   const offered = [...document.querySelectorAll('.ta-answer button')].map((one) => one.textContent);
   expect(offered.filter((label) => label?.startsWith('Abre'))).toEqual(['Abre o 8A']);
 });
+it('takes an answer given at once for an answer, and not for more of the request', async () => {
+  await say('abre hoje');
+  const hear = (text: string, isOver = false) => act(() => Listener.now!.hear(text, isOver));
+  hear('oitavo ano');
+  await pass(800);
+  expect(balloon()).toContain('8º A?');
+  hear('oitavo ano oitavo A');
+  await pass(1200);
+  hear('oitavo ano oitavo A', true);
+  await pass(1500);
+  expect([classNow(), asked]).toEqual(['8A', []]);
+});
 it('hears who speaks over its voice, and is never deaf after it', async () => {
   const spoken: string[] = [];
   const cancel = vi.fn();
