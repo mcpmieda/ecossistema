@@ -64,7 +64,7 @@ import { stoppedLine } from './changes';
 import { ClassBar, classesBeside, SubjectChoices, TermChoices, type TermPicked } from './class-bar';
 import { ClassroomPage, GradesPage } from './class-pages';
 import { find, Finder } from './finder';
-import { HistoryDrawer, WHOLE_CLASS, type HistoryOf } from './history';
+import { HistoryDrawer, usePast, WHOLE_CLASS, type HistoryOf } from './history';
 import type { Here, Undo } from './history-undo';
 import { recoveryTerm, type KeeperState, type Place } from './keeper';
 import { useClearOfKeyboard } from './keyboard';
@@ -358,9 +358,8 @@ export function HomePortal({
   const part =
     [...here.parts, here.parallel].find((item) => item?.id === partId) ??
     partToType(saved[classId]!, here);
-  /** The history that is open, of the whole class or of something in it, and the one it came from. */
-  const [past, setPast] = useState<readonly HistoryOf[]>([]);
-  const openPast = (of: HistoryOf) => setPast([of]);
+  const [past, setPast] = usePast(classId);
+  const openPast = (of: HistoryOf, id?: string) => setPast([of], id);
   const showVersions = (student: Pick<Student, 'id' | 'name'>, part: Part) =>
     openPast({ student, part });
   /** The column open to change, or a new activity. */
@@ -659,14 +658,14 @@ export function HomePortal({
         group: isOfClass ? group : null,
         term: here,
         students: [...students, ...gone, ...((recovering && marks.recoveries[classId]) || [])],
-        onHistory: openPast,
+        onHistory: (of) => openPast(of),
         onStudent: recovering ? undefined : pickStudent,
         onPart: takes && !recovering ? (chosen) => setChanging({ part: chosen }) : undefined,
         isTeachers,
         onUndo: undoHere,
         onClass: (id, where) => {
           pickClass(id);
-          if (where === 'historico') openPast(WHOLE_CLASS);
+          if (where === 'historico') openPast(WHOLE_CLASS, id);
           else go(where);
         },
       }),

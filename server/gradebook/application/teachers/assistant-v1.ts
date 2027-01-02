@@ -526,6 +526,24 @@ const REFUSED = {
   read: 'Não foi feito: depois de ler um arquivo, nada é gravado, aberto, movido, enviado nem apagado sem um pedido novo dele. Se ele quer isso, pergunte com ask.',
   files: 'Não foi feito: a secretaria desligou o robô nos arquivos. Diga isso a ele.',
 };
+/** What of a call is out of its form: the field and the type that came, and nothing of what was in it. */
+function wrongInV1(name: string, input: unknown): string[] {
+  const given = { ...(input as object), do: name };
+  const [issue] = actionSchemaV1.safeParse(given).error?.issues ?? [];
+  // Of every tool, only this one has its own name.
+  const own =
+    issue?.code === 'invalid_union'
+      ? issue.errors.find((all) => all.every(({ path }) => path[0] !== 'do'))
+      : undefined;
+  return (own ?? []).map(({ path }) => {
+    const value = path.reduce<unknown>(
+      (from, key) => (from as Record<PropertyKey, unknown> | undefined)?.[key],
+      given,
+    );
+    const type = Array.isArray(value) ? 'array' : typeof value;
+    return `${path.join('.')}: ${value === null ? 'null' : type}`;
+  });
+}
 const SCREEN = 'A tela agora';
 const inPlace = (way: string, at: number) => `${at + 1}) ${way};`;
 const SPELT = /\{\w+:\d+\}(?:\|\{\w+:\d+\})*(?:~\d+)?|\{privado \d+\}/gu;
@@ -645,6 +663,7 @@ async function goesOnV1(
       const { id, name, input } = block;
       const call = callV1(name, input);
       const why = call ? whyNotV1(call.action) : REFUSED.form;
+      if (!call) console.error('assistant-out-of-form', name, wrongInV1(name, input));
       if (call && !why) {
         const action = asSpeltV1(call.action, thread.spelt, said);
         return [withNamesV1({ id, ...call, action, line: said(call.line) }, back)];

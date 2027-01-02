@@ -327,8 +327,109 @@
   text-align: right;
 }
 /* The page's own buttons are white, on its ground. */
-.ls-question > .ls-more {
+:is(.ls-more, .ls-hands) button {
   color: var(--quiet);
+}
+@media (pointer: coarse) {
+  :is(.ls-more, .ls-hands) button {
+    width: 44px;
+    height: 44px;
+  }
+}
+.ls-more {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+}
+.ls-paper > .ls-add {
+  margin-top: 26px;
+  background: var(--mist);
+  color: var(--navy);
+}
+
+/* A figure, as wide as it is on paper, and under it what is written of it and what can be done to it. */
+.ls-figure {
+  display: grid;
+  justify-items: center;
+  margin: 14px 0 6px;
+  text-align: center;
+}
+.ls-figure > img {
+  width: var(--share);
+  height: auto;
+  background: var(--mist);
+}
+.ls-lost {
+  padding: 26px 18px;
+  border-radius: 12px;
+  background: var(--mist);
+  color: #c5283a;
+  font-size: 15px;
+  font-weight: 600;
+}
+.ls-figure > .ls-words {
+  width: 100%;
+  margin: 0;
+}
+.ls-figure textarea {
+  text-align: center;
+}
+.ls-figure textarea::placeholder {
+  color: var(--quiet);
+  opacity: 0.8;
+}
+.ls-caption,
+.ls-alt {
+  font-size: 16px;
+}
+.ls-alt {
+  color: var(--quiet);
+}
+/* Smaller than that, an iPhone would bring the page closer. */
+@media (hover: hover) {
+  .ls-caption {
+    font-size: 15px;
+  }
+  .ls-alt {
+    font-size: 13px;
+  }
+}
+.ls-hands {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 4px;
+  gap: 4px 14px;
+}
+.ls-hands > span {
+  display: flex;
+  align-items: center;
+}
+.ls-hands output {
+  min-width: 56px;
+  color: var(--quiet);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+/* Where it comes from. */
+.ls-ways {
+  display: grid;
+  gap: 10px;
+}
+.ls-pictures img {
+  width: 54px;
+  height: 42px;
+  flex: none;
+  border-radius: 7px;
+  object-fit: cover;
+}
+.nv-folders.ls-pictures .nv-kind {
+  width: 54px;
+  height: 36px;
+}
+.ls-coming:empty {
+  display: none;
 }
 .ls-options {
   display: grid;
@@ -423,6 +524,10 @@
   }
   .ls-heading > .ls-title {
     font-size: 22px;
+  }
+  /* The paper is a third of what it is, and the eye is as near: how it is on it is for "Como fica" to show. */
+  .ls-figure > img {
+    width: min(100%, 1.7 * var(--share));
   }
   .ls-question {
     gap: 0 8px;

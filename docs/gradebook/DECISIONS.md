@@ -4932,7 +4932,7 @@ colocar histórico de mudanças no laboratório, para o professor ver o que mudo
 - **Cada questão tem o que dá para fazer com ela:** trocar, mais fácil, mais difícil, passar de marcar para escrever e de volta, linhas,
   subir, descer, duplicar, pôr outra abaixo e tirar.
 - **O que a mão faz, o robô faz,** também voltar a um ponto do histórico.
-- **Ainda sem fazer:** imagem na folha.
+- **Ainda sem fazer:** imagem na folha (feito na BN-DEC-234).
 
 ## BN-DEC-231 - Laboratório: quanto vale a folha, e cada questão
 
@@ -4975,3 +4975,16 @@ própria."
   de escrever. Antes, inventava o tema. Se a resposta é "tanto faz", ele escolhe.
 - Prova e lista de exercícios são sempre a folha. Com uma folha ou um cartão aberto, o pedido é dele, e não há pergunta.
 - Quem decide é a IA. Criar atividade não entra no grátis novo (BN-DEC-232), e toda rodada de testes mede os dois lados.
+
+## BN-DEC-234 - Laboratório: figura na folha
+
+**Responsável, 02/01/2027:** "De toda a Internet, não temos problemas com copyright pois somos escola. E além disso precisamos das imagens de tudo o
+que acontece no mundo para ensinar os alunos, e banco grátis é limitadíssimo." E: "Se nossa IA puder fazer desenho que o professor pedir, seria
+interessante." "Inclua gráficos, mapas. Tirinhas podem ser pesquisadas na internet." A imagem feita pela IA da Cloudflare: "por enquanto não".
+
+- **A folha aceita figura,** pela mão do professor e pelo robô, em quatro entregas: a do professor (aparelho e Nuvem), a da internet, o desenho feito
+  pelo Claude com formas prontas, e gráficos e mapas de contorno verdadeiro.
+- **A figura de uma questão é dela:** anda, duplica e sai junto, e o papel nunca separa as duas.
+- **Igual na tela, no Word e na impressão,** em centímetros, sem passar da coluna.
+- **Foto do professor sai limpa do aparelho:** sem lugar, sem data e sem dizer de que celular é. Ela não vai à IA: vão só a legenda e a descrição.
+- **Publicada até aqui:** a figura do professor. As outras três entram aqui quando forem ao ar.

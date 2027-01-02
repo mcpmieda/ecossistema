@@ -166,7 +166,7 @@ async function bytesOf(address: string, init: RequestInit): Promise<ArrayBuffer>
 }
 export const readContent = (
   trail: CloudTrailV1,
-  how: 'file' | 'pdf',
+  how: 'file' | 'pdf' | 'picture',
   signal?: AbortSignal,
   version?: string,
 ): Promise<ArrayBuffer> => bytesOf(contentOf(trail, how, version), { signal });

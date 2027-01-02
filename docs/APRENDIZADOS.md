@@ -32,6 +32,8 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **Sonar com zero apontamento antes de a análise terminar não prova nada.** Espere "SonarCloud Code Analysis" aparecer como aprovado.
 - **Teste que não fecha o banco de mentira** come vários GB: feche no `afterEach`.
 - **Teste que depende do dia: prove com `scripts/ci/clock-ahead.sh <dias>`,** e não lendo o código. Um conserto revisado e com CI verde continuou falhando em 01/01/2028, porque ninguém o rodou naquela data.
+- **`live-talk.test.tsx`, "is never deaf after it", falha às vezes no CI** sem defeito: o relógio dele anda junto com o de verdade. Confirme que passa aqui e rode de novo só o que falhou (`gh run rerun --failed`).
+- **`HomePortal` está no limite de complexidade do Sonar:** estado novo entra numa função `use…`, no arquivo do assunto, e não direto em `portal.tsx`.
 - **Agendamento do GitHub atrasa até 7 horas.** Não conte com a hora, só com o dia.
 - **`student-photo-codec-provenance-mismatch` no CI** é outra PR que entrou na `main` no mesmo minuto, não defeito: traga a `main` e envie de novo.
 - **Papel do PostgreSQL é do servidor inteiro, não do banco:** nas suítes do Portal, ele nasce em `tests/student-portal/admin/server-roles-v1.ts`, e não em cada teste.
@@ -102,6 +104,7 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **Botão que nasce embaixo do dedo recebe o fim do toque de antes:** no canto, o toque que ligava a voz ao vivo caía no "Desligar", que aparecia no mesmo lugar. Só aceite o clique de quem também recebeu o `pointerdown` (`LiveCorner`).
 - **Botão que muda de nome embaixo do dedo perde o toque:** com a `key` no nome, o React troca o botão por outro entre apertar e soltar. Se o nome pode chegar depois, a `key` é outra coisa (`id`, em `Card`).
 - **O que só é dito "se a frase de antes ainda está lá" some quando a rede demora:** a frase já foi lida e saiu. Teste também com a Nuvem lenta.
+- **Depósito do navegador (`caches`) pode não existir** (janela anônima, página sem `https`): `caches.open()` direto estoura antes do `.catch`. Chame de dentro de uma função `async`, e siga sem ele.
 - **Erro de montagem não é erro de rede:** `whyOf` chama de "O OneDrive não respondeu" tudo o que não conhece. Quem monta o arquivo antes de mandar separa os dois, ou um defeito nosso vira culpa da Microsoft.
 - **Com a voz ao vivo, o que se desfaz pode ser feito antes do silêncio inteiro** (`isFree`): cai de 1 s para 0,4 s. Exige saber voltar atrás quando a pessoa continua a frase (`isInstead`).
 - **O que a tela mostra de algo que corre vai separado do que é feito, e num lugar só.** A caixa da voz ligava e desligava o vermelho a cada palavra, porque os mesmos relógios serviam para pedir e para desenhar: 20 mudanças em duas falas. Filme ou anote cada quadro antes de mexer: o que pisca não aparece lendo o código.

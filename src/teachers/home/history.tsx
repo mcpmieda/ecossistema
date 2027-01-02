@@ -44,6 +44,16 @@ export type HistoryOf = {
   part?: { id: string | null; name: string; term: number | null };
 };
 export const WHOLE_CLASS: HistoryOf = {};
+/** The history that is open, of the whole class or of something in it, and the one it came from. It is of one class, and is
+ * shut when another one comes to the page. */
+export function usePast(classId: string) {
+  const [opened, setOpened] = useState({ classId, past: [] as readonly HistoryOf[] });
+  const setPast = (past: readonly HistoryOf[], id = classId) => setOpened({ classId: id, past });
+  useEffect(() => {
+    if (opened.classId !== classId) setPast([]);
+  }, [classId]);
+  return [opened.classId === classId ? opened.past : [], setPast] as const;
+}
 const gradeOf = ({ student, name, part, partName, term }: MarkChange): HistoryOf => ({
   student: { id: student, name },
   part: { id: part, name: partName, term },

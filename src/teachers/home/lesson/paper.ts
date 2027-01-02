@@ -1,4 +1,9 @@
-import type { LessonPieceV1, LessonSheetV1 } from '../../../../shared/teachers/lesson-sheet-v1';
+import {
+  FIGURE_WIDE_V1,
+  type FigureV1,
+  type LessonPieceV1,
+  type LessonSheetV1,
+} from '../../../../shared/teachers/lesson-sheet-v1';
 
 /*
  * How a test is on paper, in centimetres and in points: as in 28 of the school's own, of 11 teachers, in 2026. A thin
@@ -38,10 +43,26 @@ const linesOf = (text: string, wide: number, letter: number) =>
   text
     .split('\n')
     .reduce((sum, line) => sum + Math.max(1, Math.ceil((line.length * letter * LETTER) / wide)), 0);
+/** With more than this under it, a question and its figure would not be on one page. */
+const TALLEST = 20;
+/** What is written under a figure. */
+export const CAPTION = 9;
+/** How large a figure is in a column of that width, in centimetres: all of it, in its own shape. */
+export function sizeIn(column: number, { wide, tall }: Pick<FigureV1, 'wide' | 'tall'>) {
+  const own = Math.min(wide, column, TALLEST / tall);
+  return { wide: own, tall: own * tall };
+}
+/** A width that a figure may have, in tenths of a centimetre. */
+export const widthOf = (wide: number) =>
+  Math.round(Math.min(FIGURE_WIDE_V1.most, Math.max(FIGURE_WIDE_V1.least, wide)) * 10) / 10;
+/** How wide a column is. */
+export const columnWide = ({ columns, gap }: Pick<Measures, 'columns' | 'gap'>) =>
+  (PAPER.wide - 2 * PAPER.margin - gap * (columns - 1)) / columns;
 /** How tall a piece is, about. */
 function tallOf(piece: LessonPieceV1, wide: number, { letter, line, more }: Measures): number {
   const row = letter * LINE;
   const text = (words: string) => linesOf(words, wide, letter) * row;
+  if (piece.is === 'figure') return sizeIn(wide, piece).tall + (piece.text ? 2 : 1) * row;
   if (piece.is !== 'question') return text(piece.text) + row;
   const options = piece.options.reduce((sum, option) => sum + text(option), 0);
   return text(piece.text) + options + roomOf(piece, more) * line + row;
@@ -58,12 +79,11 @@ const measuresOf = (columns: 1 | 2, space: Look['space']): Measures => ({
 });
 /** How many sides it takes, about: what is in Word is only known in Word. */
 export function sidesOf(sheet: LessonSheetV1, measures: Measures): number {
-  const { columns, gap } = measures;
-  const wide = (PAPER.wide - 2 * PAPER.margin - gap * (columns - 1)) / columns;
+  const wide = columnWide(measures);
   const side = PAPER.tall - 2 * PAPER.margin;
   const top = PAPER.letterhead + PAPER.fields.tall + PAPER.title * 2.2 * POINT;
   const all = sheet.reduce((sum, { piece }) => sum + tallOf(piece, wide, measures), 0);
-  return Math.ceil((top + all / columns) / side);
+  return Math.ceil((top + all / measures.columns) / side);
 }
 /** The measures of a sheet, in the look it was asked for. */
 export function measured(sheet: LessonSheetV1, { columns, space }: Look): Measures {
@@ -81,9 +101,16 @@ export function laidOut(sheet: LessonSheetV1, look: Look): string {
   const columns = measures.columns === 2 ? 'duas colunas' : 'uma coluna';
   return `No papel: ${columns}, cerca de ${sides} ${sides === 1 ? 'lado' : 'lados'}.`;
 }
-/** Whether what a student gets takes more than one sheet of paper, and may still be tightened. */
-export function passesOne({ sheet, look }: { sheet: LessonSheetV1; look: Look }): boolean {
+/** A test and an activity are for the students, on the school's paper; a plan and a text, for the teacher. */
+export function isGiven(sheet: LessonSheetV1): boolean {
   const first = sheet.find(({ piece }) => piece.is === 'title')?.piece;
-  const isGiven = first?.is === 'title' && (first.of === 'test' || first.of === 'activity');
-  return isGiven && look.space !== 'tight' && sidesOf(sheet, measured(sheet, look)) > 2;
+  return first?.is === 'title' && (first.of === 'test' || first.of === 'activity');
+}
+type OnPaper = { sheet: LessonSheetV1; look: Look };
+/** How wide what is written has to fit in. */
+export const acrossOf = ({ sheet, look }: OnPaper) =>
+  isGiven(sheet) ? columnWide(measured(sheet, look)) : PAPER.wide - 2 * ROOMY_MARGIN;
+/** Whether what a student gets takes more than one sheet of paper, and may still be tightened. */
+export function passesOne({ sheet, look }: OnPaper): boolean {
+  return isGiven(sheet) && look.space !== 'tight' && sidesOf(sheet, measured(sheet, look)) > 2;
 }
