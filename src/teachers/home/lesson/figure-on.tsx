@@ -27,6 +27,13 @@ export function FigureOn({
   /** What one more touch makes of it, in the room there is. */
   const widthBy = (by: number) => sizeIn(across, { ...figure, wide: widthOf(wide * by) }).wide;
   const [less, more] = [widthBy(1 / STEP), widthBy(STEP)];
+  /** Where it came from is on paper or not, by a touch. */
+  const shows = (from: NonNullable<FigureV1['source']>): Parameters<typeof act> => {
+    const turn = (isHidden: boolean) => () => write({ source: { ...from, isHidden } });
+    return from.isHidden
+      ? ['Mostrar de onde veio', Link2, turn(false)]
+      : ['Esconder de onde veio', Link2Off, turn(true)];
+  };
   const act = (label: string, Icon: typeof Plus, onPress: () => void, isDisabled = false) => (
     <Button
       isIconOnly
@@ -82,13 +89,7 @@ export function FigureOn({
         <span>
           {act('Subir a figura', ArrowUp, () => lesson.move(id, -1))}
           {act('Descer a figura', ArrowDown, () => lesson.move(id, 1))}
-          {source
-            ? act(
-                source.isHidden ? 'Mostrar de onde veio' : 'Esconder de onde veio',
-                source.isHidden ? Link2 : Link2Off,
-                () => write({ source: { ...source, isHidden: !source.isHidden } }),
-              )
-            : null}
+          {source ? act(...shows(source)) : null}
           {act('Trocar a figura', RefreshCw, () => lesson.pick([{ beside: id, instead: id }]))}
           {act('Tirar a figura', Trash2, () => lesson.drop(id))}
         </span>

@@ -110,6 +110,7 @@ import { headlineOf, type Draws } from './living/drawn';
 import { isOfIt } from './living/guide';
 import { actionNow, openAnswer, shownNow, tellBesides, useAnswer } from './living/steps';
 import {
+  asSaid,
   isToBring,
   lookAsked,
   sheetAfter,
@@ -2356,10 +2357,11 @@ export function useAssistant({
       goToHashV1('#folha');
       // Of the last question when it says no piece: also of one that was just written.
       const now = lesson.now().sheet;
-      const spotOf = ({ n, after, figure }: SheetPieceV1) => {
-        const find = figure?.find;
-        if (n) return { beside: null, instead: sheet[n - 1]?.id, find };
-        return { ...spotAt(after ? sheet : now, after, figure?.at), find };
+      const spotOf = (one: SheetPieceV1) => {
+        const { n, after, figure } = one;
+        const more = { find: figure?.find, as: asSaid(one) };
+        if (n) return { beside: null, instead: sheet[n - 1]?.id, ...more };
+        return { ...spotAt(after ? sheet : now, after, figure?.at), ...more };
       };
       lesson.pick(waits.map(spotOf));
       note(PICK, 'show');

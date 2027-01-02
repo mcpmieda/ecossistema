@@ -117,14 +117,20 @@ async function photoAnswerV1(
     headers: { ...KEPT_A_DAY, 'Content-Type': photo.type },
   });
 }
-/** One of the figures that were found, as it came or smaller: a picture that nothing in the page runs, whatever it is. */
-async function figureAnswerV1(
-  { SESSION_SECRET: secret }: RuntimeEnv,
+/** What the internet has of something or, with the pass of one that was found, the picture itself, as it came or smaller:
+ * nothing in the page runs it, whatever it is. */
+async function figuresOfV1(
+  request: Request,
+  env: RuntimeEnv,
   person: PortalPersonV1,
-  asked: URLSearchParams,
 ): Promise<Response> {
-  const pass = asked.get('passe') ?? '';
-  const figure = await figureV1(secret, person, pass, asked.get('como') === 'pequena');
+  if (request.method === 'POST') {
+    const words = await sentV1(request, figureWordsSchemaV1, 1024);
+    return answer(await findFiguresV1(databaseOf(env), env, person, words));
+  }
+  const { searchParams: asked } = new URL(request.url);
+  const isSmall = asked.get('como') === 'pequena';
+  const figure = await figureV1(env.SESSION_SECRET, person, asked.get('passe') ?? '', isSmall);
   if (!figure) return new Response(null, { status: 404, headers: NO_STORE_HEADERS_V1 });
   return new Response(figure.bytes, {
     headers: {
@@ -266,13 +272,8 @@ export async function handleTeachersPortalRequestV1(
     const person = personOf(await requireAuth(request, env), url.searchParams);
     // Asked by a page that is open: whoever gets here is still in, also with the database out of reach.
     if (url.searchParams.has('presente')) return answer({ state: 'in' });
-    if (url.pathname === FIGURES_PATH_V1 && request.method === 'GET')
-      return await figureAnswerV1(env, person, url.searchParams);
+    if (url.pathname === FIGURES_PATH_V1) return await figuresOfV1(request, env, person);
     const database = databaseOf(env);
-    if (url.pathname === FIGURES_PATH_V1) {
-      const words = await sentV1(request, figureWordsSchemaV1, 1024);
-      return answer(await findFiguresV1(database, env, person, words));
-    }
     if (url.searchParams.has('registro')) return await keepOfV1(request, env, database, person);
     if (url.pathname === TEACHER_PHOTO_PATH_V1) return await photoAnswerV1(env, database, person);
     if (url.pathname === SPOKEN_PATH_V1) {

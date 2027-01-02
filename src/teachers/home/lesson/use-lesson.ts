@@ -133,7 +133,11 @@ export type Picking = {
   readonly instead?: number;
   /** What to look for on the internet, to begin with. */
   readonly find?: string;
+  /** With what else was said of it. */
+  readonly as?: (figure: FigureV1) => FigureV1;
 };
+/** Each one that is asked for is another, however alike. */
+type Asking = Picking & { readonly id: number };
 /** The sheet the robot writes for a lesson, and what the teacher does to it. It stays on this device until they close
  * it. */
 export function useLesson() {
@@ -144,7 +148,10 @@ export function useLesson() {
   /** The answers show. */
   const [hasKey, setHasKey] = useState(true);
   /** The figures that wait to be chosen, one at a time. */
-  const [picks, setPicks] = useState<readonly Picking[]>([]);
+  const [picks, setPicks] = useState<readonly Asking[]>([]);
+  const asks = useRef(0);
+  const pick = (some: readonly Picking[]) =>
+    setPicks(some.map((one) => ({ ...one, id: (asks.current += 1) })));
   /** The first piece that the last request changed, among the ones that were there. */
   const [changed, setChanged] = useState<number | null>(null);
   /** As it is now, for what comes before the page is drawn again. */
@@ -328,7 +335,7 @@ export function useLesson() {
   };
   /** Something more beside a piece or, without it, at the end; gives the number of the first of it. */
   const add = (beside: number | null, ...pieces: readonly LessonPieceV1[]): number => {
-    const next = Math.max(...latest.current.sheet.map(({ id }) => id)) + 1;
+    const next = Math.max(0, ...latest.current.sheet.map(({ id }) => id)) + 1;
     const some = pieces.map((piece, at) => ({ id: next + at, piece }));
     change((sheet) => besideV1(sheet, beside, some));
     return next;
@@ -339,14 +346,20 @@ export function useLesson() {
     ...kept,
     /** A figure is being chosen, and for where. */
     picking: picks[0] ?? null,
-    pick: setPicks,
+    pick,
     /** The one that was chosen goes there, and the next one is asked for; gives its number. */
-    putPicked(figure: FigureV1, { beside, at, instead }: Picking): number {
-      setPicks(picks.slice(1));
+    putPicked(figure: FigureV1, { beside, at, instead, as = (one) => one }: Picking): number {
       const old = latest.current.sheet.find(({ id }) => id === instead)?.piece;
-      if (old?.is !== 'figure') return add(beside, { ...figure, at });
-      write(instead!, repicturedV1(old, figure));
-      return instead!;
+      if (old?.is === 'figure') {
+        setPicks(picks.slice(1));
+        write(instead!, as(repicturedV1(old, figure)));
+        return instead!;
+      }
+      const id = add(beside, as({ ...figure, at }));
+      // What goes to the same place goes after it.
+      const isNext = (one: Picking) => !at && !one.at && one.beside === beside;
+      setPicks(picks.slice(1).map((one) => (isNext(one) ? { ...one, beside: id } : one)));
+      return id;
     },
     isWriting,
     hasKey,
@@ -427,7 +440,8 @@ export function useLesson() {
         // With nothing of the new one, what was there comes back.
         if (waiting.current) turn(waiting.current);
         leave();
-        setPicks(finds);
+        // Who stopped it asks for nothing more.
+        if (end.state === 'written') pick(finds);
       }
       const isDone = end.state === 'written';
       const { id, isOut } = latest.current;

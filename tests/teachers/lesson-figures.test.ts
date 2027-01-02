@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SheetPieceV1 } from '../../shared/teachers/assistant-v1';
 import {
   blocksV1,
+  repicturedV1,
   withChangeV1,
   type FigureV1,
   type LessonSheetV1,
@@ -69,6 +70,12 @@ describe('a figure of a question', () => {
       piece: figure({ at: 'over' }),
     });
     expect(blocksV1(over).map(idsOf)).toEqual([[1], [2], [3, 4], [9, 5]]);
+  });
+  it('goes after the ones that are already in its place', () => {
+    const put = (sheet: LessonSheetV1, id: number, at: 'over' | 'in') =>
+      withChangeV1(sheet, { do: 'put', id, after: 5, piece: figure({ at }) });
+    const all = put(put(put(SHEET, 7, 'over'), 8, 'over'), 9, 'in');
+    expect(idsOf(all)).toEqual([1, 2, 3, 4, 7, 8, 5, 9]);
   });
   it('goes with it when it changes places', () => {
     expect(idsOf(moved(SHEET, 3, 1))).toEqual([1, 2, 5, 3, 4]);
@@ -260,6 +267,12 @@ describe('in the Word', () => {
       'Id="fonte-4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://www.aula.example/rio?a=1&amp;b=&quot;2&quot;" TargetMode="External"',
     );
     expect((await from(true)).xml).not.toContain('aula.example');
+    // One that takes its place is as open about it.
+    const hidden = figure({ source: { page, isHidden: true } });
+    expect(repicturedV1(hidden, figure({ source: { page } })).source).toEqual(hidden.source);
+    // What no file of Word may have is not in it.
+    const odd = await wordOf([...SHEET, { id: 6, piece: figure({ text: 'A\u0003B' }) }]);
+    expect(odd.xml).toContain('>AB<');
   });
   it('it fits in the column, and is never taller than the page', async () => {
     const large = [...SHEET.slice(0, 3), { id: 4, piece: figure({ at: 'in', wide: 20 }) }];

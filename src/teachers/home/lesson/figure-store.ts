@@ -1,4 +1,4 @@
-import type { FigureFoundV1 } from '../../../../shared/teachers/figures-v1';
+import { calledV1, type FigureFoundV1 } from '../../../../shared/teachers/figures-v1';
 import type { CloudItemV1, CloudTrailV1 } from '../../../../shared/teachers/cloud-v1';
 import type { FigureV1, LessonSheetV1 } from '../../../../shared/teachers/lesson-sheet-v1';
 import { probePhotoSourceV1 } from '../../../../shared/student-photos/source-probe-v1';
@@ -129,7 +129,7 @@ export function altOf(name: string): string {
     .replace(/\.\w+$/u, '')
     .replaceAll(/[_-]+/gu, ' ')
     .trim();
-  return SAYS_NOTHING.test(said) ? '' : said;
+  return SAYS_NOTHING.test(said) ? '' : calledV1(said);
 }
 /** One of the pictures that the teacher has in the Nuvem. What this browser does not open, or is too heavy for it,
  * Microsoft draws. */

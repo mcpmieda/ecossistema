@@ -233,13 +233,23 @@ const marksInV1 = ({ students, former, own }: SchoolV1) =>
     students,
     former,
   );
-/** What may be asked of somebody out of the school: a text with no name of a student in it. */
-export const withoutNamesV1 = (text: string, school: SchoolV1): string =>
-  marksInV1(school)
-    .all(false)(text)
+/** All in capitals, or with one in each word, nothing tells a name from what is written after it. */
+function inSmallV1(text: string): string {
+  const words = text.match(/\p{L}{4,}/gu) ?? [];
+  const isFlat = words.length > 2 && words.every((word) => /^\p{Lu}/u.test(word));
+  return isFlat || !/\p{Ll}/u.test(text) ? text.toLocaleLowerCase('pt-BR') : text;
+}
+/** A telephone or a document, however it is written; the years of a time line are neither. */
+const LONG_NUMBER = /\+?\d(?:[\s().-]*\d){7,}/gu;
+const YEARS = /^(?:(?:1\d|20)\d\d\D*)+$/u;
+/** What may be asked of somebody out of the school: a text with no name of a student in it, and no number of anybody. */
+export function withoutNamesV1(text: string, school: SchoolV1): { words: string; isCut: boolean } {
+  const masked = marksInV1(school).all(false)(inSmallV1(text));
+  const open = masked
     .replace(/\{P[\d-]+\}/gu, ' ')
-    .replace(/\s+/gu, ' ')
-    .trim();
+    .replace(LONG_NUMBER, (number) => (YEARS.test(number) ? number : ' '));
+  return { words: open.replace(/\s+/gu, ' ').trim(), isCut: open !== masked };
+}
 
 /** "7º ano, Matemática", of the class in sight or, without it, of each that the teacher has. */
 function aboutV1(
@@ -412,7 +422,14 @@ export async function writeLessonV1(
   ): Promise<Extract<LessonEventV1, { do: 'end'; state: 'written' | 'away' }>> => {
     const ask = async (request: string, reader: ReturnType<typeof readerV1>) =>
       writtenV1(apiKey, turn.model, request, reader.onLine, stop.signal);
-    const first = readerV1(asked.sheet, back, tell);
+    /** Asked for once, also when what is missing is asked for again. */
+    const found = new Set<string>();
+    const tellOnce: typeof tell = (event) => {
+      if (event.do === 'find' && found.has(event.text)) return;
+      if (event.do === 'find') found.add(event.text);
+      tell(event);
+    };
+    const first = readerV1(asked.sheet, back, tellOnce);
     let { micros, end } = await ask(requestOf(about, onPage(asked.sheet), wish), first);
     let sheet = first.sheet();
     const many = first.questions() ?? 0;
@@ -420,7 +437,7 @@ export async function writeLessonV1(
     let isWhole = end === 'end_turn' && !first.lost.length && !isShort();
     // Cut off, or with something out of its form: only what is missing is asked for, once.
     if (!isWhole && end !== null && end !== 'refusal') {
-      const second = readerV1(sheet, back, tell);
+      const second = readerV1(sheet, back, tellOnce);
       const lost = first.lost.join('\n');
       const missing = requestOf(
         about,

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  calledV1,
   FIGURE_ADDRESS_V1,
   FIGURE_WORDS_V1,
   FIGURES_A_DAY_V1,
@@ -41,6 +42,8 @@ export const figureWordsSchemaV1 = z
 
 /** An address of the open web: by a name, and never by a number, with nobody's password in it, and not one of ours. */
 const INSIDE = /(?:^|\.)(?:local|localhost|internal|lan|home|intranet|test|invalid|onion|arpa)$/iu;
+/** "10.0.0.1.nip.io": a name that only says a number. */
+const NUMBERED = /(?:^|[.-])(?:\d{1,3}[.-]){3}\d{1,3}(?:[.-]|$)/u;
 const OURS = /(?:^|\.)(?:escolaieda\.com|supabase\.co|workers\.dev|pages\.dev)$/iu;
 export function outsideV1(address: string, from?: string): URL | null {
   let url: URL;
@@ -52,7 +55,7 @@ export function outsideV1(address: string, from?: string): URL | null {
   const { protocol, hostname, port, username, password, href } = url;
   const isOpen = protocol === 'https:' && !port && !username && !password;
   const isNamed = /^(?:[a-z\d_-]+\.)+[a-z][a-z\d-]+$/iu.test(hostname);
-  const isOurs = INSIDE.test(hostname) || OURS.test(hostname);
+  const isOurs = INSIDE.test(hostname) || OURS.test(hostname) || NUMBERED.test(hostname);
   return isOpen && isNamed && !isOurs && href.length <= FIGURE_ADDRESS_V1 ? url : null;
 }
 
@@ -141,6 +144,8 @@ async function countV1(
   tx: GradebookPostgresTransactionV1,
   oid: string,
 ): Promise<'day' | 'month' | null> {
+  // One at a time: two that are asked at once are two.
+  await tx.executeNative("SELECT pg_advisory_xact_lock(hashtext('figuras'))", []);
   const [row] = await tx.query<Record<'mine' | 'all', unknown>>(
     `SELECT COALESCE(sum(figuras),0)::int AS "all",
       COALESCE(sum(figuras) FILTER (WHERE dia=${PAID_TODAY_SQL_V1} AND oid=$1::uuid),0)::int AS mine
@@ -156,7 +161,13 @@ async function countV1(
   );
   return null;
 }
-const address = z.string().refine((value) => outsideV1(value) !== null);
+/** As the page has it from here on, and not as it was written there. */
+const address = z.string().transform((value, context) => {
+  const url = outsideV1(value);
+  if (url) return url.href;
+  context.addIssue('not of the open web');
+  return z.NEVER;
+});
 const resultSchema = z.object({
   title: z.string().catch(''),
   url: address,
@@ -180,12 +191,12 @@ export async function findFiguresV1(
     );
     const { students, former } = await peopleV1(tx, entry.year);
     const mine = new Set(own.map((row) => Number(row.turma_id)));
-    const words = withoutNamesV1(text, { students, former, own: mine });
+    const { words, isCut } = withoutNamesV1(text, { students, former, own: mine });
     // There was only a name in it.
     if (!words) return null;
-    return { words, over: await countV1(tx, person.oid) };
+    return { words, isCut, over: await countV1(tx, person.oid) };
   });
-  if (!asked) return { state: 'found', figures: [] };
+  if (!asked) return { state: 'found', figures: [], isCut: true };
   if (asked.over) return { state: 'over', until: asked.over };
   const query = new URLSearchParams({
     q: asked.words,
@@ -220,12 +231,12 @@ export async function findFiguresV1(
         };
         return {
           pass: await seal(pass, secret, 'figure'),
-          title: one.title.slice(0, FIGURE_WORDS_V1),
+          title: calledV1(one.title),
           page: one.url,
         };
       }),
     );
-    return { state: 'found', figures };
+    return { state: 'found', figures, ...(asked.isCut && { isCut: true }) };
   } catch (cause) {
     console.error('figures-away', (cause as Error).name);
     return { state: 'away' };

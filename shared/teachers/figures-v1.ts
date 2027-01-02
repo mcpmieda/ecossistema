@@ -15,10 +15,19 @@ export const FIGURE_ADDRESS_V1 = 1200;
 /** One that was found: the `pass` is what the school brings it with, and nobody else knows what is in it. */
 export type FigureFoundV1 = { pass: string; title: string; page: string };
 export type FiguresFoundV1 =
-  | { state: 'found'; figures: readonly FigureFoundV1[] }
+  /** `isCut`: there was the name of a student in what was asked, and it was left out. */
+  | { state: 'found'; figures: readonly FigureFoundV1[]; isCut?: boolean }
   | { state: 'over'; until: 'day' | 'month' }
   /** `off`: the school has no service for it. */
   | { state: 'off' | 'away' };
+
+/** What somebody else called a figure, in one line, with nothing that is more than words in it. */
+export const calledV1 = (title: string): string =>
+  title
+    .replaceAll(/[\p{C}<>[\]{}]/gu, ' ')
+    .replaceAll(/\s+/gu, ' ')
+    .trim()
+    .slice(0, 120);
 
 /** As much of an address as a student types. */
 const TYPED = 42;

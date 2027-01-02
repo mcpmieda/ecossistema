@@ -37,8 +37,12 @@ import { pointsOf, worthOf } from './worth';
 const LETTERS = ['a', 'b', 'c', 'd'];
 /** Word measures in twentieths of a point, and letters in halves of one. */
 const twips = (centimetres: number) => Math.round((centimetres / 2.54) * 1440);
+/** What a file of Word may not have at all, and no keyboard writes. */
+const FORBIDDEN = /[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu;
 const safe = (words: string) =>
-  words.replace(/[&<>]/gu, (sign) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[sign]!);
+  words
+    .replace(FORBIDDEN, '')
+    .replace(/[&<>]/gu, (sign) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[sign]!);
 
 const quoted = (words: string) => safe(words).replaceAll('"', '&quot;');
 

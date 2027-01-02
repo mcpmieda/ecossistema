@@ -281,9 +281,11 @@ describe('what the robot writes for a lesson', () => {
     await ask('põe uma figura depois da dois', put({ at: 'after' }));
     expect(answer().line).toBe('Escolha a figura.');
     const beside = lesson().sheet[2]!.id;
-    expect(lesson().picking).toEqual({ beside, at: 'under' });
-    await ask('põe um vulcão na dois', put({ find: 'vulcão desenho' }));
-    expect(lesson().picking).toEqual({ beside, at: 'in', find: 'vulcão desenho' });
+    expect(lesson().picking).toMatchObject({ beside, at: 'under' });
+    await ask('põe um vulcão na dois, com 5 cm', put({ find: 'vulcão desenho', wide: 5 }));
+    const { as, ...asked } = lesson().picking!;
+    expect(asked).toMatchObject({ beside, at: 'in', find: 'vulcão desenho' });
+    expect(as!(last() as never)).toMatchObject({ wide: 5 });
     expect(lesson().sheet).toHaveLength(3);
     lendHand(null);
   });

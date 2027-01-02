@@ -463,6 +463,76 @@ describe('the page of the sheet', () => {
     await user.click(screen.getByRole('button', { name: 'Mostrar de onde veio' }));
     expect(screen.getByRole('link', { name: /aula/u })).toBeTruthy();
   });
+  it('chooses among the ones that came, and wants nothing once it is closed', async () => {
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:figura' }));
+    SCHOOL.figures = true;
+    const all = Array.from({ length: 7 }, (_, at) => ({
+      pass: `p${at}`,
+      title: `Rio ${at}`,
+      page: 'https://aula.example/',
+    }));
+    figures = { state: 'found', figures: all, isCut: true };
+    const user = await opened();
+    await user.click(screen.getByRole('button', { name: 'Pôr figura na questão 1' }));
+    await user.type(
+      await screen.findByRole('textbox', { name: 'Procurar na internet' }),
+      'rio{Enter}',
+    );
+    expect(await screen.findByText('Tirei da busca o nome de um aluno.')).toBeTruthy();
+    const names = () =>
+      screen.queryAllByRole('button', { name: /^Figura \d/u }).map((one) => one.ariaLabel);
+    await user.click(screen.getByRole('button', { name: 'Ver outras' }));
+    expect(names()).toEqual(['Figura 1: Rio 6']);
+    // The only one of this page did not come: the others are there again.
+    const fails = () =>
+      document.querySelectorAll('.ls-found img').forEach((one) => fireEvent.error(one));
+    fails();
+    expect(names()).toHaveLength(6);
+    fails();
+    expect(screen.getByText(/^As figuras não vieram/u)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Procurar' }));
+    let come!: () => void;
+    const late = new Promise<Response>((done) => {
+      come = () => done(new Response('x'));
+    });
+    const before = fetch;
+    vi.stubGlobal('fetch', (to: string, how?: RequestInit) =>
+      to.includes('passe=') ? late : before(to, how),
+    );
+    await user.click(await screen.findByRole('button', { name: 'Figura 1: Rio 0' }));
+    await user.click(screen.getByRole('button', { name: 'Fechar' }));
+    await act(async () => come());
+    await act(async () => new Promise((done) => setTimeout(done, 20)));
+    expect(screen.queryByRole('img')).toBeNull();
+  });
+  it('puts the ones that wait one after the other, each in its own window and as it was said', async () => {
+    const { lesson } = await written();
+    const loose = { beside: 1 };
+    act(() =>
+      lesson().pick([
+        loose,
+        { ...loose, as: (figure) => ({ ...figure, text: 'Segunda' }) },
+        { beside: 2, at: 'in' },
+      ]),
+    );
+    const ids = new Set<number>();
+    for (const mark of ['a', 'b', 'c']) {
+      const picking = lesson().picking!;
+      ids.add(picking.id);
+      act(
+        () =>
+          void lesson().putPicked(
+            { is: 'figure', text: '', alt: '', mark, tall: 1, wide: 5 },
+            picking,
+          ),
+      );
+    }
+    expect([ids.size, lesson().picking]).toEqual([3, null]);
+    const marks = lesson().sheet.map(({ piece }) =>
+      piece.is === 'figure' ? `${piece.mark}${piece.text}` : piece.text,
+    );
+    expect(marks).toEqual(['Frações', 'a', 'bSegunda', 'Um?', 'c', 'Dois?']);
+  });
   it('asks for the figures of what was written, one after the other, once it is whole', async () => {
     SCHOOL.figures = true;
     const { lesson, ask } = open();
@@ -472,7 +542,14 @@ describe('the page of the sheet', () => {
     expect(lesson().picking).toBeNull();
     await tell(put(3, question('Dois?')), end(), 'close');
     await came;
-    expect(lesson().picking).toEqual({ beside: 2, at: 'in', find: 'vulcão desenho' });
+    expect(lesson().picking).toMatchObject({ beside: 2, at: 'in', find: 'vulcão desenho' });
+    // Who stops it asks for nothing more.
+    act(() => lesson().pick([]));
+    const stopped = ask('outra', CHANGE);
+    await tell({ do: 'find', text: 'rio', beside: 2, at: 'in' });
+    act(() => lesson().stop());
+    await act(async () => void (await stopped));
+    expect(lesson().picking).toBeNull();
   });
   it('is written on, and asks by the number that is seen', async () => {
     await written();

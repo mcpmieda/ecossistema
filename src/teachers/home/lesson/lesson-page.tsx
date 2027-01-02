@@ -567,11 +567,7 @@ export function LessonPage({
       </div>
       {lesson.picking ? (
         <Suspense fallback={null}>
-          <FigureWindow
-            key={`${lesson.picking.beside} ${lesson.picking.at} ${lesson.picking.find}`}
-            lesson={lesson}
-            picking={lesson.picking}
-          />
+          <FigureWindow key={lesson.picking.id} lesson={lesson} picking={lesson.picking} />
         </Suspense>
       ) : null}
       {hasStory ? (

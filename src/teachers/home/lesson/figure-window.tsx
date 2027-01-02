@@ -99,10 +99,17 @@ const OVER = {
   month: 'As buscas de figura da escola acabaram neste mês. Do aparelho e da Nuvem continua.',
 } as const;
 type Found = FiguresFoundV1 | { state: 'offline' };
-/** Why there is none to choose from. */
+/** Why there is none to choose from, or not of all that was asked. */
 function whyNone(found: Found): string | null {
   if (found.state === 'found')
-    return found.figures.length ? null : 'Não achei figura disso. Tente com outras palavras.';
+    return (
+      [
+        found.isCut && 'Tirei da busca o nome de um aluno.',
+        !found.figures.length && 'Não achei figura disso. Tente com outras palavras.',
+      ]
+        .filter(Boolean)
+        .join(' ') || null
+    );
   if (found.state === 'over') return OVER[found.until];
   if (found.state === 'off') return 'A busca na internet ainda não está ligada.';
   return found.state === 'offline'
@@ -126,6 +133,8 @@ function InWeb({
   const [words, setWords] = useState(find);
   const [found, setFound] = useState<readonly FigureFoundV1[]>([]);
   const [from, setFrom] = useState(0);
+  /** The ones whose picture did not come are none to choose. */
+  const [broken, setBroken] = useState<ReadonlySet<string>>(new Set());
   const [isLooking, setLooking] = useState(false);
   const [told, setTold] = useState<string | null>(null);
   const call = useRef<AbortController | null>(null);
@@ -142,6 +151,7 @@ function InWeb({
     const figures = came.state === 'found' ? came.figures : [];
     setLooking(false);
     setFound(figures);
+    setBroken(new Set());
     setFrom(0);
     setTold(whyNone(came));
     onLook(figures.length > 0);
@@ -150,8 +160,11 @@ function InWeb({
     void look(find);
     return () => call.current?.abort();
   }, []);
-  const shown = isLooking ? [] : found.slice(from, from + FIGURES_SHOWN_V1);
-  const next = from + FIGURES_SHOWN_V1 < found.length ? from + FIGURES_SHOWN_V1 : 0;
+  const good = isLooking ? [] : found.filter(({ pass }) => !broken.has(pass));
+  const at = from < good.length ? from : 0;
+  const shown = good.slice(at, at + FIGURES_SHOWN_V1);
+  const next = at + FIGURES_SHOWN_V1 < good.length ? at + FIGURES_SHOWN_V1 : 0;
+  const isNone = !isLooking && found.length > 0 && !good.length;
   return (
     <>
       <div className="nv-name">
@@ -172,7 +185,9 @@ function InWeb({
           <Search size={18} aria-hidden="true" />
         </Button>
       </div>
-      <output className="ls-told">{told}</output>
+      <output className="ls-told">
+        {isNone ? 'As figuras não vieram. Tente com outras palavras.' : told}
+      </output>
       {isLooking ? (
         // In the place of what is on its way.
         <ul className="ls-found" aria-label="Procurando">
@@ -183,19 +198,18 @@ function InWeb({
       ) : null}
       {shown.length ? (
         <ul className="ls-found" aria-label="Figuras encontradas">
-          {shown.map((figure, at) => (
+          {shown.map((figure, place) => (
             <li key={figure.pass}>
               <button
                 type="button"
                 disabled={isBusy}
-                aria-label={`Figura ${at + 1}: ${figure.title}`}
+                aria-label={`Figura ${place + 1}: ${figure.title}`}
                 onClick={() => onFigure(figure)}
               >
                 <img
                   src={smallFigure(figure.pass)}
                   alt=""
-                  // One that does not come is none to choose.
-                  onError={() => setFound((all) => all.filter((one) => one !== figure))}
+                  onError={() => setBroken((all) => new Set(all).add(figure.pass))}
                 />
                 <small>{new URL(figure.page).hostname.replace(/^www\./u, '')}</small>
               </button>
@@ -203,7 +217,7 @@ function InWeb({
           ))}
         </ul>
       ) : null}
-      {shown.length && found.length > FIGURES_SHOWN_V1 ? (
+      {good.length > FIGURES_SHOWN_V1 ? (
         <Button variant="secondary" size="sm" isDisabled={isBusy} onPress={() => setFrom(next)}>
           Ver outras
         </Button>
@@ -220,13 +234,24 @@ export function FigureWindow({ lesson, picking }: Readonly<{ lesson: Lesson; pic
   const [problem, setProblem] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const close = () => lesson.pick([]);
+  /** What comes once it is closed is not wanted any more. */
+  const isHere = useRef(false);
+  useEffect(() => {
+    isHere.current = true;
+    return () => {
+      isHere.current = false;
+    };
+  }, []);
   const take = async (bring: () => Promise<FigureV1>) => {
     setBusy(true);
     setProblem(null);
     try {
-      const id = lesson.putPicked(await bring(), picking);
+      const figure = await bring();
+      if (!isHere.current) return;
+      const id = lesson.putPicked(figure, picking);
       bringInSight(`[data-piece="${id}"]`);
     } catch (cause) {
+      if (!isHere.current) return;
       setProblem(cause instanceof NoFigure ? cause.message : whyOf(cause));
       setBusy(false);
     }

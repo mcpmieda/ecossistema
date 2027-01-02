@@ -38,9 +38,10 @@ export type FigureV1 = {
   /** The page of the internet it came from, which is written under it unless the teacher hides it. */
   source?: { page: string; isHidden?: boolean };
 };
-/** A figure with the picture of another one, in its own place and size. */
+/** A figure with the picture of another one, in its own place and size, and as open about where it came from. */
 export function repicturedV1(figure: FigureV1, { mark, tall, alt, source }: FigureV1): FigureV1 {
-  return { ...figure, mark, tall, alt, source };
+  const isHidden = figure.source?.isHidden;
+  return { ...figure, mark, tall, alt, source: source && { ...source, isHidden } };
 }
 export type LessonPieceV1 =
   /** `worth`: what all of it is worth, in points, when that was said. */
@@ -117,11 +118,15 @@ export function besideV1(
   beside: number | null,
   some: LessonSheetV1,
 ): LessonSheetV1 {
-  const blocks = blocksV1(sheet);
-  const at = blocks.findIndex((block) => block.some(({ id }) => id === beside));
-  const isBefore = at >= 0 && some.every(({ piece }) => isOverV1(piece));
-  const to = isBefore ? at : at + 1 || blocks.length;
-  return [...blocks.slice(0, to), some, ...blocks.slice(to)].flat();
+  const isOver = some.every(({ piece }) => isOverV1(piece));
+  const all = blocksV1(sheet).flatMap((block) => {
+    if (!block.some(({ id }) => id === beside)) return block;
+    // Right before the question, and after the ones that are already over it.
+    const asked = isOver ? block.findIndex(({ piece }) => piece.is === 'question') : -1;
+    const to = asked < 0 ? block.length : asked;
+    return [...block.slice(0, to), ...some, ...block.slice(to)];
+  });
+  return all.length > sheet.length ? all : [...all, ...some];
 }
 /** What goes with a piece: with a question, its figures. */
 export function withItsV1(sheet: LessonSheetV1, id: number): LessonSheetV1 {

@@ -183,6 +183,8 @@ function figureOf({ text, figure = {} }: SheetPieceV1, old: FigureV1): FigureV1 
       old.source && { source: { ...old.source, isHidden: figure.source === 'hide' } }),
   };
 }
+/** With what was said of it, for one that the teacher is to choose. */
+export const asSaid = (given: SheetPieceV1) => (figure: FigureV1) => figureOf(given, figure);
 /** The pictures that came for the figures that were asked for. */
 export type Brought = ReadonlyMap<SheetPieceV1, FigureV1>;
 /** A figure with another picture: it has to come, or to be chosen, before it goes in the sheet. */
