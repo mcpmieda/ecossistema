@@ -98,10 +98,11 @@ export function AsPrinted({ lesson }: Readonly<{ lesson: Lesson }>) {
   const item = papers[isKey && hasKey ? 1 : 0]?.item;
   const { shown, why, isNow, again } = usePages(filed?.at ?? null, item);
   const many = shown?.pdf.pages.length ?? 0;
+  const sides = `${many} ${many === 1 ? 'lado' : 'lados'}`;
   const isLate = isWriting || filing.state === 'going' || !isNow;
   const problem = filing.why ?? why;
   return (
-    <div className="ls-printed" aria-label="Como fica no papel" role="group">
+    <section className="ls-printed" aria-label="Como fica no papel">
       <div className="ls-look">
         <Choose
           label="Colunas"
@@ -127,9 +128,7 @@ export function AsPrinted({ lesson }: Readonly<{ lesson: Lesson }>) {
           />
         ) : null}
       </div>
-      <output className="ls-sides">
-        {problem ?? (isLate ? 'Atualizando o papel' : `${many} ${many === 1 ? 'lado' : 'lados'}`)}
-      </output>
+      <output className="ls-sides">{problem ?? (isLate ? 'Atualizando o papel' : sides)}</output>
       {problem ? (
         <Button size="sm" variant="secondary" onPress={() => (why ? again() : void lesson.save())}>
           Tentar de novo
@@ -144,6 +143,6 @@ export function AsPrinted({ lesson }: Readonly<{ lesson: Lesson }>) {
           <div className="ls-blank" aria-hidden="true" />
         )}
       </div>
-    </div>
+    </section>
   );
 }
