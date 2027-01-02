@@ -15,6 +15,7 @@ import { ClosedTerm } from '../ui';
 import type { Shown } from './assistant';
 import { ClassRing, MarkBars, TermBars } from './charts';
 import { Classroom } from './classroom';
+import { bringInSight } from './moves';
 import { go } from './pages';
 import { ClassPanel, type SetMark } from './panels';
 import { PaperView } from './papers/paper-view';
@@ -153,6 +154,7 @@ export function ClassroomPage({
   const [pointed, setPointed] = useState<string | null>(null);
   useEffect(() => {
     if (!sought) return;
+    bringInSight(`.tr-students [data-student="${sought}"]`);
     document.addEventListener('click', onFound, { capture: true, once: true });
     return () => document.removeEventListener('click', onFound, { capture: true });
   }, [sought]);

@@ -127,7 +127,7 @@
   font-size: min(12px, var(--head) * 0.42);
 }
 .tm-students li > span + span {
-  max-width: calc(var(--side) + 6px);
+  max-width: calc(var(--side) + 14px);
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -182,9 +182,9 @@
   }
   .tm-students li > span + span,
   .tm-students .tm-together > span {
-    padding: 0 4px;
+    padding: 0 3px;
     margin-top: -5px;
-    font-size: clamp(8.5px, var(--face) * 0.42, 10px);
+    font-size: clamp(8.5px, var(--side) * 0.26, 10px);
   }
   .tm-students .tm-together > span {
     margin-top: calc(var(--face) * 0.38 - 5px);

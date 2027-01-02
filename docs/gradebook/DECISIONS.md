@@ -4760,3 +4760,12 @@ cartões." Completa a BN-DEC-194.
 - **A conta é sempre da página, de graça.** A IA só dá a frase, e só quando a pergunta já foi a ela: nenhum pedido a mais.
 - **O pedido seguinte muda a mesma página:** "fale sobre eles" abre os detalhes de cada aluno ali.
 - **O número grande nunca é coberto pelas fotos,** em nenhuma tela.
+
+## BN-DEC-221 - O Mapa de Sala também é visto da porta, e "Ver na Sala" mostra a sala
+
+**Responsável, 01/01/2027,** ao usar no celular: "A visão não deveria mostrar da perspectiva da porta?" e, entre a porta, o fundo e as duas com
+um botão, a da porta. Substitui na BN-DEC-176 a parte do Mapa visto de cima.
+
+- **O mesmo aluno fica no mesmo lugar na Sala e no Mapa.** A vista de cima e as fotos dela saíram.
+- **"Ver na Sala", na página de um aluno, mostra a sala 3D** ("e não o cartão"): a luz fica só nele, sem cartão por cima. Um toque no chão acende
+  tudo de novo, e o toque no aluno abre o cartão. No computador o cartão continua ao lado da sala.

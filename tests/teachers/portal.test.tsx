@@ -171,11 +171,14 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
   return Response.json(answer(change));
 });
 
+let isPhone = false;
 let Portal: ComponentType<{ now: number; onLeave: () => void }>;
 beforeAll(async () => {
   window.matchMedia = (query: string) =>
     ({
-      matches: query.includes('reduce'),
+      get matches() {
+        return query.includes('reduce') || (isPhone && query.includes('759px'));
+      },
       media: query,
       addEventListener: () => undefined,
       removeEventListener: () => undefined,
@@ -408,6 +411,28 @@ describe('the robot’s field', () => {
     expect(heading.parentElement!.querySelector('p')!.textContent).toMatch(line);
     expect(location.hash).toMatch(/^#resposta-/u);
   };
+  it('shows who the page is of in the room, on a phone, and not their card', async () => {
+    isPhone = true;
+    window.scrollBy = () => undefined;
+    onTestFinished(() => void (isPhone = false));
+    const [group] = school.classes;
+    const student = group!.students[4]!;
+    const lit = () =>
+      [...document.querySelectorAll<HTMLElement>('.tr-students li[data-lit="true"]')].map(
+        ({ dataset }) => dataset.student,
+      );
+    open('hoje');
+    await ask(`como está ${student.name.toLowerCase()} do 6A`);
+    fireEvent.click(await screen.findByText('Ver na Sala', {}, { timeout: 3000 }));
+    await vi.waitFor(() => expect(lit()).toEqual([student.id]));
+    expect(location.hash).toBe('#sala');
+    expect(document.querySelector('.tr-drawer')).toBeNull();
+    // The floor puts the lights on again, and the card is a touch on the student away.
+    fireEvent.click(document.querySelector('.tr-photo')!);
+    expect(lit()).toEqual([]);
+    fireEvent.click(document.querySelector(`.tr-students [data-student="${student.id}"] button`)!);
+    await vi.waitFor(() => expect(document.querySelector('.tr-drawer')).not.toBeNull());
+  });
   it('answers of every class on a page of its own, and goes on from it', async () => {
     asked.length = 0;
     open('hoje');
