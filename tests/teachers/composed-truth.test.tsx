@@ -174,6 +174,15 @@ describe('a number that is not so', () => {
     expect(said('{8A:5} preocupa. Já são 6 faltas no mês.', { a: ABS })).toBe(
       'Elisa Barreto preocupa.',
     ));
+  it.each([
+    ['{a.1} soma {a.1.v} faltas no ano.', ABS, false],
+    ['{a.1} soma {a.1.v} faltas no mês.', ABS, true],
+    ['{a.1} tem {a.1.v} pontos no 2º trimestre.', SUM, false],
+    ['{a.1} tem {a.1.v} pontos no primeiro trimestre.', SUM, true],
+    ['Do 1º trimestre para o 2º trimestre, {a.1} fez {a.1.v}.', SUM, true],
+  ])('is of the period that it says: %s', (text, a, isSo) =>
+    expect(said(text, { a }) !== '').toBe(isSo),
+  );
   it('went the other way', () => {
     openSchool(three());
     const data = { a: { of: 'change', when: '2', who: ['8A:5'] } };

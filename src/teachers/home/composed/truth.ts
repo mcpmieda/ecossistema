@@ -2,7 +2,7 @@ import { SCHOOL, type SchoolClass } from '../../school';
 import type { Known } from '../answers';
 import { nameOf } from '../measures';
 import { nameIn, round } from '../standing';
-import { claimsIn, inNumbers, isAbout, isLoose, isPlace, wayOf } from './claims';
+import { claimsIn, inNumbers, isAbout, isLoose, isPlace, periodIn, wayOf } from './claims';
 import { factsIn } from './facts';
 import { ROWS_OF, type Row, type Series, type SetOf, type Unit, type Who } from './series';
 
@@ -20,6 +20,7 @@ export type Said = {
   /** Of a number, whose it is, and what of. */
   group?: SchoolClass;
   unit?: Unit;
+  period?: Series['period'];
 };
 /** What was left out, for Claude to know. */
 export type Lost = { text: string; why: string };
@@ -39,13 +40,14 @@ export function countedIn(token: string, data: ReadonlyMap<string, Series>): Sai
   const series = data.get(name);
   if (!series) return null;
   const unit = ROWS_OF[series.by];
-  if (what === 'n') return { text: String(series.many), is: 'number', unit };
+  const { period } = series;
+  if (what === 'n') return { text: String(series.many), is: 'number', unit, period };
   if (what === 'all') return { text: String(series.all), is: 'number', unit };
   const of = series.by === 'bands' ? '%' : series.unit;
   if (what === 'mean')
     return series.mean === null
       ? null
-      : { text: series.textOf(round(series.mean)), is: 'number', unit: of };
+      : { text: series.textOf(round(series.mean)), is: 'number', unit: of, period };
   const sets = series.sets.flatMap((set) => set.rows.map((row) => ({ row, set })));
   const { row, set } = sets[Number(what) - 1] ?? {};
   if (!row) return null;
@@ -53,7 +55,7 @@ export function countedIn(token: string, data: ReadonlyMap<string, Series>): Sai
   if (ofValue)
     return row.value === null
       ? null
-      : { ...whose, text: row.text, is: 'number', unit: series.unit };
+      : { ...whose, text: row.text, is: 'number', unit: series.unit, period };
   return { ...whose, text: row.name, is: row.who ? 'name' : 'words' };
 }
 function calledBy(token: string, known: Known): Said | null {
@@ -113,6 +115,7 @@ function namesOf({ grades }: Known) {
   }
   return all;
 }
+const OF_MONTH = 'o número é de outro período: as faltas são do mês, e o resto é do when';
 const NAMED = /(?<!\p{L})(\p{Lu}\p{Ll}+)(?: (?:d[aeo]s? )?(\p{Lu}\p{Ll}+))?/gu;
 
 export function truthOf(
@@ -171,7 +174,9 @@ export function truthOf(
       return 'o lugar que um aluno tem na turma ninguém contou';
     if (!of.students.length && !of.classes.length && !isAbout(plain)) return null;
     if (isLoose(plain)) return 'conta de cabeça: use {a.n}, {a.all} e {a.mean}';
-    const wrong = claimsIn(plain).find((claim) => !facts.isTrue(claim, of, way));
+    const claims = claimsIn(plain);
+    if (periodIn(plain) && claims.some(({ unit }) => unit === 'falta')) return OF_MONTH;
+    const wrong = claims.find((claim) => !facts.isTrue(claim, of, way));
     if (!wrong) return null;
     const whose = of.students.length ? 'desse aluno' : 'de nada que se contou';
     return `${String(wrong.value).replace('.', ',')} não é ${whose}: use a referência, como {a.1.v}`;
@@ -192,6 +197,10 @@ export function truthOf(
     const wrong = pieces.flatMap((piece, at) =>
       piece.unit ? (whyNot(piece, pieces[at + 1]?.text ?? '', of, way) ?? []) : [],
     );
+    const when = periodIn(inNumbers(words));
+    const isElsewhen = pieces.some(({ period }) => when && period && period !== when);
+    if (isElsewhen)
+      return loses('o número é de outro período: faltas são do mês, e o resto é do when');
     const why = wrong[0] ?? whyNotSaid(words, { isOwn, of, way });
     return why ? loses(why) : { said: agreed(way ? pieces.map(unsigned) : pieces), of };
   };

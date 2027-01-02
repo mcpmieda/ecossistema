@@ -103,7 +103,8 @@ type Counted = {
   /** The whole of a bar, as it is written; nothing when what is under zero is there too. */
   full: string | null;
   noun: string;
-  /** The period it is of, in a few words, and where it came from. */
+  /** The period it is of, in a few words too, and where it came from: of the month nothing is of a trimester. */
+  period: Period | 'month' | null;
   during: string;
   source: string;
 };
@@ -287,11 +288,13 @@ function sourceOf(
   period: Period | null,
   groups: readonly SchoolClass[],
   noun = WORDS[measure.of].noun + ofPart(measure.part),
-): Pick<Counted, 'noun' | 'during' | 'source'> {
+): Pick<Counted, 'noun' | 'period' | 'during' | 'source'> {
   const isAnytime = period === null || isTimeless(measure);
   const during = isAnytime ? '' : inPeriod(period, measure.of);
+  const ownPeriod = isAnytime ? null : period;
   return {
     noun,
+    period: measure.of === 'absences' ? 'month' : ownPeriod,
     during: during.replace(/^n?[ao] /u, ''),
     source: `${capital([noun, during].filter(Boolean).join(' '))}, ${placeOf(groups)}`,
   };
@@ -638,7 +641,7 @@ function ofLessons(asked: CountedV1, known: Known): Counted {
     least: null,
     full: null,
     ...(isOfHour
-      ? { noun: 'horário', during: named, source: `Horário de aulas, ${named}` }
+      ? { noun: 'horário', period: null, during: named, source: `Horário de aulas, ${named}` }
       : sourceOf(asked, period, groups, SOME[of])),
   };
 }

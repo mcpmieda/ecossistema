@@ -101,6 +101,7 @@ function Bars({ box, sets }: Of) {
     .flatMap(({ set, series }) => set.rows.map((row) => ({ row, series, set })))
     .map((one, index) => ({ ...one, place: index + 1 }));
   const heads = headsOf(sets);
+  const asDrawn = stretched(sets);
   // Whoever it is about is not left to be looked for.
   const last = Math.max(
     ...rows.map(({ row, place }, index) => (isLit(box.lit, row, place) ? index : -1)),
@@ -116,7 +117,7 @@ function Bars({ box, sets }: Of) {
             data-level={row.level}
             data-lit={isLit(box.lit, row, place)}
             data-dim={box.lit.length > 0 && !isLit(box.lit, row, place)}
-            style={at(row.share, { '--at': index })}
+            style={at(asDrawn(row.share), { '--at': index })}
           >
             <RowButton row={row} className="cp-bar">
               <i />
@@ -136,6 +137,13 @@ function Bars({ box, sets }: Of) {
       {more}
     </>
   );
+}
+/** Of so many in each class, which are always a few, the most of them is the whole of the drawing: how many they are is
+ * written. */
+function stretched(sets: readonly Drawn[]): (share: number) => number {
+  const isOfSome = sets.every(({ series }) => series.by === 'classes' && series.unit === 'aluno');
+  const most = Math.max(...sets.flatMap(({ set }) => set.rows.map(({ share }) => share)));
+  return (share) => (isOfSome && most > 0 ? share / most : share);
 }
 /** What each of them is called beside the others: who it is of or what, and both when that is not enough, and when. */
 function headsOf(sets: readonly Drawn[]): readonly string[] {
@@ -163,6 +171,7 @@ function Columns({ box, sets }: Of) {
   const places = first!.set.rows;
   const isOfMany = sets.length > 1;
   const least = first!.series.least;
+  const asDrawn = stretched(sets);
   const isCrowd = places.length * sets.length > 10 && places.some(({ text }) => text.length > 2);
   const lit = places.filter((row, index) => isLit(box.lit, row, index + 1));
   // With no room for the numbers of all of them, only of the ones at the ends and of who it is about.
@@ -189,7 +198,7 @@ function Columns({ box, sets }: Of) {
                     key={`${set.id} ${series.source}`}
                     data-set={isOfMany ? order % 5 : undefined}
                     data-none={own.value === null}
-                    style={at(own.share)}
+                    style={at(asDrawn(own.share))}
                   >
                     {isTold(row, index) ? <b>{own.text}</b> : null}
                   </i>
@@ -222,6 +231,13 @@ function Lines({ sets }: Of) {
   const xOf = (place: number) => (names.length > 1 ? place / (names.length - 1) : 0.5);
   const yOf = (share: number) => 1 - (share - low) / room;
   const isFew = sets.length < 3;
+  /** Of two, the number of the one that is under goes under it. */
+  const isUnder = (order: number, place: number) => {
+    const [own = 0, other = -1] = [order, 1 - order].map(
+      (one) => sets[one]?.set.rows[place]?.share,
+    );
+    return isFew && sets.length > 1 && (own < other || (own === other && order > 0));
+  };
   return (
     <div className="cp-lines" data-few={isFew}>
       <div>
@@ -245,6 +261,7 @@ function Lines({ sets }: Of) {
               <i
                 key={`${set.id} ${id}`}
                 data-set={order % 5}
+                data-under={isUnder(order, place)}
                 style={{ left: `${xOf(place) * 100}%`, top: `${yOf(share) * 100}%` }}
               >
                 {isFew ? <b>{text}</b> : null}
@@ -620,9 +637,16 @@ const ON_WALL = 21;
 function Wall({ sets }: Of) {
   const people = peopleOf(sets);
   const left = people.length - ON_WALL;
+  const shown = left > 1 ? people.slice(0, ON_WALL) : people;
+  // The first takes the room of four, and the last row is as full as it can be.
+  const cells = shown.length + (left > 1 ? 4 : 3);
+  const emptyIn = (columns: number) => (columns - (cells % columns)) % columns;
+  const [columns] = (people.length > 9 ? [5, 4, 6] : [4, 3]).sort(
+    (a, b) => emptyIn(a) - emptyIn(b),
+  );
   return (
-    <ol className="cp-wall" data-many={people.length > 9}>
-      {people.slice(0, left > 1 ? ON_WALL : people.length).map((row, index) => (
+    <ol className="cp-wall" style={{ '--columns': columns } as CSSProperties}>
+      {shown.map((row, index) => (
         <li key={row.id} style={{ '--at': Math.min(index, FEW) } as CSSProperties}>
           <RowButton row={row}>
             <Face student={row.who!.student} size="lg" />

@@ -147,6 +147,16 @@ const ABOUT = [
   /\b(?:sao|eram|foram|faltam|restam|sobram|ha|so|apenas) \d+(?:,\d+)?(?:[.!?,;]|$)/u,
 ];
 export const isAbout = (plain: string) => ABOUT.some((form) => form.test(plain));
+/** The one period that it speaks of: of "do 1º para o 2º" there is none. */
+export function periodIn(plain: string): 'year' | '1' | '2' | '3' | null {
+  const found = [
+    /\b(?:n[oa]|d[oa]|neste|deste|este) ano\b(?! passado)/u.test(plain) && ('year' as const),
+    /\b(?:1 ?[ºª°]|primeiro) (?:tri|unidade)/u.test(plain) && ('1' as const),
+    /\b(?:2 ?[ºª°]|segundo) (?:tri|unidade)/u.test(plain) && ('2' as const),
+    /\b(?:3 ?[ºª°]|terceiro) (?:tri|unidade)/u.test(plain) && ('3' as const),
+  ].filter((one) => one !== false);
+  return found.length === 1 ? found[0]! : null;
+}
 /** Which way it says that something went: 1 up, -1 down and 0 when it does not say. */
 export function wayOf(plain: string): number {
   if (/\b(?:sub|cresc|melhor(?:ou|aram)|avanc)/u.test(plain)) return 1;
