@@ -29,13 +29,13 @@ export const manyOf = ({ free, claude, nobody }: TeachersPanelV1['assistant']['u
 
 type By = AskedLineV1['by'];
 const BY: Readonly<Record<By, { label: string; tone: DeskToneV1 }>> = {
-  page: { label: 'Grátis', tone: 'success' },
+  page: { label: 'Sem IA', tone: 'success' },
   claude: { label: 'IA', tone: 'accent' },
   nobody: { label: 'Não entendeu', tone: 'warning' },
 };
 const SHOWN: readonly { id: By | 'all'; label: string }[] = [
   { id: 'all', label: 'Todos' },
-  { id: 'page', label: 'Grátis' },
+  { id: 'page', label: 'Sem IA' },
   { id: 'claude', label: 'IA' },
   { id: 'nobody', label: 'Não entendidos' },
 ];
@@ -126,7 +126,6 @@ export function AskedOf({ oid }: Readonly<{ oid: string }>) {
 /** What is measured of who writes down what is said to the robot: the middle one of all the times. */
 const MEASURES: readonly (readonly [label: string, of: (one: EarsTriedV1) => string])[] = [
   ['Falas', ({ many }) => String(many)],
-  ['Saíram grátis', ({ many, free }) => `${Math.round((free / many) * 100)}%`],
   ['Abre o microfone em', ({ opened }) => seconds(opened)],
   ['Escreve em', ({ written }) => seconds(written)],
 ];

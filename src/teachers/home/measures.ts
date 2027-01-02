@@ -13,7 +13,7 @@ import {
 } from '../school';
 import { subjectName } from '../subjects';
 import { hasStarted, levelIn, passingShare, round, standingOf, sumOf, total } from './standing';
-import { partCalled } from './understand';
+import { partCalled } from './named';
 
 /*
  * What students are compared by, in a trimester or in the whole year, and how each measure is said. A
@@ -79,10 +79,6 @@ export const ENDED_AS = {
 } as const satisfies Partial<Record<MeasureV1['of'], readonly End[]>>;
 /** What is of the end of the year, whatever the trimester. */
 export const isOfEnd = ({ of }: Pick<MeasureV1, 'of'>) => of === 'final' || of in ENDED_AS;
-/** Whoever is one of these took the final recovery. */
-export const IN_IT = new Set<MeasureV1['of']>(['recovery', 'pending', 'missed']);
-export const tookIt = ({ of, value }: ActionV1<'students'>['where'][number]) =>
-  IN_IT.has(of) && value === 1;
 /** Whether a student is below in an assessment, for what it is worth, as each grade is colored; null without a
  * grade in it. */
 function belowIn(student: Student, part: string, terms: readonly ClassTerm[]): number | null {

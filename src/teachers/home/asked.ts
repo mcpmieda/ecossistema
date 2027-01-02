@@ -22,7 +22,7 @@ import { outlineNow } from './composed/pages';
 import { cardTold } from './new-work/draft';
 import type { Tab } from './pages';
 import { nameIn, standingOf, stillToType, sumOf } from './standing';
-import { classIn } from './understand';
+import { classIn } from './named';
 
 /*
  * What goes to Claude with a request. The year is the same for every teacher, and is kept there for an
@@ -72,7 +72,7 @@ const PAGES: Readonly<Record<string, string>> = {
 /** As many of the grades that wait as are told one by one. */
 const WAITING = 40;
 /** What the teacher may put right, before it is saved or right after, each by the class and the number. */
-function waitingTold({ saved, label, part, marks, last }: Waiting): string {
+function waitingTold({ isSaved, label, part, marks, last }: Waiting): string {
   const refOf = (number: number) => `{${label}:${number}}`;
   const told = [...marks]
     .slice(0, WAITING)
@@ -84,7 +84,7 @@ function waitingTold({ saved, label, part, marks, last }: Waiting): string {
     last.length && last.length < marks.size
       ? ` As últimas ditas: ${last.map(refOf).join(', ')}.`
       : '';
-  const what = saved
+  const what = isSaved
     ? `Notas que ele acabou de gravar, em ${part}`
     : `Notas que esperam o sim, em ${part} e ainda sem gravar`;
   return `${what}: ${told.join('; ')}.${lately}`;
@@ -206,11 +206,8 @@ export function askedOf(
     text,
     isSpoken,
     maybe,
-    refused,
     about,
-  }: Pick<AssistantRequestV1, 'text' | 'isSpoken' | 'maybe' | 'refused'> & {
-    about: SchoolClass | null;
-  },
+  }: Pick<AssistantRequestV1, 'text' | 'isSpoken' | 'maybe'> & { about: SchoolClass | null },
   { known, page, part }: { known: Known; page: string; part: Part | undefined },
   before: AssistantRequestV1['before'],
 ): Omit<AssistantRequestV1, 'touch' | 'seen'> {
@@ -218,7 +215,6 @@ export function askedOf(
     text: text.slice(0, LONGEST),
     isSpoken,
     maybe: maybe.map((one) => one.slice(0, LONGEST)),
-    refused: refused.slice(0, LONGEST),
     before,
     school: schoolLines(),
     now: nowLines(known, page, part),

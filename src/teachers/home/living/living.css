@@ -545,7 +545,7 @@
   grid-column: span 7;
   grid-row: span 2;
 }
-.la-block[data-size='line']:is(:nth-last-child(-n + 2), [data-whole='true']),
+.la-block[data-size='line']:nth-last-child(-n + 2),
 .la-parts {
   grid-column: 1 / -1;
 }
@@ -593,17 +593,6 @@
 .la-block[data-size='line'] > ul {
   grid-template-columns: minmax(0, 1fr);
 }
-/* All that there is of each: side by side, over the pieces. */
-.la-block[data-size='line'][data-whole='true'] {
-  grid-row: auto;
-}
-.la-block[data-size='line'][data-whole='true'] > ul {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr));
-}
-[data-size='line'][data-whole='true'] .la-card {
-  display: block;
-}
-
 /* Each piece that moves is a layer of its own in the memory of the phone, and stays one while its animation holds the end of
    it: so none does (`backwards`), and of so many that are only photos it is the list that comes, and not each. */
 .la-block:not([data-size='photo']) .la-card,

@@ -12,7 +12,7 @@ import {
 import { subjectName } from '../../subjects';
 import type { Known } from '../answers';
 import { many, nameOf } from '../measures';
-import { classIn, partIn } from '../understand';
+import { classIn, partIn } from '../named';
 import { cellOf, type Cell } from './cells';
 import { listsIn, type Grid, type Line, type List } from './lists';
 import type { Place } from './where';

@@ -17,7 +17,7 @@ const IN_CARDS = 24;
 /** How the cards are: a line of each, with all that there is of them, a card, or only the photo and the number. */
 type Size = 'line' | 'card' | 'photo';
 /** What all of them are shown with. */
-type Of = { period: Period; guide: Guide; isWhole: boolean };
+type Of = { period: Period; guide: Guide };
 /** Who is seen alone: what they are called, which they are and how the answer has them. */
 export type Only = { key: string; choice: Choice; blocks: readonly Block[] };
 const OF_EACH = 8;
@@ -50,8 +50,8 @@ function Drawing({ figure }: Readonly<{ figure: Figure }>) {
   return null;
 }
 /** Whether a card is open before it is touched: what the robot wrote of somebody is not left closed. */
-const opensWith = ({ isWhole, guide }: Of, { id }: Person, size: Size) =>
-  isWhole || (size !== 'line' && id in guide.people);
+const opensWith = ({ guide }: Of, { id }: Person, size: Size) =>
+  size !== 'line' && id in guide.people;
 /** A student with what was asked and, of a few or once touched, the rest. */
 function Card({
   one,
@@ -139,7 +139,6 @@ function Part({
       data-class={label || undefined}
       data-size={size}
       data-alone={people.length === 1}
-      data-whole={of.isWhole}
     >
       {children}
       {label && size !== 'line' ? (
@@ -262,7 +261,7 @@ function Under({
       {isLine ? parts : null}
       <Pieces
         pieces={pieces}
-        isBeside={isLine && !of.isWhole}
+        isBeside={isLine}
         more={of.guide.pieces}
         only={only?.key ?? ''}
         onChoose={choose}

@@ -13,7 +13,8 @@ import {
 } from '../../school';
 import { groupsOf, Unanswered, type Known } from '../answers';
 import { capital, many, nameOf, together } from '../measures';
-import { partIn, type Card } from '../understand';
+import { partIn } from '../named';
+import type { Card } from '../reading';
 
 /*
  * One grade for everybody, or for who has none yet, in one class or in several at once: "3 pra todas as minhas turmas na

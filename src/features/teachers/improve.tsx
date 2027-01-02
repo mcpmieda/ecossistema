@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button, Disclosure } from '@heroui/react';
-import { Check, Copy, GraduationCap, RotateCcw, Wrench } from 'lucide-react';
+import { Check, Copy, RotateCcw, Wrench } from 'lucide-react';
 import type { CaseGroupV1, CaseV1 } from '../../../shared/teachers/improve-v1';
 import { DeskCardV1, DeskChoiceV1, DeskValueV1 } from '../../shared/ui/desk-v1';
 import { askerOf } from './asked';
-import { FreeWeeks } from './free-weeks';
 import { howMuch, linesOf, REASONS, titleOf, toldToAi, wayOf } from './case-told';
 import { askLines, usePanel } from './panel-data';
 import { PagedLines, when } from './parts';
@@ -51,11 +50,9 @@ function copiedLine(hidden: number | null): string {
 }
 function Group({
   group,
-  onTeach,
   onSolve,
 }: Readonly<{
   group: CaseGroupV1;
-  onTeach: (start: string) => void;
   onSolve: (isSolved: boolean) => void;
 }>) {
   const { busy } = usePanel();
@@ -93,16 +90,6 @@ function Group({
                 <Copy size={14} aria-hidden="true" />
                 Copiar para a IA
               </Button>
-              {group.reason === 'unknown' ? (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onPress={() => onTeach(`${titleOf(group)} é `)}
-                >
-                  <GraduationCap size={14} aria-hidden="true" />
-                  Ensinar ao robô
-                </Button>
-              ) : null}
               <Button
                 size="sm"
                 variant={isSolved ? 'secondary' : 'primary'}
@@ -131,7 +118,7 @@ function Group({
 }
 
 /** What to make better in the robot: what was asked of it and did not go well, the same ones together. */
-export function Improve({ onTeach }: Readonly<{ onTeach: (start: string) => void }>) {
+export function Improve() {
   const { panel, change } = usePanel();
   const { year } = panel;
   const [groups, setGroups] = useState<readonly CaseGroupV1[] | null>(null);
@@ -162,7 +149,6 @@ export function Improve({ onTeach }: Readonly<{ onTeach: (start: string) => void
       count={ofList('open')?.length}
       reading={!groups && !failed}
     >
-      <FreeWeeks weeks={panel.assistant.weeks} />
       <DeskChoiceV1<List>
         label="O que melhorar"
         items={LISTS}
@@ -189,7 +175,6 @@ export function Improve({ onTeach }: Readonly<{ onTeach: (start: string) => void
               <Group
                 key={group.ids[0]}
                 group={group}
-                onTeach={onTeach}
                 onSolve={(isSolved) => void solve(group, isSolved)}
               />
             ))}

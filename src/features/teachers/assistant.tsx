@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Button, Chip, Label, TextArea, TextField } from '@heroui/react';
 import {
   Bot,
@@ -13,11 +13,9 @@ import {
   ASKED_DAYS_V1,
   ASSISTANT_EARS_V1,
   ASSISTANT_MODELS_V1,
-  ASSISTANT_WAYS_V1,
   LESSONS_MOST_V1,
   type AssistantEarsV1,
   type AssistantModelV1,
-  type AssistantWayV1,
 } from '../../../shared/teachers/assistant-v1';
 import {
   DeskCardV1,
@@ -44,15 +42,6 @@ const EARS = (Object.keys(ASSISTANT_EARS_V1) as AssistantEarsV1[]).map((id) => (
   id,
   label: ASSISTANT_EARS_V1[id],
 }));
-const WAYS = (Object.keys(ASSISTANT_WAYS_V1) as AssistantWayV1[]).map((id) => ({
-  id,
-  label: ASSISTANT_WAYS_V1[id],
-}));
-const WAY_TOLD: Readonly<Record<AssistantWayV1, string>> = {
-  both: 'A página responde na hora, sem custo, o que entende por inteiro. O resto vai à IA.',
-  claude:
-    'Todo pedido escrito ou falado vai à IA: leva alguns segundos e custa cerca de US$ 0,02 cada um.',
-};
 const share = (value: number) => `${Math.round(value * 100)}%`;
 const money = (value: number) =>
   value.toLocaleString('pt-BR', { style: 'currency', currency: 'USD' });
@@ -118,24 +107,16 @@ const KEPT = {
   saving: { label: 'Salvando…', color: 'warning' },
   failed: { label: 'Não salvo', color: 'danger' },
 } as const;
-/** What the school teaches the robot, in its own words, a rule at a time; `begun` is how the next one begins, when it is
- * asked for somewhere else on the page. */
-function Lessons({ begun }: Readonly<{ begun: { text: string } | null }>) {
+/** What the school teaches the robot, in its own words, a rule at a time. */
+function Lessons() {
   const { panel, change } = usePanel();
   const { lessons } = panel.assistant;
   const rules = rulesIn(lessons);
   const [text, setText] = useState('');
-  const field = useRef<HTMLTextAreaElement>(null);
   /** The rule that is being written again, and the one to be taken away. */
   const [old, setOld] = useState<string | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
   const [kept, setKept] = useState<keyof typeof KEPT>('saved');
-  useEffect(() => {
-    if (!begun) return;
-    setText(begun.text);
-    setOld(null);
-    field.current?.focus();
-  }, [begun]);
   const keep = async (next: readonly string[]) => {
     setKept('saving');
     const isKept = await change({
@@ -173,10 +154,9 @@ function Lessons({ begun }: Readonly<{ begun: { text: string } | null }>) {
         <TextField className="tpanel-lessons" value={text} onChange={setText}>
           <Label>
             {old === null ? 'Regra nova' : 'Mudar a regra'}, sem nome de aluno. Vale no próximo
-            pedido que for à IA.
+            pedido.
           </Label>
           <TextArea
-            ref={field}
             rows={2}
             maxLength={Math.max(0, room)}
             placeholder="AV1 é a Prova e AV2 é o Simulado."
@@ -232,7 +212,6 @@ function Lessons({ begun }: Readonly<{ begun: { text: string } | null }>) {
 export function AssistantSection() {
   const { panel, busy, change, openRecord } = usePanel();
   const { assistant } = panel;
-  const [begun, setBegun] = useState<{ text: string } | null>(null);
   const requests = assistant.used.reduce((sum, one) => sum + manyOf(one), 0);
   const free = assistant.used.reduce((sum, one) => sum + one.free, 0) / Math.max(1, requests);
   const rule = (label: string, key: 'grades' | 'bookings' | 'voice' | 'keeps') => (
@@ -254,16 +233,6 @@ export function AssistantSection() {
               isDisabled={busy}
               onChange={(on) => void change({ operation: 'assistant', on })}
             />
-          </DeskGroupV1>
-          <DeskGroupV1 label="Quem entende o pedido">
-            <DeskChoiceV1<AssistantWayV1>
-              label="Quem entende o pedido"
-              items={WAYS}
-              value={assistant.way}
-              disabled={busy || !assistant.on}
-              onChange={(way) => void change({ operation: 'assistant', way })}
-            />
-            <p className="tpanel-note">{WAY_TOLD[assistant.way]}</p>
           </DeskGroupV1>
           <DeskGroupV1 label="Modelo">
             <DeskChoiceV1<AssistantModelV1>
@@ -308,7 +277,7 @@ export function AssistantSection() {
           icon={MessagesSquare}
           label="Pedidos no mês"
           value={requests}
-          note={`${share(free)} grátis`}
+          note={`${share(free)} sem IA`}
           share={free}
         />
         <DeskStatV1
@@ -320,8 +289,8 @@ export function AssistantSection() {
           share={assistant.spent / Math.max(1, assistant.monthLimit)}
         />
       </DeskStatsV1>
-      <Improve onTeach={(text) => setBegun({ text })} />
-      <Lessons begun={begun} />
+      <Improve />
+      <Lessons />
       <RobotVoice />
       <Limits key={`${assistant.perDay} ${assistant.monthLimit}`} />
       {assistant.tried.length ? <EarsTried tried={assistant.tried} /> : null}
@@ -337,7 +306,7 @@ export function AssistantSection() {
                     <DeskPersonV1
                       photo={<TeacherAvatar oid={one.oid} name={name} />}
                       name={name}
-                      note={many ? `${asked} · ${share(one.free / many)} grátis` : 'Nada neste mês'}
+                      note={many ? `${asked} · ${share(one.free / many)} sem IA` : 'Nada neste mês'}
                     />
                     <span>{money(one.spent)}</span>
                     <ChevronRight size={16} aria-hidden="true" />

@@ -210,14 +210,6 @@ export function maskerV1<Named extends NamedV1>(
   };
 }
 
-/** The request with each name of a class changed for the number in the call ("#4"); a name of more than
- * one student becomes all of them ("#1|#2"). A name written another way is found by its sound. */
-export const withoutNamesV1 = (
-  text: string,
-  students: readonly NamedV1[],
-  { heard = false }: { heard?: boolean } = {},
-) => maskerV1([students], { refOf: ({ number }) => `#${number}`, heard })(text);
-
 /** What is of a person and never goes to Claude, besides the name of a student. */
 export const PRIVATE_V1 = new RegExp(
   [

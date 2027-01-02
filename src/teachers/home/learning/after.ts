@@ -58,13 +58,9 @@ export function useAfter({ page, class: label, student }: Where) {
     now.current = null;
     watch?.stop();
   };
-  /** `tell` tells the school of the request, in the place of what it was `before`, and is asked to hurry when the next one
-   * begins. */
-  const begin = (
-    tell: (signal: AbortSignal, before: typeof same.current) => Promise<string | null>,
-  ) => {
+  /** `tell` tells the school of the request, in the place of what it was `before`. */
+  const begin = (tell: (before: typeof same.current) => Promise<string | null>) => {
     goesOn();
-    const control = new AbortController();
     touched.current = -Infinity;
     const touch = ({ target }: Event) => {
       const at = target as Element;
@@ -81,12 +77,11 @@ export function useAfter({ page, class: label, student }: Where) {
     document.addEventListener('visibilitychange', left);
     const timer = setTimeout(end, AFTER_SECONDS_V1 * 1000);
     const stop = () => {
-      control.abort();
       for (const way of ways) document.removeEventListener(way, touch, true);
       document.removeEventListener('visibilitychange', left);
       clearTimeout(timer);
     };
-    same.current = tell(control.signal, same.current);
+    same.current = tell(same.current);
     now.current = { kept: same.current, from: performance.now(), after: null, stop };
   };
   return { begin, end, goesOn };

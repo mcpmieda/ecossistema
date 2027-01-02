@@ -91,7 +91,7 @@ import { StudentCards } from './student-cards';
 import { tipsFor } from './tips';
 import { Today } from './today';
 import { MainBar, Tabs, useBarsHeight } from './top-bar';
-import { YEAR_TERM } from './understand';
+import { YEAR_TERM } from './reading';
 import { filesDone, useFilesDone } from './files-done';
 import { useNotebook } from './notebook';
 import { UNSENT, useGrades, type Tell } from './use-grades';

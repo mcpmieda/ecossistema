@@ -2,7 +2,7 @@ import { useEffect, useState, type ComponentType } from 'react';
 import { forgetPhotoStoreV1, openPhotoStoreV1 } from '../features/student-photos/photo-store-v1';
 import { isInTestYearV1, openTestYearV1 } from '../shared/test-year/test-year-v1';
 import { Entrance } from './entrance';
-import { openSchool, understoodBy } from './school';
+import { openSchool } from './school';
 import { inPlaceOf, isOut, PortalAwayError, readPortal } from './server';
 import { closeLeft, yearChosen } from './session';
 
@@ -108,11 +108,7 @@ export function TeachersApp({
     // Opened again, the page would first ask about a grade not sent, with the class still in sight behind
     // the question: it only gives place to the door. That grade waits on the device.
     const ask = async () => {
-      if (
-        document.visibilityState === 'hidden' ||
-        !(await isOut(({ way }) => way && understoodBy(way)))
-      )
-        return;
+      if (document.visibilityState === 'hidden' || !(await isOut())) return;
       void forgetPhotoStoreV1();
       setAt({ kind: 'signed-out' });
     };

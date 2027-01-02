@@ -79,9 +79,7 @@ export const assistantRequestSchemaV1 = z
   .object({
     text: text(2000),
     isSpoken: z.boolean(),
-    // A page from before these two fields goes on without them.
-    maybe: z.array(text(2000)).max(12).default([]),
-    refused: z.string().trim().max(2000).default(''),
+    maybe: z.array(text(2000)).max(12),
     before: z
       .array(
         z
@@ -104,7 +102,8 @@ export const assistantRequestSchemaV1 = z
     touch: z.array(text(4000)).max(60),
     seen: z.array(text(4000)).max(40),
   })
-  .strict() satisfies z.ZodType<AssistantRequestV1>;
+  // What a page that was open from before still sends, and is no more, is left out.
+  .strip() satisfies z.ZodType<AssistantRequestV1>;
 /** All that is on the page, and the conversation until now. */
 export const ASKED_MOST_V1 = 250_000;
 /** All the steps of a request, with what was read of a few classes in each. */
@@ -721,8 +720,6 @@ export async function askAssistantV1(
     ),
     `Pedido do professor${request.isSpoken ? ', falado' : ''}:\n${said}`,
     request.maybe.length && `Pelo som, pode ser: ${request.maybe.map(mask).join('; ')}.`,
-    request.refused &&
-      `A página já perguntou “${mask(request.refused)}”, e o professor disse que não é nada disso: procure outro sentido.`,
   ];
   const thread: ThreadV1 = {
     at: Date.now(),

@@ -78,21 +78,21 @@ type Live = {
   quiet: number;
   /** What is known of what is being said, and how much silence it takes to go. */
   text: string;
-  acts: number;
+  ends: number;
   /** What was taken and is still there, if it is what was last said, and for how much longer: until it is answered
    * nobody knows. It was taken after this much silence (`after`). */
   said: { text: string; isLast: boolean; after: number; left: number } | null;
 };
 /** Live: the field fills up in the silence that there is until what was said is taken and, when it is taken sooner, as it
  * is. */
-export function liveLook({ ears, step, isOwed, quiet, text, acts, said }: Live): SpokenLook {
+export function liveLook({ ears, step, isOwed, quiet, text, ends, said }: Live): SpokenLook {
   const seen = { text: '', fillsIn: 0, isVoice: ears === 'cloudflare' };
   if (step === 'off' || step === 'opening' || step === 'paused') return { ...seen, step };
   const rests = RESTS_MS[ears];
   // Who speaks again before the answer sees both: what was said, and the voice.
   if (isOwed && quiet < rests)
     return { ...seen, step: 'hearing', text: text || (said?.text ?? '') };
-  if (isOwed) return { ...seen, step: 'writing', text, fillsIn: Math.max(FILLS_MS, acts - rests) };
+  if (isOwed) return { ...seen, step: 'writing', text, fillsIn: Math.max(FILLS_MS, ends - rests) };
   if (said?.isLast && quiet < Math.min(said.after, rests) + FILLS_MS)
     return { ...seen, step: 'writing', text: said.text, fillsIn: FILLS_MS };
   if (said) {

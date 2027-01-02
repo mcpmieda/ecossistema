@@ -1,15 +1,11 @@
 import { z } from 'zod';
-import { SCHOOL_TIME_ZONE_V1 } from '../../../../shared/school-time-zone-v1';
 import {
   ASKED_PAGE_V1,
-  FREE_WEEKS_V1,
   type AskedLineV1,
   type AskedV1,
   type EarsTriedV1,
-  type FreeWeekV1,
 } from '../../../../shared/teachers/assistant-v1';
 import {
-  ACTS_V1,
   AFTERS_V1,
   AFTER_SECONDS_V1,
   MOMENT_MOST_V1,
@@ -29,7 +25,7 @@ import { enterPortalV1, type PortalPersonV1 } from './portal-v1';
 
 /*
  * What was asked of the robot, kept for a while in the school's own database (BN-DEC-167): with it the
- * school sees what went to Claude, or was not understood, and teaches the page to do it for nothing.
+ * school sees what was asked of the robot and what came of it, and makes it better.
  */
 const FROM = { voice: 'voz', typed: 'texto', card: 'cartao', paper: 'arquivo' } as const;
 const BY = { page: 'portal', claude: 'ia', nobody: 'ninguem' } as const;
@@ -39,8 +35,6 @@ export const askedIdSchemaV1 = z.string().regex(/^[1-9]\d{0,17}$/u);
 /** Nobody waits for longer than this. */
 const ms = z.number().int().min(0).max(600_000);
 const some = (most: number) => z.string().min(1).max(most);
-/** Only a word: others are looked for with it. */
-const word = z.string().regex(new RegExp(String.raw`^[\p{L}\d]{1,${MOMENT_MOST_V1.word}}$`, 'u'));
 const momentSchemaV1 = z
   .object({
     v: z.literal(1),
@@ -66,15 +60,6 @@ const momentSchemaV1 = z
         waits: z.enum(WAITS_V1).nullable(),
       })
       .strict(),
-    read: z
-      .object({
-        as: z.enum(ACTS_V1).nullable(),
-        extra: some(MOMENT_MOST_V1.extra).nullable(),
-        unknown: z.array(word).max(MOMENT_MOST_V1.words),
-        several: z.boolean(),
-      })
-      .strict()
-      .nullable(),
     voice: z
       .object({
         others: z.array(some(MOMENT_MOST_V1.other)).max(MOMENT_MOST_V1.others),
@@ -96,13 +81,12 @@ const momentSchemaV1 = z
 /** In bytes, with room for what comes after it: the table takes 4096, with the spaces it writes between them. */
 const MOMENT_BYTES = 3600;
 const bytesOf = (moment: MomentV1) => new TextEncoder().encode(JSON.stringify(moment)).length;
-/** As much of it as fits: what else the microphone wrote goes first, and then the words that were too many. */
+/** As much of it as fits: what else the microphone wrote goes first. */
 export function fitMomentV1(moment: MomentV1 | null): MomentV1 | null {
   if (!moment) return null;
-  const { voice, read } = moment;
+  const { voice } = moment;
   const short = { ...moment, voice: voice && { quiet: voice.quiet, others: [] } };
-  const ways = [moment, short, { ...short, read: read && { ...read, extra: null } }];
-  return ways.find((one) => bytesOf(one) <= MOMENT_BYTES) ?? null;
+  return [moment, short].find((one) => bytesOf(one) <= MOMENT_BYTES) ?? null;
 }
 export const askedSchemaV1 = z
   .object({
@@ -239,28 +223,10 @@ export async function readAskedV1(
     file: row.file as PaperEndV1 | null,
   }));
 }
-const WEEK = `interval '1 week'`;
-/** The day is the real one, also in the test year: written so, its school's day does not take the place of it. */
-const weekOf = (when: string) => `date_trunc('week',timezone('${SCHOOL_TIME_ZONE_V1}',${when}))`;
-/** How many of what was said and written each week the page understood by itself. What was touched always is, and a file
- * never costs the same: neither says whether it learns. */
-export async function freeWeeksV1(tx: GradebookPostgresTransactionV1): Promise<FreeWeekV1[]> {
-  const rows = await tx.query<Record<string, unknown>>(
-    `SELECT to_char(w,'YYYY-MM-DD') AS week,count(p.id)::int AS many,count(p.id) FILTER (WHERE p.entendeu='portal')::int AS free
-    FROM generate_series(${weekOf('now()')}-${FREE_WEEKS_V1 - 1}*${WEEK},${weekOf('now()')},${WEEK}) w
-    LEFT JOIN gradebook.assistente_pedido p ON p.origem IN ('voz','texto') AND ${weekOf('p.em')}=w GROUP BY w ORDER BY w`,
-    [],
-  );
-  return rows.map(({ week, many, free }) => ({
-    week: String(week),
-    many: Number(many),
-    free: Number(free),
-  }));
-}
 /** How each of those who write down what is said did, in what is kept. */
 export async function triedEarsV1(tx: GradebookPostgresTransactionV1): Promise<EarsTriedV1[]> {
   const rows = await tx.query<Record<string, unknown>>(
-    `SELECT ouvinte,count(*)::int AS many,count(*) FILTER (WHERE entendeu='portal')::int AS free,
+    `SELECT ouvinte,count(*)::int AS many,
       percentile_cont(0.5) WITHIN GROUP (ORDER BY abriu_ms)::int AS opened,percentile_cont(0.5) WITHIN GROUP (ORDER BY escreveu_ms)::int AS written
     FROM gradebook.assistente_pedido WHERE ouvinte IS NOT NULL GROUP BY ouvinte ORDER BY ouvinte DESC`,
     [],
@@ -268,7 +234,6 @@ export async function triedEarsV1(tx: GradebookPostgresTransactionV1): Promise<E
   return rows.map((row) => ({
     ears: earsOfV1(row.ouvinte),
     many: Number(row.many),
-    free: Number(row.free),
     opened: Number(row.opened),
     written: Number(row.written),
   }));

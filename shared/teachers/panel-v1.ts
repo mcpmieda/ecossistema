@@ -1,10 +1,4 @@
-import type {
-  AssistantEarsV1,
-  AssistantModelV1,
-  AssistantWayV1,
-  EarsTriedV1,
-  FreeWeekV1,
-} from './assistant-v1';
+import type { AssistantEarsV1, AssistantModelV1, EarsTriedV1 } from './assistant-v1';
 import type { RobotVoiceV1 } from './robot-voice-v1';
 import type { MarkChangeV1, MarkV1 } from './portal-v1';
 
@@ -83,7 +77,7 @@ export type BookingV1 = {
 };
 export type NoticeV1 = { id: string; text: string; until: string };
 type AssistantV1 = RobotVoiceV1 & {
-  /** Whether the server has the key of Claude: without it the robot only knows what it knows alone. */
+  /** Whether the server has the key of Claude: without it the robot understands nothing. */
   ready?: boolean;
   on: boolean;
   /** What a teacher may ask of it, besides questions about their own classes. */
@@ -92,7 +86,6 @@ type AssistantV1 = RobotVoiceV1 & {
   voice: boolean;
   /** What is asked of it is kept for a while, to be trained with. */
   keeps: boolean;
-  way: AssistantWayV1;
   ears: AssistantEarsV1;
   model: AssistantModelV1;
   /** What the school teaches it, a rule in each line. */
@@ -107,9 +100,7 @@ type AssistantV1 = RobotVoiceV1 & {
   spent: number;
   /** Of what is kept, who wrote it down. */
   tried: readonly EarsTriedV1[];
-  /** The last weeks, this one the last of them. */
-  weeks: readonly FreeWeekV1[];
-  /** By each person: how many requests the page understood by itself, how many went to Claude and how many
+  /** By each person: how many requests the page took by itself (`free`), how many went to Claude and how many
    * neither did. Without a name, they were never a teacher: somebody of the administration, in the place of one. */
   used: readonly {
     oid: string;

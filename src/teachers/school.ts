@@ -1,5 +1,4 @@
 import type { YearPointsV1 } from '../../shared/gradebook-contracts/settings/year-points-v1';
-import type { AssistantWayV1 } from '../../shared/teachers/assistant-v1';
 import type { BellShiftV1 } from '../../shared/student-portal-contracts/school-bells-v1';
 import type { NoticeV1, PeriodIdV1, ResourceV1, TermIdV1 } from '../../shared/teachers/panel-v1';
 import type {
@@ -275,8 +274,7 @@ const frameOf = ({ today, points, terms, classes, ...rest }: TeachersPortalV1) =
     rest.lessons,
     rest.releases,
     rest.resources,
-    // Who understands a request changes with the page open (`understoodBy`).
-    { ...rest.assistant, way: undefined },
+    rest.assistant,
     rest.cloud,
   ]);
 let frame = '';
@@ -339,11 +337,6 @@ export function openSchool(portal: TeachersPortalV1): void {
     asks: portal.asks,
   } satisfies Omit<School, 'today'>);
 }
-
-/** The school chose who understands what is written and said: it is so from the next request on. */
-export const understoodBy = (way: AssistantWayV1): void => {
-  SCHOOL.assistant = { ...SCHOOL.assistant, way };
-};
 
 export const classOf = (id: string) =>
   SCHOOL.classes.find((item) => item.id === id) ?? SCHOOL.classes[0]!;

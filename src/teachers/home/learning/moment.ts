@@ -97,7 +97,6 @@ export function momentNow({ known, page, student, folder, waits }: Now, said?: S
       ...(folder && { folder: { deep: folder.trail.ids.length, many: folder.names.length } }),
       waits: waits.find(([, isThere]) => isThere)?.[0] ?? null,
     },
-    read: null,
     voice: said
       ? {
           others: some(said.others),

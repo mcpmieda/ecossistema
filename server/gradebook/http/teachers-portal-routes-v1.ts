@@ -6,7 +6,6 @@ import { PAPER_BYTES_V1, PAPER_PATH_V1 } from '../../../shared/teachers/paper-v1
 import {
   TEACHER_PHOTO_PATH_V1,
   TEACHERS_PORTAL_PATH_V1,
-  type StillInV1,
   type TeachersPortalAnswerV1,
 } from '../../../shared/teachers/portal-v1';
 import { AuthorizationError } from '../../auth/roles';
@@ -23,7 +22,6 @@ import {
   readBoundedJson,
 } from '../../http/security';
 import { readAbsencesV1, readYearAbsencesV1 } from '../application/teachers/absences-v1';
-import { readWayV1 } from '../application/teachers/agenda-v1';
 import { aloudSchemaV1, sayAloudV1 } from '../application/teachers/aloud-v1';
 import {
   afterSchemaV1,
@@ -199,8 +197,6 @@ const PATHS_V1 = new Set<string>([
 ]);
 const databaseOf = (env: RuntimeEnv) =>
   requireTransactionDatabaseV1(env.GRADEBOOK_DATABASE as GradebookPostgresWritePortV1);
-/** Who understands the robot by now; it fails with the database out of reach. */
-const wayNowV1 = async (env: RuntimeEnv) => readWayV1(databaseOf(env));
 type WorkV1<Answer> = (open: ReturnType<typeof databaseOf>, tell?: TellGrowsV1) => Promise<Answer>;
 /** An answer with what Claude writes of a page told before it, a line of JSON each. When it cannot be given there is no
  * last line, and the page knows that it did not come. */
@@ -246,10 +242,7 @@ export async function handleTeachersPortalRequestV1(
   try {
     const person = personOf(await requireAuth(request, env), url.searchParams);
     // Asked by a page that is open: whoever gets here is still in, also with the database out of reach.
-    if (url.searchParams.has('presente')) {
-      const way = await wayNowV1(env).catch(() => undefined);
-      return answer({ state: 'in', way } satisfies StillInV1);
-    }
+    if (url.searchParams.has('presente')) return answer({ state: 'in' });
     const database = databaseOf(env);
     if (url.searchParams.has('registro')) return await keepOfV1(request, env, database, person);
     if (url.pathname === TEACHER_PHOTO_PATH_V1) return await photoAnswerV1(env, database, person);

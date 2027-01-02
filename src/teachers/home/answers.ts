@@ -1,27 +1,22 @@
 import type { ActionV1, MeasureV1, WhenV1 } from '../../../shared/teachers/assistant-v1';
 import { ALOUD_CLASS_V1 } from '../../../shared/teachers/aloud-v1';
-import { plainV1, REFS_V1 } from '../../../shared/teachers/names-v1';
+import { REFS_V1 } from '../../../shared/teachers/names-v1';
 import type { FinalV1, TeachersFinalsV1 } from '../../../shared/teachers/portal-v1';
 import {
   broughtTo,
   clock,
   comingLessons,
-  dateOf,
   DAY_NAMES,
-  daysTo,
   elsewhereOf,
   hasSchool,
   isMissing,
   isoOf,
-  lessonsOn,
   lessonsToday,
   longDay,
   markOf,
   pointsText,
   SCHOOL,
-  recoversIn,
   takesGrades,
-  termNow,
   whenIs,
   type ClassTerm,
   type Coming,
@@ -31,7 +26,6 @@ import {
   type Part,
   type SchoolClass,
   type Student,
-  type Term,
 } from '../school';
 import { subjectName } from '../subjects';
 import { lessonsSaid, standingSaid, studentSaid, studentsSaid } from './aloud/told';
@@ -67,8 +61,8 @@ import {
 import type { Draft } from './new-work/draft';
 import { SCHOOL_ROOMS, type Floor } from './school-rooms';
 import { forAll, hasStarted, meanOf, nameIn, round, standingOf, sumOf, total } from './standing';
-import { classIn, partCalled, type Card, type Reading } from './understand';
-import { setOf } from './wordings';
+import { classIn, partCalled } from './named';
+import type { Card, Reading } from './reading';
 import type { Arrangement } from './seating';
 
 /*
@@ -1470,35 +1464,6 @@ function weekTold({ only, at, rooms, where, usual }: Asked, { now }: Known): Tol
     ...(rooms ? inSchool(told) : next && inWeek(next.day, next.lesson.id)),
   };
 }
-/** "Quantos alunos eu dou aula hoje?", "quantos alunos eu tenho amanhã?". Who came or missed it is another question. */
-const OF_DAY = setOf(
-  `e robo me diz fala ver quantos alunos que eu dou tenho vou dar ter ver atendo atender ensino ensinar aula aulas para pra
-  no dia de so hoje amanha ao todo total mesmo ne`,
-);
-/** Everybody in the classes of that day, each class once; null when it is asked of something else. */
-export function studentsInDay(said: string, { grades }: Known): string | null {
-  const plain = plainV1(said)
-    .replace(/[^a-z\d]+/gu, ' ')
-    .trim();
-  const isOfDay = /\bquantos alunos\b/u.test(plain) && /\b(?:hoje|amanha)\b/u.test(plain);
-  if (!isOfDay || !plain.split(' ').every((word) => OF_DAY.has(word))) return null;
-  const isNext = /\bamanha\b/u.test(plain);
-  const { date } = SCHOOL.today;
-  const that = new Date(date.getFullYear(), date.getMonth(), date.getDate() + Number(isNext));
-  const groups = roomsOf(
-    hasSchool(isoOf(that)) ? lessonsOn(isoOf(that)).map(({ group }) => group) : [],
-  );
-  const day = isNext ? 'amanhã' : 'hoje';
-  const manyIn = ({ id }: SchoolClass) => grades[id]!.length;
-  if (!groups.length) {
-    const all = roomsOf(SCHOOL.classes);
-    const ofAll = all.reduce((sum, one) => sum + manyIn(one), 0);
-    return `Você não tem aula ${day}. Ao todo são ${many(ofAll, 'aluno')}, em ${many(all.length, 'turma')}.`;
-  }
-  const everyone = groups.reduce((sum, one) => sum + manyIn(one), 0);
-  const each = together.format(groups.map((one) => `${one.label} (${manyIn(one)})`));
-  return `${capital(day)}, ${many(everyone, 'aluno')}, em ${many(groups.length, 'turma')}: ${each}.`;
-}
 /** The lessons of a day. Without school the usual ones are told too. */
 function lessonDayTold(day: number, { only, at, rooms, where, lessonsOf, usual }: Asked): Told {
   const { date } = SCHOOL.today;
@@ -1569,67 +1534,4 @@ export function lessonsTold(action: ActionV1<'lessons'>, known: Known): Told {
   const where = rooms && ofClass ? roomOf(ofClass[0]!) : '';
   const asked = { only, at, rooms, where, lessonsOf, usual };
   return day ? lessonDayTold(day, asked) : weekTold(asked, known);
-}
-
-/** "28 de agosto, daqui a 12 dias". */
-function dayTold(day: string): string {
-  const days = daysTo(day);
-  const away = ['hoje', 'amanhã'][days] ?? (days > 0 && `daqui a ${days} dias`);
-  return longDay(dateOf(day)) + (away ? `, ${away}` : '');
-}
-type Span = Pick<Term, 'name' | 'from' | 'to' | 'closesOn'> & { isOpen: string };
-/** It takes grades: since when, and until when there are lessons and grades. */
-function openTold({ name, isOpen, closesOn, from, to }: Span): string {
-  const since = from ? ` desde ${longDay(dateOf(from))}` : '';
-  const hasLessons = to !== null && to !== closesOn && daysTo(to) >= 0;
-  const days = [
-    ...(hasLessons ? [`aulas até ${longDay(dateOf(to))}`] : []),
-    ...(closesOn ? [`notas até ${dayTold(closesOn)}`] : []),
-  ];
-  const until = days.length ? `, com ${together.format(days)}` : '';
-  return `${name} ${isOpen}${since}${until}.`;
-}
-/** It takes none any more, but in the classes that have it `again`. */
-function closedTold({ name, isOpen, closesOn, from, to }: Span, again: readonly SchoolClass[]) {
-  const lasted = from && to ? ` foi de ${longDay(dateOf(from))} a ${longDay(dateOf(to))} e` : '';
-  // Closed by the school before its day, that day tells nothing.
-  const isPast = closesOn !== null && daysTo(closesOn) < 0;
-  const until = isPast ? `: as notas foram até ${dayTold(closesOn)}` : '';
-  const still = again.length ? ` Mas ${isOpen} ${placeOf(again)}.` : '';
-  return `${name}${lasted} já fechou${until}.${still}`;
-}
-/** Whether a trimester takes grades, and from when and until when. */
-function termTold(term: Term): string {
-  const { from, to, state, closesOn } = term;
-  const name = `O ${term.name}`;
-  const span = { name, isOpen: 'está aberto', closesOn, from, to };
-  if (state === 'open') return openTold(span);
-  if (state === 'closed')
-    return closedTold(
-      span,
-      SCHOOL.classes.filter((one) => takesGrades(term, one)),
-    );
-  const until = to ? `, e vai até ${longDay(dateOf(to))}` : '';
-  const begins = from ? `: começa em ${dayTold(from)}${until}` : '';
-  return `${name} ainda não começou${begins}.`;
-}
-/** The same of the final recovery. */
-function recoveryTold(): string {
-  const { state, closesOn } = SCHOOL.recovery;
-  const name = 'A recuperação final';
-  const span = { name, isOpen: 'está aberta', closesOn, from: null, to: null };
-  if (state === 'open') return openTold(span);
-  if (state === 'closed') return closedTold(span, SCHOOL.classes.filter(recoversIn));
-  return `${name} abre quando o ${SCHOOL.terms.at(-1)!.name} fechar.`;
-}
-/** Of the one asked for, where the last one is the final recovery, or of the one that is on and what comes
- * after it. */
-export function termsTold(id: number | null): string {
-  const toldOf = (at: number) => {
-    const term = SCHOOL.terms[at - 1];
-    return term ? termTold(term) : recoveryTold();
-  };
-  if (id) return toldOf(id);
-  const now = termNow().id;
-  return `${toldOf(now)} ${toldOf(now + 1)}`;
 }

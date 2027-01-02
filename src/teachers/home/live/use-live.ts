@@ -3,8 +3,8 @@ import type { AssistantEarsV1 } from '../../../../shared/teachers/assistant-v1';
 import { checkedAt, drawn, DRAWN_MS, liveLook, SEEN_MS, UNSEEN, useLook } from '../spoken';
 import { chime } from './chime';
 import type { Heard, LiveEars, Lost } from './ears';
-import type { LiveRead } from './take';
-import { ownPace, waitsFor, type Waits } from './turn';
+import type { Heard as Known } from '../hearing';
+import { ownPace, waitsFor } from './turn';
 
 /*
  * The live voice: touched once, it hears one request after another until it is told to stop. A request ends at a
@@ -40,8 +40,8 @@ export type LiveSpoken = {
 };
 type Told = {
   words: () => string;
-  /** `instead` is what was done already of the same request. */
-  read: (text: string, instead: string | null) => LiveRead;
+  /** What is known of it; null when the page takes it by itself. */
+  read: (text: string) => Known | null;
   /** What is done with a request: whether it was one for the robot. */
   take: (
     text: string,
@@ -138,15 +138,11 @@ export function useLive(ears: LiveEars | null, told: Told) {
     now.current.taken = { text: said, at: performance.now() };
     ears!.next();
   };
-  /** Read once for each thing that is heard: it takes the whole school to know whether it is understood. */
-  const read = useRef({ text: '', its: null as LiveRead | null });
-  const waitsOf = ({ text: said, isOver }: Heard): Waits => {
-    if (read.current.text !== said)
-      read.current = {
-        text: said,
-        its: last.current.read(said, now.current.done?.text ?? null),
-      };
-    return waitsFor({ ...read.current.its!, text: said, isOver }, pace.current.factor());
+  /** Read once for each thing that is heard: names are looked for in the whole school. */
+  const read = useRef({ text: '', its: null as Known | null });
+  const waitsOf = ({ text: said, isOver }: Heard): number => {
+    if (read.current.text !== said) read.current = { text: said, its: last.current.read(said) };
+    return waitsFor({ text: said, heard: read.current.its, isOver }, pace.current.factor());
   };
   /** The noise of the room, with no word in it. */
   const goBy = (quiet: number) => {
@@ -159,7 +155,7 @@ export function useLive(ears: LiveEars | null, told: Told) {
     setStep('listening');
   };
   /** Shows how it goes, which is known by the silence there is. */
-  const see = (acts: number) => {
+  const see = (ends: number) => {
     const { heard, voice, isOwed, said } = now.current;
     const at = performance.now();
     if (said && at > said.leaves + SEEN_MS) now.current.said = null;
@@ -170,7 +166,7 @@ export function useLive(ears: LiveEars | null, told: Told) {
         isOwed,
         quiet: at - voice,
         text: heard?.text ?? '',
-        acts,
+        ends,
         said: now.current.said && {
           text: said!.text,
           isLast: said!.voice === voice,
@@ -193,11 +189,11 @@ export function useLive(ears: LiveEars | null, told: Told) {
     }
     if (!heard?.text) goBy(quiet);
     if (!heard?.text || !heard.isWhole) return see(0);
-    const { acts, ends } = waitsOf(heard);
+    const ends = waitsOf(heard);
     // It is seen to be taken first, and done when it was to be.
-    if (heard.text !== done?.text && quiet >= acts - DRAWN_MS) give(heard);
+    if (heard.text !== done?.text && quiet >= ends - DRAWN_MS) give(heard);
     if (quiet >= ends) end(heard);
-    see(acts);
+    see(ends);
   };
   const latest = useRef(tick);
   latest.current = tick;
