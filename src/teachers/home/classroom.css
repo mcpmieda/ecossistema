@@ -212,13 +212,26 @@
   gap: 8px;
   opacity: 0.92;
 }
-.tr-about p[data-now='true']::before {
+.tr-about p[data-now='true'] {
+  position: relative;
+  isolation: isolate;
+}
+.tr-about p[data-now='true']::before,
+.tr-about p[data-now='true']::after {
   width: 9px;
   height: 9px;
   border-radius: 50%;
   background: #ff5a62;
-  animation: tr-pulse 1.8s infinite;
   content: '';
+}
+/* The ring that goes out of it is a circle that grows, and not its shadow: a shadow is painted again at each frame, and with
+ * it the whole page, for as long as the lesson lasts. */
+.tr-about p[data-now='true']::after {
+  position: absolute;
+  z-index: -1;
+  top: calc(50% - 4.5px);
+  left: 0;
+  animation: tr-ring 1.8s infinite;
 }
 .tr-scene > header > :last-child {
   position: relative;
@@ -893,6 +906,16 @@
   from {
     opacity: 0;
     transform: translateY(12px);
+  }
+}
+@keyframes tr-ring {
+  from {
+    opacity: 0.7;
+  }
+  50%,
+  to {
+    opacity: 0;
+    transform: scale(2.56);
   }
 }
 @keyframes tr-pulse {
