@@ -1,0 +1,290 @@
+// @vitest-environment jsdom
+import { invented } from './invented-school';
+import { Blob as NodeBlob } from 'node:buffer';
+import { readFileSync } from 'node:fs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SheetPieceV1 } from '../../shared/teachers/assistant-v1';
+import {
+  blocksV1,
+  withChangeV1,
+  type FigureV1,
+  type LessonSheetV1,
+} from '../../shared/teachers/lesson-sheet-v1';
+import { openedPart, partsIn, nameOf } from '../../src/teachers/cloud/robot/zip-write';
+import { sheetAfter, spotAt, toldLesson } from '../../src/teachers/home/lesson/by-hand';
+import { documentsOf, mediaOf } from '../../src/teachers/home/lesson/document';
+import { moved } from '../../src/teachers/home/lesson/moved';
+import { acrossOf, sizeIn, USUAL } from '../../src/teachers/home/lesson/paper';
+import { storyOf } from '../../src/teachers/home/lesson/story';
+import { openSchool } from '../../src/teachers/school';
+import { jpeg } from '../support/jpeg-v1';
+
+/** What the browser draws of any picture. */
+const drawn = vi.hoisted(() => ({ bytes: null as Uint8Array<ArrayBuffer> | null }));
+vi.mock('../../src/teachers/cloud/robot/light', () => ({
+  openPicture: async () => drawn.bytes && { draw: async () => drawn.bytes, close: () => undefined },
+}));
+vi.stubGlobal('Blob', NodeBlob);
+openSchool(invented());
+
+const MARK = 'ab'.repeat(16);
+const figure = (more: Partial<FigureV1> = {}): FigureV1 => ({
+  is: 'figure',
+  text: '',
+  alt: 'O ciclo da água',
+  mark: MARK,
+  tall: 0.5,
+  wide: 8,
+  ...more,
+});
+const question = (text: string, options = ['1', '2', '3', '4']) =>
+  ({ is: 'question', text, options, lines: 0, answer: 'a', why: '' }) as const;
+const SHEET: LessonSheetV1 = [
+  { id: 1, piece: { is: 'title', text: 'Água', of: 'activity' } },
+  { id: 2, piece: { is: 'text', text: 'Leia.' } },
+  { id: 3, piece: { ...question('Um?'), options: ['1', '2', '3', '4'] } },
+  { id: 4, piece: figure({ at: 'in' }) },
+  { id: 5, piece: { ...question('Dois?'), options: ['1', '2', '3', '4'] } },
+];
+const idsOf = (sheet: LessonSheetV1) => sheet.map(({ id }) => id);
+const placeOf = (sheet: LessonSheetV1, id: number) => {
+  const { piece } = sheet.find((one) => one.id === id)!;
+  return [idsOf(sheet).join(' '), piece.is === 'figure' ? piece.at : null];
+};
+
+describe('a figure of a question', () => {
+  it('is never parted from it: nothing goes between them, and it leaves with it', () => {
+    expect(blocksV1(SHEET).map(idsOf)).toEqual([[1], [2], [3, 4], [5]]);
+    const text = { is: 'text', text: 'Mais.' } as const;
+    const more = withChangeV1(SHEET, { do: 'put', id: 9, after: 3, piece: text });
+    expect(idsOf(more)).toEqual([1, 2, 3, 4, 9, 5]);
+    expect(idsOf(withChangeV1(SHEET, { do: 'drop', id: 3 }))).toEqual([1, 2, 5]);
+    expect(idsOf(withChangeV1(SHEET, { do: 'drop', id: 4 }))).toEqual([1, 2, 3, 5]);
+  });
+  it('goes over what is asked before it, and is of the next question there', () => {
+    const over = withChangeV1(SHEET, {
+      do: 'put',
+      id: 9,
+      after: 5,
+      piece: figure({ at: 'over' }),
+    });
+    expect(blocksV1(over).map(idsOf)).toEqual([[1], [2], [3, 4], [9, 5]]);
+  });
+  it('goes with it when it changes places', () => {
+    expect(idsOf(moved(SHEET, 3, 1))).toEqual([1, 2, 5, 3, 4]);
+    expect(idsOf(moved(SHEET, 5, -1))).toEqual([1, 2, 5, 3, 4]);
+    expect(moved(SHEET, 3, -1)).toBe(SHEET);
+  });
+  it('goes one place at a time, through every one there is', () => {
+    let sheet = SHEET;
+    const down: unknown[] = [];
+    for (let step = 0; step < 5; step += 1) {
+      sheet = moved(sheet, 4, 1);
+      down.push(placeOf(sheet, 4));
+    }
+    expect(down).toEqual([
+      ['1 2 3 4 5', 'under'],
+      ['1 2 3 4 5', 'over'],
+      ['1 2 3 5 4', 'in'],
+      ['1 2 3 5 4', 'under'],
+      // There is none after it.
+      ['1 2 3 5 4', 'under'],
+    ]);
+    const up: unknown[] = [];
+    for (let step = 0; step < 6; step += 1) {
+      sheet = moved(sheet, 4, -1);
+      up.push(placeOf(sheet, 4));
+    }
+    expect(up.slice(1)).toEqual([
+      ['1 2 3 4 5', 'over'],
+      ['1 2 3 4 5', 'under'],
+      ['1 2 3 4 5', 'in'],
+      ['1 2 4 3 5', 'over'],
+      ['1 4 2 3 5', undefined],
+    ]);
+  });
+});
+
+describe('the robot', () => {
+  const NEW: SheetPieceV1 = {
+    n: 0,
+    after: 0,
+    is: 'question',
+    text: '',
+    options: [],
+    lines: 0,
+    answer: '',
+  };
+  const after = (...all: Partial<SheetPieceV1>[]) => {
+    const now = sheetAfter(SHEET, {
+      title: '',
+      drop: [],
+      put: all.map((one) => ({ ...NEW, ...one })),
+    });
+    if ('why' in now) throw new Error(now.why);
+    return now.sheet;
+  };
+  const pieceOf = (sheet: LessonSheetV1, id: number) => sheet.find((one) => one.id === id)!.piece;
+  it('is told where each one is and what it shows, and not which picture it is', () => {
+    const [told] = toldLesson(SHEET, true);
+    expect(told).toContain(
+      '4. figura, dentro da questão 1: 8 cm de largura, sem legenda, [mostra: O ciclo da água]',
+    );
+    expect(told).toContain('5. questão 2:');
+    expect(told).not.toContain(MARK);
+  });
+  it('changes how it is, and leaves what it did not say', () => {
+    const is = 'figure';
+    expect(pieceOf(after({ n: 4, is, figure: { wide: 6 } }), 4)).toEqual(
+      figure({ at: 'in', wide: 6 }),
+    );
+    // Without saying again that it is a figure.
+    const named = after({ n: 4, text: 'Figura 1' });
+    expect(pieceOf(named, 4)).toMatchObject({ is, text: 'Figura 1', wide: 8 });
+    expect(pieceOf(after({ n: 4, is, figure: { wide: 90 } }), 4)).toMatchObject({ wide: 20 });
+    const [off] = [
+      sheetAfter(named, { title: '', drop: [], put: [{ ...NEW, n: 4, text: 'apagar' }] }),
+    ];
+    expect('sheet' in off! && pieceOf(off.sheet, 4)).toEqual(figure({ at: 'in' }));
+  });
+  it('takes it to another place, and a question with its own', () => {
+    const is = 'figure';
+    expect(placeOf(after({ n: 4, is, after: 5 }), 4)).toEqual(['1 2 3 5 4', 'in']);
+    expect(placeOf(after({ n: 4, is, figure: { at: 'before' } }), 4)).toEqual([
+      '1 2 4 3 5',
+      'over',
+    ]);
+    // "Põe depois do texto."
+    expect(placeOf(after({ n: 4, is, after: 2 }), 4)).toEqual(['1 2 4 3 5', undefined]);
+    expect(idsOf(after({ n: 3, after: 5 }))).toEqual([1, 2, 5, 3, 4]);
+  });
+  it('puts the same one in another question, also in one that it just put', () => {
+    const is = 'figure';
+    const again = after({ is, after: 5, figure: { same: 4, at: 'after', wide: 5 } });
+    expect(again.at(-1)).toEqual({ id: 6, piece: figure({ at: 'under', wide: 5 }) });
+    const fresh = after({ text: 'Três?', lines: 2 }, { is, figure: { same: 4, at: 'inside' } });
+    expect(idsOf(fresh)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(blocksV1(fresh).at(-1)).toMatchObject([{ id: 6 }, { id: 7, piece: { at: 'in' } }]);
+  });
+  it('puts one that came, and says why not when none did', () => {
+    const given: SheetPieceV1 = { ...NEW, is: 'figure', after: 5, figure: { file: 2, wide: 5 } };
+    const how = { title: '', drop: [], put: [given] };
+    const brought = new Map([[given, figure({ mark: 'cd'.repeat(16) })]]);
+    const put = sheetAfter(SHEET, how, brought);
+    expect('sheet' in put && put.sheet.at(-1)).toEqual({
+      id: 6,
+      piece: figure({ mark: 'cd'.repeat(16), at: 'in', wide: 5 }),
+    });
+    expect(sheetAfter(SHEET, how)).toEqual({ why: 'Essa peça não é uma figura.' });
+    // In the place of the one that is there, which keeps its caption and not what it showed.
+    const other = { ...given, n: 4, after: 0, figure: { file: 2 } };
+    const map = figure({ mark: 'cd'.repeat(16), alt: 'Um mapa', tall: 1 });
+    const changed = sheetAfter(SHEET, { ...how, put: [other] }, new Map([[other, map]]));
+    expect('sheet' in changed && pieceOf(changed.sheet, 4)).toEqual({ ...map, at: 'in' });
+    expect(spotAt(SHEET, 4, undefined)).toEqual({ beside: 3, at: 'in' });
+    expect(spotAt(SHEET, 2, 'before')).toEqual({ beside: 1 });
+  });
+});
+it('is in the story by the question it is of', () => {
+  const told = (now: LessonSheetV1) =>
+    storyOf({ sheet: SHEET, look: USUAL }, { sheet: now, look: USUAL });
+  expect(told(SHEET.filter(({ id }) => id !== 4))).toBe('Saiu a figura da questão 1');
+  const smaller = { id: 4, piece: figure({ at: 'in', wide: 5 }) };
+  expect(told(withChangeV1(SHEET, { do: 'put', after: null, ...smaller }))).toBe(
+    'Mudou a figura da questão 1 (tamanho)',
+  );
+});
+
+const file = readFileSync('src/teachers/cloud/assets/novo.docx');
+const blank = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer;
+const about = { teacher: 'Helena Duarte', room: null, subject: 'Português', letterhead: null };
+const wordOf = async (sheet: LessonSheetV1, look = USUAL, letterhead = jpeg(2000, 255, 4096)) => {
+  const figures = new Map([[MARK, jpeg(800, 400)]]);
+  const [made] = await documentsOf(blank, sheet, { ...about, letterhead, figures }, look);
+  const body = await made!.body.arrayBuffer();
+  const parts = new Map(partsIn(body).map((part) => [nameOf(part), part]));
+  const text = async (name: string) => new TextDecoder().decode(await openedPart(parts.get(name)!));
+  return { body, parts, text, xml: await text('word/document.xml') };
+};
+describe('in the Word', () => {
+  it('it is between what is asked and the answers, all of it on one page', async () => {
+    const { xml, parts, text } = await wordOf(SHEET);
+    const lines = xml.match(/<w:p>.*?<\/w:p>/gu)!;
+    const at = lines.findIndex((line) => line.includes('Um?'));
+    expect(lines[at + 1]).toContain(`r:embed="figura-${MARK}"`);
+    expect(lines[at + 1]).toContain('descr="O ciclo da água"');
+    expect(lines[at + 2]).toContain('a) 1');
+    // All but the last of the question stay with the next.
+    const stays = lines.slice(at, at + 6).map((line) => line.includes('<w:keepNext/>'));
+    expect(stays).toEqual([true, true, true, true, true, false]);
+    expect(parts.get(mediaOf(MARK))!.body).toEqual(jpeg(800, 400));
+    const links = await text('word/_rels/document.xml.rels');
+    expect(links).toContain(`Id="figura-${MARK}"`);
+    expect(links).toContain('Id="cabecalho"');
+  });
+  it('it has its caption, and the same number for no two of them', async () => {
+    const two = [...SHEET, { id: 6, piece: figure({ text: 'A & B', alt: 'um "rio"' }) }];
+    const { xml, parts } = await wordOf(two);
+    expect(xml).toContain('A &amp; B');
+    expect(xml).toContain('descr="um &quot;rio&quot;"');
+    const numbers = [...xml.matchAll(/<wp:docPr id="(\d+)"/gu)].map(([, id]) => id);
+    expect(numbers).toEqual(['2', '3']);
+    expect([...parts.keys()].filter((name) => name.includes('media/figura'))).toHaveLength(1);
+  });
+  it('it fits in the column, and is never taller than the page', async () => {
+    const large = [...SHEET.slice(0, 3), { id: 4, piece: figure({ at: 'in', wide: 20 }) }];
+    const wideOf = async (columns: 1 | 2) => {
+      const { xml } = await wordOf(large, { columns, space: 'usual' });
+      return Number(/<wp:extent cx="(\d+)"/u.exec(xml)![1]) / 360_000;
+    };
+    expect(await wideOf(1)).toBeCloseTo(20, 1);
+    expect(await wideOf(2)).toBeCloseTo(9.375, 2);
+    expect(sizeIn(20, { wide: 20, tall: 4 })).toEqual({ wide: 5, tall: 20 });
+    expect(acrossOf({ sheet: large, look: { columns: 2, space: 'usual' } })).toBeCloseTo(9.375);
+  });
+});
+
+describe('the pictures', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    drawn.bytes = jpeg(800, 400);
+  });
+  const open = () => import('../../src/teachers/home/lesson/figure-store');
+  it('are drawn again on the device, and begin at a size that fits a question', async () => {
+    const { figureFrom } = await open();
+    const made = await figureFrom(new Blob(['x']), 'rio');
+    expect(made).toMatchObject({ is: 'figure', text: '', alt: 'rio', tall: 0.5, wide: 8 });
+    expect(made.mark).toMatch(/^[\da-f]{32}$/u);
+    drawn.bytes = jpeg(400, 800);
+    expect((await figureFrom(new Blob(['x']), '')).wide).toBe(3.5);
+  });
+  it('are refused when the browser does not open them, and say why', async () => {
+    const { figureFrom } = await open();
+    drawn.bytes = null;
+    await expect(figureFrom(new Blob(['<svg/>']), '')).rejects.toThrow(/Use JPG ou PNG/u);
+  });
+  it('come back out of the Word when the device lost them, and are missed when they are nowhere', async () => {
+    const { figuresOf, figureAddress, isUnseen } = await open();
+    expect(isUnseen(SHEET)).toBe(true);
+    await expect(figuresOf(SHEET, async () => null)).rejects.toThrow(/Ponha de novo/u);
+    expect(figureAddress(MARK)).toBeNull();
+    const { body } = await wordOf(SHEET);
+    // What comes back is known by what is in it: another picture is not the one of this mark.
+    const sum = await crypto.subtle.digest('SHA-256', jpeg(800, 400));
+    const mark = Buffer.from(sum).toString('hex').slice(0, 32);
+    const own = SHEET.map((one) =>
+      one.id === 4 ? { id: 4, piece: figure({ at: 'in', mark }) } : one,
+    );
+    const figures = new Map([[mark, jpeg(800, 400)]]);
+    const [made] = await documentsOf(blank, own, { ...about, figures }, USUAL);
+    const again = await figuresOf(own, async () => made!.body.arrayBuffer());
+    expect(again.get(mark)).toEqual(jpeg(800, 400));
+    expect(body.byteLength).toBeGreaterThan(0);
+  });
+  it('are called by the name of the file only when it says something', async () => {
+    const { altOf } = await open();
+    expect(
+      ['ciclo-da-agua.png', 'IMG_2041.jpg', 'WhatsApp Image.jpeg', 'foto.png'].map(altOf),
+    ).toEqual(['ciclo da agua', '', '', '']);
+  });
+});

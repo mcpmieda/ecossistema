@@ -20,7 +20,8 @@ const LOST = 'Uma figura não está mais neste aparelho. Ponha de novo ou tire d
 const OTHER = 'Esse arquivo não é uma figura que eu consiga abrir. Use JPG ou PNG.';
 const HEAVY = 'Essa figura é pesada demais. Use uma menor.';
 
-const store = () => caches.open(`folha-figuras ${deviceOwner()}`);
+/** Some browsers have none, and say so only when it is asked for. */
+const store = async () => caches.open(`folha-figuras ${deviceOwner()}`);
 const addressOf = (mark: string) => `/folha/${mark}`;
 /** By their marks: null is of one that is nowhere. */
 const known = new Map<string, Bytes | null>();

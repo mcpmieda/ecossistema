@@ -180,19 +180,19 @@ function figureOf({ text, figure = {} }: SheetPieceV1, old: FigureV1): FigureV1 
 export type Brought = ReadonlyMap<SheetPieceV1, FigureV1>;
 /** A figure with another picture: it has to come before it goes in the sheet. */
 export const isToBring = ({ is, n, figure }: SheetPieceV1) =>
-  is === 'figure' && (!n || Boolean(figure?.file));
+  is === 'figure' && !figure?.same && (!n || Boolean(figure?.file));
 /** The piece as it is to be, or why it cannot be. */
 function pieceOf(
   given: SheetPieceV1,
   old: LessonPieceV1 | undefined,
-  brought: Brought,
+  brought: FigureV1 | undefined,
 ): LessonPieceV1 | string {
   if (old?.is === 'title') return 'O título se muda em title.';
   const { text, options, lines, answer, worth, figure } = given;
-  const picture = brought.get(given) ?? (old?.is === 'figure' ? old : null);
+  const picture = brought ?? (old?.is === 'figure' ? old : null);
   if (picture) {
-    const was = old?.is === 'figure' ? { ...old, mark: picture.mark, tall: picture.tall } : picture;
-    return figureOf(given, was);
+    const { mark, tall, alt } = picture;
+    return figureOf(given, old?.is === 'figure' ? { ...old, mark, tall, alt } : picture);
   }
   // Only its place was said.
   if (old && !text && !options.length && !lines && !answer && !worth && !figure) return old;
@@ -207,10 +207,7 @@ function pieceOf(
 }
 /** What is done to the sheet, or why it cannot be. */
 type Change = ((sheet: LessonSheetV1) => LessonSheetV1) | string;
-const one =
-  (change: LessonChangeV1): Change =>
-  (sheet) =>
-    withChangeV1(sheet, change);
+const one = (change: LessonChangeV1) => (sheet: LessonSheetV1) => withChangeV1(sheet, change);
 const noPiece = (n: number) => `A folha não tem a peça ${n}.`;
 function titled(sheet: LessonSheetV1, text: string, worth: number | undefined): Change[] {
   const old = sheet.find(({ piece }) => piece.is === 'title');
@@ -221,13 +218,15 @@ function titled(sheet: LessonSheetV1, text: string, worth: number | undefined): 
 }
 type Spot = { beside: number | null; at?: FigureV1['at'] };
 const AT = { before: 'over', inside: 'in', after: 'under' } as const;
-/** Where a figure goes, of the piece in the place `n` and of what was said of it. */
+/** Where a figure goes, of the piece in the place `n` and of what was said of it. With a place in a question and no piece,
+ * it is of the last question: also of one that was just put. */
 export function spotAt(
   sheet: LessonSheetV1,
   n: number,
   said: NonNullable<SheetPieceV1['figure']>['at'],
 ): Spot {
-  const piece = sheet[n - 1];
+  const asked = said ? sheet.filter(({ piece }) => piece.is === 'question').at(-1) : undefined;
+  const piece = n ? sheet[n - 1] : asked;
   if (!piece) return { beside: null };
   const question = blocksV1(sheet)
     .find((block) => block.includes(piece))
@@ -238,39 +237,55 @@ export function spotAt(
   }
   return { beside: (said === 'before' ? sheet[n - 2] : piece)?.id ?? null };
 }
+/** What is put there as the piece `own`; `old` when there was one. */
+type Placing = { given: SheetPieceV1; own: number; old: LessonPieceV1 | undefined };
+const isMoved = ({ n, after }: SheetPieceV1) => after > 0 && after !== n;
+/** A figure goes to its place in the question it is put beside. */
+function putsFigure(sheet: LessonSheetV1, figure: FigureV1, { given, own, old }: Placing): Change {
+  const at = given.figure?.at;
+  const stays = one({ do: 'put', id: own, after: null, piece: figure });
+  if (old && !isMoved(given) && !at) return stays;
+  const beside = isMoved(given) || !old ? given.after : given.n;
+  return (now) => {
+    const spot = spotAt(beside ? sheet : now, beside, at);
+    // One that is of no question is beside nothing but itself.
+    if (spot.beside === own) return stays(now);
+    const put = [{ id: own, piece: { ...figure, at: spot.at } }];
+    return besideV1(withChangeV1(now, { do: 'drop', id: own }), spot.beside, put);
+  };
+}
+/** Any other goes after another one, or stays where it was. */
+function putsPiece(
+  sheet: LessonSheetV1,
+  piece: LessonPieceV1,
+  { given, own, old }: Placing,
+  after: number | null,
+): Change {
+  const put = { do: 'put', id: own, after, piece } as const;
+  // Its figures go with it: next to one of them it is where it was.
+  const its = old ? withItsV1(sheet, own) : [];
+  if (!old || !isMoved(given) || its.some(({ id }) => id === after)) return one(put);
+  return (now) => {
+    const moved = withItsV1(withChangeV1(now, put), own);
+    return besideV1(withChangeV1(now, { do: 'drop', id: own }), after, moved);
+  };
+}
 function puts(sheet: LessonSheetV1, all: ActionV1<'sheet'>['put'], brought: Brought): Change[] {
   let id = Math.max(0, ...sheet.map((its) => its.id));
   /** Two that go after the same piece stay in the order they came. */
   const last = new Map<number, number>();
-  return all.flatMap((given): Change[] => {
+  return all.map((given): Change => {
     const old = sheet[given.n - 1];
-    if (given.n && !old) return [noPiece(given.n)];
-    const piece = pieceOf(given, old?.piece, brought);
-    if (typeof piece === 'string') return [piece];
-    const isMoved = given.after > 0 && given.after !== given.n;
-    const own = old?.id ?? (id += 1);
-    const at = given.figure?.at;
-    const spot =
-      piece.is === 'figure' && (!old || isMoved || at)
-        ? spotAt(sheet, isMoved || !old ? given.after : given.n, at)
-        : null;
-    // One that is of no question is beside nothing but itself.
-    if (piece.is === 'figure' && spot && spot.beside !== own) {
-      const put = [{ id: own, piece: { ...piece, at: spot.at } }];
-      return [(now) => besideV1(withChangeV1(now, { do: 'drop', id: own }), spot.beside, put)];
-    }
-    const before = last.get(given.after) ?? sheet[given.after - 1]?.id ?? null;
-    const put = { do: 'put', id: own, after: before, piece } as const;
-    if (given.after) last.set(given.after, own);
-    // Its figures go with it: next to one of them it is where it was.
-    const its = old ? withItsV1(sheet, own) : [];
-    if (!isMoved || !old || its.some((each) => each.id === before)) return [one(put)];
-    return [
-      (now) => {
-        const moved = withItsV1(withChangeV1(now, put), own);
-        return besideV1(withChangeV1(now, { do: 'drop', id: own }), before, moved);
-      },
-    ];
+    if (given.n && !old) return noPiece(given.n);
+    const same = sheet[(given.figure?.same ?? 0) - 1]?.piece;
+    const picture = same?.is === 'figure' ? same : brought.get(given);
+    const piece = pieceOf(given, old?.piece, picture);
+    if (typeof piece === 'string') return piece;
+    const placing = { given, own: old?.id ?? (id += 1), old: old?.piece };
+    if (piece.is === 'figure') return putsFigure(sheet, piece, placing);
+    const after = last.get(given.after) ?? sheet[given.after - 1]?.id ?? null;
+    if (given.after) last.set(given.after, placing.own);
+    return putsPiece(sheet, piece, placing, after);
   });
 }
 const drops = (sheet: LessonSheetV1, all: readonly number[]): Change[] =>

@@ -2,7 +2,15 @@
 import './invented-school';
 import { Blob as NodeBlob } from 'node:buffer';
 import { readFileSync } from 'node:fs';
-import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
@@ -26,6 +34,10 @@ vi.mock('../../src/teachers/cloud/cloud-server', async (original) =>
   (await import('../support/nuvem-v1')).NUVEM.instead(original as never),
 );
 
+/** The browser of the test draws no picture. */
+vi.mock('../../src/teachers/cloud/robot/light', () => ({
+  openPicture: async () => ({ draw: async () => jpeg(800, 400), close: () => undefined }),
+}));
 // The one of the test's page does not open what is packed, as a browser's does.
 vi.stubGlobal('Blob', NodeBlob);
 
@@ -371,6 +383,40 @@ describe('the page of the sheet', () => {
     await user.keyboard('{Escape}');
     await vi.waitFor(() => expect(seen()).toEqual(['Frações', 'Um?', 'Dois?']));
   });
+  it('has a figure where it was asked for, with what can be done to it in sight', async () => {
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:figura' }));
+    const user = await opened();
+    await user.click(screen.getByRole('button', { name: 'Pôr figura na questão 1' }));
+    expect(await screen.findByText('Na questão 1')).toBeTruthy();
+    const field = screen.getByLabelText('Figura para a folha');
+    fireEvent.change(field, { target: { files: [new File(['x'], 'ciclo-da-agua.png')] } });
+    const question = screen.getByRole('group', { name: 'Questão 1', hidden: true });
+    const figure = await within(question).findByRole('img', { hidden: true });
+    expect([figure.getAttribute('alt'), figure.getAttribute('src')]).toEqual([
+      'ciclo da agua',
+      'blob:figura',
+    ]);
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const does = (name: string) => user.click(screen.getByRole('button', { name }));
+    const wide = () => figure.closest('figure')!.querySelector('output')!.textContent;
+    await does('Deixar a figura menor');
+    expect(wide()).toBe('6,4 cm');
+    await does('Deixar a figura maior');
+    expect(wide()).toBe('8 cm');
+    const caption = screen.getByRole('textbox', { name: 'Legenda da figura' });
+    fireEvent.change(caption, { target: { value: 'Figura 1' } });
+    fireEvent.blur(caption);
+    await does('Subir a figura');
+    expect(within(question).queryByRole('img')).toBeNull();
+    // It is over the first question now, and goes with it.
+    await user.click(screen.getByRole('button', { name: 'Mudar a questão 1' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Duplicar' }));
+    expect(screen.getAllByRole('img', { name: 'ciclo da agua' })).toHaveLength(2);
+    await user.click(screen.getAllByRole('button', { name: 'Tirar a figura' })[0]!);
+    expect(screen.getAllByRole('img', { name: 'ciclo da agua' })).toHaveLength(1);
+    await does('Desfazer a última mudança da folha');
+    expect(screen.getAllByRole('img', { name: 'ciclo da agua' })).toHaveLength(2);
+  });
   it('is written on, and asks by the number that is seen', async () => {
     await written();
     cleanup();
@@ -412,7 +458,13 @@ describe('the Word documents', () => {
     },
     { id: 3, piece: question('Explique.\nCom suas palavras.', { answer: '' }) },
   ];
-  const about = { teacher: 'Helena Duarte', room: null, subject: 'Português', letterhead: null };
+  const about = {
+    teacher: 'Helena Duarte',
+    room: null,
+    subject: 'Português',
+    letterhead: null,
+    figures: new Map(),
+  };
   const linesOf = async (body: Blob) => {
     const item = { name: 'a.docx', kind: 'file' } as Parameters<typeof readWords>[0];
     const { lines } = await readWords(item, async () => body.arrayBuffer());

@@ -2351,23 +2351,27 @@ export function useAssistant({
     if (typeof brought === 'string') return fail(brought, read, true);
     const { sheet, about, term } = lesson.now();
     const isNew = !sheet.length;
-    const picks = read.did.put
-      .filter(isToPick)
-      .map(({ n, after, figure }) =>
-        n ? { beside: null, instead: sheet[n - 1]?.id } : spotAt(sheet, after, figure?.at),
-      );
+    const waits = read.did.put.filter(isToPick);
     const choose = () => {
       goToHashV1('#folha');
-      lesson.pick(picks);
+      // Of the last question when it says no piece: also of one that was just written.
+      const now = lesson.now().sheet;
+      lesson.pick(
+        waits.map(({ n, after, figure }) =>
+          n
+            ? { beside: null, instead: sheet[n - 1]?.id }
+            : spotAt(after ? sheet : now, after, figure?.at),
+        ),
+      );
       note(PICK, 'show');
       return cameOf(PICK, read, true);
     };
-    if (picks.length && !isNew && !title && !worth && !put.length && !drop.length) return choose();
+    if (waits.length && !isNew && !title && !worth && !put.length && !drop.length) return choose();
     const place = isNew ? placeFor() : null;
     const its = SCHOOL.classes.find(({ id }) => id === about) ?? group;
     const named = title && titleAs(title, place?.of ?? { group: its, term });
     const after = sheetAfter(sheet, { title: named, put, drop, worth }, brought);
-    const isBare = isNew && !put.length && (named || picks.length > 0);
+    const isBare = isNew && !put.length && (named || waits.length > 0);
     if ('why' in after && !isBare) return fail(after.why, read, true);
     goToHashV1('#folha');
     const pieces = 'sheet' in after ? after.sheet : [];
@@ -2388,7 +2392,7 @@ export function useAssistant({
         return { line: why ? `Desfiz, mas na Nuvem ficou. ${why}` : 'Desfiz.' };
       },
     });
-    if (picks.length) return choose();
+    if (waits.length) return choose();
     const line = put.length ? 'Escrevi na folha.' : 'Mudei a folha.';
     setAnswer({ kind: 'said', line, mood: 'show', action: undoing(entry) });
     rememberWritten(text, line, isNew);

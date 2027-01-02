@@ -123,7 +123,7 @@ function figureOf(figure: FigureV1, number: number, { wide, letter }: OnPaper): 
   const size = sizeIn(wide, figure);
   const looks = { isCentred: true, over: letter / 2, under: figure.text ? 0 : letter / 3 };
   // The first one is of the letterhead.
-  const picture = drawing(linkOf(figure), { ...size, alt: figure.alt, number: number + 2 });
+  const picture = drawing(linkOf(figure), { ...size, alt: figure.alt, number: number + 1 });
   const caption = figure.text && run({ text: figure.text, letter: CAPTION });
   return [
     [picture, looks],

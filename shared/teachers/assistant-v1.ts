@@ -235,9 +235,15 @@ export type SheetPieceV1 = {
   answer: string;
   /** Of a question, in points; under zero takes it off. */
   worth?: number;
-  /** Where it goes at the piece it is `after`, how wide it is, in centimetres, what is seen in it and, by its number in
-   * the list of the teacher's files, the picture that it is. */
-  figure?: { at?: '' | 'before' | 'inside' | 'after'; wide?: number; alt?: string; file?: number };
+  /** Where it goes at the piece it is `after`, how wide it is, in centimetres, what is seen in it and which picture it is:
+   * a `file`, by its number in the list of the teacher's, or the `same` as another figure of the sheet, by its place. */
+  figure?: {
+    at?: '' | 'before' | 'inside' | 'after';
+    wide?: number;
+    alt?: string;
+    file?: number;
+    same?: number;
+  };
 };
 export type ActionV1<Do extends AssistantActionV1['do']> = Extract<AssistantActionV1, { do: Do }>;
 
