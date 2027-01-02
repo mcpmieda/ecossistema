@@ -90,9 +90,12 @@ export function MarkField({
   absent,
   max: worth,
   locked = false,
+  of,
   onMark,
 }: Readonly<{
   student: Pick<Student, 'id' | 'name'>;
+  /** The assessment, where no head of a column says it to who hears the page. */
+  of?: string;
   /** Where it is in a table of grades. */
   at?: { column: number; line: number };
   /** Where the grade is; nothing for one that is not of the school yet. */
@@ -159,7 +162,7 @@ export function MarkField({
         inputMode="decimal"
         enterKeyHint="go"
         autoComplete="off"
-        aria-label={`Nota de ${student.name}`}
+        aria-label={`${of ? `${of}, nota` : 'Nota'} de ${student.name}`}
         aria-invalid={invalid}
         data-grade={place && keyOf(place)}
         data-state={mark === 'NF' && absent ? 'typed' : stateOf(mark)}
