@@ -3,6 +3,7 @@
  * lends it a hand with the files, and takes it back as it closes.
  */
 import type { CloudReadV1, CloudTrailV1, FilesOrderV1 } from '../../../../shared/teachers/cloud-v1';
+import type { Thing } from './steps';
 
 /** What came of a request, for the robot to tell. */
 export type FilesAnswer = {
@@ -46,6 +47,8 @@ export type FilesHand = {
   readonly ends: (how: How) => Promise<FilesAnswer | null>;
   /** The files there are to choose from now, each with its number. */
   readonly told: () => readonly string[];
+  /** One of them, by the number it was told with. */
+  readonly thing: (n: number) => Thing | null;
   /** The next thing that is wrong in the test that is open and was not told yet; each is told once. */
   readonly notice: () => string | null;
   /** Claude looks for more of them, once for each test; null when there is nothing to look in. */
@@ -76,6 +79,7 @@ let far: typeof import('./afar') | null = null;
 export const bringAfar = async () => (far ??= await import('./afar'));
 /** The files there are to choose from, in the Nuvem or found from another page. */
 export const filesTold = (): readonly string[] => (lent ?? far?.afarHand)?.told() ?? [];
+export const fileAsked = (n: number): Thing | null => (lent ?? far?.afarHand)?.thing(n) ?? null;
 /** What was asked along with a reading, once the request ends. */
 export const endsFiles: FilesHand['ends'] = async (how) =>
   (await (lent ?? far?.afarHand)?.ends(how)) ?? null;

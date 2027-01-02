@@ -227,13 +227,17 @@ export type AssistantActionV1 =
 export type SheetPieceV1 = {
   n: number;
   after: number;
-  is: 'section' | 'text' | 'item' | 'question';
+  is: 'section' | 'text' | 'item' | 'question' | 'figure';
+  /** Of a figure, what is written under it. */
   text: string;
   options: readonly string[];
   lines: number;
   answer: string;
   /** Of a question, in points; under zero takes it off. */
   worth?: number;
+  /** Where it goes at the piece it is `after`, how wide it is, in centimetres, what is seen in it and, by its number in
+   * the list of the teacher's files, the picture that it is. */
+  figure?: { at?: '' | 'before' | 'inside' | 'after'; wide?: number; alt?: string; file?: number };
 };
 export type ActionV1<Do extends AssistantActionV1['do']> = Extract<AssistantActionV1, { do: Do }>;
 

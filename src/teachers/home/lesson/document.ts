@@ -1,5 +1,7 @@
 import {
+  blocksV1,
   LESSON_KEY_V1,
+  type FigureV1,
   type LessonPieceV1,
   type LessonSheetV1,
 } from '../../../../shared/teachers/lesson-sheet-v1';
@@ -8,12 +10,16 @@ import { probePhotoSourceV1 } from '../../../../shared/student-photos/source-pro
 import { withParts, type Bytes } from '../../cloud/robot/zip-write';
 import { filesIn } from '../papers/zip';
 import {
+  CAPTION,
+  columnWide,
+  isGiven,
   LINE,
   measured,
   PAPER,
   POINT,
   roomOf,
   ROOMY_MARGIN,
+  sizeIn,
   type Look,
   type Measures,
 } from './paper';
@@ -81,6 +87,20 @@ function paragraph(inside: string, looks: Looks = {}): string {
   return `<w:p><w:pPr>${said.filter(Boolean).join('')}</w:pPr>${inside}</w:p>`;
 }
 
+/** In the measure of a picture, of which there are so many in a centimetre. */
+const FINE = 360_000;
+const SPACE = 'http://schemas.openxmlformats.org/drawingml/2006';
+/** A picture in the line, of that size in centimetres; each in a document has a number of its own. */
+function drawing(
+  link: string,
+  { number, alt, wide, tall }: { number: number; alt: string; wide: number; tall: number },
+): string {
+  const size = `cx="${Math.round(wide * FINE)}" cy="${Math.round(tall * FINE)}"`;
+  const named = `id="${number}" name="Figura ${number}"`;
+  const told = safe(alt).replaceAll('"', '&quot;');
+  return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent ${size}/><wp:docPr ${named} descr="${told}"/><a:graphic xmlns:a="${SPACE}/main"><a:graphicData uri="${SPACE}/picture"><pic:pic xmlns:pic="${SPACE}/picture"><pic:nvPicPr><pic:cNvPr ${named}/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${link}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${size}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+}
+
 type Question = Extract<LessonPieceV1, { is: 'question' }>;
 type OnPaper = Measures & {
   /** Of a column. */
@@ -88,43 +108,86 @@ type OnPaper = Measures & {
   /** In Matemática the room is for the sums, and has no lines. */
   isForSums: boolean;
 };
+/** What goes in a paragraph, and how it looks. */
+type Written = readonly [inside: string, looks?: Looks];
+/** All of it on one page. */
+const together = (all: readonly Written[]) =>
+  all
+    .map(([inside, looks], at) =>
+      paragraph(inside, { ...looks, isWithNext: at < all.length - 1 || looks?.isWithNext }),
+    )
+    .join('');
+const linkOf = ({ mark }: Pick<FigureV1, 'mark'>) => `figura-${mark}`;
+/** A figure and what is written under it, the `number` of them that there is before it. */
+function figureOf(figure: FigureV1, number: number, { wide, letter }: OnPaper): Written[] {
+  const size = sizeIn(wide, figure);
+  const looks = { isCentred: true, over: letter / 2, under: figure.text ? 0 : letter / 3 };
+  // The first one is of the letterhead.
+  const picture = drawing(linkOf(figure), { ...size, alt: figure.alt, number: number + 2 });
+  const caption = figure.text && run({ text: figure.text, letter: CAPTION });
+  return [
+    [picture, looks],
+    ...(caption ? [[caption, { isCentred: true, over: 2, under: letter / 3 }] as const] : []),
+  ];
+}
 /** "(2,0) ", before what is asked. */
 const worthIn = ({ worth }: Question) => (worth ? `(${pointsOf(worth)}) ` : '');
-function questionOf(question: Question, number: number, on: OnPaper): string {
+/** What is asked, and what it is answered in. */
+function questionOf(question: Question, number: number, on: OnPaper): [Written, Written[]] {
   const { letter, line, more, wide, isForSums } = on;
   // What is between two lines goes over each: every program keeps it, and not every one a line of a height.
   const over = line / POINT - (letter * LINE) / POINT;
   const ruled = isForSums ? undefined : wide;
-  const under = [
-    ...question.options.map((option, at) => run({ text: `${LETTERS[at]}) ${option}`, letter })),
-    ...Array.from({ length: roomOf(question, more) }, () => null),
-  ];
   const asked =
     run({ text: `${number}. ${worthIn(question)}`, letter, isBold: true }) +
     run({ text: question.text, letter });
   return [
-    paragraph(asked, { isWithNext: under.length > 0, over: letter }),
-    ...under.map((option, at) => {
-      const isWithNext = at < under.length - 1;
-      if (option !== null) return paragraph(option, { isWithNext });
-      return paragraph(run({ text: '\t', letter }), { isWithNext, over, ruled });
-    }),
-  ].join('');
+    [asked, { over: letter }],
+    [
+      ...question.options.map((option, at): Written => [
+        run({ text: `${LETTERS[at]}) ${option}`, letter }),
+      ]),
+      ...Array.from({ length: roomOf(question, more) }, (): Written => [
+        run({ text: '\t', letter }),
+        { over, ruled },
+      ]),
+    ],
+  ];
+}
+function plainOf(piece: Exclude<LessonPieceV1, Question | FigureV1>, { letter }: OnPaper): string {
+  if (piece.is === 'title') return '';
+  if (piece.is === 'section')
+    return paragraph(run({ text: piece.text, letter: letter + 1, isBold: true }), {
+      isWithNext: true,
+      over: letter,
+    });
+  const text = piece.is === 'item' ? `• ${piece.text}` : piece.text;
+  return paragraph(run({ text, letter }), { over: piece.is === 'item' ? 2 : letter / 2 });
 }
 function piecesOf(sheet: LessonSheetV1, on: OnPaper): string {
-  const { letter } = on;
-  let number = 0;
-  return sheet
-    .map(({ piece }) => {
-      if (piece.is === 'question') return questionOf(piece, ++number, on);
-      if (piece.is === 'title') return '';
-      if (piece.is === 'section')
-        return paragraph(run({ text: piece.text, letter: letter + 1, isBold: true }), {
-          isWithNext: true,
-          over: letter,
-        });
-      const text = piece.is === 'item' ? `• ${piece.text}` : piece.text;
-      return paragraph(run({ text, letter }), { over: piece.is === 'item' ? 2 : letter / 2 });
+  let [asked, drawn] = [0, 0];
+  return blocksV1(sheet)
+    .map((block) => {
+      const question = questionsIn(block)[0];
+      const [what, answers] = question ? questionOf(question, (asked += 1), on) : [null, []];
+      const figuresAt = (at?: FigureV1['at']) =>
+        block.flatMap(({ piece }) =>
+          piece.is === 'figure' && (!question || piece.at === at)
+            ? figureOf(piece, (drawn += 1), on)
+            : [],
+        );
+      if (what)
+        return together([
+          ...figuresAt('over'),
+          what,
+          ...figuresAt('in'),
+          ...answers,
+          ...figuresAt('under'),
+        ]);
+      const { piece } = block[0]!;
+      return piece.is === 'figure' || piece.is === 'question'
+        ? together(figuresAt())
+        : plainOf(piece, on);
     })
     .join('');
 }
@@ -133,20 +196,15 @@ const questionsIn = (sheet: LessonSheetV1) =>
   sheet.flatMap(({ piece }) => (piece.is === 'question' ? [piece] : []));
 export const hasAnswers = (sheet: LessonSheetV1) => questionsIn(sheet).some(({ answer }) => answer);
 
-/** In the measure of a picture, of which there are so many in a centimetre. */
-const FINE = 360_000;
 const PICTURE = 'timbre';
 const HEADER = 'cabecalho';
 const DECLARED = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 /** The letterhead from side to side, in its own shape. */
 function letterheadOf(image: Bytes): string {
   const { width, height } = probePhotoSourceV1(image);
-  const wide = (PAPER.wide - 2 * PAPER.margin) * FINE;
-  const size = `cx="${Math.round(wide)}" cy="${Math.round((wide * height) / width)}"`;
-  const space = 'http://schemas.openxmlformats.org/drawingml/2006';
-  return paragraph(
-    `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent ${size}/><wp:docPr id="1" name="Timbre" descr="Timbre da escola"/><a:graphic xmlns:a="${space}/main"><a:graphicData uri="${space}/picture"><pic:pic xmlns:pic="${space}/picture"><pic:nvPicPr><pic:cNvPr id="1" name="Timbre"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${PICTURE}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${size}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`,
-  );
+  const wide = PAPER.wide - 2 * PAPER.margin;
+  const size = { wide, tall: (wide * height) / width };
+  return paragraph(drawing(PICTURE, { ...size, number: 1, alt: 'Timbre da escola' }));
 }
 const canPrint = (image: Bytes) => {
   try {
@@ -164,6 +222,7 @@ type About = {
   /** "6C", when it is for only one class. */
   room: string | null;
   letterhead: Bytes | null;
+  figures: Figures;
 };
 /** As many letters as fit in the name of the teacher, before the subject begins. */
 const NAME = 25;
@@ -227,10 +286,14 @@ const titleOn = (title: string) =>
 const RELATIONS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const relation = (id: string, kind: string, target: string) =>
   `<Relationship Id="${id}" Type="${RELATIONS}/${kind}" Target="${target}"/>`;
+/** The pictures of a sheet, by their marks. */
+export type Figures = ReadonlyMap<string, Bytes>;
+/** Where a figure is in the file: if the device loses it, it comes back from there. */
+export const mediaOf = (mark: string) => `word/media/${linkOf({ mark })}.jpeg`;
 async function documentWith(
   blank: ArrayBuffer,
   body: string,
-  picture: Bytes | null = null,
+  { letterhead = null, figures = new Map() }: { letterhead?: Bytes | null; figures?: Figures } = {},
 ): Promise<Blob> {
   const textOf = (name: string) =>
     filesIn(blank)
@@ -241,36 +304,34 @@ async function documentWith(
     'word/_rels/document.xml.rels',
     '[Content_Types].xml',
   ];
+  const withIn = async (name: string, end: string, more: readonly string[]) =>
+    (await textOf(name)).replace(end, more.join('') + end);
   const text = await textOf(NAME);
-  const whole = text.replace(/<w:body>[\s\S]*<\/w:body>/u, () => `<w:body>${body}</w:body>`);
-  if (!picture) return withParts(blank, new Map([[NAME, whole]]));
-  const withIn = async (name: string, end: string, more: string) =>
-    (await textOf(name)).replace(end, more + end);
-  // The header has the same names for things as the document.
-  const names = /<w:document([^>]*)>/u.exec(text)![1];
-  const type = 'application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml';
-  const link = relation(PICTURE, 'image', `media/${PICTURE}.jpeg`);
-  return withParts(
-    blank,
-    new Map<string, string | Bytes>([
-      [
-        TYPES,
-        await withIn(
-          TYPES,
-          '</Types>',
-          `<Override PartName="/word/${HEADER}.xml" ContentType="${type}"/>`,
-        ),
-      ],
-      [NAME, whole],
-      [LINKS, await withIn(LINKS, '</Relationships>', relation(HEADER, 'header', `${HEADER}.xml`))],
-      [`word/${HEADER}.xml`, `${DECLARED}<w:hdr${names}>${letterheadOf(picture)}</w:hdr>`],
-      [
+  const links = [...figures.keys()].map((mark) =>
+    relation(linkOf({ mark }), 'image', mediaOf(mark).replace('word/', '')),
+  );
+  const parts = new Map<string, string | Bytes>([
+    [NAME, text.replace(/<w:body>[\s\S]*<\/w:body>/u, () => `<w:body>${body}</w:body>`)],
+    ...[...figures].map(([mark, bytes]) => [mediaOf(mark), bytes] as const),
+  ]);
+  if (letterhead) {
+    // The header has the same names for things as the document.
+    const names = /<w:document([^>]*)>/u.exec(text)![1];
+    const type = 'application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml';
+    const link = relation(PICTURE, 'image', `media/${PICTURE}.jpeg`);
+    const told = `<Override PartName="/word/${HEADER}.xml" ContentType="${type}"/>`;
+    links.push(relation(HEADER, 'header', `${HEADER}.xml`));
+    parts
+      .set(TYPES, await withIn(TYPES, '</Types>', [told]))
+      .set(`word/${HEADER}.xml`, `${DECLARED}<w:hdr${names}>${letterheadOf(letterhead)}</w:hdr>`)
+      .set(
         `word/_rels/${HEADER}.xml.rels`,
         `${DECLARED}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${link}</Relationships>`,
-      ],
-      [`word/media/${PICTURE}.jpeg`, picture],
-    ]),
-  );
+      )
+      .set(`word/media/${PICTURE}.jpeg`, letterhead);
+  }
+  if (links.length) parts.set(LINKS, await withIn(LINKS, '</Relationships>', links));
+  return withParts(blank, parts);
 }
 /** What a student gets, as the school's own tests are. */
 function forStudents(
@@ -281,27 +342,26 @@ function forStudents(
   look: Look,
 ): Promise<Blob> {
   const measures = measured(sheet, look);
-  const { columns, gap } = measures;
-  const wide = (PAPER.wide - 2 * PAPER.margin - gap * (columns - 1)) / columns;
   const isForSums = about.subject === 'Matemática';
-  const picture = about.letterhead && canPrint(about.letterhead) ? about.letterhead : null;
+  const { figures } = about;
+  const letterhead = about.letterhead && canPrint(about.letterhead) ? about.letterhead : null;
   const body = [
     fieldsOf(about, worthOf(sheet)),
     titleOn(title),
-    endOf(section(PAPER.margin, ONE, picture !== null)),
-    piecesOf(sheet, { ...measures, wide, isForSums }),
+    endOf(section(PAPER.margin, ONE, letterhead !== null)),
+    piecesOf(sheet, { ...measures, wide: columnWide(measures), isForSums }),
     // Something after the columns shares what is in the last page between them.
     endOf(section(PAPER.margin, measures)),
     section(PAPER.margin, ONE),
   ];
-  return documentWith(blank, body.join(''), picture);
+  return documentWith(blank, body.join(''), { letterhead, figures });
 }
 /** What the teacher keeps: a plan, or a text to be read. */
 function forTeacher(
   blank: ArrayBuffer,
   sheet: LessonSheetV1,
   title: string,
-  { teacher, subject }: About,
+  { teacher, subject, figures }: About,
 ): Promise<Blob> {
   const measures = measured(sheet, { columns: 1, space: 'usual' });
   const whose = [teacher, subject].filter(Boolean).join(' · ');
@@ -312,7 +372,7 @@ function forTeacher(
     piecesOf(sheet, on),
     section(ROOMY_MARGIN, ONE),
   ];
-  return documentWith(blank, body.join(''));
+  return documentWith(blank, body.join(''), { figures });
 }
 /** The answers, on white: the title, and each by the number of its question. */
 function answersOf(blank: ArrayBuffer, sheet: LessonSheetV1, title: string): Promise<Blob> {
@@ -343,8 +403,7 @@ export async function documentsOf(
   const first = sheet.find(({ piece }) => piece.is === 'title')?.piece;
   const title = first?.text ?? 'Folha';
   const name = fileNameOf(title);
-  const isOfSchool = first?.is === 'title' && (first.of === 'test' || first.of === 'activity');
-  const body = await (isOfSchool
+  const body = await (isGiven(sheet)
     ? forStudents(blank, sheet, title, about, look)
     : forTeacher(blank, sheet, title, about));
   const made = [{ name: `${name}.docx`, body }];

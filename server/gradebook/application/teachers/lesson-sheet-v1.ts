@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import type { AssistantModelV1 } from '../../../../shared/teachers/assistant-v1';
 import {
+  blocksV1,
+  FIGURE_PLACES_V1,
+  FIGURE_WIDE_V1,
   LESSON_KINDS_V1,
   LESSON_LINES_V1,
   LESSON_PIECES_V1,
@@ -52,6 +55,17 @@ const piece = z.union([
   z.object({ is: z.enum(['section', 'text', 'item']), text: words }).strict(),
   z
     .object({
+      is: z.literal('figure'),
+      text: loose,
+      alt: loose,
+      mark: z.string().regex(/^[\da-f]{32}$/u),
+      tall: z.number().positive(),
+      wide: z.number().min(FIGURE_WIDE_V1.least).max(FIGURE_WIDE_V1.most),
+      at: z.enum(FIGURE_PLACES_V1).optional(),
+    })
+    .strict(),
+  z
+    .object({
       is: z.literal('question'),
       text: words,
       ...question,
@@ -88,6 +102,7 @@ export const lessonAskSchemaV1 = z
 const KINDS = { atividade: 'activity', prova: 'test', plano: 'plan', texto: 'text' } as const;
 const PLAIN = { secao: 'section', texto: 'text', item: 'item' } as const;
 const CALLED = { title: 'titulo', section: 'secao', text: 'texto', item: 'item' } as const;
+const PLACES = { over: 'antes', in: 'dentro', under: 'depois' } as const;
 const place = z.number().int().min(1).optional();
 const at = { n: place, depois: place };
 /** A line of Claude's. What it leaves out is what there is none of. */
@@ -142,26 +157,29 @@ function pieceV1(
   return isRight(found) ? found : null;
 }
 const isQuestion = ({ piece: { is } }: LessonSheetV1[number]) => is === 'question';
+/** A piece in the form Claude writes it or, of a figure, what it may know of it; of the question of that `number`. */
+function toldV1(one: LessonPieceV1, number: number | null) {
+  if (one.is === 'figure') {
+    const where = one.at && number ? `${PLACES[one.at]} da questão ${number}` : undefined;
+    return { t: 'figura', x: one.text, mostra: one.alt, onde: where };
+  }
+  if (one.is !== 'question')
+    return { t: CALLED[one.is], x: one.text, ...(one.is === 'title' && { vale: one.worth }) };
+  const { text: x, options: op, lines: linhas, answer: r, why: por, worth: vale } = one;
+  return { t: 'questao', x, op, linhas, r, por, vale };
+}
 /** The sheet as Claude wrote it, each piece by its place and a question also by the number the teacher sees. */
 function shownV1(sheet: LessonSheetV1, mask: (text: string) => string): string {
   let asked = 0;
-  return sheet
-    .map(({ piece: one }, index) => {
-      const line =
-        one.is === 'question'
-          ? {
-              t: 'questao',
-              x: one.text,
-              op: one.options,
-              linhas: one.lines,
-              r: one.answer,
-              por: one.why,
-              vale: one.worth,
-            }
-          : { t: CALLED[one.is], x: one.text, ...(one.is === 'title' && { vale: one.worth }) };
-      const number = one.is === 'question' ? `(questão ${++asked}) ` : '';
-      return `${index + 1}. ${number}${JSON.stringify(withNamesV1(line, mask))}`;
+  return blocksV1(sheet)
+    .flatMap((block) => {
+      const number = block.some(isQuestion) ? (asked += 1) : null;
+      return block.map((one) => {
+        const line = JSON.stringify(withNamesV1(toldV1(one.piece, number), mask));
+        return isQuestion(one) ? `(questão ${number}) ${line}` : line;
+      });
     })
+    .map((line, index) => `${index + 1}. ${line}`)
     .join('\n');
 }
 
@@ -282,6 +300,8 @@ function readerV1(
     const old = shown.length && line.n ? shown[line.n - 1] : undefined;
     if (shown.length && line.n && !old) return false;
     if (line.t === 'fora') return leaves(old);
+    // It is the teacher's: Claude does not see it, and only takes it out.
+    if (old?.piece.is === 'figure') return false;
     const found = pieceV1(line, old?.piece);
     if (!found) return false;
     if (line.t === 'titulo' && !shown.length) questions = line.questoes;

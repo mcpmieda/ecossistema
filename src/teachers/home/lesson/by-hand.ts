@@ -1,9 +1,13 @@
 import type { ActionV1, SheetPieceV1 } from '../../../../shared/teachers/assistant-v1';
 import {
+  besideV1,
+  blocksV1,
   LESSON_LINES_V1,
   LESSON_PIECES_V1,
   LESSON_TEXT_V1,
   withChangeV1,
+  withItsV1,
+  type FigureV1,
   type LessonChangeV1,
   type LessonPieceV1,
   type LessonSheetV1,
@@ -12,7 +16,7 @@ import {
 import { plainV1 } from '../../../../shared/teachers/names-v1';
 import { asWords } from '../wordings';
 import type { Filed } from './filing';
-import type { Look } from './paper';
+import { widthOf, type Look } from './paper';
 import type { Done } from './use-lesson';
 import { titled as titledAs } from './titles';
 import { pointsOf, summed, weight } from './worth';
@@ -22,28 +26,54 @@ import { pointsOf, summed, weight } from './worth';
  * is put right (BN-DEC-213). What has to be made up is of who writes the lessons.
  */
 const LETTERS = ['a', 'b', 'c', 'd'];
-const KINDS = { title: 'título', section: 'parte', text: 'texto', item: 'item' } as const;
+const KINDS = {
+  title: 'título',
+  section: 'parte',
+  text: 'texto',
+  item: 'item',
+  figure: 'figura',
+} as const;
+const PLACES = { over: 'antes', in: 'dentro', under: 'depois' } as const;
 /** As much as is told of a piece, and in one line of all that is told. */
 const PIECE_MOST = 1500;
 const LINE_MOST = 3900;
 type Question = Extract<LessonPieceV1, { is: 'question' }>;
 
+const centimetres = (wide: number) => `${wide.toLocaleString('pt-BR')} cm de largura`;
 function wordsOf(piece: LessonPieceV1): string {
+  if (piece.is === 'figure') {
+    const caption = piece.text ? `legenda “${piece.text}”` : 'sem legenda';
+    return [centimetres(piece.wide), caption, piece.alt && `[mostra: ${piece.alt}]`]
+      .filter(Boolean)
+      .join(', ');
+  }
   if (piece.is !== 'question') return `“${piece.text}”`;
   const { text, options, lines, answer } = piece;
   const ways = options.map((option, at) => `${LETTERS[at]}) ${option}`);
   const room = options.length ? '' : `(${lines} linhas para responder)`;
   return [`“${text}”`, ...ways, room, answer && `[resposta: ${answer}]`].filter(Boolean).join(' ');
 }
-/** Each piece with the number of its place; a question, with the one that is on the page too. */
+/** What each piece is: a question by the number that is on the page too, and a figure by the question it is in. */
+function namesIn(sheet: LessonSheetV1): string[] {
+  let asked = 0;
+  return blocksV1(sheet).flatMap((block) => {
+    const isAsked = block.some(({ piece }) => piece.is === 'question');
+    if (isAsked) asked += 1;
+    return block.map(({ piece }) => {
+      if (piece.is === 'question') return `questão ${asked}`;
+      const isIn = isAsked && piece.is === 'figure' && piece.at;
+      return isIn ? `figura, ${PLACES[isIn]} da questão ${asked}` : KINDS[piece.is];
+    });
+  });
+}
+/** Each piece with the number of its place. */
 export function toldLesson(sheet: LessonSheetV1, isInSight: boolean): string[] {
   if (!sheet.length) return [];
-  let asked = 0;
+  const names = namesIn(sheet);
   const lines = [`A folha${isInSight ? '' : ', que está em outra página'}, peça por peça:`];
   for (const [at, { piece }] of sheet.entries()) {
     const worth = (piece.is === 'question' || piece.is === 'title') && piece.worth;
-    const name = piece.is === 'question' ? `questão ${++asked}` : KINDS[piece.is];
-    const what = worth ? `${name} (vale ${pointsOf(worth)})` : name;
+    const what = worth ? `${names[at]} (vale ${pointsOf(worth)})` : names[at];
     const words = wordsOf(piece);
     const told = words.length > PIECE_MOST ? `${words.slice(0, PIECE_MOST)}… (continua)` : words;
     const line = `${at + 1}. ${what}: ${told}`;
@@ -134,12 +164,39 @@ function questionOf(given: SheetPieceV1, old: LessonPieceV1 | undefined): Questi
     worth: weight(given.worth ?? before.worth),
   };
 }
+/** What takes the caption off, as Claude is told. */
+const OFF = /^apagar$/iu;
+/** With what was said of it; what was not stays as it was. */
+function figureOf({ text, figure = {} }: SheetPieceV1, old: FigureV1): FigureV1 {
+  const said = text.trim();
+  return {
+    ...old,
+    text: OFF.test(said) ? '' : said || old.text,
+    alt: figure.alt?.trim() || old.alt,
+    wide: widthOf(figure.wide || old.wide),
+  };
+}
+/** The pictures that came for the figures that were asked for. */
+export type Brought = ReadonlyMap<SheetPieceV1, FigureV1>;
+/** A figure with another picture: it has to come before it goes in the sheet. */
+export const isToBring = ({ is, n, figure }: SheetPieceV1) =>
+  is === 'figure' && (!n || Boolean(figure?.file));
 /** The piece as it is to be, or why it cannot be. */
-function pieceOf(given: SheetPieceV1, old: LessonPieceV1 | undefined): LessonPieceV1 | string {
+function pieceOf(
+  given: SheetPieceV1,
+  old: LessonPieceV1 | undefined,
+  brought: Brought,
+): LessonPieceV1 | string {
   if (old?.is === 'title') return 'O título se muda em title.';
-  const { text, options, lines, answer, worth } = given;
+  const { text, options, lines, answer, worth, figure } = given;
+  const picture = brought.get(given) ?? (old?.is === 'figure' ? old : null);
+  if (picture) {
+    const was = old?.is === 'figure' ? { ...old, mark: picture.mark, tall: picture.tall } : picture;
+    return figureOf(given, was);
+  }
   // Only its place was said.
-  if (old && !text && !options.length && !lines && !answer && !worth) return old;
+  if (old && !text && !options.length && !lines && !answer && !worth && !figure) return old;
+  if (given.is === 'figure') return 'Essa peça não é uma figura.';
   const piece: LessonPieceV1 =
     given.is === 'question'
       ? questionOf(given, old)
@@ -148,31 +205,72 @@ function pieceOf(given: SheetPieceV1, old: LessonPieceV1 | undefined): LessonPie
     return 'Uma peça veio sem texto, ou com texto demais.';
   return (piece.is === 'question' && wrongIn(piece)) || piece;
 }
-type Change = LessonChangeV1 | string;
+/** What is done to the sheet, or why it cannot be. */
+type Change = ((sheet: LessonSheetV1) => LessonSheetV1) | string;
+const one =
+  (change: LessonChangeV1): Change =>
+  (sheet) =>
+    withChangeV1(sheet, change);
 const noPiece = (n: number) => `A folha não tem a peça ${n}.`;
 function titled(sheet: LessonSheetV1, text: string, worth: number | undefined): Change[] {
   const old = sheet.find(({ piece }) => piece.is === 'title');
   if ((!text && !worth) || old?.piece.is !== 'title') return [];
   const named = text ? titledAs(old.piece, text) : old.piece;
   const piece = { ...named, worth: weight(worth ?? named.worth) };
-  return [{ do: 'put', id: old.id, after: null, piece }];
+  return [one({ do: 'put', id: old.id, after: null, piece })];
 }
-function puts(sheet: LessonSheetV1, all: ActionV1<'sheet'>['put']): Change[] {
-  let id = Math.max(0, ...sheet.map((one) => one.id));
+type Spot = { beside: number | null; at?: FigureV1['at'] };
+const AT = { before: 'over', inside: 'in', after: 'under' } as const;
+/** Where a figure goes, of the piece in the place `n` and of what was said of it. */
+export function spotAt(
+  sheet: LessonSheetV1,
+  n: number,
+  said: NonNullable<SheetPieceV1['figure']>['at'],
+): Spot {
+  const piece = sheet[n - 1];
+  if (!piece) return { beside: null };
+  const question = blocksV1(sheet)
+    .find((block) => block.includes(piece))
+    ?.find((its) => its.piece.is === 'question');
+  if (question) {
+    const own = piece.piece.is === 'figure' ? piece.piece.at : undefined;
+    return { beside: question.id, at: said ? AT[said] : (own ?? 'in') };
+  }
+  return { beside: (said === 'before' ? sheet[n - 2] : piece)?.id ?? null };
+}
+function puts(sheet: LessonSheetV1, all: ActionV1<'sheet'>['put'], brought: Brought): Change[] {
+  let id = Math.max(0, ...sheet.map((its) => its.id));
   /** Two that go after the same piece stay in the order they came. */
   const last = new Map<number, number>();
   return all.flatMap((given): Change[] => {
     const old = sheet[given.n - 1];
     if (given.n && !old) return [noPiece(given.n)];
-    const piece = pieceOf(given, old?.piece);
+    const piece = pieceOf(given, old?.piece, brought);
     if (typeof piece === 'string') return [piece];
     const isMoved = given.after > 0 && given.after !== given.n;
-    if (old && !isMoved) return [{ do: 'put', id: old.id, after: null, piece }];
-    const after = last.get(given.after) ?? sheet[given.after - 1]?.id ?? null;
     const own = old?.id ?? (id += 1);
+    const at = given.figure?.at;
+    const spot =
+      piece.is === 'figure' && (!old || isMoved || at)
+        ? spotAt(sheet, isMoved || !old ? given.after : given.n, at)
+        : null;
+    // One that is of no question is beside nothing but itself.
+    if (piece.is === 'figure' && spot && spot.beside !== own) {
+      const put = [{ id: own, piece: { ...piece, at: spot.at } }];
+      return [(now) => besideV1(withChangeV1(now, { do: 'drop', id: own }), spot.beside, put)];
+    }
+    const before = last.get(given.after) ?? sheet[given.after - 1]?.id ?? null;
+    const put = { do: 'put', id: own, after: before, piece } as const;
     if (given.after) last.set(given.after, own);
-    const put = { do: 'put', id: own, after, piece } as const;
-    return old ? [{ do: 'drop', id: own }, put] : [put];
+    // Its figures go with it: next to one of them it is where it was.
+    const its = old ? withItsV1(sheet, own) : [];
+    if (!isMoved || !old || its.some((each) => each.id === before)) return [one(put)];
+    return [
+      (now) => {
+        const moved = withItsV1(withChangeV1(now, put), own);
+        return besideV1(withChangeV1(now, { do: 'drop', id: own }), before, moved);
+      },
+    ];
   });
 }
 const drops = (sheet: LessonSheetV1, all: readonly number[]): Change[] =>
@@ -181,7 +279,7 @@ const drops = (sheet: LessonSheetV1, all: readonly number[]): Change[] =>
     if (!old) return noPiece(n);
     return old.piece.is === 'title'
       ? 'O título não se apaga: mude em title.'
-      : { do: 'drop', id: old.id };
+      : one({ do: 'drop', id: old.id });
   });
 /** How it is to be on paper, of what was said: to fit in less of it, as many columns as that takes. */
 export const lookAsked = ({ columns, space }: ActionV1<'sheet'>): Partial<Look> => ({
@@ -193,12 +291,18 @@ export const lookAsked = ({ columns, space }: ActionV1<'sheet'>): Partial<Look> 
 export function sheetAfter(
   sheet: LessonSheetV1,
   { title, put, drop, worth }: Pick<ActionV1<'sheet'>, 'title' | 'put' | 'drop' | 'worth'>,
+  brought: Brought = new Map(),
 ): { sheet: LessonSheetV1 } | { why: string } {
-  const changes = [...titled(sheet, title, worth), ...puts(sheet, put), ...drops(sheet, drop)];
-  const why = changes.find((one) => typeof one === 'string');
-  if (why) return { why };
-  if (!changes.length) return { why: 'Nada mudou na folha.' };
-  const next = (changes as LessonChangeV1[]).reduce((now, one) => withChangeV1(now, one), sheet);
+  const changes = [
+    ...titled(sheet, title, worth),
+    ...puts(sheet, put, brought),
+    ...drops(sheet, drop),
+  ];
+  let next = sheet;
+  for (const change of changes) {
+    if (typeof change === 'string') return { why: change };
+    next = change(next);
+  }
   if (JSON.stringify(next) === JSON.stringify(sheet)) return { why: 'Nada mudou na folha.' };
   return next.length > LESSON_PIECES_V1 ? { why: 'A folha já está cheia.' } : { sheet: next };
 }

@@ -1,4 +1,8 @@
-import type { LessonPieceV1, LessonSheetV1 } from '../../../../shared/teachers/lesson-sheet-v1';
+import {
+  blocksV1,
+  type LessonPieceV1,
+  type LessonSheetV1,
+} from '../../../../shared/teachers/lesson-sheet-v1';
 import type { Look } from './paper';
 import { pointsOf } from './worth';
 
@@ -13,32 +17,45 @@ const beginsWith = (text: string) => {
   return line.length > BEGINNING ? `${line.slice(0, BEGINNING).trimEnd()}…` : line;
 };
 const NAMES = { section: 'a parte', text: 'o texto', item: 'o item' } as const;
+/** A piece that is in the question of that `number` or, without it, in none. */
+function called(piece: LessonPieceV1, number: number | null): string {
+  if (piece.is === 'question') return `a questão ${number}`;
+  if (piece.is === 'title') return 'o título';
+  if (piece.is !== 'figure') return `${NAMES[piece.is]} “${beginsWith(piece.text)}”`;
+  if (number) return `a figura da questão ${number}`;
+  return piece.text ? `a figura “${beginsWith(piece.text)}”` : 'a figura';
+}
 /** "Questão 3", by the number it has in this sheet. */
-function calledIn(sheet: LessonSheetV1): Map<number, string> {
-  let number = 0;
+export function calledIn(sheet: LessonSheetV1): Map<number, string> {
+  let questions = 0;
   return new Map(
-    sheet.map(({ id, piece }) => {
-      if (piece.is === 'question') {
-        number += 1;
-        return [id, `a questão ${number}`];
-      }
-      if (piece.is === 'title') return [id, 'o título'];
-      return [id, `${NAMES[piece.is]} “${beginsWith(piece.text)}”`];
+    blocksV1(sheet).flatMap((block) => {
+      const number = block.some(({ piece }) => piece.is === 'question') ? (questions += 1) : null;
+      return block.map(({ id, piece }) => [id, called(piece, number)] as const);
     }),
   );
 }
-/** What of a question is another now. */
-function changedOf(was: LessonPieceV1, now: LessonPieceV1): string | null {
-  if (was.is !== 'question' || now.is !== 'question') return null;
-  const parts = [
+/** What of a question, or of a figure, is another now. */
+function partsOf(was: LessonPieceV1, now: LessonPieceV1): (string | false)[] {
+  if (was.is === 'figure' && now.is === 'figure')
+    return [
+      was.mark !== now.mark && 'imagem',
+      was.wide !== now.wide && 'tamanho',
+      was.at !== now.at && 'lugar',
+      was.text !== now.text && 'legenda',
+      was.alt !== now.alt && 'descrição',
+    ];
+  if (was.is !== 'question' || now.is !== 'question') return [];
+  return [
     was.text !== now.text && 'enunciado',
     was.options.join('\n') !== now.options.join('\n') && 'alternativas',
     was.lines !== now.lines && 'linhas',
     (was.answer !== now.answer || was.why !== now.why) && 'resposta',
     was.worth !== now.worth && 'valor',
-  ].filter((one) => one !== false);
-  return parts.length ? parts.join(', ') : null;
+  ];
 }
+const changedOf = (was: LessonPieceV1, now: LessonPieceV1): string | null =>
+  partsOf(was, now).filter(Boolean).join(', ') || null;
 const COLUMNS = { 1: 'uma coluna', 2: 'duas colunas' } as const;
 const SPACES = { tight: 'menos espaço', usual: 'espaço normal', wide: 'mais espaço' } as const;
 function lookTold(was: Look, now: Look): string[] {

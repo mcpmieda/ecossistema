@@ -19,6 +19,7 @@ import type {
   AssistantActionV1,
   AssistantRequestV1,
   SeatMoveV1,
+  SheetPieceV1,
   WhenV1,
 } from '../../../shared/teachers/assistant-v1';
 import type { LessonKindV1 } from '../../../shared/teachers/lesson-sheet-v1';
@@ -33,10 +34,12 @@ import {
   DeskStatV1,
 } from '../../shared/ui/desk-v1';
 import { goToHashV1 } from '../../platform/back-closes-overlay-v1';
+import { whyOf } from '../cloud/cloud-server';
 import {
   bringAfar,
   comingHand,
   endsFiles,
+  fileAsked,
   filesHand,
   filesTold,
   type FilesAnswer,
@@ -107,14 +110,18 @@ import { headlineOf, type Draws } from './living/drawn';
 import { isOfIt } from './living/guide';
 import { actionNow, openAnswer, shownNow, tellBesides, useAnswer } from './living/steps';
 import {
+  isToBring,
   lookAsked,
   sheetAfter,
   sheetTold,
+  spotAt,
   toldLesson,
   toldPast,
   toldStory,
   wantsPast,
+  type Brought,
 } from './lesson/by-hand';
+import { figureInCloud, NoFigure } from './lesson/figure-store';
 import { nextIn } from './lesson/folder';
 import { laidOut, passesOne, type Look } from './lesson/paper';
 import {
@@ -563,6 +570,7 @@ const briefOf = (action: AssistantActionV1): AssistantActionV1 => {
 /** What was there before is kept, and is never written again. */
 const USE_UNDO =
   'Não escrevi nada: ele quer o que já estava na folha, e isso está guardado. Use undo, uma vez para cada mudança. Só chame lesson de novo se ele pediu também algo novo.';
+const PICK = 'Escolha a figura.';
 const USE_LESSON =
   'Não abri o cartão: ele não disse valor nem dia, e isto é a coluna onde a nota entra. Falou em nota ou coluna? Chame activity de novo. Disse o que o aluno vai ler, responder ou fazer no papel? É lesson, com o assunto. Não disse nem uma coisa nem outra? Pergunte com ask se é a coluna de atividade ou uma atividade de sala, no Laboratório.';
 const IS_DONE =
@@ -2318,18 +2326,49 @@ export function useAssistant({
     if (Object.keys(look).length) return { ...layOut(look), did: read.did };
     return key ? cameOf('', read, true) : null;
   };
-  /** What was dictated goes in the sheet as it is, and what is wrong there is put right, with the way back. */
+  /** The pictures of the figures that Claude said which are, out of the Nuvem. */
+  const bringFigures = async (put: ActionV1<'sheet'>['put']): Promise<Brought> => {
+    const some = put.filter(({ figure }) => figure?.file);
+    if (some.length) setAnswer({ kind: 'reading', line: 'Buscando', of: 'a figura na Nuvem' });
+    const bring = async (given: (typeof some)[number]) => {
+      const thing = fileAsked(given.figure!.file!);
+      if (!thing) throw new NoFigure('Essa imagem não está na lista. Procure de novo.');
+      return [given, await figureInCloud(thing)] as const;
+    };
+    return new Map(await Promise.all(some.map(bring)));
+  };
+  /** What was dictated goes in the sheet as it is, and what is wrong there is put right, with the way back. A figure that
+   * nobody said which is, the teacher chooses. */
   const inSheet = async (text: string, read: Read & { did: ActionV1<'sheet'> }): Promise<Came> => {
     const looked = backInStory(read) ?? onlyLooks(read);
     if (looked) return looked;
-    const { title, put, drop, worth } = read.did;
+    const { title, drop, worth } = read.did;
+    const isToPick = (one: SheetPieceV1) => isToBring(one) && !one.figure?.file;
+    const put = read.did.put.filter((one) => !isToPick(one));
+    const brought = await bringFigures(put).catch((cause: unknown) =>
+      cause instanceof NoFigure ? cause.message : whyOf(cause),
+    );
+    if (typeof brought === 'string') return fail(brought, read, true);
     const { sheet, about, term } = lesson.now();
     const isNew = !sheet.length;
+    const picks = read.did.put
+      .filter(isToPick)
+      .map(({ n, after, figure }) =>
+        n ? { beside: null, instead: sheet[n - 1]?.id } : spotAt(sheet, after, figure?.at),
+      );
+    const choose = () => {
+      goToHashV1('#folha');
+      lesson.pick(picks);
+      note(PICK, 'show');
+      return cameOf(PICK, read, true);
+    };
+    if (picks.length && !isNew && !title && !worth && !put.length && !drop.length) return choose();
     const place = isNew ? placeFor() : null;
     const its = SCHOOL.classes.find(({ id }) => id === about) ?? group;
     const named = title && titleAs(title, place?.of ?? { group: its, term });
-    const after = sheetAfter(sheet, { title: named, put, drop, worth });
-    if ('why' in after && !(isNew && named && !put.length)) return fail(after.why, read, true);
+    const after = sheetAfter(sheet, { title: named, put, drop, worth }, brought);
+    const isBare = isNew && !put.length && (named || picks.length > 0);
+    if ('why' in after && !isBare) return fail(after.why, read, true);
     goToHashV1('#folha');
     const pieces = 'sheet' in after ? after.sheet : [];
     const going = place
@@ -2349,6 +2388,7 @@ export function useAssistant({
         return { line: why ? `Desfiz, mas na Nuvem ficou. ${why}` : 'Desfiz.' };
       },
     });
+    if (picks.length) return choose();
     const line = put.length ? 'Escrevi na folha.' : 'Mudei a folha.';
     setAnswer({ kind: 'said', line, mood: 'show', action: undoing(entry) });
     rememberWritten(text, line, isNew);

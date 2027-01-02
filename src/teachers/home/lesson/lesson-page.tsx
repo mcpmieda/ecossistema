@@ -11,6 +11,7 @@ import {
   FileText,
   Gauge,
   History,
+  ImagePlus,
   Leaf,
   ListChecks,
   ListMinus,
@@ -23,11 +24,13 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
+  blocksV1,
   LESSON_LINES_V1,
   type LessonKindV1,
   type LessonPieceV1,
+  withItsV1,
 } from '../../../../shared/teachers/lesson-sheet-v1';
 import { SCHOOL } from '../../school';
 import { subjectName } from '../../subjects';
@@ -37,53 +40,19 @@ import { bringInSight } from '../moves';
 import { AsPrinted } from './as-printed';
 import { NEW } from './by-hand';
 import { hasAnswers } from './document';
+import { FigureOn } from './figure-on';
 import { papersOf } from './filing';
 import { StoryDrawer } from './story-drawer';
 import { isOfSchool, titled } from './titles';
 import './lesson.css';
 import type { Lesson } from './use-lesson';
+import { Words } from './words';
 import { pointsOf, split, summed, weighed, weightsOf } from './worth';
 
-/** Something written on the sheet, which is changed by writing over it. */
-function Words({
-  id,
-  text,
-  label,
-  className,
-  mayBeEmpty = false,
-  onText,
-}: Readonly<{
-  /** Of the piece, when it is a whole one. */
-  id?: number;
-  text: string;
-  label: string;
-  className?: string;
-  mayBeEmpty?: boolean;
-  onText: (next: string) => void;
-}>) {
-  /** What is being typed, until it ends. */
-  const [typed, setTyped] = useState<string | null>(null);
-  const shown = typed ?? text;
-  return (
-    <div
-      className={className ? `ls-words ${className}` : 'ls-words'}
-      data-text={shown}
-      data-piece={id}
-    >
-      <textarea
-        rows={1}
-        aria-label={label}
-        value={shown}
-        onChange={({ target }) => setTyped(target.value)}
-        onBlur={() => {
-          const next = shown.trim();
-          setTyped(null);
-          if (next !== text && (next || mayBeEmpty)) onText(next);
-        }}
-      />
-    </div>
-  );
-}
+/** Brought when a figure is to be chosen. */
+const FigureWindow = lazy(async () => ({
+  default: (await import('./figure-window')).FigureWindow,
+}));
 
 /** What the sheet, or a question of it, is worth; nothing typed takes it off. */
 function Points({
@@ -157,8 +126,10 @@ function QuestionOn({
   number,
   hasKey,
   hasWorth,
+  figures,
   onChange,
   onWay,
+  onFigure,
 }: Readonly<{
   id: number;
   question: Question;
@@ -167,8 +138,11 @@ function QuestionOn({
   hasKey: boolean;
   /** Something in the sheet is worth points. */
   hasWorth: boolean;
+  /** The ones between what is asked and the answers. */
+  figures: ReactNode;
   onChange: (next: Question) => void;
   onWay: (way: string) => void;
+  onFigure: () => void;
 }>) {
   const { text, options, lines, answer, why } = question;
   const write = (change: Partial<Question>) => onChange({ ...question, ...change });
@@ -181,6 +155,7 @@ function QuestionOn({
           label={`Enunciado da questão ${number}`}
           onText={(next) => write({ text: next })}
         />
+        {figures}
         {options.length ? (
           <ol className="ls-options">
             {options.map((option, at) => (
@@ -232,30 +207,35 @@ function QuestionOn({
           </div>
         ) : null}
       </div>
-      <Dropdown>
+      <div className="ls-more">
+        <Dropdown>
+          <Button isIconOnly size="sm" variant="ghost" aria-label={`Mudar a questão ${number}`}>
+            <EllipsisVertical size={18} />
+          </Button>
+          <Dropdown.Popover placement="bottom end">
+            <Dropdown.Menu
+              aria-label={`Mudar a questão ${number}`}
+              onAction={(way) => onWay(String(way))}
+            >
+              {waysOf(question).map(({ id, label, icon: Icon }) => (
+                <Dropdown.Item key={id} id={id} textValue={label}>
+                  <Icon size={18} aria-hidden="true" />
+                  <Label>{label}</Label>
+                </Dropdown.Item>
+              ))}
+            </Dropdown.Menu>
+          </Dropdown.Popover>
+        </Dropdown>
         <Button
           isIconOnly
           size="sm"
           variant="ghost"
-          className="ls-more"
-          aria-label={`Mudar a questão ${number}`}
+          aria-label={`Pôr figura na questão ${number}`}
+          onPress={onFigure}
         >
-          <EllipsisVertical size={18} />
+          <ImagePlus size={18} />
         </Button>
-        <Dropdown.Popover placement="bottom end">
-          <Dropdown.Menu
-            aria-label={`Mudar a questão ${number}`}
-            onAction={(way) => onWay(String(way))}
-          >
-            {waysOf(question).map(({ id, label, icon: Icon }) => (
-              <Dropdown.Item key={id} id={id} textValue={label}>
-                <Icon size={18} aria-hidden="true" />
-                <Label>{label}</Label>
-              </Dropdown.Item>
-            ))}
-          </Dropdown.Menu>
-        </Dropdown.Popover>
-      </Dropdown>
+      </div>
     </fieldset>
   );
 }
@@ -284,7 +264,7 @@ function classOfIt(about: string | null): string | null {
 /** One at a time: a browser does not take two at once. */
 const NEXT_MS = 600;
 async function download(lesson: Lesson) {
-  for (const [at, { name, body }] of (await papersOf(lesson)).entries()) {
+  for (const [at, { name, body }] of (await papersOf(lesson, lesson.filed)).entries()) {
     if (at) await new Promise((next) => setTimeout(next, NEXT_MS));
     const link = document.createElement('a');
     link.href = URL.createObjectURL(body);
@@ -399,7 +379,7 @@ function Paper({
   const doWay = (id: number, number: number, question: Question, way: string) => {
     if (way === 'drop') lesson.drop(id);
     else if (way === 'up' || way === 'down') lesson.move(id, way === 'up' ? -1 : 1);
-    else if (way === 'copy') lesson.add(id, question);
+    else if (way === 'copy') lesson.add(id, ...withItsV1(sheet, id).map(({ piece }) => piece));
     else if (way === 'new') lesson.add(id, BLANK);
     else if (way === 'more' || way === 'less')
       lesson.write(id, { ...question, lines: question.lines + (way === 'more' ? 1 : -1) });
@@ -413,35 +393,60 @@ function Paper({
   let number = 0;
   return (
     <article className="ls-paper" aria-busy={isWriting}>
-      {sheet.map(({ id, piece }) => {
-        if (piece.is === 'title')
-          return <Heading key={id} id={id} piece={piece} lesson={lesson} onUsual={onUsual} />;
-        if (piece.is !== 'question')
+      {blocksV1(sheet).flatMap((block) => {
+        const isAsked = block.some(({ piece }) => piece.is === 'question');
+        const isInside = (piece: LessonPieceV1) =>
+          isAsked && piece.is === 'figure' && piece.at === 'in';
+        const inside = block.filter(({ piece }) => isInside(piece));
+        return block.map(({ id, piece }) => {
+          if (isInside(piece)) return null;
+          if (piece.is === 'title')
+            return <Heading key={id} id={id} piece={piece} lesson={lesson} onUsual={onUsual} />;
+          if (piece.is === 'figure')
+            return <FigureOn key={id} id={id} figure={piece} lesson={lesson} />;
+          if (piece.is !== 'question')
+            return (
+              <Words
+                key={id}
+                id={id}
+                text={piece.text}
+                label={PLAIN[piece.is]}
+                className={`ls-${piece.is}`}
+                onText={(text) => lesson.write(id, { ...piece, text })}
+              />
+            );
+          number += 1;
+          const its = number;
           return (
-            <Words
+            <QuestionOn
               key={id}
               id={id}
-              text={piece.text}
-              label={PLAIN[piece.is]}
-              className={`ls-${piece.is}`}
-              onText={(text) => lesson.write(id, { ...piece, text })}
+              question={piece}
+              number={its}
+              hasKey={hasKey}
+              hasWorth={Boolean(all || sum)}
+              figures={inside.map((one) =>
+                one.piece.is === 'figure' ? (
+                  <FigureOn key={one.id} id={one.id} figure={one.piece} lesson={lesson} />
+                ) : null,
+              )}
+              onChange={(next) => lesson.write(id, next)}
+              onWay={(way) => doWay(id, its, piece, way)}
+              onFigure={() => lesson.pick([{ beside: id, at: 'in' }])}
             />
           );
-        number += 1;
-        const its = number;
-        return (
-          <QuestionOn
-            key={id}
-            id={id}
-            question={piece}
-            number={its}
-            hasKey={hasKey}
-            hasWorth={Boolean(all || sum)}
-            onChange={(next) => lesson.write(id, next)}
-            onWay={(way) => doWay(id, its, piece, way)}
-          />
-        );
+        });
       })}
+      {sheet.length && !isWriting ? (
+        <Button
+          variant="secondary"
+          className="ls-add"
+          onPress={() => lesson.pick([{ beside: null }])}
+        >
+          <ImagePlus size={18} aria-hidden="true" />
+          Pôr figura
+        </Button>
+      ) : null}
       {!sheet.length && !isWriting ? (
         <p className="ls-empty">
           Peça ao robô uma atividade, uma prova, um plano de aula ou um texto: “uma atividade sobre
@@ -560,6 +565,15 @@ export function LessonPage({
           <AsPrinted lesson={lesson} />
         ) : null}
       </div>
+      {lesson.picking ? (
+        <Suspense fallback={null}>
+          <FigureWindow
+            key={`${lesson.picking.beside} ${lesson.picking.at}`}
+            lesson={lesson}
+            picking={lesson.picking}
+          />
+        </Suspense>
+      ) : null}
       {hasStory ? (
         <StoryDrawer lesson={lesson} phone={phone} onClose={() => setHasStory(false)} />
       ) : null}

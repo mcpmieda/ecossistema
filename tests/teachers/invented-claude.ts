@@ -23,6 +23,7 @@ export const inventedHand = (own: Partial<FilesHand> = {}): FilesHand => ({
   does: async () => ({ line: '', told: '', read: [], by: 'claude', cost: 0 }),
   ends: async () => null,
   told: () => [],
+  thing: () => null,
   notice: () => null,
   review: () => null,
   folder: () => null,
