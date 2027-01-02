@@ -64,7 +64,7 @@ import { stoppedLine } from './changes';
 import { ClassBar, classesBeside, SubjectChoices, TermChoices, type TermPicked } from './class-bar';
 import { ClassroomPage, GradesPage } from './class-pages';
 import { find, Finder } from './finder';
-import { HistoryDrawer, WHOLE_CLASS, type HistoryOf } from './history';
+import { HistoryDrawer, usePast, WHOLE_CLASS, type HistoryOf } from './history';
 import type { Here, Undo } from './history-undo';
 import { recoveryTerm, type KeeperState, type Place } from './keeper';
 import { useClearOfKeyboard } from './keyboard';
@@ -358,18 +358,7 @@ export function HomePortal({
   const part =
     [...here.parts, here.parallel].find((item) => item?.id === partId) ??
     partToType(saved[classId]!, here);
-  /** The history that is open, of the whole class or of something in it, and the one it came from. It is of one class
-   * (`classId`), and is shut when another one comes to the page. */
-  const [opened, setOpened] = useState<{ classId: string; past: readonly HistoryOf[] }>({
-    classId,
-    past: [],
-  });
-  const past = opened.classId === classId ? opened.past : [];
-  const setPast = (all: readonly HistoryOf[], id = classId) =>
-    setOpened({ classId: id, past: all });
-  useEffect(() => {
-    if (opened.classId !== classId) setPast([]);
-  }, [classId]);
+  const [past, setPast] = usePast(classId);
   const openPast = (of: HistoryOf, id?: string) => setPast([of], id);
   const showVersions = (student: Pick<Student, 'id' | 'name'>, part: Part) =>
     openPast({ student, part });
