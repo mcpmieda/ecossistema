@@ -78,15 +78,9 @@ function gradesRead(action: ActionV1<'grade'>, known: Known, named: SchoolClass 
   if (asked) return asked;
   const term = known.termOf(target.id);
   if (Number(when) && when !== String(term.id))
-    return {
-      line: `As notas vão no trimestre que está na tela, o ${term.id}º. Abra o ${when}º e repita.`,
-      cards: [
-        {
-          label: `Abrir o ${when}º trimestre`,
-          action: { do: 'open', page: '', class: '', term: Number(when), lens: '', day: '' },
-        },
-      ],
-    };
+    throw new Unanswered(
+      `As notas vão no trimestre que está na tela, o ${term.id}º, e estas são do ${when}º. Nada foi lançado.`,
+    );
   const [exact] = action.exact ? partsCalled(called, term, true) : [];
   const part = exact ?? (called ? partCalled(called, term) : known.partOf(target));
   if (called && !part)
@@ -138,11 +132,15 @@ function openRead({ page, class: name, term, lens, day }: ActionV1<'open'>, know
     open: isOpened ? { class: target?.id ?? null, student: null, term: term || null } : null,
   };
 }
-const bookRead = ({ wish, day, class: name, gives }: ActionV1<'book'>, known: Known): Told => ({
+const bookRead = (
+  { wish, day, date, class: name, gives }: ActionV1<'book'>,
+  known: Known,
+): Told => ({
   line: '',
   booking: {
     wish: wish.trim() || 'projetor',
-    weekday: day || null,
+    weekday: date ? null : day || null,
+    ...(date && { date }),
     class: name ? groupCalled(name, known).id : null,
     gives,
   },
@@ -172,11 +170,18 @@ function toldOf(action: AssistantActionV1, known: Known, named: SchoolClass | nu
       return openRead(action, known);
     case 'activity':
       return { line: '', work: action };
-    // The page goes there, writes it or saves what waits by itself (`obeyed`, in `assistant.tsx`).
+    // What is done to the page itself, what is written in it and what waits there (`obeyed`, in `assistant.tsx`).
     case 'move':
     case 'press':
     case 'lesson':
+    case 'sheet':
+    case 'choose':
     case 'save':
+    case 'drop':
+    case 'undo':
+    case 'touch':
+    case 'look':
+    case 'note':
       return { line: '' };
     case 'aloud':
       return { line: '', aloud: action.on };

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { claudeSays } from './invented-claude';
 import { invented, NOW } from './invented-school';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
@@ -223,7 +224,7 @@ it('goes to Claude with what is in it, and comes back only with what changes', a
     from: '',
     to: '',
   };
-  claude = { state: 'read', action, left: { many: 9, until: 'day', ending: false }, cost: 1 };
+  claude = claudeSays(action);
   await say('cria uma atividade chamada caedi valendo 5 pontos pra sexta');
   await say('ah bota aí que é aquela da maquete que o Davi fez');
   expect(asked[0]!.now.at(-1)).toBe(
@@ -247,7 +248,7 @@ it('has other names to choose from, when the teacher asks for one', async () => 
     from: '',
     to: '',
   };
-  claude = { state: 'read', action, left: { many: 9, until: 'day', ending: false }, cost: 1 };
+  claude = claudeSays(action);
   await say('cria uma atividade chamada caedi valendo 5 pontos pra sexta');
   await say('hum não gostei desse título, queria um que falasse da água, você pode me recomendar?');
   expect(balloon()).toMatch(/^Que tal um destes nomes\?/u);

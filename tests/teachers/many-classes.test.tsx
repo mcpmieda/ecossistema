@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
+import { claudeSays } from './invented-claude';
 import { invented, NOW } from './invented-school';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ComponentType } from 'react';
+import type { AssistantAnswerV1 } from '../../shared/teachers/assistant-v1';
 import type {
   PartV1,
   TeachersPortalChangeV1,
@@ -39,6 +41,7 @@ let shut: Set<string>;
 let away: Set<string>;
 /** Until when the school takes to answer. */
 let slow: Promise<void> | null;
+let claude: AssistantAnswerV1;
 const school = (): TeachersPortalV1 => {
   const whole = invented();
   return {
@@ -66,7 +69,7 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
   if (!url.includes('/teachers-portal')) return new Response(null, { status: 404 });
   if (options?.method !== 'POST') return Response.json(url.includes('faltas') ? {} : school());
   if (url.includes('pedido'))
-    return Response.json({ state: url.includes('registro') ? 'kept' : 'off' });
+    return Response.json(url.includes('registro') ? { state: 'kept' } : claude);
   const change = JSON.parse(String(options.body)) as TeachersPortalChangeV1 & { id: string };
   await slow;
   if (away.has(change.id)) throw new TypeError('offline');
@@ -101,6 +104,7 @@ beforeEach(() => {
   shut = new Set();
   away = new Set();
   slow = null;
+  claude = { state: 'off' };
   localStorage.clear();
 });
 afterEach(cleanup);
@@ -152,6 +156,31 @@ describe('one grade in several classes', () => {
     await say('desfaz');
     await told(/^Desfiz: as 52 notas de Jogos, do 6A e do 8A, voltaram ao que eram\./u);
     await vi.waitFor(() => expect([has('1', null), has('2', null)]).toEqual([28, 24]), 4000);
+  });
+  it('is one card and one yes also when it is Claude who understood it', async () => {
+    claude = claudeSays({
+      do: 'grade',
+      class: '',
+      part: 'jogos',
+      when: '',
+      marks: [],
+      rest: 3,
+      all: true,
+      except: [],
+      doubt: '',
+      classes: ['todas'],
+    });
+    open('hoje');
+    await say('a garotada inteira caprichou na quadra, distribui três em tudo que é canto');
+    await told(
+      /3,0 em Jogos, 1º trimestre, para todo mundo: 6A, 28 alunos; 8A, 24 alunos\..*Gravo\?/u,
+    );
+    expect(server.writes).toHaveLength(0);
+    // Asked to save it in his own words, it is the yes.
+    claude = claudeSays({ do: 'save' });
+    await say('tá certinho, joga no sistema');
+    await told(/^52 notas lançadas em Jogos: no 6A e no 8A\./u);
+    expect([has('1', 3), has('2', 3), server.writes.length]).toEqual([28, 24, 52]);
   });
   it('with no class in sight asks where, and never leaves one of them without saying so', async () => {
     open('hoje');

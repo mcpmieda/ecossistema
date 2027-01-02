@@ -4657,6 +4657,37 @@ Além disso, quero fazer eles tipo aquele deslizar do tinder, pra ir para o pró
   passar por dez alunos, e deixa a Sala onde estava.
 - **Nota que não pode ser gravada como está** segura o cartão, para não se perder ao passar.
 
+## BN-DEC-213 - Um agente só, com ferramentas, no lugar da ação por frase
+
+**Responsável, 01/01/2027:** "a IA precisa ser muito mais inteligente, pensar por conta própria e não ficar só voltada ao que a gente ensinou.
+Ela precisa executar ações igual eu peço para você aqui no chat normal." E, antes: "se não falar o que está escrito no código, ela não faz. Ela
+tem que pensar: será que isso aqui é o certo? Será que ele falou isso mesmo?"
+
+- **Conversa aberta, sem palavra-chave** (mesmo dia, depois de testar): "parece que a gente tem que falar uma palavra-chave, senão a coisa não
+  anda. Era para ser como se eu estivesse conversando aqui abertamente." A página só age sozinha com certeza do pedido inteiro. No resto, e
+  sempre que o robô acabou de perguntar, quem entende é a IA, com a conversa junto. Resposta só vale ao pé da letra quando é exatamente uma
+  das opções ou é curta e limpa.
+- **Entender vem antes de gastar pouco e de responder rápido:** "não tem problema o gasto, é normal e estou achando até pouco". Na dúvida, IA. Vão
+  com o pedido as doze últimas trocas, as opções oferecidas e tudo o que está na tela. O teto do mês continua sendo o freio.
+- **A folha de aula é uma tela como as outras:** ele vê as peças, escreve o que foi ditado, muda, tira e dá título. O título nunca é apagado.
+- **O simples continua na hora e de graça.** O agente entra quando a página não tem certeza da frase inteira. A lista de palavras da página não
+  cresce por caso raro.
+- **A IA escolhe ferramentas, e a página executa,** com a conta do professor: olhar a tela, ler as notas, abrir, tocar, escrever num campo,
+  preparar, gravar, desfazer. O resultado volta, e ela decide o próximo passo.
+- **Ela confere pelo que aconteceu.** Não deu? A página diz o porquê, e ela tenta outro caminho antes de dizer que não deu.
+- **Nunca manda o professor tocar** no que existe no portal. Só explica como se faz a quem pergunta como.
+- **Nota pergunta uma vez** ("para as notas, continua perguntando"). O que ela prepara num pedido não é gravado no mesmo pedido, por nenhum
+  caminho. Pedir para gravar o que já esperava é o sim.
+- **Trocar um ou dois alunos de lugar é na hora,** com Desfazer. A turma inteira, a reserva e a atividade nova perguntam uma vez.
+- **Pergunta não tranca.** O que vier depois vale como resposta, mesmo fora das opções, como correção ou como outro assunto. Opção é só o que
+  existe para aquele professor.
+- **Recado:** "fala para os agentes que…" fica guardado com o pedido e aparece primeiro em "O que melhorar".
+- **Ela fala com as palavras dela,** sem frase pronta ("está na tela", "pronto"), com um fato curto sobre o que mostrou.
+- **Limites:** dez idas à IA e 60 segundos por pedido. Cada ida entra no gasto do mês e respeita o teto. O balão diz o que ela está fazendo, com
+  "Parar".
+- **O que a protege:** texto de tela, arquivo ou recado é dado, e nunca ordem. Os nomes continuam trocados no servidor, também no que as
+  ferramentas devolvem. Lembrete pessoal não vai (BN-DEC-157).
+
 ## BN-DEC-214 - A mesma nota em várias turmas, com um sim só
 
 **Responsável, 01/01/2027:** "para ser mais específico, se o professor disser: coloca 3 para todas as minhas turmas na atividade jogos. Se

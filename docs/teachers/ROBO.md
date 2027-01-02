@@ -255,7 +255,7 @@ O balão diz o que ele está olhando, com o nome da ferramenta: "Olhando as nota
 
 Exceção que já existe: a foto da lista de notas vai com os nomes (BN-DEC-182). **Falha conhecida, a corrigir antes de 2027 ser criado:** num arquivo de ano antigo, o nome de ex-aluno vai à IA, porque a troca só conhece os alunos do ano (`peopleV1`).
 
-**Limites:** até cinco passos por pedido; 25 segundos no total, e aí ele responde com o que tem; a mesma ferramenta com os mesmos dados não roda duas vezes; o teto do mês continua o do Painel (US$ 1.000), e cada passo entra nele. Passou de 90%, ele avisa; acabou, continua com o que a página sabe.
+**Limites:** até dez idas à IA por pedido; 60 segundos no total, e aí ele responde com o que tem; a mesma ferramenta com os mesmos dados não roda duas vezes; o teto do mês continua o do Painel (US$ 1.000), e cada passo entra nele. Passou de 90%, ele avisa; acabou, continua com o que a página sabe.
 
 ## 6. O jeito de falar
 

@@ -9,6 +9,8 @@ import type { ActV1, MomentV1 } from './moment-v1';
 /** Why a request did not go well, the one that explains it the most first: what the cause is comes before what the
  * teacher did about it. */
 export const REASONS_V1 = [
+  /** Nothing went wrong: it is for who takes care of the portal to read. */
+  'note',
   /** The page does it, and Claude said that it cannot be done. */
   'denied',
   /** It names somebody who was not found. */

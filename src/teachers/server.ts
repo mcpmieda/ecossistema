@@ -4,6 +4,7 @@ import {
   type AskedV1,
   type AssistantAnswerV1,
   type AssistantRequestV1,
+  type AssistantStepV1,
   type SpokenV1,
   type WrittenV1,
 } from '../../shared/teachers/assistant-v1';
@@ -182,6 +183,9 @@ async function reading<Answer>(
 /** What Claude reads in a request the robot did not understand. */
 export const askClaude = (request: AssistantRequestV1, signal: AbortSignal) =>
   reading<AssistantAnswerV1>(address({ pedido: '1' }), request, signal);
+/** What it does next, once it knows what came of the steps before. */
+export const stepClaude = (step: AssistantStepV1, signal: AbortSignal) =>
+  reading<AssistantAnswerV1>(address({ passo: '1' }), step, signal);
 /** What is written in the photo of a paper. */
 export const readPhoto = (photo: PaperPhotoV1, signal: AbortSignal) =>
   reading<PaperReadV1>(address({}, PAPER_PATH_V1), photo, signal);

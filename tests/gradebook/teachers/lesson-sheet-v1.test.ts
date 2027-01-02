@@ -357,6 +357,11 @@ describe('a sheet that is changed', () => {
     const { texts } = await ask({ sheet: SHEET });
     expect(texts).toEqual(['Prova', 'Leia com calma.', 'Um?', 'Dois?']);
   });
+  it('never takes out the title, whatever was understood', async () => {
+    back = [lines({ t: 'fora', n: 1 }, { t: 'fora', n: 5 })];
+    const { texts } = await ask({ text: 'apaga essa opção', sheet: SHEET });
+    expect(texts).toEqual(['Prova', 'Leia com calma.', 'Um?', 'Dois?']);
+  });
 });
 
 describe('the names', () => {
