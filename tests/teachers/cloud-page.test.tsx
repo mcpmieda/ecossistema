@@ -878,14 +878,13 @@ it('says how much there is, and takes "essa" and "a do sexto" for what was just 
   orders.push([{ do: 'ask', line: 'Qual deles?', choices }]);
   await say('atividade');
   await screen.findByText('Qual deles?');
-  orders.push([{ do: 'open', n: names().indexOf('Atividade de Arte 6º ANO.docx') + 1 }]);
   await say('a do sexto ano');
   await screen.findByRole('dialog', { name: 'Atividade de Arte 6º ANO.docx' });
   await shut();
   // With the files on the page, it is not of the grades.
   await say('deixa eu ver o terceiro trimestre');
   await screen.findByRole('dialog', { name: 'III TRIMESTRE.docx' });
-  expect(asked).toHaveLength(2);
+  expect(asked).toHaveLength(1);
 });
 
 it('with only Claude to understand what is asked, does nothing of the files by itself', async () => {
