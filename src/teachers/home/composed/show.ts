@@ -10,6 +10,7 @@ import {
 import { Unread, type Known } from '../answers';
 import { stepNow } from '../living/steps';
 import { compose, isPage, type Composed } from './compose';
+import { refOf } from '../measures';
 import { boxTold, pageNow, putPage, type From } from './pages';
 import type { Who } from './series';
 
@@ -19,7 +20,7 @@ import type { Who } from './series';
  */
 /** As many rows of something that was counted as Claude is told. */
 const ROWS = 12;
-const refOf = ({ group, student }: Who) => `{${group.label}:${student.number}}`;
+const named = ({ group, student }: Who) => refOf(group, student);
 /** What there is on it, in the numbers of the page. */
 function toldOf({ data, page, lost }: Composed, shown: ShownV1): string {
   const placeOf = ({ id }: BoxV1) => shown.page.findIndex((box) => box.id === id) + 1;
@@ -27,9 +28,9 @@ function toldOf({ data, page, lost }: Composed, shown: ShownV1): string {
     const each = series.sets.map((set) => {
       const rows = set.rows
         .slice(0, ROWS)
-        .map(({ who, name: row, text }) => [who ? refOf(who) : row, text].join(' '));
+        .map(({ who, name: row, text }) => [who ? named(who) : row, text].join(' '));
       const more = set.rows.length > ROWS ? '…' : '';
-      const whose = set.who ? refOf(set.who) : set.name;
+      const whose = set.who ? named(set.who) : set.name;
       return [whose, rows.join('; ') + more].filter(Boolean).join(': ');
     });
     return `${name} (${series.source}), ${series.many} de ${series.all}: ${each.join(' / ')}`;
@@ -61,7 +62,7 @@ export function showPage(
   if (!isPage(composed))
     return { isDone: false, told: `Nada disso dá para mostrar.\n${told}`, title: '' };
   putPage({ shown, from: of, finals: known.finals ?? null }, isChange || isGrowing);
-  const title = composed.title.map(({ who, text }) => (who ? refOf(who) : text)).join('');
+  const title = composed.title.map(({ who, text }) => (who ? named(who) : text)).join('');
   return { isDone: true, told, title };
 }
 /** The step of the page that is being written; the teacher may have gone to another. */

@@ -1428,7 +1428,9 @@ export function useAssistant({
   };
   /** What is written of the answer in sight goes to its page, each thing where it is of. */
   const besidesOf = (text: string, { line, says }: Reading, read: Read): Came | null => {
-    const isOfPage = read.did?.do === 'say' && page === 'resposta' && !waits(latest.current);
+    // The page that Claude drew has its own words: what it says after it is told here.
+    const isDrawnHere = page === 'resposta' && actionNow() !== undefined;
+    const isOfPage = read.did?.do === 'say' && isDrawnHere && !waits(latest.current);
     if (!isOfPage || !isOfIt(line, text, shownNow())) return null;
     tellBesides({ line });
     bringInSight('.la [data-state="in"] [data-told="true"]');
@@ -2403,11 +2405,12 @@ export function useAssistant({
     return who ? { do: 'student', who: [who], when: '', part: '', of: '', open: true } : null;
   };
   /** More is asked of everybody in the answer that is on the page. Of one student it is all there. */
-  const isForMore = (text: string): boolean =>
-    page === 'resposta' &&
-    !waits(latest.current) &&
-    !isOfOne(actionNow()) &&
-    wantsMore(fluent(text));
+  const isForMore = (text: string): boolean => {
+    const there = page === 'resposta' ? actionNow() : undefined;
+    return (
+      there !== undefined && !waits(latest.current) && !isOfOne(there) && wantsMore(fluent(text))
+    );
+  };
   /** What needs nothing else to be obeyed, or is only to be seen. */
   const readAtOnce = (text: string): LiveRead | null => {
     const wanted = bare(fluent(text));

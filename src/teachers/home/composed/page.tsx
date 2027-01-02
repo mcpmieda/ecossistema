@@ -1,8 +1,10 @@
 import { Send } from 'lucide-react';
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { BoxV1, ShownV1 } from '../../../../shared/teachers/shown-v1';
 import type { Light } from '../../school-picture';
 import type { Known } from '../answers';
+import { showsThem } from '../living/steps';
+import { refOf } from '../measures';
 import { Comes, questionOf } from './box';
 import { compose, countsIn, type Composed } from './compose';
 import './composed.css';
@@ -26,6 +28,13 @@ function sourcesOf({ page, data }: Composed): readonly (readonly string[])[] {
     return [...new Set(own)];
   });
 }
+/** Everybody that is counted in it, as they are written: "{6D:30}". */
+const peopleIn = ({ data }: Composed): readonly string[] => {
+  const all = [...data.values()].flatMap(({ sets }) =>
+    sets.flatMap(({ who, rows }) => [who, ...rows.map((row) => row.who)]),
+  );
+  return [...new Set(all.flatMap((one) => (one ? refOf(one.group, one.student) : [])))];
+};
 /** A page that Claude drew for an answer (BN-DEC-228), on the wall of the portal and in the colour of the moment. */
 export function ComposedPage({
   shown,
@@ -50,6 +59,8 @@ export function ComposedPage({
     () => compose(shown, from, known),
     [shown, from, known.grades, known.termOf, known.finals],
   );
+  // "O 30", said here, is first of whoever is on it.
+  useEffect(() => showsThem(peopleIn(composed)), [composed]);
   const [answers, setAnswers] = useState<Stage['answers']>(new Map());
   const [sent, setSent] = useState<Stage['sent']>(new Set());
   const { title, page, says, data } = composed;

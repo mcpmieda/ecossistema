@@ -173,7 +173,7 @@ export const questionOf = ({ title, text }: BoxV1, { says }: Pick<Stage, 'says'>
 /** What the robot needs to know: the answer goes to it as if it had been said. */
 function Ask({ box }: Readonly<{ box: BoxV1 }>) {
   const stage = useStage();
-  const { says, answers, sent, onChoose } = stage;
+  const { says, answers, sent, isGrowing, onChoose } = stage;
   const question = questionOf(box, stage);
   const own = answers.get(box.id) ?? [];
   return (
@@ -185,7 +185,8 @@ function Ask({ box }: Readonly<{ box: BoxV1 }>) {
             key={written}
             type="button"
             aria-pressed={own.includes(way)}
-            disabled={sent.has(question || way)}
+            // What is still being written may have more to ask.
+            disabled={isGrowing || sent.has(question || way)}
             onClick={() => onChoose(box, way)}
           >
             <i data-many={box.many}>

@@ -109,21 +109,39 @@ export function claimsIn(plain: string): Claim[] {
 export const isLoose = (plain: string) =>
   /\b(?:metade|terco|dobro|triplo|duzia|dezenas?|centenas?)\b/u.test(plain);
 /** Words that begin in one of these ways and end in one of those. */
-const wordsOf = (starts: string, ends: string) =>
-  `\\b(?:${starts.split(' ').join('|')})(?:${ends.split(' ').join('|')})`;
-const ORDER = wordsOf('primeir segund terceir quart quint ultim', 'o a');
-const AMONG = 'do da no na lugar melhor pior maior menor colocado colocada'.split(' ').join('|');
-const PLACE = new RegExp(`(?:\\b\\d ?[ºª°]|${ORDER}) (?:${AMONG})\\b`, 'u');
+const wordsOf = (starts: readonly string[], ends: readonly string[]) =>
+  String.raw`\b(?:${starts.join('|')})(?:${ends.join('|')})`;
+const ORDER = wordsOf(['primeir', 'segund', 'terceir', 'quart', 'quint', 'ultim'], ['o', 'a']);
+const AMONG = wordsOf(
+  ['d', 'n', 'lugar', 'melhor', 'pior', 'maior', 'menor', 'colocad'],
+  ['o', 'a', ''],
+);
+const PLACE = new RegExp(String.raw`(?:\b\d ?[ºª°]|${ORDER}) ${AMONG}\b`, 'u');
 /** The place somebody has among others, which nobody counted. */
 export const isPlace = (plain: string) => PLACE.test(plain);
+const DONE = wordsOf(
+  [
+    'fic',
+    'pass',
+    'sub',
+    'ca',
+    'cresc',
+    'melhor',
+    'pior',
+    'tir',
+    'entreg',
+    'precis',
+    'perd',
+    'ganh',
+    'dev',
+  ],
+  ['ou', 'aram', 'iu', 'iram', 'eu', 'eram', 'am', 'em'],
+);
 /** Of the students, the classes and how they are: there a number has to be somebody's. */
 const ABOUT = [
   /\b(?:alun|estudant|menin|turma|falt|pontos?\b|notas?\b|medias?\b|minimo|abaixo|acima)/u,
   /\b(?:aprov|reprov|recuper|aproveit)/u,
-  new RegExp(
-    `${wordsOf('fic pass sub ca cresc melhor pior tir entreg precis perd ganh dev', 'ou aram iu iram eu eram am em')}\\b`,
-    'u',
-  ),
+  new RegExp(String.raw`${DONE}\b`, 'u'),
   /\b(?:fez|fizeram|tem|estao) \d|\d ?(?:%|por cento)/u,
   // "São 25."
   /\b(?:sao|eram|foram|faltam|restam|sobram|ha|so|apenas) \d+(?:,\d+)?(?:[.!?,;]|$)/u,
