@@ -148,7 +148,10 @@ class Run {
   /** What is written of a page, from its beginning, in each answer of Claude. */
   private grows(): (more: string) => void {
     let json = '';
-    return (more) => this.hands.onGrows((json += more));
+    return (more) => {
+      json += more;
+      this.hands.onGrows(json);
+    };
   }
   /** Sent to do it by hand, the teacher would do what Claude can: it is asked once to do it. Null when it is the answer. */
   private says(line: string): Step | null {

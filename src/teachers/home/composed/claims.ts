@@ -80,16 +80,20 @@ const CALLED = [
   /\b\d ?[ºª°]? ?[a-h]\b/gu,
   /\b\d ?[ºª°] ?(?:ano|trimestre|tri|unidade|avaliacao|aula|prova)?/gu,
 ];
-const NUMBER = /(?<![\d.,])(\d+(?:[.,]\d+)?) ?(%|por cento|de \d+(?:[.,]\d+)?(?: \w+)?|\w+)?/gu;
+const NUMBER = /(?<![\d.,])\d+(?:[.,]\d+)?/gu;
+/** "De 30 pontos", after a number: of how many it is. */
+const OF_ALL = /^ ?de (\d+(?:[.,]\d+)?)(?: (\w+))?/u;
+const NEXT = /^ ?(%|por cento|\w+)/u;
 const numberOf = (text: string) => Number(text.replace(',', '.'));
 
 /** The numbers of a sentence that is in digits (`inNumbers`). */
 export function claimsIn(plain: string): Claim[] {
   const left = [...OF_LESSON, ...CALLED].reduce((text, form) => text.replace(form, ' '), plain);
-  return [...left.matchAll(NUMBER)].flatMap(({ 1: number = '', 2: next = '', index }) => {
-    const before = left.slice(0, index);
-    const [, whole, word = ''] = /^de (\d+(?:[.,]\d+)?)(?: (\w+))?/u.exec(next) ?? [];
-    const own = whole ? unitOf(word) : unitOf(next);
+  return [...left.matchAll(NUMBER)].flatMap(({ 0: number, index }) => {
+    const [before, after] = [left.slice(0, index), left.slice(index + number.length)];
+    const [, whole, word = ''] = OF_ALL.exec(after) ?? [];
+    const [, next = ''] = whole ? [] : (NEXT.exec(after) ?? []);
+    const own = unitOf(whole ? word : next);
     const isShare = next === '%' || next === 'por cento';
     const unit = isShare ? '%' : (own ?? BEFORE.find(([end]) => end.test(before))?.[1] ?? null);
     if (PLANNED.has(unit) && !LEFT.test(before)) return [];

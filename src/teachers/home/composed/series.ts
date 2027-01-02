@@ -26,6 +26,7 @@ import {
 import {
   begun,
   capital,
+  conditionOf,
   holds,
   inPeriod,
   isEither,
@@ -421,6 +422,9 @@ function ofClasses(asked: CountedV1, known: Known): Counted {
   // So many of a class is of how many they are.
   const isOfSome = isEither(asked) || of === 'undone' || where.length > 0;
   const sizeOf = ({ id }: SchoolClass) => known.grades[id]!.length;
+  const whoMeet = `alunos ${together.format(where.map(conditionOf))}`;
+  // Who meets something does so in a period, and how many they are is of none.
+  const meant = where[0] ?? asked;
   const scale = scaleOf(asked, values);
   const least = groups[0] ? leastOf(asked, groups[0], period) : null;
   return {
@@ -448,7 +452,7 @@ function ofClasses(asked: CountedV1, known: Known): Counted {
     mean: mean(values),
     least,
     full: of === 'change' ? null : fullText(asked, groups[0], period, found),
-    ...sourceOf(asked, period, groups, where.length ? 'alunos' : SOME[of]),
+    ...sourceOf(meant, period, groups, where.length ? whoMeet : SOME[of]),
   };
 }
 /** Each of who was said or, without them, each class. */
