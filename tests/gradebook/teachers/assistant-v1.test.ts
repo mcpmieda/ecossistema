@@ -627,6 +627,12 @@ describe('whose each grade is', () => {
     expect(after('errei, foi 7', one('6A:4', 7), '{6A:4} tirou 8 na prova')).toBe(true);
     expect(after('errei, foi 7', one('6A:9', 7), 'na prova o 9 tirou 8')).toBe(true);
     expect(after('três e meio', one('8A:9', 3.5), 'no 8A, o caderno do 9')).toBe(true);
+    // Of the class in sight, whatever was talked about before; and never of two classes at once.
+    const two = [...one('6A:4', 6), ...one('6A:9')];
+    const said = 'na avaliação o 4 tirou 6 e o 9 tirou 8';
+    expect(after(said, two, 'abre o 8A')).toBe(true);
+    expect(after(said, [...one('6A:4', 6), ...one('8A:9')], 'abre o 8A')).toBe(false);
+    expect(after(said, one('7B:4', 6), 'abre o 8A')).toBe(false);
     // The eight was a grade, and of two with the same name it is still nobody alone.
     expect(after('errei, foi 7', one('6A:8', 7), 'na prova o 9 tirou 8')).toBe(false);
     expect(after('foi 7', one('6A:1', 7), 'a {6A:1}|{6A:2} tirou 8')).toBe(false);

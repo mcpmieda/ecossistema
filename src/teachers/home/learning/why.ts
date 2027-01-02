@@ -3,13 +3,10 @@ import { MOMENT_MOST_V1, type ActV1, type MomentV1 } from '../../../../shared/te
 import { isCommonV1, plainV1 } from '../../../../shared/teachers/names-v1';
 import { SCHOOL } from '../../school';
 import { subjectName } from '../../subjects';
-import { studentsInDay, Unread, type Known } from '../answers';
+import { Unread, type Known } from '../answers';
 import { isOfCalendar } from '../calendar-said';
 import { hear, listener, NAMED } from '../hearing';
-import { lessonIn } from '../lesson/said';
 import { isMoving, moveIn } from '../moves';
-import { workIn } from '../new-work/reading';
-import { toldOnScreen } from '../on-screen';
 import { pressIn } from '../press';
 import { isAsking } from '../questions';
 import { seatsIn } from '../seats/said';
@@ -42,17 +39,12 @@ function atOnce(text: string, known: Known): ActV1 | null {
   const wanted = bare(fluent(text));
   const isOfSomebody = () => listener(known, false).listen(text).said.masked.includes('{');
   if (moveIn(wanted, isOfSomebody)) return 'move';
-  if (pressIn(wanted)) return 'press';
-  return lessonIn(text) && 'lesson';
+  return pressIn(wanted) && 'press';
 }
 /** What the page does with a request by itself; null when it does not know. */
 export function actIn(text: string, { known, page, talk }: Then): ActV1 | null {
   const first = atOnce(text, known);
   if (first) return first;
-  const said = fluent(text);
-  if (studentsInDay(said, known) ?? (known.seen && toldOnScreen(said, known.seen))) return 'say';
-  const work = workIn([text], known, known.work ?? null);
-  if (work) return work.do;
   try {
     const hearing = hear([text], 'typed', known, talk);
     const { heard, alone } = hearing;

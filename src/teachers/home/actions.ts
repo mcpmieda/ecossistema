@@ -46,7 +46,7 @@ function gradedIn(action: ActionV1<'grade'>, known: Known, named: SchoolClass | 
     label: nameOf(one),
     action: { ...action, class: nameOf(one) },
   }));
-  return { target, people, doubt: { line: 'De qual matéria?', cards } };
+  return { target, people, doubt: { line: 'De qual matéria?', cards, isOfOne: true } };
 }
 /** One grade for everybody, when it is of several classes, or when what it is for may be one of two; null when it is of one
  * class and nothing is to be asked. */
@@ -176,6 +176,7 @@ function toldOf(action: AssistantActionV1, known: Known, named: SchoolClass | nu
     case 'lesson':
     case 'sheet':
     case 'choose':
+    case 'files':
     case 'save':
     case 'drop':
     case 'undo':

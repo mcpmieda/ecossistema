@@ -67,16 +67,12 @@ function countLine(items: readonly CloudItemV1[]): string {
   const folders = items.filter(({ kind }) => kind === 'folder').length;
   return `${many(folders, 'pasta')} e ${many(items.length - folders, 'arquivo')} aqui.`;
 }
-/** What is done with one thing of the list: how it is asked, its name on a card and the order. */
-const OF_ONE: readonly (readonly [
-  way: RegExp,
-  verb: string,
-  orderOf: (n: number) => CloudOrderV1,
-])[] = [
-  [OPENS, 'Abrir', (n) => ({ do: 'open', n })],
-  [SAVES, 'Baixar', (n) => ({ do: 'save', n: [n] })],
-  [DROPS, 'Excluir', (n) => ({ do: 'drop', n: [n] })],
-  [WHO, 'Quem enviou', (n) => ({ do: 'who', n })],
+/** What is done with one thing of the list: how it is asked, and the order. */
+const OF_ONE: readonly (readonly [way: RegExp, orderOf: (n: number) => CloudOrderV1])[] = [
+  [OPENS, (n) => ({ do: 'open', n })],
+  [SAVES, (n) => ({ do: 'save', n: [n] })],
+  [DROPS, (n) => ({ do: 'drop', n: [n] })],
+  [WHO, (n) => ({ do: 'who', n })],
 ];
 const PLACES_IN_LIST = ['primeir', 'segund', 'terceir', 'quart', 'quint', 'sext', 'setim', 'oitav'];
 const KIND = '(?: (?:arquivo|documento|item|pasta|da lista|daqui|dessa pasta))*';
@@ -176,7 +172,7 @@ function ofOne(
 ): CloudOrderV1 | null | undefined {
   const whose = said.replace(WHO_DID, '');
   const wanted = whose === said ? said : `de quem ${whose}`;
-  const [way, verb, orderOf] = OF_ONE.find(([one]) => one.test(wanted)) ?? [];
+  const [way, orderOf] = OF_ONE.find(([one]) => one.test(wanted)) ?? [];
   if (!way) return undefined;
   const words = way.exec(wanted)![1]!;
   const place = inPlace(words, items);
@@ -189,8 +185,8 @@ function ofOne(
   // With many, the page shows all that have it in the name.
   if (found.length > FEW)
     return way === OPENS ? { do: 'find', text: nameIn(words) || words } : null;
-  const choices = found.map((n) => `${verb} ${items[n - 1]!.name}`);
-  return { do: 'ask', line: 'Qual deles?', choices };
+  // Which of a few it is, Claude knows by what was said, or asks.
+  return null;
 }
 /** How much there is in one of them or, with none at hand, in the folder that is open. */
 function ofSize(said: string, { picked }: AtHand, which: Which): CloudOrderV1 | null | undefined {
@@ -324,11 +320,7 @@ function ofName(
     return isToKeep ? { do: 'save', n: [...found] } : { do: 'open', n: found[0]! };
   if (!found.length) return null;
   if (found.length > FEW) return { do: 'find', text: name };
-  return {
-    do: 'ask',
-    line: 'Qual deles?',
-    choices: found.map((n) => `Abrir ${items[n - 1]!.name}`),
-  };
+  return null;
 }
 /** What is to be opened and is not in the list, by its name: it may be in another folder. */
 export function soughtIn(text: string): string | null {

@@ -4848,6 +4848,31 @@ ouvir "nuvem".
 - **Vale também para quem está com o portal aberto,** em até meio minuto, sem recarregar a página.
 - Completa a BN-DEC-213. Volta a "Grátis + IA" quando o responsável achar que as regras estão treinadas.
 
+## BN-DEC-227 - A página não pergunta nem decide por palavra
+
+**Responsável, 02/01/2027,** depois de dar o título da folha e o robô pedir de novo: "Eu já não tinha colocado o título? Por que ele não
+lembrou e pediu de novo? Será que vamos ter que ficar ensinando esses detalhes? Se for assim vamos continuar nos mesmos erros de antes. A
+ordem era ele saber do contexto."
+
+- **Quem pergunta é a IA,** que tem a conversa e a tela. A página só pergunta o que só o professor sabe e está diante dele: o sim da nota,
+  da reserva e do cartão, "de qual dos dois Davi?", e o que veio de um botão ("Criar prova ou atividade" pergunta o título).
+- **Escrever, criar, montar ou mudar** folha, prova, atividade, plano, texto ou coluna de nota vai sempre à IA.
+- **Com uma folha só com o título aberta,** "monte uma atividade de X" é para escrever nela, com o título que ela tem. Com questões, a IA
+  decide se é nela ou numa nova. Nunca se pergunta o que já está na tela ou já foi dito.
+- **Fica na página, em "Grátis + IA",** só o pedido que ela entende por inteiro, sem nada que aponte para a tela ou para a conversa ("ele",
+  "essa", "a segunda", "também"), e em que não falta nada: abrir, mostrar, contar, rolar, e a nota e a reserva, que esperam o sim.
+- **Quando falta algo para fazer o que a IA mandou,** o motivo volta para ela com as opções, e ela procura no que já foi dito ou pergunta.
+- **Um robô só.** "Não é tudo um robô só? Tem que ser 1 só." Toda fala vai ao mesmo agente, com a conversa e a tela, também com a Nuvem
+  aberta; os arquivos são uma ferramenta dele (`files`). Pergunta se responde sem trocar de página: onde a folha está salva, e com que nome,
+  ele já sabe.
+- **"Atividade", "prova" e "trabalho" são duas coisas:** a folha que o aluno responde e a coluna onde a nota entra. Com assunto, título,
+  questões ou texto, é a folha; só com valor e dia, a coluna. Na dúvida, a folha, que não grava nota nenhuma.
+- **Não dá? Diz que não dá e oferece outra coisa,** sem mudar nada.
+- **Nenhuma conta de cabeça com nota.** Quanto falta, soma e média vêm prontos da página, e um número que não veio de lugar nenhum volta
+  uma vez para ser conferido antes de aparecer.
+- Completa as BN-DEC-213 e 226: vale nos dois jeitos da chave, e também quando a IA não responde. Substitui, na BN-DEC-200, "sem o título, o
+  robô pergunta" pela página e, na BN-DEC-190, a leitura da atividade por palavras.
+
 ## BN-DEC-228 - A IA desenha a página de cada resposta
 
 **Responsável, 02/01/2027:** "As páginas dinâmicas estão muito padronizadas. Eu queria que a própria IA fizesse um desenho com base na realidade

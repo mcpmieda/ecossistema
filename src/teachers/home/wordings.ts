@@ -8,6 +8,8 @@
  */
 /** Some words, each of them whole. */
 export const asWords = (some: string) => new RegExp(String.raw`\b(?:${some})\b`, 'u');
+/** Any of those words, for a pattern. */
+export const either = (words: string) => words.trim().replaceAll(/\s+/gu, '|');
 /** Those words, one by one. */
 export const setOf = (words: string) => new Set(words.split(/\s+/u));
 /** With nothing before them. */

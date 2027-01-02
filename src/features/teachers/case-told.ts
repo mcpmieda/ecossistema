@@ -48,6 +48,7 @@ const ACTS: Readonly<Record<ActV1, string>> = {
   lesson: 'escrever para a aula',
   sheet: 'mudar a folha',
   choose: 'escolher uma opção',
+  files: 'mexer nos arquivos',
   save: 'gravar o que esperava',
   drop: 'descartar o que esperava',
   undo: 'desfazer',

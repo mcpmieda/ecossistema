@@ -120,18 +120,21 @@ const PUT_RIGHT_MS = 2 * 60_000;
 const where = (name: string, trail: CloudTrailV1, way: readonly { readonly name: string }[]) =>
   [isMine(trail) ? name : 'Compartilhados', ...way.map((step) => step.name)] as const;
 
-/** The robot's hand on the files: it understands, does what is simple, asks before the rest, and does it by the same
- * requests as a press. */
+const OF_BEFORE = /\b(?:antes|anterior|d?aquel[ea]s?|outr[oa]s?|tambem|mesm[oa]s?)\b/u;
+/** A question at the end of what was said, with the ways to answer after it. */
+const IS_ASKED = /\?(?: \([^()]*\))?$/u;
 /** How something is asked. */
 type Asks = {
   isSpoken: boolean;
   isInstead?: boolean;
   signal?: AbortSignal;
   onStep?: Tools['onStep'];
-  isForClaude?: boolean;
+  by: 'page' | 'claude';
 };
 /** Why there is nothing to do. */
 type Unplanned = Pick<FilesAnswer, 'line' | 'cost' | 'unanswered'>;
+/** The robot's hand on the files: it understands, does what is simple, asks before the rest, and does it by the same
+ * requests as a press. */
 export function useFilesRobot(files: Files): void {
   const now = useRef(files);
   now.current = files;
@@ -302,7 +305,10 @@ export function useFilesRobot(files: Files): void {
           expect: (next) => {
             expected = next;
           },
-          choose: (label) => take(label, { isSpoken: false }),
+          // The words of the page itself: it knows them nearly always.
+          choose: async (label) =>
+            (await take(label, { isSpoken: false, by: 'page' })) ??
+            take(label, { isSpoken: false, by: 'claude' }),
           opensToEdit,
           arrives: (trail) => {
             there = trail;
@@ -430,13 +436,6 @@ export function useFilesRobot(files: Files): void {
           return { do: 'say', line: found.line };
         case 'sum':
           return { do: 'say', line: sumLine(open) };
-        case 'ask':
-          expected = (answer) => {
-            const next = understood(open, found.begins + answer);
-            const isAnswered = next && ['edit', 'arrange', 'tell'].includes(next.do);
-            return isAnswered ? { order: ofDocument(next, seen)!, seen } : null;
-          };
-          return { do: 'ask', line: found.line, choices: [] };
         case 'open':
           void open.open();
           return { do: 'say', line: 'O que eu mudo? Você também pode tocar na linha.' };
@@ -480,23 +479,30 @@ export function useFilesRobot(files: Files): void {
       const order = orderIn(text, list, atHand(seen));
       return order && byPage({ order, seen });
     }
+    /** The last thing that was said here was a question, and is still to be answered. */
+    const isAsked = () => IS_ASKED.test(talk.current.at(-1)?.said.trim() ?? '');
     /** What the page understands by itself, or what Claude says to do. */
     async function planOf(
       text: string,
       isSpoken: boolean,
-      { onStep, isForClaude }: Pick<Asks, 'onStep' | 'isForClaude'>,
-    ): Promise<(Round & Pick<Plan, 'by' | 'read'>) | Unplanned> {
+      { onStep, by }: Pick<Asks, 'onStep' | 'by'>,
+    ): Promise<(Round & Pick<Plan, 'by' | 'read'>) | Unplanned | null> {
+      const isForClaude = by === 'claude';
       const isWaited = isForClaude ? null : expected;
       expected = null;
       if (isForClaude) offered = [];
       const answered = isWaited?.(text);
       if (answered) return byPage(answered);
       const seen = await look();
-      const own = isForClaude ? null : await ownPlan(text, seen, onStep);
+      // What answers a question, or speaks of what was there before, is for who heard it all.
+      const isOfTalk =
+        choiceIn(text, offered) === null && (isAsked() || OF_BEFORE.test(plainV1(text)));
+      const own = isForClaude || isOfTalk ? null : await ownPlan(text, seen, onStep);
       if (own) return own;
       const sought = await inOtherFolders(text).catch(() => null);
       if (sought?.n && !isForClaude)
         return byPage({ order: { do: 'open', n: sought.n }, seen: sought.found });
+      if (!isForClaude) return null;
       return planOfClaude(asked(text, isSpoken), seen, sought?.found.things ?? []);
     }
     /** `found` has that name in some other folder: which of them it is, Claude says. They go along, after what is on the
@@ -535,16 +541,16 @@ export function useFilesRobot(files: Files): void {
 
     async function take(
       text: string,
-      { isSpoken, isInstead, signal, onStep, isForClaude = false }: Asks,
+      { isSpoken, isInstead, signal, onStep, by: whose }: Asks,
     ): Promise<FilesAnswer | null> {
       const { open } = now.current;
       open?.holds(true);
       try {
         if (isInstead) await goBack(began);
         began = Date.now();
-        if (!isForClaude) await putRight(text);
-        const plan = await planOf(text, isSpoken, { onStep, isForClaude });
-        if (signal?.aborted) return null;
+        if (whose === 'page') await putRight(text);
+        const plan = await planOf(text, isSpoken, { onStep, by: whose });
+        if (!plan || signal?.aborted) return null;
         if ('line' in plan) return { ...plan, isFailed: true, by: 'claude' };
         const { queue, more, by, cost, read } = plan;
         if (queue.some(({ order }) => order.do === 'other')) return null;

@@ -155,11 +155,11 @@ it('takes the yes, the no and “desfaz” said alone, and nothing more than the
 
 it('takes no “certo” for the title it asked for', async () => {
   open('notas');
-  const lesson = { do: 'lesson', of: 'test', title: '', wish: '' } as const;
-  await say('cria uma prova de verbos', claudeSays(lesson));
+  fireEvent.click(screen.getByRole('button', { name: 'Voz, foto ou documento' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Criar prova ou atividade' }));
   await told(/Qual é o título\?/u);
   await say('certo');
-  expect(asked).toEqual(['cria uma prova de verbos', 'certo']);
+  expect(asked).toEqual(['certo']);
 });
 
 it('goes on with the page when Claude does not answer, and says so', async () => {

@@ -32,15 +32,16 @@ export type OpenFolder = {
   readonly names: readonly string[];
 };
 export type FilesHand = {
-  /** What was asked of the files; null when it is of something else. */
+  /** What was asked of the files; null when it is of something else, or not for the page alone. */
   readonly ask: (
     text: string,
     how: {
       isSpoken: boolean;
       /** Of what was already done of this same request, which went on. */
       isInstead: boolean;
-      /** The page understands nothing of it by itself (BN-DEC-226). */
-      isForClaude?: boolean;
+      /** Who is to understand it: the page alone, which gives null for what it does not know whole, or Claude, once the
+       * robot decided that it is of the files (BN-DEC-227). */
+      by: 'page' | 'claude';
       signal: AbortSignal;
       /** What is being done now, step after step. */
       onStep: (line: string) => void;

@@ -20,7 +20,7 @@ import type { Waiting } from './correction';
 import { begun, endTold, isEnding, nameOf, type Period } from './measures';
 import { cardTold } from './new-work/draft';
 import type { Tab } from './pages';
-import { nameIn, standingOf, stillToType } from './standing';
+import { nameIn, standingOf, stillToType, sumOf } from './standing';
 import { classIn } from './understand';
 
 /*
@@ -106,7 +106,7 @@ export function sightOfPage(known: Known, page: string, part: Part | undefined):
       : []),
     ...(known.work ? [cardTold(known.work)] : []),
     ...(known.waiting ? [waitingTold(known.waiting)] : []),
-    ...(known.hasSheet ? ['Há uma folha com o que você escreveu para a aula.'] : []),
+    ...(known.sheet ? [known.sheet] : []),
   ];
 }
 /** The hour, the teacher's classes and bookings, and what is in sight. */
@@ -154,9 +154,15 @@ function studentLine(group: SchoolClass, student: Student, known: Known, isWhole
     const detail = grades.length ? ` (${grades.join(', ')})` : '';
     return `${term.id}º ${sum === null ? 'sem nota' : pointsText(sum)}${detail}`;
   });
+  const year = isWhole ? sumOf(student, terms, 'year') : null;
+  const least = pointsText(SCHOOL.points.minimumApprovalMilli / 1000);
+  const missing = year && (year.missing ? `faltam ${pointsText(year.missing)}` : 'já tem');
+  const whole = year
+    ? `; no ano, soma ${pointsText(year.sum)}, ${missing} para o mínimo de ${least}`
+    : '';
   const end = endOf(group, student, known);
   const ended = end ? `; fim do ano: ${endTold(end)}` : '';
-  return `{${group.label}:${student.number}}: ${sums.join('; ')}; faltas no mês ${student.absences ?? 'sem dado'}${ended}`;
+  return `{${group.label}:${student.number}}: ${sums.join('; ')}${whole}; faltas no mês ${student.absences ?? 'sem dado'}${ended}`;
 }
 /** As many classes as go student by student. */
 const FEW = 3;

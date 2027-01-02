@@ -70,6 +70,7 @@ const DOING: Readonly<Partial<Record<AssistantActionV1['do'], string>>> = {
   lesson: 'Escrevendo',
   sheet: 'Mexendo na folha',
   choose: 'Abrindo a opção',
+  files: 'Vendo seus arquivos',
   open: 'Abrindo a página',
   touch: 'Mexendo na tela',
   grade: 'Preparando as notas',
@@ -81,6 +82,13 @@ const DOING: Readonly<Partial<Record<AssistantActionV1['do'], string>>> = {
   undo: 'Desfazendo',
 };
 const THINKS = 'Vendo o que falta';
+/** What a grade, a sum or a share is told by. */
+const OF_POINTS = /\bpontos?\b|\bnotas?\b|m[ée]dia|\bsoma|\bfalta|%/iu;
+/** The numbers in some words: not of a student, a class or a place in an order. */
+const numbersIn = (text: string): string[] =>
+  (text.replace(/\{[^{}]*\}|\b\d+ ?[ºª°]|\b\d[A-Z]\b/gu, ' ').match(/\d+(?:[.,]\d+)?/gu) ?? []).map(
+    (one) => String(Number(one.replace(',', '.'))),
+  );
 /** With nothing to save there is no other way to do it, and what is written for a lesson only stops when the teacher stops
  * it, or for what the page tells by itself. */
 const NO_OTHER_WAY: ReadonlySet<AssistantActionV1['do']> = new Set(['save', 'lesson']);
@@ -91,6 +99,9 @@ class Run {
   private seen: string;
   private isPrepared = false;
   private isSentBack = false;
+  private isCounted = false;
+  /** Every number that Claude was told, or the teacher said. */
+  private readonly told = new Set<string>();
   /** How many of them answered something by themselves. */
   private answers = 0;
 
@@ -100,6 +111,15 @@ class Run {
     private readonly signal: AbortSignal,
   ) {
     this.seen = JSON.stringify(this.whole());
+    const { text, now, school, before } = request;
+    this.hears([text, ...now, ...school, JSON.stringify(before), this.seen]);
+  }
+  private hears(words: readonly string[]): void {
+    for (const number of words.flatMap(numbersIn)) this.told.add(number);
+  }
+  /** The numbers of an answer about grades that come from nowhere: it was counted by heart. */
+  private unreadIn(line: string): string[] {
+    return OF_POINTS.test(line) ? numbersIn(line).filter((one) => !this.told.has(one)) : [];
   }
 
   async goes(): Promise<Ended | null> {
@@ -108,6 +128,7 @@ class Run {
     // All that is written on the page goes at once: what "isso aqui" is, is there.
     const written = readNow();
     const seen = [...inPieces(written && `Escrito na tela:\n${written}`), ...hands.sheet()];
+    this.hears(seen);
     let last: Asked = await askClaude({ ...request, touch, seen }, signal);
     let cost = 0;
     for (;;) {
@@ -123,6 +144,11 @@ class Run {
   }
   /** Sent to do it by hand, the teacher would do what Claude can: it is asked once to do it. Null when it is the answer. */
   private says(line: string): Step | null {
+    const unread = this.isCounted ? [] : this.unreadIn(line);
+    if (unread.length) {
+      this.isCounted = true;
+      return { came: [], touch: [], seen: [], unread };
+    }
     if (this.isSentBack || !isSent(line, this.request.text)) return null;
     this.isSentBack = true;
     return { came: [], touch: [], seen: [] };
@@ -158,7 +184,10 @@ class Run {
     if (this.isPrepared && (action.do === 'save' || (touched && putsIn(touched))))
       return { isDone: false, told: NOT_YET, isAgain: true };
     hands.onStep(DOING[action.do] ?? THINKS);
-    const done = await hands.does(action, { screen, isLast, line, ...(isLast && { aloud }) });
+    // With a number of its own, what the page says is told in its place.
+    const own = this.unreadIn(line).length ? '' : line;
+    const done = await hands.does(action, { screen, isLast, line: own, ...(isLast && { aloud }) });
+    this.hears([done.told]);
     this.isPrepared ||= done.isDone && PREPARES.has(action.do);
     return done;
   }
@@ -172,6 +201,7 @@ class Run {
     const told = this.whole();
     const isSame = JSON.stringify(told) === this.seen;
     this.seen = JSON.stringify(told);
+    this.hears([this.seen]);
     return isSame ? { touch: [], seen: [] } : told;
   }
 }
