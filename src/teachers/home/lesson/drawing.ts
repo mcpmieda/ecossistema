@@ -139,8 +139,13 @@ function filled(pen: Pen, wide: number, tall: number) {
     h: Math.min(tall, bottom + around + 1) - y,
   };
 }
-/** All of it on white paper, this wide in dots, without the paper that nobody drew on. */
-export function drawnOn(canvas: HTMLCanvasElement, drawing: Drawn, wide: number): void {
+/** All of it on white paper, this wide in dots, without the paper that nobody drew on. Gives where a point of it is in the
+ * drawing. */
+export function drawnOn(
+  canvas: HTMLCanvasElement,
+  drawing: Drawn,
+  wide: number,
+): (left: number, top: number) => DrawPointV1 {
   const by = wide / drawing.w;
   canvas.width = Math.round(wide);
   canvas.height = Math.round(drawing.h * by);
@@ -164,4 +169,5 @@ export function drawnOn(canvas: HTMLCanvasElement, drawing: Drawn, wide: number)
   canvas.width = w;
   canvas.height = h;
   pen.putImageData(kept, 0, 0);
+  return (left, top) => [(x + left * w) / by, (y + top * h) / by];
 }

@@ -1,5 +1,7 @@
 import type { AsksLeftV1 } from './assistant-v1';
+import type { ChartV1 } from './charts-v1';
 import type { DrawingV1 } from './drawing-v1';
+import type { MapV1 } from './maps-v1';
 
 /*
  * What the robot writes for a lesson (BN-DEC-200): an activity, a test, a lesson plan or a text, piece by piece, as it
@@ -22,7 +24,8 @@ export const FIGURE_WIDE_V1 = { least: 2, most: 20 } as const;
 export const FIGURE_PLACES_V1 = ['over', 'in', 'under'] as const;
 export type FigurePlaceV1 = (typeof FIGURE_PLACES_V1)[number];
 /** What a figure is made of when the page draws it: it is drawn again when it changes. */
-export type MadeV1 = { is: 'drawing' } & DrawingV1;
+export type MadeV1 =
+  ({ is: 'drawing' } & DrawingV1) | ({ is: 'chart' } & ChartV1) | ({ is: 'map' } & MapV1);
 /** A picture on the sheet (BN-DEC-234). Its bytes are kept apart, by their `mark`: the sheet goes to the robot and to the
  * story of what was done to it, and they never do. */
 export type FigureV1 = {
@@ -41,14 +44,16 @@ export type FigureV1 = {
   /** The page of the internet it came from, which is written under it unless the teacher hides it. */
   source?: { page: string; isHidden?: boolean };
   made?: MadeV1;
+  /** What each number in it stands for: for the teacher alone. */
+  key?: string;
 };
 /** A figure with the picture of another one, in its own place and size, and as open about where it came from. */
 export function repicturedV1(
   figure: FigureV1,
-  { mark, tall, alt, source, made }: FigureV1,
+  { mark, tall, alt, source, made, key }: FigureV1,
 ): FigureV1 {
   const isHidden = figure.source?.isHidden;
-  return { ...figure, mark, tall, alt, source: source && { ...source, isHidden }, made };
+  return { ...figure, mark, tall, alt, source: source && { ...source, isHidden }, made, key };
 }
 export type LessonPieceV1 =
   /** `worth`: what all of it is worth, in points, when that was said. */
@@ -88,9 +93,16 @@ export type LessonChangeV1 =
 /** What comes of it, a line each. The `end` is the last of them. */
 export type LessonEventV1 =
   | LessonChangeV1
-  /** A figure goes there: for the teacher to choose among the ones that are found with these words or, with `isDrawn`, as
-   * they say that it is to be drawn. */
-  | { do: 'find'; text: string; isDrawn: boolean; beside: number | null; at?: FigurePlaceV1 }
+  /** A figure goes there: for the teacher to choose among the ones that are found with these words; with `isDrawn`, as
+   * they say that it is to be drawn; or the chart, or the map, that it is (`made`), for them to look at first. */
+  | {
+      do: 'find';
+      text: string;
+      isDrawn: boolean;
+      made?: MadeV1;
+      beside: number | null;
+      at?: FigurePlaceV1;
+    }
   | { do: 'say'; line: string }
   /** `away` is when it stopped on the way: what came is good. It is not `isWhole` when a part of it did not come. What
    * it `cost` is in millionths of a dollar. */

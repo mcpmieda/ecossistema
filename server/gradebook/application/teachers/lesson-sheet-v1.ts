@@ -15,14 +15,17 @@ import {
   type LessonEventV1,
   type LessonPieceV1,
   type LessonSheetV1,
+  type MadeV1,
 } from '../../../../shared/teachers/lesson-sheet-v1';
+import { mapOfV1 } from '../../../../shared/teachers/maps-v1';
+import { chartToldV1, chartWrongV1 } from '../../../../shared/teachers/charts-v1';
 import { FIGURE_ADDRESS_V1, FIGURE_WORDS_V1 } from '../../../../shared/teachers/figures-v1';
 import { plainV1 } from '../../../../shared/teachers/names-v1';
 import type { GradebookPostgresTransactionalPortV1 } from '../../persistence/postgres/postgres-database-v1';
 import { payAskV1 } from './asks-v1';
 import { microsOfV1, MODELS, takeTurnV1, withNamesV1 } from './assistant-v1';
 import { marksV1 } from './cloud/cloud-robot-v1';
-import { drawingSchemaV1 } from './drawing-shapes-v1';
+import { chartSchemaV1, madeSchemaV1, mapSchemaV1 } from './drawing-shapes-v1';
 import { LESSON_RULES_V1 } from './lesson-sheet-rules-v1';
 import type { PortalPersonV1 } from './portal-v1';
 
@@ -71,7 +74,8 @@ const piece = z.union([
         })
         .strict()
         .optional(),
-      made: drawingSchemaV1.extend({ is: z.literal('drawing') }).optional(),
+      made: madeSchemaV1.optional(),
+      key: loose.optional(),
     })
     .strict(),
   z
@@ -140,6 +144,8 @@ const LINE = z.discriminatedUnion('t', [
     t: z.literal('figura'),
     busca: z.string().trim().max(FIGURE_WORDS_V1).default(''),
     desenho: z.string().trim().max(2000).default(''),
+    grafico: chartSchemaV1.partial({ title: true, unit: true, hasValues: true }).optional(),
+    mapa: mapSchemaV1.partial().required({ of: true }).optional(),
     depois: place,
   }),
   z.object({ t: z.literal('fora'), n: z.number().int().min(1) }),
@@ -152,6 +158,12 @@ function lineV1(said: string): LineV1 | null {
   } catch {
     return null;
   }
+}
+/** The chart, or the map, that a line says; nothing when it cannot be drawn. */
+function madeOfV1({ grafico, mapa }: Extract<LineV1, { t: 'figura' }>): MadeV1 | undefined {
+  if (mapa) return { is: 'map', ...mapOfV1(mapa.of), ...mapa };
+  const chart = grafico && { title: '', unit: '', hasValues: true, ...grafico };
+  return chart && !chartWrongV1(chart) ? { is: 'chart', ...chart } : undefined;
 }
 /** The piece a line is of, in the place of the `old` one; null when there is no right answer in it. */
 function pieceV1(
@@ -177,7 +189,9 @@ const isQuestion = ({ piece: { is } }: LessonSheetV1[number]) => is === 'questio
 function toldV1(one: LessonPieceV1, number: number | null) {
   if (one.is === 'figure') {
     const where = one.at && number ? `${PLACES[one.at]} da questão ${number}` : undefined;
-    return { t: 'figura', x: one.text, mostra: one.alt, onde: where };
+    // Of a chart it knows the numbers: what is asked about them has to be right.
+    const mostra = one.made?.is === 'chart' ? chartToldV1(one.made, true) : one.alt;
+    return { t: 'figura', x: one.text, mostra, onde: where };
   }
   if (one.is !== 'question')
     return { t: CALLED[one.is], x: one.text, ...(one.is === 'title' && { vale: one.worth }) };
@@ -335,13 +349,15 @@ function readerV1(
     tell(one);
   };
   /** The piece it is put beside, or the last one there is; in a question, before its answers. */
-  const finds = ({ busca, desenho, depois }: Extract<LineV1, { t: 'figura' }>): boolean => {
+  const finds = (line: Extract<LineV1, { t: 'figura' }>): boolean => {
+    const { busca, desenho, depois } = line;
     const beside = depois ? shown[depois - 1] : sheet.at(-1);
-    const text = desenho || busca;
+    const made = madeOfV1(line);
+    const text = (made && JSON.stringify(made)) || desenho || busca;
     if (!beside || !text) return false;
     const isAsked = beside.piece.is === 'question';
     const at = isAsked ? 'in' : undefined;
-    tell({ do: 'find', text, isDrawn: desenho !== '', beside: beside.id, at });
+    tell({ do: 'find', text, isDrawn: desenho !== '', made, beside: beside.id, at });
     return true;
   };
   /** The title is changed, and never taken out: without it the sheet has no name. */

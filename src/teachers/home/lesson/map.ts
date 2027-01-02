@@ -39,6 +39,11 @@ export function placesOf({ areas, points = [] }: MapDataV1, name: string): strin
   if (town) return [town.name];
   return areas.filter(({ group }) => group && same(group, name)).map((area) => area.name);
 }
+/** The place where a finger is; null over the sea. */
+export function placeAt(data: MapDataV1, at: readonly number[]): string | null {
+  const pen = document.createElement('canvas').getContext('2d')!;
+  return data.areas.find(({ d }) => pen.isPointInPath(new Path2D(d), at[0]!, at[1]!))?.name ?? null;
+}
 /** A name that is not in it; null when all of them are. */
 export const strangerIn = (data: MapDataV1, { mark, paint }: MapV1): string | null =>
   [...mark, ...paint.map(({ place }) => place)].find((name) => !placesOf(data, name).length) ??

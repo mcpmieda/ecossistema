@@ -30,14 +30,31 @@ export function chartWrongV1({ kind, rows }: ChartV1): string | null {
   if (rows.every(({ value }) => !value)) return 'Todos os números são zero.';
   return null;
 }
-/** "Gráfico de barras: Chuva do mês. Janeiro 12 mm, fevereiro 8 mm." */
+/** With the rows that change, or are new, by their names, and without the ones that go. */
+export function rowsAfterV1(
+  rows: readonly ChartRowV1[],
+  some: readonly ChartRowV1[],
+  out: readonly string[],
+): ChartRowV1[] {
+  const plain = (name: string) => name.trim().toLowerCase();
+  const next = new Map(some.map((row) => [plain(row.name), row]));
+  const gone = new Set(out.map(plain));
+  const kept = rows
+    .filter(({ name }) => !gone.has(plain(name)))
+    .map((row) => ({ ...row, value: next.get(plain(row.name))?.value ?? row.value }));
+  const names = new Set(kept.map(({ name }) => plain(name)));
+  return [...kept, ...some.filter(({ name }) => !names.has(plain(name)))];
+}
 const CALLED = {
   bars: 'Gráfico de barras',
   line: 'Gráfico de linha',
   pie: 'Gráfico de setores',
   pictures: 'Pictograma',
 } as const;
-export function chartToldV1({ kind, title, unit, rows }: ChartV1): string {
-  const each = rows.map(({ name, value }) => `${name} ${numberToldV1(value)}`).join('; ');
-  return `${CALLED[kind]}${title && `, “${title}”`}${unit && ` (${unit})`}: ${each}`;
+/** "Gráfico de barras, “Chuva” (mm): Janeiro 12; Fevereiro 8", with its numbers or only what they are of. */
+export function chartToldV1({ kind, title, unit, rows }: ChartV1, hasNumbers: boolean): string {
+  const each = rows.map(({ name, value }) =>
+    hasNumbers ? `${name} ${numberToldV1(value)}` : name,
+  );
+  return `${CALLED[kind]}${title && `, “${title}”`}${unit && ` (${unit})`}: ${each.join('; ')}`;
 }

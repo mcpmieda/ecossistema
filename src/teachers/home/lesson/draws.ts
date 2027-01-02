@@ -42,12 +42,13 @@ export async function drawFor(
 ): Promise<{ figure: FigureV1; line: string; cost: number }> {
   const old = sheet.find(({ id }) => id === instead)?.piece;
   const made = old?.is === 'figure' ? old.made : undefined;
-  const drawing = made ? { w: made.w, h: made.h, shapes: made.shapes } : null;
+  const drawing = made?.is === 'drawing' ? { w: made.w, h: made.h, shapes: made.shapes } : null;
   const asked = { ...said, about, beside: askedAt(sheet, instead ?? beside), drawing };
   const drawn = await askDrawing(asked, signal);
   if (drawn.state === 'photo') throw new BetterPhoto(drawn.line, drawn.find, drawn.cost);
   if (drawn.state === 'over') throw new NoFigure(OVER[drawn.until]);
   if (drawn.state !== 'drawn') throw new NoFigure(WHY[drawn.state]);
   const { alt, line, cost } = drawn;
-  return { figure: await figureMade({ is: 'drawing', ...drawn.drawing }, alt), line, cost };
+  const figure = await figureMade({ is: 'drawing', ...drawn.drawing });
+  return { figure: { ...figure, alt }, line, cost };
 }

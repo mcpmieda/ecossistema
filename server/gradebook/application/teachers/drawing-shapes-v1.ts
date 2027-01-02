@@ -1,5 +1,11 @@
 import { z } from 'zod';
 import {
+  CHART_KINDS_V1,
+  CHART_NAME_V1,
+  CHART_ROWS_V1,
+  type ChartV1,
+} from '../../../../shared/teachers/charts-v1';
+import {
   DRAW_COLOURS_V1,
   DRAW_POINTS_V1,
   DRAW_SHAPES_V1,
@@ -9,6 +15,13 @@ import {
   type DrawingV1,
   type DrawShapeV1,
 } from '../../../../shared/teachers/drawing-v1';
+import type { MadeV1 } from '../../../../shared/teachers/lesson-sheet-v1';
+import {
+  MAP_IDS_V1,
+  MAP_NAMES_V1,
+  MAP_PLACES_V1,
+  type MapV1,
+} from '../../../../shared/teachers/maps-v1';
 
 /*
  * Each shape of a drawing (BN-DEC-234) as it has to be: of these and no others, on the paper or near it, and not without
@@ -82,6 +95,32 @@ export const drawingSchemaV1 = z.object({
   h: side,
   shapes: z.array(drawShapeSchemaV1).max(DRAW_SHAPES_V1),
 }) satisfies z.ZodType<DrawingV1>;
+
+const text = (most: number) => z.string().trim().max(most);
+export const chartSchemaV1 = z.object({
+  kind: z.enum(CHART_KINDS_V1),
+  title: text(120),
+  unit: text(30),
+  rows: z
+    .array(z.object({ name: text(CHART_NAME_V1).min(1), value: z.number().min(-1e12).max(1e12) }))
+    .max(CHART_ROWS_V1),
+  hasValues: z.boolean(),
+}) satisfies z.ZodType<ChartV1>;
+const places = <Kind extends z.ZodType>(kind: Kind) => z.array(kind).max(MAP_PLACES_V1);
+export const mapSchemaV1 = z.object({
+  of: z.enum(MAP_IDS_V1),
+  names: z.enum(MAP_NAMES_V1),
+  mark: places(text(60)),
+  paint: places(z.object({ place: text(60), color: colour.or(other('light-orange')) })),
+  regions: z.boolean(),
+  cities: z.boolean(),
+}) satisfies z.ZodType<MapV1>;
+/** What a figure of the sheet is made of. */
+export const madeSchemaV1 = z.discriminatedUnion('is', [
+  drawingSchemaV1.extend({ is: z.literal('drawing') }),
+  chartSchemaV1.extend({ is: z.literal('chart') }),
+  mapSchemaV1.extend({ is: z.literal('map') }),
+]) satisfies z.ZodType<MadeV1>;
 
 const line = z.union([
   z.object({ is: z.literal('paper'), w: side, h: side }),

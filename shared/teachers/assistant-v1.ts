@@ -1,6 +1,8 @@
 import type { AloudOwnV1 } from './aloud-v1';
 import type { CloudReadV1, FilesOrderV1 } from './cloud-v1';
+import type { ChartV1 } from './charts-v1';
 import type { LessonKindV1 } from './lesson-sheet-v1';
+import type { MapV1 } from './maps-v1';
 import type { MomentV1 } from './moment-v1';
 import type { PaperEndV1 } from './paper-v1';
 import type { ShowV1 } from './shown-v1';
@@ -238,7 +240,7 @@ export type SheetPieceV1 = {
   /** Where it goes at the piece it is `after`, how wide it is, in centimetres, what is seen in it and which picture it is:
    * a `file`, by its number in the list of the teacher's, the `same` as another figure of the sheet, by its place, one
    * that the teacher chooses among what the internet has for some words (`find`), or what Claude is to draw, or to change in
-   * the drawing that is there (`draw`). And whether where it came from shows. */
+   * the drawing that is there (`draw`); or a chart, or a map. And whether where it came from shows. */
   figure?: {
     at?: '' | 'before' | 'inside' | 'after';
     wide?: number;
@@ -247,6 +249,9 @@ export type SheetPieceV1 = {
     same?: number;
     find?: string;
     draw?: string;
+    /** Of one that is there, only what changes: its rows by their names, and the names that go `out`. */
+    chart?: Partial<ChartV1> & { out?: readonly string[] };
+    map?: Partial<MapV1>;
     source?: '' | 'show' | 'hide';
   };
 };
