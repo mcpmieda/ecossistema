@@ -253,6 +253,7 @@ O robô começa calado. "Fale em voz alta" ou o menu do clipe liga a voz; "silê
   - Depois da frase, só o fim dela pode chegar atrasado ("na tela"). O que escolhe um dos botões da pergunta vale sempre (`isAnswer`).
   - O pedido que ele está respondendo volta do Android escrito de novo, às vezes diferente ("o 7 D"): não conta como fala por cima.
   - O que foi tomado por eco vai no retrato do pedido seguinte (`voice.dropped`) e aparece em "O que melhorar".
+- **No iPhone, a voz do navegador é liberada no primeiro toque na página** (`free`, em `mouth.ts`), com uma fala vazia, antes de alguém a pedir: quem pede falando já soltou o microfone quando a resposta chega. Nos outros aparelhos nada é pedido ao navegador.
 - **Nenhum som dura para sempre:** passado o tempo da frase mais 1 s, o robô dá a fala por encerrada, mesmo que o navegador não avise. Sem isso ele ficava surdo até fechar a página.
 - **Microfone fechado por mais de 0,6 s** aparece como "Abrindo…", e o que não abre em 4 s é aberto de novo. Enquanto o robô fala, o campo diz "Falando…".
 - **Só o celular de verdade prova:** se o microfone ouve "silêncio" por cima da voz dele; se o Android abaixa o som enquanto ouve; se o iPhone deixa falar e ouvir ao mesmo tempo.
@@ -619,6 +620,8 @@ O que se faz num `.docx` além de trocar palavras. São funções puras: entra o
 **Como ele chega à folha** (`Paper.shape`, em `editor/paper.ts`): a mudança é salva na hora, junto com o que ainda faltava salvar, e as páginas vêm de novo da Microsoft. A questão que sai aparece riscada enquanto isso. Quem desfaz é a versão do OneDrive, como em toda mudança de texto. Os lugares das linhas e os números das figuras são sempre os que foram lidos: o que ainda não foi salvo entra no motor como a primeira ordem (`write`), e ele sabe onde cada linha está. Nada é salvo sozinho enquanto o robô pensa (`holds`); se o professor salvar nesse meio, a resposta não vale mais, e o robô pede para repetir. Cada coisa espera a anterior (`queued`). Com "salva com outro nome" no mesmo pedido, só o arquivo novo muda.
 
 **Prova acima de 2 MB** (`drawn-pages.ts`, `cloud-light-v1.ts`): a página faz a cópia leve, o servidor a põe na pasta `PARA MOSTRAR`, ao lado das lixeiras dos professores e de nenhum deles, pede o PDF e a apaga de vez (`permanentDelete`), também quando a conversão falha. Onde a Microsoft não deixar, ela vai para a lixeira que só a escola abre; o que um pedido cortado no meio deixar sai com o próximo. Duas cópias do mesmo arquivo nunca ficam lá ao mesmo tempo. O PDF fica na memória da página enquanto a versão é a mesma, e reabrir é na hora. Sem folha, aparece o texto. Salvar por cima aceita até 12 MB de uma vez.
+
+**PDF comprido** (`pdf-page.tsx`, `pdf-pages.ts`): só ficam desenhadas as páginas a até 800 px do que se vê; a que sai é esvaziada, e o desenho que não acabou, parado. Medido em 01/01/2027 com um PDF inventado de 80 páginas, no tamanho de um iPhone: de 81 telas ao mesmo tempo (684 MB) para 7 (54 MB), sem página em branco à vista.
 
 ### O robô na Nuvem
 
