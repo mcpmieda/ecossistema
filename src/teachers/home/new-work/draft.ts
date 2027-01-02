@@ -38,6 +38,8 @@ export type Draft = Typed & {
   told: number;
   /** The last to write in it was the teacher, by hand: what is there does not have to be said back. */
   isTyped?: boolean;
+  /** Something in it changed, and the same is still missing. */
+  isAskedAgain?: boolean;
 };
 const termIn = (id: Term['id'], group: SchoolClass): ClassTerm =>
   classTerm(
@@ -159,7 +161,7 @@ export function drafted(action: ActionV1<'activity'>, known: Known, now: Draft |
   const { name: own, worth, told } = now ?? { name: '', worth: '', told: 0 };
   const name = action.name === NO_NAME ? '' : own;
   const given = action.name === NO_NAME ? '' : withNames(action.name, known).trim();
-  return {
+  const next = {
     term,
     classes: now && !said.length ? now.classes : classes,
     name: capital(given.slice(0, LONGEST_NAME)) || name,
@@ -167,6 +169,8 @@ export function drafted(action: ActionV1<'activity'>, known: Known, now: Draft |
     ...daysFor(action, now),
     told: told + 1,
   };
+  const isAskedAgain = now !== null && lacksIn(now).join() === lacksIn(next).join();
+  return isAskedAgain ? { ...next, isAskedAgain } : next;
 }
 
 /** What is still to be said, in the order it is asked. */
@@ -230,9 +234,8 @@ export function lineOf(draft: Draft): string {
   if (wrong) return wrong;
   const lacks = lacksIn(draft).map((one) => ASKED[one]);
   const told = draft.isTyped ? '' : `${toldOf(draft).join(', ')}. `;
-  // Once something in it was changed, it is told with what is still missing: the same question alone would be as if
-  // nothing had been heard.
-  if (lacks.length) return `${draft.told > 1 ? told : ''}${capital(together.format(lacks))}?`;
+  // The same question once more, alone, would be as if nothing had been heard: what there is by now is told with it.
+  if (lacks.length) return `${draft.isAskedAgain ? told : ''}${capital(together.format(lacks))}?`;
   const weekends = weekendsIn(draft).map(({ name }) => `num ${name}`);
   const { from, to } = draft;
   const isPeriod = from && to && from !== to;

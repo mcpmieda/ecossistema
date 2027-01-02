@@ -30,6 +30,7 @@ const first = or(z.enum(['most', 'least']), 'most' as const);
 /** One that is not in the calendar is asked for, as if it had not been said. */
 const isDay = (value: string) => value === '' || z.iso.date().safeParse(value).success;
 const day = or(z.string().refine(isDay), '').catch('');
+const dayIfAny = or(z.string().refine(isDay), undefined).catch(undefined);
 const measure = { of: z.enum(MEASURES_V1), part: words };
 
 const KINDS = {
@@ -174,7 +175,7 @@ const KINDS = {
     do: z.literal('book'),
     wish: words,
     day: whole,
-    date: or(z.string().refine(isDay), undefined).catch(undefined),
+    date: dayIfAny,
     class: words,
     gives: flag,
   }),
