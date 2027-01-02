@@ -68,6 +68,14 @@ export function useAloud(
   useEffect(() => {
     mouth.isAnswer = isAnswer;
   });
+  useEffect(() => {
+    // From the first touch of the page: whoever asks for it by voice let go of the microphone before it was heard.
+    const touch = () => {
+      if (mouth.free()) removeEventListener('touchend', touch, true);
+    };
+    addEventListener('touchend', touch, true);
+    return () => removeEventListener('touchend', touch, true);
+  }, [mouth]);
   const isNeeded = isOn || isLive;
   useEffect(() => {
     if (!isNeeded) return;

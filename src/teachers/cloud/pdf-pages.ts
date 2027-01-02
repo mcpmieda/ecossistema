@@ -9,8 +9,8 @@ export type Pdf = {
     readonly number: number;
     /** Its width by its height. */
     readonly ratio: number;
-    /** Each page may have a size of its own: it tells which. */
-    readonly draw: (canvas: HTMLCanvasElement) => Promise<number>;
+    /** Each page may have a size of its own: it tells which. `gone`: nobody waits for it any more. */
+    readonly draw: (canvas: HTMLCanvasElement, gone: AbortSignal) => Promise<number>;
   }[];
   /** The letters of each page, and where each piece of them is: looked for once. */
   readonly drawn: () => Promise<Drawn[][]>;
@@ -25,26 +25,32 @@ export async function openPages(bytes: ArrayBuffer): Promise<Pdf> {
     pages: Array.from({ length: file.numPages }, (_, index) => ({
       number: index + 1,
       ratio: first.width / first.height,
-      async draw(canvas) {
+      async draw(canvas, gone) {
         const page = await file.getPage(index + 1);
         const { width, height } = page.getViewport({ scale: 1 });
+        if (gone.aborted) return width / height;
         const points = Math.min(WIDEST, canvas.clientWidth * Math.max(1, devicePixelRatio));
         const viewport = page.getViewport({ scale: points / width });
         // Out of sight, and seen when it is done: until then the page of before is there.
         const drawn = document.createElement('canvas');
         drawn.width = Math.round(viewport.width);
         drawn.height = Math.round(viewport.height);
+        const drawing = page.render({ canvas: drawn, viewport });
+        const stop = () => drawing.cancel();
+        gone.addEventListener('abort', stop);
         try {
-          await page.render({ canvas: drawn, viewport }).promise;
+          await drawing.promise;
+          canvas.width = drawn.width;
+          canvas.height = drawn.height;
+          canvas.getContext('2d')!.drawImage(drawn, 0, 0);
         } catch {
-          // It may be closed while it is drawn.
-          return width / height;
+          // It went away, or was closed, while it was drawn.
+        } finally {
+          gone.removeEventListener('abort', stop);
+          // A phone has little room for them, nor for the pictures that the library keeps of each.
+          drawn.width = 0;
+          page.cleanup();
         }
-        canvas.width = drawn.width;
-        canvas.height = drawn.height;
-        canvas.getContext('2d')!.drawImage(drawn, 0, 0);
-        // A phone has little room for them.
-        drawn.width = 0;
         return width / height;
       },
     })),
