@@ -28,10 +28,12 @@ const points = (least: number) =>
     .min(least)
     .max(DRAW_POINTS_V1);
 const colour = z.enum(Object.keys(DRAW_COLOURS_V1) as [DrawColourV1, ...DrawColourV1[]]);
+/** In the place of anything else. */
+const other = (name: DrawColourV1) => z.unknown().transform((): DrawColourV1 => name);
 const looks = {
   // Another colour than these is not why a shape is missing.
-  color: colour.or(z.literal('none')).optional().catch('black'),
-  fill: colour.optional().catch('light-grey'),
+  color: colour.or(z.literal('none')).optional().or(other('black')),
+  fill: colour.optional().or(other('light-grey')),
   thick: z.number().min(0.5).max(60).optional(),
   dashed: z.boolean().optional(),
 };
@@ -71,7 +73,7 @@ export const drawShapeSchemaV1 = z.discriminatedUnion('is', [
     size: z.number().min(12).max(120).optional(),
     bold: z.boolean().optional(),
     align: z.enum(['left', 'center', 'right']).optional(),
-    color: colour.optional().catch('black'),
+    color: colour.optional().or(other('black')),
   }),
 ]) satisfies z.ZodType<DrawShapeV1>;
 const side = z.number().min(DRAW_SIDE_V1.least).max(DRAW_SIDE_V1.most);
