@@ -69,7 +69,7 @@ function Card({
       data-who={one.id}
       data-level={one.level}
       data-open={isOpen}
-      data-told={said && true}
+      data-told={said !== undefined}
       style={{ '--at': Math.min(at, 12) } as CSSProperties}
     >
       <button type="button" aria-expanded={isOpen} onClick={() => setOwn(!isOpen)}>
@@ -219,7 +219,7 @@ export function actOfMany(
     ),
     title,
     line: of.guide.lead || line,
-    isTold: !!of.guide.lead || undefined,
+    isTold: !!of.guide.lead,
     under: (
       <>
         {isLine ? parts : null}

@@ -116,7 +116,7 @@ export function actOfOne(
     picture: <Portraits students={[student]} />,
     title: student.name,
     line: `${group.label}, número ${student.number}. ${lead || outlook(standing, term)}`,
-    isTold: !!lead || undefined,
+    isTold: !!lead,
     under: (
       <>
         {/* The grades are of a trimester. */}

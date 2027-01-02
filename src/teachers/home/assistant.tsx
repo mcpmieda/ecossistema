@@ -1285,7 +1285,7 @@ export function useAssistant({
     const isOfPage = isWritten && page === 'resposta' && !waits(latest.current);
     if (!isOfPage || !isOfIt(line, text, shownNow())) return null;
     tellBesides({ line });
-    bringInSight('.la [data-state="in"] [data-told]');
+    bringInSight('.la [data-state="in"] [data-told="true"]');
     setAnswer({ ...REST, says: says ?? { say: 'shown' } });
     remember(text, read.did, line);
     return cameOf(line, read, true);

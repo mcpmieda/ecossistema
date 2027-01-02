@@ -144,7 +144,7 @@ export const Tile = ({
   <section
     className="la-tile"
     data-tile={id}
-    data-told={isTold || undefined}
+    data-told={isTold}
     style={{ '--span': span, '--at': at } as CSSProperties}
   >
     <small className="la-of">{name}</small>
