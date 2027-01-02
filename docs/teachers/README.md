@@ -36,6 +36,7 @@ O portal se instala pelo navegador e abre sem a barra de endereço, com o brasã
 - **Quem ainda precisa entrar** vai, depois da Microsoft, para a tela que pediu. Ela fica no aparelho por 10 minutos, o tempo que a escola espera a entrada (`session.ts`). Vale também para quem abre um endereço do portal com a sessão vencida.
 - **Sem service worker:** o Chrome não pede um para instalar, e página guardada mostraria versão velha. Sem internet, o aplicativo não abre.
 - **O alto da tela:** `--over` é o espaço do relógio do telefone, como `--under` é o do pé. O iPhone fica com a barra do relógio à parte, na cor do portal (`theme_color`); `black-translucent` não, porque no iOS 26 e no 27 ele deixa faixas na tela.
+- **Conferir instalado:** na prévia, pelo Chrome ou pelo Edge, que instalam também de `127.0.0.1`.
 
 ## A ficha do professor (BN-DEC-191)
 
