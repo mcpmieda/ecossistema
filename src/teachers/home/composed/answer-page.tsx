@@ -2,7 +2,7 @@ import { lightAt } from '../../entrance';
 import { LivingPage } from '../living/page';
 import { useAnswer } from '../living/steps';
 import { ComposedPage } from './page';
-import { useShown } from './show';
+import { useShown } from './pages';
 
 /** The answer in the address: the page that Claude drew or, where it drew none, the one of the portal. */
 export function AnswerPage({

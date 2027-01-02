@@ -172,6 +172,7 @@ function toldOf(action: AssistantActionV1, known: Known, named: SchoolClass | nu
       return { line: '', work: action };
     // What is done to the page itself, what is written in it and what waits there (`obeyed`, in `assistant.tsx`).
     case 'move':
+    case 'show':
     case 'press':
     case 'lesson':
     case 'sheet':

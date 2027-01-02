@@ -33,6 +33,7 @@ import {
   changeTeachersPanelV1,
   openTeachersPanelV1,
 } from '../../../server/gradebook/application/teachers/teachers-panel-v1';
+import { handleTeachersPortalRequestV1 } from '../../../server/gradebook/http/teachers-portal-routes-v1';
 import { lockResetWriterV1 } from '../../../server/student-portal/integration/year-reset/writer-v1';
 import type {
   ActionV1,
@@ -42,6 +43,9 @@ import type {
   AssistantRequestV1,
   AssistantStepV1,
 } from '../../../shared/teachers/assistant-v1';
+import type { GrowingV1 } from '../../../shared/teachers/grows-v1';
+import { TEACHERS_PORTAL_PATH_V1 } from '../../../shared/teachers/portal-v1';
+import { adminSessionCookieV1, testEnv } from '../../fixtures';
 import {
   gradebookDatabaseV1,
   schoolDatabaseV1,
@@ -185,6 +189,80 @@ afterEach(() => {
 // Each one is some 100 MB, kept until the file ends.
 afterEach(() => school.close());
 
+/** The same answer as it comes, in pieces that end anywhere. */
+const streamed = (content: ({ type: string } & Record<string, unknown>)[]) => {
+  const message = { id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-6' };
+  const usage = { input_tokens: 1000, output_tokens: 100 };
+  const events: ({ type: string } & Record<string, unknown>)[] = [
+    { type: 'message_start', message: { ...message, content: [], stop_reason: null, usage } },
+    ...content.flatMap((block, index) => {
+      const json = JSON.stringify(block.input);
+      const deltas = (json.match(/.{1,9}/gsu) ?? []).map((partial_json) => ({
+        type: 'content_block_delta',
+        index,
+        delta: { type: 'input_json_delta', partial_json },
+      }));
+      return [
+        { type: 'content_block_start', index, content_block: { ...block, input: {} } },
+        ...deltas,
+        { type: 'content_block_stop', index },
+      ];
+    }),
+    { type: 'message_delta', delta: { stop_reason: 'tool_use', stop_sequence: null }, usage },
+    { type: 'message_stop' },
+  ];
+  const lines = events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+  return new Response(lines.join(''), { headers: { 'Content-Type': 'text/event-stream' } });
+};
+describe('a page that Claude draws', () => {
+  const input = {
+    title: 'O {6A:1} subiu',
+    data: { a: { of: 'sum', classes: ['6A'] } },
+    page: [{ draw: 'bars', of: ['a'] }, { draw: 'holograma' }, { text: 'Muito bem.' }],
+    next: 'end',
+  };
+  const study = { type: 'tool_use', id: 't1', name: 'study', input: { who: ['6A:1'] } };
+  const show = { type: 'tool_use', id: 't2', name: 'show', input };
+  it('is told as it comes, and is whole at the end', async () => {
+    back = () => streamed([study, show]);
+    const cookie = await adminSessionCookieV1({ ...person, roles: ['PROFESSOR'] });
+    const env = {
+      ...testEnv,
+      ANTHROPIC_API_KEY: 'chave-inventada',
+      GRADEBOOK_DATABASE: database(),
+    } as never;
+    const works: Promise<void>[] = [];
+    const response = await handleTeachersPortalRequestV1(
+      new Request(`${testEnv.OFFICIAL_ORIGIN}${TEACHERS_PORTAL_PATH_V1}?pedido=1&partes=1`, {
+        method: 'POST',
+        headers: { cookie, Origin: testEnv.OFFICIAL_ORIGIN, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...REQUEST, about: offer }),
+      }),
+      env,
+      (work) => void works.push(work(env)),
+    );
+    const lines = (await response!.text())
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as GrowingV1<Read>);
+    await Promise.all(works);
+    // Only of the page, and nothing of what else it asked for.
+    const grown = lines.flatMap(({ grows }) => grows ?? []);
+    expect(grown.length).toBeGreaterThan(5);
+    expect(JSON.parse(grown.join(''))).toEqual(input);
+    const { calls } = lines.at(-1)!.answer!;
+    expect(calls.map(({ action }) => action.do)).toEqual(['study', 'show']);
+    const { page, title } = calls[1]!.action as ActionV1<'show'>;
+    expect([title, page.length]).toEqual(['O {6A:1} subiu', 2]);
+    expect(await used()).toMatchObject([{ pedidos: 1 }]);
+  });
+  it('comes whole when it is not asked for little by little', async () => {
+    back = () => says([show]);
+    const answer = (await ask('mostra')) as Read;
+    expect(answer.calls[0]!.action).toMatchObject({ do: 'show', title: 'O {6A:1} subiu' });
+    expect(sentOf()).not.toHaveProperty('stream');
+  });
+});
 describe('a request that Claude reads', () => {
   it('takes no name of a student out of the school, however it was written', async () => {
     const action = { ...GRADE, marks: [{ who: '6A:1', value: 7.5 }] };

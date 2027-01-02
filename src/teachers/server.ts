@@ -10,6 +10,7 @@ import {
 } from '../../shared/teachers/assistant-v1';
 import type { LessonAskV1, LessonEventV1 } from '../../shared/teachers/lesson-sheet-v1';
 import { SCHOOL_LETTERHEAD_PATH_V1 } from '../../shared/school-letterhead-v1';
+import type { GrowingV1 } from '../../shared/teachers/grows-v1';
 import type { AfterV1 } from '../../shared/teachers/moment-v1';
 import { PAPER_PATH_V1, type PaperPhotoV1, type PaperReadV1 } from '../../shared/teachers/paper-v1';
 import { ALOUD_PATH_V1 } from '../../shared/teachers/robot-voice-v1';
@@ -154,11 +155,29 @@ export const saveChange: SaveChange = async (change, { leaving = false } = {}) =
 
 /** Claude reads a request, or a photo, in some seconds; twice this is more than anybody waits for. */
 const READING_MS = 45_000;
-/** Asks for what Claude reads. When the school was not reached it is `offline`, and `away` when it was not in time. */
+/** Each line of an answer that comes little by little, as soon as it is whole. */
+async function eachLine(
+  body: ReadableStream<Uint8Array>,
+  take: (line: unknown) => void,
+): Promise<void> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let rest = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    const lines = (rest + decoder.decode(value, { stream: !done })).split('\n');
+    rest = lines.pop()!;
+    for (const line of lines) if (line) take(JSON.parse(line));
+    if (done) return;
+  }
+}
+/** Asks for what Claude reads. When the school was not reached it is `offline`, and `away` when it was not in time. What it
+ * writes of a page is told as it comes (`onGrows`). */
 async function reading<Answer>(
   to: string,
   what: object,
   signal: AbortSignal,
+  onGrows?: (more: string) => void,
 ): Promise<Answer | { state: 'away' | 'offline' }> {
   const control = new AbortController();
   const stop = () => control.abort();
@@ -176,7 +195,16 @@ async function reading<Answer>(
       body: JSON.stringify(what),
       signal: control.signal,
     });
-    return response.ok ? ((await response.json()) as Answer) : { state: 'away' };
+    if (!response.ok || !response.body) return { state: 'away' };
+    if (!response.headers.get('Content-Type')?.includes('ndjson'))
+      return (await response.json()) as Answer;
+    let whole: Answer | null = null;
+    await eachLine(response.body, (line) => {
+      const { grows, answer } = line as GrowingV1<Answer>;
+      if (answer) whole = answer;
+      else if (grows && !control.signal.aborted) onGrows?.(grows);
+    });
+    return whole ?? { state: 'away' };
   } catch {
     return { state: isLate ? 'away' : 'offline' };
   } finally {
@@ -185,11 +213,12 @@ async function reading<Answer>(
   }
 }
 /** What Claude reads in a request the robot did not understand. */
-export const askClaude = (request: AssistantRequestV1, signal: AbortSignal) =>
-  reading<AssistantAnswerV1>(address({ pedido: '1' }), request, signal);
+type Grows = (more: string) => void;
+export const askClaude = (request: AssistantRequestV1, signal: AbortSignal, onGrows?: Grows) =>
+  reading<AssistantAnswerV1>(address({ pedido: '1', partes: '1' }), request, signal, onGrows);
 /** What it does next, once it knows what came of the steps before. */
-export const stepClaude = (step: AssistantStepV1, signal: AbortSignal) =>
-  reading<AssistantAnswerV1>(address({ passo: '1' }), step, signal);
+export const stepClaude = (step: AssistantStepV1, signal: AbortSignal, onGrows?: Grows) =>
+  reading<AssistantAnswerV1>(address({ passo: '1', partes: '1' }), step, signal, onGrows);
 /** What is written in the photo of a paper. */
 export const readPhoto = (photo: PaperPhotoV1, signal: AbortSignal) =>
   reading<PaperReadV1>(address({}, PAPER_PATH_V1), photo, signal);
@@ -214,9 +243,8 @@ export async function writeLesson(
   signal.addEventListener('abort', stop);
   const timer = setTimeout(stop, LESSON_MS);
   let end: LessonEnd | null = null;
-  const take = (line: string) => {
-    if (!line) return;
-    const event = JSON.parse(line) as LessonEventV1;
+  const take = (line: unknown) => {
+    const event = line as LessonEventV1;
     if (event.do === 'end') end = event;
     else onEvent(event);
   };
@@ -229,16 +257,7 @@ export async function writeLesson(
       signal: control.signal,
     });
     if (!response.ok || !response.body) return { do: 'end', state: 'offline' };
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let rest = '';
-    for (;;) {
-      const { done, value } = await reader.read();
-      const lines = (rest + decoder.decode(value, { stream: !done })).split('\n');
-      rest = lines.pop()!;
-      lines.forEach(take);
-      if (done) break;
-    }
+    await eachLine(response.body, take);
     return end ?? { do: 'end', state: 'offline' };
   } catch {
     return { do: 'end', state: signal.aborted ? 'stopped' : 'offline' };

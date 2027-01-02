@@ -2,6 +2,10 @@
  * A page while Claude still writes it (BN-DEC-228): of the JSON that came until now, what is whole. What is half written is
  * not shown, so that nothing on the page changes once it is there.
  */
+/** A line of an answer that comes little by little: what was written of a page since the one before it, in JSON, and, in the
+ * last one, the whole answer. */
+export type GrowingV1<Answer> = { grows?: string; answer?: Answer };
+
 /** A list or an object that was not closed yet; nobody writes a field with this name. */
 const HALF = '…';
 type HeldV1 = Record<string, unknown> | unknown[];

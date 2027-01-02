@@ -28,7 +28,7 @@ const PAGE = {
 
 describe('a page that Claude wrote', () => {
   it('has what is in its form, and the rest of it stays', () => {
-    const { page, data, tone, open } = readShowV1({
+    const { page, data, tone, begins } = readShowV1({
       title: 'Uma página',
       tone: 'magenta',
       data: {
@@ -45,7 +45,7 @@ describe('a page that Claude wrote', () => {
         { title: 'Fica', has: [null, { title: 'Dentro' }] },
       ],
     });
-    expect([tone, open]).toEqual(['blue', 'title']);
+    expect([tone, begins]).toEqual(['blue', 'title']);
     // Without the condition it would be of everybody.
     expect(Object.keys(data)).toEqual(['a']);
     expect(page.map(({ title, draw }) => title || draw)).toEqual(['bars', 'Fica']);
@@ -141,7 +141,7 @@ describe('the tool of it', () => {
       'do',
       'title',
       'tone',
-      'open',
+      'begins',
       'data',
       'page',
       'drop',

@@ -1,11 +1,10 @@
 import type { BoxV1, CountedV1, ShownV1 } from '../../../../shared/teachers/shown-v1';
 import { Unanswered, type Known } from '../answers';
 import { heldIn } from './box';
+import type { From } from './pages';
 import { seriesOf, type Series } from './series';
 import { countedIn, truthOf, type Lost, type Said, type Truth } from './truth';
 
-/** What a page is made with: what the teacher asked, and what the tools said for it. */
-export type From = { asked: string; told: readonly string[] };
 /** A page as it may be shown: everything in it counted now, and what nobody has left out. */
 export type Composed = {
   title: readonly Said[];
@@ -44,6 +43,11 @@ function countOnce(asked: CountedV1, known: Known): Series | string {
   }
   return found;
 }
+/** What Claude called it or, when that may not be said, what is counted there. */
+function titleOf(said: readonly Said[], data: Composed['data']): readonly Said[] {
+  const [series] = data.values();
+  return said.length || !series ? said : [{ text: series.source, is: 'words' }];
+}
 export function compose(shown: ShownV1, { asked, told }: From, known: Known): Composed {
   const data = new Map<string, Series>();
   const lost: Lost[] = [];
@@ -56,7 +60,7 @@ export function compose(shown: ShownV1, { asked, told }: From, known: Known): Co
   const loses = (text: string, why: string) => lost.push({ text, why });
   const stage = { data, says: truth.says, counts: countsIn(data), loses };
   return {
-    title: truth.says(shown.title),
+    title: titleOf(truth.says(shown.title), data),
     data,
     says: truth.says,
     page: shown.page.flatMap((box) => heldIn(box, stage) ?? []),

@@ -9,8 +9,8 @@ import { MEASURES_V1, type ActionV1, type MeasureV1, type WhenV1 } from './assis
 /** The colour of the moment. */
 export const TONES_V1 = ['blue', 'sky', 'green', 'gold', 'red', 'violet', 'night'] as const;
 export type ToneV1 = (typeof TONES_V1)[number];
-/** How the page opens: with its title in large letters, with the first box over it, or with that box alone. */
-export const OPENS_V1 = ['title', 'box', 'none'] as const;
+/** How the page begins: with its title in large letters, with the first box over it, or with that box alone. */
+export const BEGINS_V1 = ['title', 'box', 'none'] as const;
 /** What a box is made of: nothing, glass, the colour of its tone, the blackboard, a sheet of paper, or a band from side to
  * side of the screen. */
 export const LOOKS_V1 = ['plain', 'glass', 'solid', 'board', 'paper', 'band'] as const;
@@ -91,7 +91,7 @@ export type BoxV1 = {
 export type ShownV1 = {
   title: string;
   tone: ToneV1;
-  open: (typeof OPENS_V1)[number];
+  begins: (typeof BEGINS_V1)[number];
   data: Readonly<Record<string, CountedV1>>;
   page: readonly BoxV1[];
 };
@@ -228,7 +228,7 @@ export function readShowV1(value: unknown): ShowV1 {
   return {
     title: words(given.title, TITLE),
     tone: oneOf(TONES_V1, given.tone, 'blue'),
-    open: oneOf(OPENS_V1, given.open, 'title'),
+    begins: oneOf(BEGINS_V1, given.begins, 'title'),
     data: Object.fromEntries(data),
     page: boxesIn(given.page, { boxes: MOST.boxes }),
     drop: listOf(given.drop).flatMap((one) => whole(one, 1, MOST.boxes, 0) || []),

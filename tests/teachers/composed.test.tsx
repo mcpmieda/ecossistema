@@ -7,7 +7,8 @@ import type { Known } from '../../src/teachers/home/answers';
 import { compose, isPage } from '../../src/teachers/home/composed/compose';
 import { AnswerPage } from '../../src/teachers/home/composed/answer-page';
 import { ComposedPage } from '../../src/teachers/home/composed/page';
-import { growsPage, outlineNow, showPage } from '../../src/teachers/home/composed/show';
+import { outlineNow } from '../../src/teachers/home/composed/pages';
+import { growPage, showPage, stopsGrowing } from '../../src/teachers/home/composed/show';
 import { plainOf } from '../../src/teachers/home/composed/truth';
 import { nameIn, partToType, standingOf } from '../../src/teachers/home/standing';
 import { classTerm, openSchool, pointsText, SCHOOL, type Grades } from '../../src/teachers/school';
@@ -277,7 +278,7 @@ describe('the page Claude asks for', () => {
     expect(location.hash).toMatch(/^#resposta-\d+$/u);
     expect(screen.getByRole('region', { name: 'Uma' })).toBeTruthy();
     expect(outlineNow()).toEqual([
-      'A página que você desenhou: Uma',
+      'A página que você desenhou com show: Uma',
       '1) bars de a',
       '2) “Bom. Faltam 777.”',
     ]);
@@ -327,13 +328,40 @@ describe('the page Claude asks for', () => {
       false,
     );
   });
-  it('comes while it is written, and what was there stays where it is', () => {
+  it('comes while it is written, and is the same page once it is done', () => {
     mounted();
-    const first = action({ page: [{ title: 'Um' }] });
-    act(() => growsPage(first, FROM, true));
+    const json = JSON.stringify({
+      title: 'Uma',
+      data: { a: SUM },
+      page: [{ text: 'Um' }, { text: 'Dois' }],
+    });
+    const grows = (until: string) =>
+      act(() => growPage(json.slice(0, json.indexOf(until)), FROM, known()));
+    grows('Um');
+    expect(location.hash).toBe('#hoje');
+    grows('Dois');
     const [hash, one] = [location.hash, screen.getByText('Um')];
+    expect(hash).not.toBe('#hoje');
+    expect(screen.queryByText('Dois')).toBeNull();
     expect(screen.getByRole('region', { name: 'Uma' }).ariaBusy).toBe('true');
-    act(() => growsPage(action({ page: [{ title: 'Um' }, { title: 'Dois' }] }), FROM, false));
+    act(() => void showPage(readShowV1(JSON.parse(json)), FROM, known()));
+    act(stopsGrowing);
     expect([location.hash, screen.getByText('Um') === one]).toEqual([hash, true]);
+    expect(screen.getByText('Dois')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Uma' }).ariaBusy).toBe('false');
+  });
+  it('goes on being what came, when nothing more comes', () => {
+    mounted();
+    act(() => growPage('{"title":"Uma","page":[{"text":"Um"},{"text":"Do', FROM, known()));
+    act(stopsGrowing);
+    expect(screen.getByRole('region', { name: 'Uma' }).ariaBusy).toBe('false');
+  });
+  it('is called by what it counts when what Claude called it may not be said', () => {
+    const { title } = compose(
+      action({ title: 'O 8A tem 777 alunos', page: [{ draw: 'bars', of: 'a' }] }),
+      FROM,
+      known(),
+    );
+    expect(plainOf(title)).toBe('Soma no 1º trimestre, 8A');
   });
 });

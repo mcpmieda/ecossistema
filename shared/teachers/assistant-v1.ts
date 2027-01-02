@@ -2,6 +2,7 @@ import type { AloudOwnV1 } from './aloud-v1';
 import type { LessonKindV1 } from './lesson-sheet-v1';
 import type { MomentV1 } from './moment-v1';
 import type { PaperEndV1 } from './paper-v1';
+import type { ShowV1 } from './shown-v1';
 
 /*
  * What the robot of the teachers' portal asks of Claude when it is not sure of a request by itself (BN-DEC-159, 161
@@ -214,6 +215,8 @@ export type AssistantActionV1 =
   | { do: 'aloud'; on: boolean }
   /** The grades of some classes, or of some students, for Claude to read. */
   | { do: 'study'; classes: string[]; who: string[]; when: WhenV1 }
+  /** A page of its own for the answer (BN-DEC-228). */
+  | ({ do: 'show' } & ShowV1)
   | { do: 'ask'; line: string; choices: string[] }
   | { do: 'say'; line: string };
 /** A piece that goes in the place `n` or, without it, a new one: after another or at the end. What is left empty stays as it

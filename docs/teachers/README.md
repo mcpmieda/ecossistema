@@ -619,7 +619,7 @@ Quando ver ajuda mais do que ler, a IA desenha a página da resposta com a ferra
 | `server/…/teachers/show-tool-v1.ts` | a ferramenta como a IA a lê |
 | `composed/series.ts` | conta o que ela pediu, com as regras das respostas do robô |
 | `composed/claims.ts`, `facts.ts`, `truth.ts` | confere número e nome de cada frase |
-| `composed/compose.ts`, `show.ts` | junta tudo, abre ou muda a página e diz à IA o que ficou e o que saiu |
+| `composed/compose.ts`, `show.ts`, `pages.ts` | junta tudo, abre ou muda a página, guarda as da visita e diz à IA o que ficou e o que saiu |
 | `composed/box.tsx`, `draws.tsx`, `composed.css` | as caixas, os desenhos e a aparência |
 
 - **Uma caixa** tem título, texto, lista, tabela de palavras, emoji, um desenho, uma pergunta (`ways`) ou outras caixas (`has`), arrumadas de sete jeitos (`flow`). O material (`look`), a cor (`tone`), o tamanho e a largura valem para qualquer uma. Por isso uma peça nova serve logo para todas as combinações.
@@ -627,6 +627,7 @@ Quando ver ajuda mais do que ler, a IA desenha a página da resposta com a ferra
 - **A conferência dos números** (`claims.ts`, `facts.ts`, `truth.ts`). Cada número tem dono e unidade. `{a.1.v}` só vale na frase de quem ele é, e "faltas" não serve para pontos. Número que a IA escreve por conta própria, em algarismo ou por extenso, tem de ser um que a página conhece, da mesma coisa e da mesma pessoa; com dois alunos na frase, só por referência. A frase seguinte continua sobre quem foi citado, e a nota ao lado de uma linha é de quem está nela. Caem também "metade", "o dobro", "o 3º da turma", "subiu" para quem caiu e o nome escrito sem `{8A:4}`. Não é conferido o que não fala de aluno, turma ou nota ("em 1789", "10 minutos", "grupos de 4"). A frase que não passa some, e a IA é avisada.
 - **O que não tem resposta certa não é contado** (`refuse`, em `series.ts`): faltas por trimestre, avaliação "no ano", condição fora de alunos. Melhor sem o desenho do que com um errado.
 - **Pergunta da página:** com uma só, o toque já responde; com várias, aparece "Responder". A resposta vai à IA como fala do professor. Opções sem pergunta são atalhos.
+- **Aparece enquanto a IA escreve:** com `?partes=1` a resposta do servidor vem em linhas (`growingV1`): os pedaços do `show` e, no fim, a resposta inteira. Página antiga, sem o `partes`, recebe tudo de uma vez, como antes.
 - **Enquanto é escrita, nada se mexe:** a caixa entra inteira, embaixo das outras. Etapas, escolhas e frente a frente esperam ficar completas, porque mudariam de lugar. O teste confere a cada letra.
 - **Não abriu?** Sem nada que dê para mostrar, `showPage` responde que não foi feito, e a página de sempre responde.
 - **Mudou a ferramenta ou o texto dela? Confira às cegas:** peça a outra IA, que só leia a descrição, as páginas de uns 12 pedidos, e olhe uma por uma. Foi assim que apareceram os piores defeitos.

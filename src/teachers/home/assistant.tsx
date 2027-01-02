@@ -108,6 +108,7 @@ import type { Choices, Sheet, Unsure } from './papers/paper';
 import type { Picture } from './papers/photo';
 import type { Place } from './papers/where';
 import { isInFront, Pointing, usePointing } from './pointing';
+import { growPage, showPage, stopsGrowing } from './composed/show';
 import { headlineOf, type Draws } from './living/drawn';
 import { isOfIt, wantsMore } from './living/guide';
 import { actionNow, openAnswer, shownNow, tellBesides, useAnswer } from './living/steps';
@@ -688,6 +689,8 @@ type Doing = {
   isLast: boolean;
   /** The same request as the one before, which went on. */
   isInstead?: boolean;
+  /** What came of each thing that was done for it, as Claude was told. */
+  toldNow?: readonly string[];
   /** What Claude says of it, once it is done, and what of it may be said out loud. */
   line?: string;
   aloud?: AloudOwnV1;
@@ -1821,6 +1824,22 @@ export function useAssistant({
     call.current = null;
     return card.act?.() ?? does(card.action!, doing, signal);
   };
+  /** The page that Claude drew for the answer: it says it all, as any other page of an answer. */
+  const showing = async (
+    action: ActionV1<'show'>,
+    read: Read,
+    { text, toldNow = [], isLast, aloud }: Doing,
+    signal: AbortSignal,
+  ): Promise<Told> => {
+    const from = { asked: text, told: toldNow };
+    const { isDone, told, title } = await withEnd(
+      known,
+      (seen) => showPage(action, from, seen),
+      signal,
+    );
+    if (isDone && isLast) setAnswer({ ...REST, says: aloud ?? { say: 'shown' } });
+    return { ...cameOf(title, read, isDone), told, isAgain: !isDone };
+  };
   /** What is no request to be read as one of the grades; null when it is. */
   const apartFrom = (
     action: AssistantActionV1,
@@ -1833,6 +1852,8 @@ export function useAssistant({
         return choosing(action, read, doing, signal);
       case 'files':
         return filesAsked(action.wish || doing.text, doing, signal);
+      case 'show':
+        return showing(action, read, doing, signal);
       case 'look':
       case 'study':
         return readFor(action, signal).then((told) => ({ ...cameOf('', read, true), told }));
@@ -1946,7 +1967,8 @@ export function useAssistant({
     /** The way back on what was done before the last thing, which is told with it. */
     let way: Answer['action'];
     const control = call.current!;
-    const doing = { ...from, isInstead, text, said: [text, ...others], asked: DONE };
+    const toldNow = [...request.now];
+    const doing = { ...from, isInstead, text, said: [text, ...others], asked: DONE, toldNow };
     /** What waits is of when it was asked: for the yes, the no and the way back, the page is as it was then. */
     const own = does;
     const hand = async (
@@ -1960,7 +1982,10 @@ export function useAssistant({
         const { told, isAgain, ...one } = await does(action, { ...doing, ...how }, signal);
         came = one;
         written += one.cost;
-        if (!READS.has(action.do)) did = action;
+        toldNow.push(told ?? one.said);
+        // What a page is, is told with what is in sight.
+        if (!READS.has(action.do))
+          did = action.do === 'show' ? { ...action, data: {}, page: [] } : action;
         // Something else was asked for meanwhile, and this one is over.
         if (call.current && call.current !== control) control.abort();
         call.current ??= control;
@@ -1988,9 +2013,11 @@ export function useAssistant({
         sight: () => latestOf.current.sight(),
         sheet: () => latestOf.current.sheet(),
         onStep: (line) => setAnswer({ kind: 'reading', line, of: '' }),
+        onGrows: (json) => growPage(json, { asked: text, told: toldNow }, known),
       },
       signal,
     );
+    stopsGrowing();
     if (!ended) return null;
     const { last, line, cost } = ended;
     if ('left' in last) setLeft(last.left);

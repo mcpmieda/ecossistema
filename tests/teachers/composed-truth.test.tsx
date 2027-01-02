@@ -8,7 +8,7 @@ import type { Known } from '../../src/teachers/home/answers';
 import { AnswerPage } from '../../src/teachers/home/composed/answer-page';
 import { compose } from '../../src/teachers/home/composed/compose';
 import { ComposedPage } from '../../src/teachers/home/composed/page';
-import { growsPage, showPage } from '../../src/teachers/home/composed/show';
+import { growPage, showPage } from '../../src/teachers/home/composed/show';
 import { plainOf } from '../../src/teachers/home/composed/truth';
 import { partToType } from '../../src/teachers/home/standing';
 import { classTerm, openSchool, SCHOOL, type Grades } from '../../src/teachers/school';
@@ -436,9 +436,7 @@ describe('what is drawn, and what Claude is told', () => {
     location.hash = '#hoje';
     expect(() => {
       render(<AnswerPage known={known()} onOpen={() => undefined} onAsk={() => undefined} />);
-      act(() =>
-        growsPage(readShowV1({ title: 'U', page: [{ text: '{8A:5} tem 5 faltas.' }] }), FROM, true),
-      );
+      act(() => growPage('{"title":"U","page":[{"text":"{8A:5} tem 5 faltas."},', FROM, known()));
     }).not.toThrow();
   });
 });

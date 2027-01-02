@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import { ALOUD_PATH_V1 } from '../../../shared/teachers/robot-voice-v1';
 import { SPOKEN_PATH_V1 } from '../../../shared/teachers/assistant-v1';
+import type { GrowingV1 } from '../../../shared/teachers/grows-v1';
 import { PAPER_BYTES_V1, PAPER_PATH_V1 } from '../../../shared/teachers/paper-v1';
 import {
   TEACHER_PHOTO_PATH_V1,
@@ -37,6 +38,7 @@ import {
   assistantStepSchemaV1,
   STEP_MOST_V1,
   stepAssistantV1,
+  type TellGrowsV1,
 } from '../application/teachers/assistant-v1';
 import { readClassHistoryV1 } from '../application/teachers/class-history-v1';
 import {
@@ -199,6 +201,37 @@ const databaseOf = (env: RuntimeEnv) =>
   requireTransactionDatabaseV1(env.GRADEBOOK_DATABASE as GradebookPostgresWritePortV1);
 /** Who understands the robot by now; it fails with the database out of reach. */
 const wayNowV1 = async (env: RuntimeEnv) => readWayV1(databaseOf(env));
+type WorkV1<Answer> = (open: ReturnType<typeof databaseOf>, tell?: TellGrowsV1) => Promise<Answer>;
+/** An answer with what Claude writes of a page told before it, a line of JSON each. When it cannot be given there is no
+ * last line, and the page knows that it did not come. */
+function growingV1<Answer>(later: LaterV1<RuntimeEnv>, work: WorkV1<Answer>): Response {
+  const encoder = new TextEncoder();
+  let isGone = false;
+  const lines = new ReadableStream<Uint8Array>({
+    start(control) {
+      const send = (line: GrowingV1<Answer>) => {
+        if (!isGone) control.enqueue(encoder.encode(`${JSON.stringify(line)}\n`));
+      };
+      later(async (open) => {
+        try {
+          send({ answer: await work(databaseOf(open), (grows) => send({ grows })) });
+        } catch (cause) {
+          // What failed, and nothing of the request.
+          console.error('assistant-broken', (cause as Error).name);
+        } finally {
+          if (!isGone) control.close();
+        }
+      });
+    },
+    // The page went: what was asked is still paid, and nobody reads it.
+    cancel() {
+      isGone = true;
+    },
+  });
+  return new Response(lines, {
+    headers: { ...NO_STORE_HEADERS_V1, 'Content-Type': 'application/x-ndjson; charset=utf-8' },
+  });
+}
 /** The teachers' portal: what a teacher sees and saves of their own classes. What goes on after the answer began is of
  * `later`, where the database closes with the request. */
 export async function handleTeachersPortalRequestV1(
@@ -237,31 +270,21 @@ export async function handleTeachersPortalRequestV1(
     if (request.method === 'GET') return answer(await readOfV1(database, person, url.searchParams));
     // What is begun by somebody in a year only goes on there, with them.
     const of = JSON.stringify([person, asksTestYearV1(request)]);
+    /** Little by little, when the page knows how to read it so. */
+    const answers = async <Answer>(work: WorkV1<Answer>) =>
+      url.searchParams.has('partes') ? growingV1(later, work) : answer(await work(database));
+    const { ANTHROPIC_API_KEY: key, SESSION_SECRET: secret } = env;
     // A request of the robot: it changes nothing.
     if (url.searchParams.has('pedido')) {
       const asked = await sentV1(request, assistantRequestSchemaV1, ASKED_MOST_V1);
-      return answer(
-        await askAssistantV1(
-          database,
-          env.ANTHROPIC_API_KEY,
-          person,
-          of,
-          asked,
-          env.SESSION_SECRET,
-        ),
+      return await answers((open, tell) =>
+        askAssistantV1(open, key, person, of, asked, secret, tell),
       );
     }
     if (url.searchParams.has('passo')) {
       const step = await sentV1(request, assistantStepSchemaV1, STEP_MOST_V1);
-      return answer(
-        await stepAssistantV1(
-          database,
-          env.ANTHROPIC_API_KEY,
-          person,
-          of,
-          step,
-          env.SESSION_SECRET,
-        ),
+      return await answers((open, tell) =>
+        stepAssistantV1(open, key, person, of, step, secret, tell),
       );
     }
     if (url.searchParams.has('folha')) {

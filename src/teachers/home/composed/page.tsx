@@ -4,8 +4,9 @@ import type { BoxV1, ShownV1 } from '../../../../shared/teachers/shown-v1';
 import type { Light } from '../../school-picture';
 import type { Known } from '../answers';
 import { Comes, questionOf } from './box';
-import { compose, countsIn, type Composed, type From } from './compose';
+import { compose, countsIn, type Composed } from './compose';
 import './composed.css';
+import type { From } from './pages';
 import { widthsOf } from './draws';
 import { StageContext, type Stage } from './stage';
 import { plainOf } from './truth';
@@ -97,10 +98,10 @@ export function ComposedPage({
   const lastAsk = open.length
     ? page.findIndex((box) => withInside(box).includes(open.at(-1)!))
     : -1;
-  const isFirst = shown.open !== 'title' && page.length > 0;
+  const isFirst = shown.begins !== 'title' && page.length > 0;
   const heading = (
     <h2
-      className={shown.open === 'none' ? 'sr-only' : 'cp-head'}
+      className={shown.begins === 'none' ? 'sr-only' : 'cp-head'}
       data-long={plainOf(title).length > 34}
     >
       <Words said={title} />
@@ -114,7 +115,7 @@ export function ComposedPage({
         aria-busy={isGrowing}
         data-tone={shown.tone}
         data-light={light}
-        data-open={shown.open}
+        data-open={shown.begins}
       >
         <div className="cp-page">
           {isFirst ? null : heading}

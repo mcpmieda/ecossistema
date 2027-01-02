@@ -35,6 +35,8 @@ export type Hands = {
   sheet: () => readonly string[];
   /** What is being done now, while the teacher waits. */
   onStep: (line: string) => void;
+  /** A page that Claude is writing, as far as it goes. */
+  onGrows: (json: string) => void;
 };
 type Asked = Awaited<ReturnType<typeof askClaude>>;
 type Step = Omit<AssistantStepV1, 'thread'>;
@@ -67,6 +69,7 @@ const DOING: Readonly<Partial<Record<AssistantActionV1['do'], string>>> = {
   lessons: 'Olhando as suas aulas',
   rooms: 'Olhando as salas',
   look: 'Lendo a tela',
+  show: 'Desenhando a página',
   lesson: 'Escrevendo',
   sheet: 'Mexendo na folha',
   choose: 'Abrindo a opção',
@@ -129,7 +132,7 @@ class Run {
     const written = readNow();
     const seen = [...inPieces(written && `Escrito na tela:\n${written}`), ...hands.sheet()];
     this.hears(seen);
-    let last: Asked = await askClaude({ ...request, touch, seen }, signal);
+    let last: Asked = await askClaude({ ...request, touch, seen }, signal, this.grows());
     let cost = 0;
     for (;;) {
       if (signal.aborted) return null;
@@ -139,8 +142,13 @@ class Run {
       if (signal.aborted) return null;
       if (!step) return { last, line: last.calls.length ? null : last.line, cost };
       this.hands.onStep(THINKS);
-      last = await stepClaude({ thread: last.thread, ...step }, signal);
+      last = await stepClaude({ thread: last.thread, ...step }, signal, this.grows());
     }
+  }
+  /** What is written of a page, from its beginning, in each answer of Claude. */
+  private grows(): (more: string) => void {
+    let json = '';
+    return (more) => this.hands.onGrows((json += more));
   }
   /** Sent to do it by hand, the teacher would do what Claude can: it is asked once to do it. Null when it is the answer. */
   private says(line: string): Step | null {

@@ -4,7 +4,7 @@ import {
   DRAWS_V1,
   FLOWS_V1,
   LOOKS_V1,
-  OPENS_V1,
+  BEGINS_V1,
   readShowV1,
   ROWS_V1,
   TONES_V1,
@@ -75,13 +75,13 @@ export const SHOW_V1 = z.object({
   do: z.literal('show'),
   title: field('title', text),
   tone: field('tone', oneOf(TONES_V1)),
-  open: field('open', oneOf(OPENS_V1)),
+  begins: field('begins', oneOf(BEGINS_V1)),
   data: field('data', { type: 'object', additionalProperties: counted }),
   page: field('page', list(box)),
   drop: field('drop', list(whole)),
 });
 
-export const ABOUT_SHOW_V1 = `Desenha na tela a página da sua resposta. É sua: você escolhe o que mostrar, em que ordem, de que tamanho, de que cor e o que dizer. Use quando ver ajuda mais do que ler: comparar, explicar, planejar, dar uma notícia, mostrar pessoas. Pergunta que cabe numa frase não pede página.
+export const ABOUT_SHOW_V1 = `Desenha na tela a página da sua resposta. É sua: você escolhe o que mostrar, em que ordem, de que tamanho, de que cor e o que dizer. É o seu jeito de responder a uma pergunta aberta: como está, por quê, quem eu olho primeiro, compara, explica, me ajuda com isto, me dá uma ideia. students, student e classes ficam para o pedido seco de um dado, e o que cabe numa frase se diz numa frase. Precisa saber antes de afirmar? Leia com study, ou com students e next see, e depois desenhe.
 Desenhe como quem conhece este professor e acabou de pensar nisto: uma ideia só, dita logo de cara, e o que a prova. Cada página nasce do pedido e não se parece com a anterior: mude a abertura, a cor, o ritmo e o jeito de mostrar. Não empilhe gráficos; dois ou três bons, com uma frase sua entre eles, valem mais. Três a seis caixas. Fale como colega: o título conclui ("O 8A cansou"), e não anuncia ("Dados do 8A"). Termine com algo a fazer, quando houver.
 - data: o que a página conta para você, cada coisa com uma letra, antes de page. by diz o que é cada linha: students (padrão), classes, terms (trimestre a trimestre), parts (a nota em cada avaliação), bands (quantos alunos em cada faixa de 10%) ou lessons (as aulas de um dia: day 0 é hoje, 1 é segunda, 7 é domingo). of é o mesmo de students: sum, missing, share, change (compara a %), mark com part, undone, blank, absences; em classes, below conta quantos estão abaixo e size, quantos são. where, first e top são como lá, e where só vale em students ou, para contar quantos em cada turma, em classes com size. who, "8A:4", é de alunos citados. A ordem é de quem tem mais, ou de quem tem menos com first least. Sem when, é o trimestre da tela; avaliação não tem ano.
 - page: caixas, uma embaixo da outra. Cada uma pode ter title, text, items (lista), rows (tabela de palavras, a primeira linha é o cabeçalho), icon (um emoji), draw (um desenho de data) e has (outras caixas dentro). Escreva wide, size, look e tone primeiro, e has por último.
@@ -89,7 +89,7 @@ Desenhe como quem conhece este professor e acabou de pensar nisto: uma ideia só
 - lit destaca linhas: "1" é a primeira, ou "8A", "8A:4". notes escreve à mão ao lado de uma linha: {at, text}.
 - flow diz como as caixas de has ficam: down, side (lado a lado, com wide de 1 a 4 quartos), rail (arrasta para o lado), steps (uma de cada vez, com Próxima), choose (o title de cada uma vira um botão, e a tocada aparece), line (linha do tempo) ou versus (frente a frente).
 - ways são as respostas possíveis a uma pergunta sua, em text ou title: o que ele tocar volta a você como fala dele. many deixa marcar várias. Sem title nem text, ways são atalhos para o que ele pode querer depois. Pergunte só o que muda o que você faria.
-- look: plain (direto na parede), glass, solid (cor cheia), board (lousa), paper (folha de caderno) ou band (faixa de lado a lado). tone: blue, sky, green, gold, red, violet ou night, pelo clima da notícia; o de cima é o da página. size de 1 a 4; 4 é enorme, e uma por página. open: title (o título grande vem primeiro), box (a primeira caixa vem antes dele) ou none (sem título à vista: a primeira caixa fala por ele).
+- look: plain (direto na parede), glass, solid (cor cheia), board (lousa), paper (folha de caderno) ou band (faixa de lado a lado). tone: blue, sky, green, gold, red, violet ou night, pelo clima da notícia; o de cima é o da página. size de 1 a 4; 4 é enorme, e uma por página. begins: title (o título grande vem primeiro), box (a primeira caixa vem antes dele) ou none (sem título à vista: a primeira caixa fala por ele).
 - Número e nome são da página, e não seus: escreva a referência, em qualquer texto, também em ways. {8A:4} é o nome do aluno; {a.n}, quantos são (com where, quantos passam nele, mesmo que top mostre menos); {a.all}, de quantos; {a.mean}, a média de todos; {a.1}, a primeira linha (o aluno, a turma); {a.1.v}, o que ela tem, só o número, com % quando é share ou change, e a hora numa aula. A página confere cada um: de quem é, e do que é. Cai a frase com número que não se contou, com o de outro aluno, com a unidade trocada, com conta de cabeça (metade, o dobro) ou com o lugar do aluno na turma ("o 3º da turma"), e ela diz a você o que caiu. O que o título afirma, leia antes, ou diga com a referência ("{a.1} acendeu a luz vermelha"). **negrito** destaca.
-- Exemplo, para "quem eu elogio essa semana?": {"title":"{u.1} merece ouvir isso","tone":"green","open":"box","data":{"u":{"of":"change","classes":["todas"],"top":3}},"page":[{"draw":"podium","of":["u"]},{"size":3,"text":"{u.1} subiu {u.1.v} de um trimestre para o outro. {u.2} e {u.3} vêm junto."},{"look":"paper","title":"Diga assim","text":"Eu vi o seu esforço. Curto, e na frente da turma."}]}
+- Exemplo, para "quem eu elogio essa semana?": {"title":"{u.1} merece ouvir isso","tone":"green","begins":"box","data":{"u":{"of":"change","classes":["todas"],"top":3}},"page":[{"draw":"podium","of":["u"]},{"size":3,"text":"{u.1} subiu {u.1.v} de um trimestre para o outro. {u.2} e {u.3} vêm junto."},{"look":"paper","title":"Diga assim","text":"Eu vi o seu esforço. Curto, e na frente da turma."}]}
 - Para mudar a página que está na tela, e não fazer outra: caixas com n (o lugar da que troca) ou after (depois de qual; 0 é no começo), e drop para tirar.`;
