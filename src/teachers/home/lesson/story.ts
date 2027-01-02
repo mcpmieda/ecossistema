@@ -17,7 +17,10 @@ function calledIn(sheet: LessonSheetV1): Map<number, string> {
   let number = 0;
   return new Map(
     sheet.map(({ id, piece }) => {
-      if (piece.is === 'question') return [id, `a questão ${(number += 1)}`];
+      if (piece.is === 'question') {
+        number += 1;
+        return [id, `a questão ${number}`];
+      }
       if (piece.is === 'title') return [id, 'o título'];
       return [id, `${NAMES[piece.is]} “${beginsWith(piece.text)}”`];
     }),

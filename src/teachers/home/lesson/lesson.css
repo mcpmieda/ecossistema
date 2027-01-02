@@ -46,11 +46,12 @@
 .ls-views {
   max-width: var(--bench);
   margin: 0 auto 12px;
+  color: #fff;
 }
 .ls :is(.ls-views, .ls-choose) .toggle-button {
   min-height: 44px;
   background: rgb(255 255 255 / 0.14);
-  color: #fff;
+  color: inherit;
   font-weight: 650;
 }
 .ls :is(.ls-views, .ls-choose) .toggle-button[data-selected='true'] {

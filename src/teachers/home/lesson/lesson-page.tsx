@@ -84,6 +84,7 @@ function Words({
 }
 
 type Question = Extract<LessonPieceV1, { is: 'question' }>;
+type Title = Extract<LessonPieceV1, { is: 'title' }>;
 const LETTERS = ['a', 'b', 'c', 'd'];
 type Way = {
   id: string;
@@ -284,6 +285,104 @@ function Main({ lesson }: Readonly<{ lesson: Lesson }>) {
   );
 }
 
+/** The title is a field: what the robot called it, the teacher writes over. */
+function Heading({
+  id,
+  piece,
+  lesson,
+  onUsual,
+}: Readonly<{
+  id: number;
+  piece: Title;
+  lesson: Lesson;
+  onUsual: () => Promise<string>;
+}>) {
+  const isGraded = piece.of === 'test' || piece.of === 'activity';
+  const write = (text: string) => lesson.write(id, titled(piece, text));
+  return (
+    <div className="ls-heading">
+      <span aria-hidden="true">Título</span>
+      <Words id={id} text={piece.text} label="Título" className="ls-title" onText={write} />
+      {isGraded && !isOfSchool(piece.text) ? (
+        <Button
+          size="sm"
+          variant="secondary"
+          className="ls-usual"
+          isDisabled={lesson.isWriting}
+          onPress={() => void onUsual().then(write)}
+        >
+          Usar o título da escola
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+/** The sheet to write on, piece by piece. */
+function Paper({
+  lesson,
+  onAsk,
+  onUsual,
+}: Readonly<{
+  lesson: Lesson;
+  onAsk: (text: string) => void;
+  onUsual: () => Promise<string>;
+}>) {
+  const { sheet, isWriting, hasKey, changed } = lesson;
+  const doWay = (id: number, number: number, question: Question, way: string) => {
+    if (way === 'drop') lesson.drop(id);
+    else if (way === 'up' || way === 'down') lesson.move(id, way === 'up' ? -1 : 1);
+    else if (way === 'copy') lesson.add(id, question);
+    else if (way === 'new') lesson.add(id, BLANK);
+    else if (way === 'more' || way === 'less')
+      lesson.write(id, { ...question, lines: question.lines + (way === 'more' ? 1 : -1) });
+    else onAsk(ASKED[way]!(number));
+  };
+  // What changed comes into sight.
+  useEffect(() => {
+    if (changed !== null) bringInSight(`[data-piece="${changed}"]`);
+  }, [changed]);
+  let number = 0;
+  return (
+    <article className="ls-paper" aria-busy={isWriting}>
+      {sheet.map(({ id, piece }) => {
+        if (piece.is === 'title')
+          return <Heading key={id} id={id} piece={piece} lesson={lesson} onUsual={onUsual} />;
+        if (piece.is !== 'question')
+          return (
+            <Words
+              key={id}
+              id={id}
+              text={piece.text}
+              label={PLAIN[piece.is]}
+              className={`ls-${piece.is}`}
+              onText={(text) => lesson.write(id, { ...piece, text })}
+            />
+          );
+        number += 1;
+        const its = number;
+        return (
+          <QuestionOn
+            key={id}
+            id={id}
+            question={piece}
+            number={its}
+            hasKey={hasKey}
+            onChange={(next) => lesson.write(id, next)}
+            onWay={(way) => doWay(id, its, piece, way)}
+          />
+        );
+      })}
+      {!sheet.length && !isWriting ? (
+        <p className="ls-empty">
+          Peça ao robô uma atividade, uma prova, um plano de aula ou um texto: “uma atividade sobre
+          frações, cinco questões, para casa”.
+        </p>
+      ) : null}
+      {isWriting ? <output className="ls-writing">Escrevendo</output> : null}
+    </article>
+  );
+}
+
 /** What the robot writes for a lesson, as it comes, on a sheet of paper that the teacher writes on too. */
 export function LessonPage({
   lesson,
@@ -299,28 +398,13 @@ export function LessonPage({
   onUsual: () => Promise<string>;
   onClose: () => void;
 }>) {
-  const { sheet, about, isWriting, hasKey, changed } = lesson;
+  const { sheet, about, isWriting, hasKey } = lesson;
   const [view, setView] = useState<View>('build');
   const [hasStory, setHasStory] = useState(false);
   const isWide = useWide();
   const title = sheet.find(({ piece }) => piece.is === 'title')?.piece;
   const kind = title?.is === 'title' ? KINDS[title.of] : 'Folha';
   const withKey = hasAnswers(sheet);
-  const doWay = (id: number, number: number, question: Question, way: string) => {
-    if (way === 'drop') lesson.drop(id);
-    else if (way === 'up' || way === 'down') lesson.move(id, way === 'up' ? -1 : 1);
-    else if (way === 'copy') lesson.add(id, question);
-    else if (way === 'new') lesson.add(id, BLANK);
-    else if (way === 'more' || way === 'less')
-      lesson.write(id, { ...question, lines: question.lines + (way === 'more' ? 1 : -1) });
-    else onAsk(ASKED[way]!(number));
-  };
-  const isGraded = title?.is === 'title' && (title.of === 'test' || title.of === 'activity');
-  // What changed comes into sight.
-  useEffect(() => {
-    if (changed !== null) bringInSight(`[data-piece="${changed}"]`);
-  }, [changed]);
-  let number = 0;
   return (
     <section className="th-page ls" aria-label={kind}>
       <header className="ls-top">
@@ -390,67 +474,7 @@ export function LessonPage({
         </ToggleButtonGroup>
       ) : null}
       <div className="ls-bench" data-view={view}>
-        <article className="ls-paper" aria-busy={isWriting} data-kind={title?.is}>
-          {sheet.map(({ id, piece }) => {
-            if (piece.is === 'title')
-              return (
-                <div key={id} className="ls-heading">
-                  <span aria-hidden="true">Título</span>
-                  <Words
-                    id={id}
-                    text={piece.text}
-                    label="Título"
-                    className="ls-title"
-                    onText={(text) => lesson.write(id, titled(piece, text))}
-                  />
-                  {isGraded && !isOfSchool(piece.text) ? (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="ls-usual"
-                      isDisabled={isWriting}
-                      onPress={() =>
-                        void onUsual().then((text) => lesson.write(id, titled(piece, text)))
-                      }
-                    >
-                      Usar o título da escola
-                    </Button>
-                  ) : null}
-                </div>
-              );
-            if (piece.is !== 'question')
-              return (
-                <Words
-                  key={id}
-                  id={id}
-                  text={piece.text}
-                  label={PLAIN[piece.is]}
-                  className={`ls-${piece.is}`}
-                  onText={(text) => lesson.write(id, { ...piece, text })}
-                />
-              );
-            number += 1;
-            const its = number;
-            return (
-              <QuestionOn
-                key={id}
-                id={id}
-                question={piece}
-                number={its}
-                hasKey={hasKey}
-                onChange={(next) => lesson.write(id, next)}
-                onWay={(way) => doWay(id, its, piece, way)}
-              />
-            );
-          })}
-          {!sheet.length && !isWriting ? (
-            <p className="ls-empty">
-              Peça ao robô uma atividade, uma prova, um plano de aula ou um texto: “uma atividade
-              sobre frações, cinco questões, para casa”.
-            </p>
-          ) : null}
-          {isWriting ? <output className="ls-writing">Escrevendo</output> : null}
-        </article>
+        <Paper lesson={lesson} onAsk={onAsk} onUsual={onUsual} />
         {SCHOOL.cloud && sheet.length && (view === 'paper' || isWide) ? (
           <AsPrinted lesson={lesson} />
         ) : null}
