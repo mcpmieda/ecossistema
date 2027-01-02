@@ -180,11 +180,14 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
   return Response.json(answer(change));
 });
 
+let isPhone = false;
 let Portal: ComponentType<{ now: number; onLeave: () => void }>;
 beforeAll(async () => {
   window.matchMedia = (query: string) =>
     ({
-      matches: query.includes('reduce'),
+      get matches() {
+        return query.includes('reduce') || (isPhone && query.includes('759px'));
+      },
       media: query,
       addEventListener: () => undefined,
       removeEventListener: () => undefined,
@@ -417,6 +420,30 @@ describe('the robot’s field', () => {
     expect(heading.parentElement!.querySelector('p')!.textContent).toMatch(line);
     expect(location.hash).toMatch(/^#resposta-/u);
   };
+  it('shows who the page is of in the room, on a phone, and not their card', async () => {
+    isPhone = true;
+    window.scrollBy = () => undefined;
+    onTestFinished(() => void (isPhone = false));
+    const student = school.classes[0]!.students.find(({ number }) => number === 9)!;
+    const lit = () =>
+      [...document.querySelectorAll<HTMLElement>('.tr-students li[data-lit="true"]')].map(
+        ({ dataset }) => dataset.student,
+      );
+    open('hoje');
+    await ask('como está a Alana Prado do 6A?');
+    await screen.findByText(/^De quem você fala\?/u, {}, { timeout: 3000 });
+    await ask('a segunda');
+    await onPage(/^Alana de Moura Prado$/u, /^6A, número 9\./u);
+    fireEvent.click(screen.getByText('Ver na Sala'));
+    await vi.waitFor(() => expect(lit()).toEqual([student.id]));
+    expect(location.hash).toBe('#sala');
+    expect(document.querySelector('.tr-drawer')).toBeNull();
+    // The floor puts the lights on again, and the card is a touch on the student away.
+    fireEvent.click(document.querySelector('.tr-photo')!);
+    expect(lit()).toEqual([]);
+    fireEvent.click(document.querySelector(`.tr-students [data-student="${student.id}"] button`)!);
+    await vi.waitFor(() => expect(document.querySelector('.tr-drawer')).not.toBeNull());
+  });
   it('answers of every class on a page of its own, and goes on from it', async () => {
     asked.length = 0;
     open('hoje');
@@ -3018,6 +3045,51 @@ describe('the menu of the right button', () => {
     await choose('Menu do navegador');
     expect(await over(document.body.querySelector('main')!)).toBe(false);
     expect(await over(document.body.querySelector('main')!)).toBe(true);
+  });
+  it('takes any sign of a phone, or two commas, for who did not do it, and never for a zero', () => {
+    open('notas');
+    const now = () => field(NAME, CADERNO).value;
+    for (const sign of ['#', '*', '-', '+', '/', '(', ';', 'N', ',,', '..']) {
+      type(NAME, CADERNO, '');
+      expect(now()).toBe('');
+      for (let end = 1; end <= sign.length; end += 1) type(NAME, CADERNO, sign.slice(0, end));
+      expect([sign, now()]).toEqual([sign, 'Não fez']);
+      // A digit over it is a grade again.
+      type(NAME, CADERNO, '4');
+      expect(now()).toMatch(/^4/u);
+    }
+    /** The next keys, in the field that is open. */
+    const goOn = (...texts: string[]) => {
+      for (const value of texts) fireEvent.change(field(NAME, CADERNO), { target: { value } });
+    };
+    // After a digit a sign is a slip, and so are the two commas: the grade stays, with the point or the comma.
+    type(NAME, CADERNO, '');
+    type(NAME, CADERNO, '4');
+    goOn('4*');
+    expect(now()).toBe('4');
+    goOn('4,', '4,,');
+    expect(now()).not.toBe('Não fez');
+    goOn('4.5');
+    expect(now()).toBe('4,5');
+    // A phone may leave the cursor after the grade that was there.
+    for (const keys of [['4*'], ['4,', '4,,']]) {
+      type(NAME, CADERNO, '');
+      type(NAME, CADERNO, '4');
+      fireEvent.blur(field(NAME, CADERNO));
+      fireEvent.focus(field(NAME, CADERNO));
+      expect(now()).toBe('4');
+      goOn(...keys);
+      expect([keys, now()]).toEqual([keys, 'Não fez']);
+    }
+    type(NAME, CADERNO, '4');
+    fireEvent.blur(field(NAME, CADERNO));
+    fireEvent.focus(field(NAME, CADERNO));
+    goOn('4,', '4,5');
+    expect(now()).toBe('4,5');
+    // A letter that is not the N is nothing.
+    type(NAME, CADERNO, '');
+    type(NAME, CADERNO, 'x');
+    expect(now()).toBe('');
   });
   it('takes one grade alone from what is pasted, never the lines of a column as one', () => {
     open('notas');

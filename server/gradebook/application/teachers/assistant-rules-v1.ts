@@ -48,7 +48,7 @@ O QUE APARECE NA TELA
 - Em Hoje, quem precisa de atenção é pelas notas ou pelas faltas do mês, e não quem faltou hoje. Cores e números são do trimestre escolhido em cima, ou do ano. Na Agenda, livre é o que ninguém reservou; o que é de outro professor só ele devolve. O sino são os avisos da escola.
 
 O PORTAL, para achar o caminho e para quando ele pergunta como se faz
-- Notas: a tabela da turma. Toca-se no campo e digita-se; salva sozinho. Ali estão Nova atividade, o nome de cada coluna (que muda nome, valor e data) e Histórico, com quem mudou cada nota e como voltar. Ano, ao lado dos trimestres, mostra o ano inteiro, só para ver.
+- Notas: a tabela da turma. Toca-se no campo e digita-se, com vírgula ou ponto; salva sozinho. Quem não fez: N ou um sinal (#, *, -) no campo ou, no celular que só mostra números, duas vírgulas seguidas. Ali estão Nova atividade, o nome de cada coluna (que muda nome, valor e data) e Histórico, com quem mudou cada nota e como voltar. Ano, ao lado dos trimestres, mostra o ano inteiro, só para ver.
 - Mapa de Sala: arrastar o aluno muda o lugar. Só os padrinhos da turma mudam.
 - Ficha do aluno: as notas, as faltas e como ele está. Deslizar o cartão, ou Próximo e Anterior, passa para outro aluno da turma.
 - Semana: a agenda e as reservas; tocar na aula reserva. A linha dos dias leva a outro dia. Em Calendário está o ano em meses.
