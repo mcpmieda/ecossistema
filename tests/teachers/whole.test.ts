@@ -39,6 +39,7 @@ it('is not known by its words alone when one of them is of what is there, or was
     'tenho aula na segunda?',
     'agenda de quinta',
     'quem não fez a prova',
+    'quem está com mais faltas neste trimestre?',
     'abre o sexto ano A',
   ];
   expect(plain.filter((one) => pointsAway(one))).toEqual([]);

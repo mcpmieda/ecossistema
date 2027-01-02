@@ -26,7 +26,8 @@ type Alone = Pick<Hearing['alone'], 'reading' | 'did'>;
 const ORDER = '(?:primeir|segund|terceir|quart|quint|ultim|penultim)[oa]s?';
 const POINTS = asWords(
   [
-    '[dn]?el[ea]s?|[dn]?ess[ea]s?|[dn]?isso|(?<!quem |que |como )[dn]?est[ea]s?|[dn]?isto|[dn]?aquel[ea]s?|[dn]?aquilo',
+    '[dn]?el[ea]s?|(?:[dn]?ess[ea]s?|(?<!quem |que |como )[dn]?est[ea]s?)(?! (?:trimestre|tri|ano|mes|semana))',
+    '[dn]?isso|[dn]?isto|[dn]?aquel[ea]s?|[dn]?aquilo',
     'outr[oa]s?|tambem|mesm[oa]s?|debaixo|de (?:baixo|cima|antes|novo)|anterior|antes|sobr(?:ou|aram)',
     `${ORDER}(?! (?:trimestre|tri|unidade|ano|feira|aula))(?<!(?:na|da|de|pra|para) (?:segunda|quarta|quinta))`,
   ].join('|'),

@@ -622,6 +622,9 @@ const DONE: Asked = {
 const pageNow = () => [readNow(), ...toldTouch(touchablesNow())].join('\n');
 /** What only Claude learns something from. */
 const READS: ReadonlySet<AssistantActionV1['do']> = new Set(['look', 'study', 'say', 'ask']);
+/** What it only opens or tells is done while he still speaks: nothing is changed by it. */
+const onlyOpens = ({ did, reading }: Hearing['alone']): boolean =>
+  did ? TELLS.has(did.do) || did.do === 'open' : isOpening(reading);
 /** The teacher is asked something there, and the rest waits for it. */
 const isAsking = ({ line, cards, plan }: Answer): boolean =>
   plan !== undefined || (cards !== undefined && cards.length > 0 && line.trim().endsWith('?'));
@@ -1768,6 +1771,25 @@ export function useAssistant({
     call.current = null;
     return card.act?.() ?? does(card.action!, doing, signal);
   };
+  /** What is no request to be read as one of the grades; null when it is. */
+  const apartFrom = (
+    action: AssistantActionV1,
+    read: Read,
+    doing: Doing,
+    signal: AbortSignal,
+  ): Promise<Told> | null => {
+    switch (action.do) {
+      case 'choose':
+        return choosing(action, read, doing, signal);
+      case 'files':
+        return filesAsked(action.wish || doing.text, signal);
+      case 'look':
+      case 'study':
+        return readFor(action, signal).then((told) => ({ ...cameOf('', read, true), told }));
+      default:
+        return null;
+    }
+  };
   /** Does one thing that Claude asked for, on the page as it is by now: what came of it and, when that is more than what the
    * robot says, what Claude is `told`. */
   const does = async (
@@ -1777,10 +1799,8 @@ export function useAssistant({
   ): Promise<Told> => {
     const { text, said, how, before, asked, screen, isLast, aloud } = doing;
     const read: Read = { reading: null, did: action, asked, cost: 0, screen };
-    if (action.do === 'choose') return choosing(action, read, doing, signal);
-    if (action.do === 'files') return filesAsked(action.wish || text, signal);
-    if (action.do === 'look' || action.do === 'study')
-      return { ...cameOf('', read, true), told: await readFor(action, signal) };
+    const direct = apartFrom(action, read, doing, signal);
+    if (direct) return direct;
     const hearing = await withEnd(known, (seen) => hear(said, how, seen, before), signal);
     const { named, exact, isSpoken } = hearing.heard.said;
     // The class was said, and of its subjects none.
@@ -2338,9 +2358,8 @@ export function useAssistant({
       const ofSeats = seatIn([text], true);
       const isKnown = isSureOf(text, hearing, asksOf(instead !== null) !== null);
       const { reading, did } = alone;
-      const opens = did ? TELLS.has(did.do) || did.do === 'open' : isOpening(reading);
       const what = JSON.stringify([heard.target.id, fix ?? ofSeats ?? did ?? reading]);
-      const isFree = ofSeats?.do === 'seat' ? ofSeats.asks : isKnown && opens;
+      const isFree = ofSeats?.do === 'seat' ? ofSeats.asks : isKnown && onlyOpens(alone);
       // Who sits where is asked before it is changed: two numbers in it are no grades that go on.
       const waitsOn = ofSeats && !fix ? null : hearing;
       const isClear = ofSeats !== null || isKnown || fix !== null;
