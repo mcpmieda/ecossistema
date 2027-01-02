@@ -1011,7 +1011,7 @@ export function useAssistant({
     const came = notebook.undo(entry);
     if (!(came instanceof Promise)) return tellBack(came);
     setAnswer({ kind: 'said', line: 'Só um instante…', mood: 'back', read: true });
-    void came.then(tellBack);
+    return came.then(tellBack);
   };
   const undoing = (entry: Entry) => ({ label: UNDO, act: () => undoIt(entry) });
   /** Of the last grades changed in these assessments of the class: none is typed in the year. */
@@ -2214,8 +2214,8 @@ export function useAssistant({
         setAnswer({ kind: 'said', line: NOTED, mood: 'cheer', read: true });
         return cameOf(NOTED, read, true);
       case 'undo':
-        goBack();
-        return cameOf('', read, true);
+        // What is asked with it comes once the other is back, and is told in its place.
+        return Promise.resolve(goBack()).then(() => cameOf('', read, true));
       case 'drop':
         if (work.draft) work.drop();
         else if (waits(latest.current)) drop();
