@@ -197,6 +197,8 @@ const PATHS_V1 = new Set<string>([
 ]);
 const databaseOf = (env: RuntimeEnv) =>
   requireTransactionDatabaseV1(env.GRADEBOOK_DATABASE as GradebookPostgresWritePortV1);
+/** Who understands the robot by now; it fails with the database out of reach. */
+const wayNowV1 = async (env: RuntimeEnv) => readWayV1(databaseOf(env));
 /** The teachers' portal: what a teacher sees and saves of their own classes. What goes on after the answer began is of
  * `later`, where the database closes with the request. */
 export async function handleTeachersPortalRequestV1(
@@ -210,10 +212,12 @@ export async function handleTeachersPortalRequestV1(
   if (request.method === 'POST') enforceWriteOrigin(request, env);
   try {
     const person = personOf(await requireAuth(request, env), url.searchParams);
-    // Asked by a page that is open: whoever gets here is still in.
+    // Asked by a page that is open: whoever gets here is still in, also with the database out of reach.
+    if (url.searchParams.has('presente')) {
+      const way = await wayNowV1(env).catch(() => undefined);
+      return answer({ state: 'in', way } satisfies StillInV1);
+    }
     const database = databaseOf(env);
-    if (url.searchParams.has('presente'))
-      return answer({ state: 'in', way: await readWayV1(database) } satisfies StillInV1);
     if (url.searchParams.has('registro')) return await keepOfV1(request, env, database, person);
     if (url.pathname === TEACHER_PHOTO_PATH_V1) return await photoAnswerV1(env, database, person);
     if (url.pathname === SPOKEN_PATH_V1) {

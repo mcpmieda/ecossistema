@@ -427,6 +427,7 @@ const A_WAIT = [
 ].join('|');
 const WAIT = [new RegExp(`^(?:(?:${A_WAIT})(?: |$))+$`, 'u')];
 const WAITING = 'Tá, eu espero.';
+const NOT_HEARD = 'Não ouvi um pedido. Pode repetir?';
 /** Of something to tell whoever takes care of the portal: what is asked is kept (BN-DEC-210). */
 const NOTED = 'Anotei, e quem cuida do portal vai ler.';
 const NOT_KEPT = 'A escola desligou a guarda do que se pede aqui. Fale com a direção.';
@@ -1714,18 +1715,23 @@ export function useAssistant({
     const goes = opened ? pageFor(opened, false) : pageOf(target);
     return offer(`Abri o ${nameOf(target)}. Era outra?`, text, ways, goes);
   };
+  /** What came of one that takes no reading; null when it is to be read. */
+  const shortOf = (text: string, { action, teaches, isForClaude }: Made): Came | null => {
+    if (isForClaude) return bare(text) ? null : fail(NOT_HEARD);
+    if (teaches) learn(teaches);
+    if (!action && says(WAIT, bare(text))) return hold();
+    if (!bare(fluent(text))) return fail(NOT_HEARD);
+    return !action && answers(text) ? cameOf('', UNREAD, true) : null;
+  };
   /** Reads a request and does it: what came of it, or nothing when it was given up on. */
   const take = async (text: string, made: Made): Promise<Came | null> => {
-    const { action, spoken, teaches, refused = '', isInstead, brings = null } = made;
+    const { spoken, refused = '', isInstead, brings = null } = made;
     const { isForClaude = false, failed } = made;
-    const isByPage = !action && !isForClaude;
     const { how = spoken ? 'heard' : 'typed', others = spoken?.others ?? [] } = made;
     call.current?.abort();
     if (!text.trim()) return null;
-    if (teaches) learn(teaches);
-    if (isByPage && says(WAIT, bare(text))) return hold();
-    if (!bare(isForClaude ? text : fluent(text))) return fail('Não ouvi um pedido. Pode repetir?');
-    if (isByPage && answers(text)) return cameOf('', UNREAD, true);
+    const short = shortOf(text, made);
+    if (short) return short;
     const control = new AbortController();
     const { signal } = control;
     call.current = control;
@@ -1805,6 +1811,14 @@ export function useAssistant({
     call.current = null;
     return card.act?.() ?? does(card.action!, doing, signal);
   };
+  /** There is more to do in the Nuvem than to open it. */
+  const isForNuvem = (action: AssistantActionV1, { isForClaude, isLast }: Doing): boolean =>
+    action.do === 'open' &&
+    action.page === 'nuvem' &&
+    SCHOOL.cloud &&
+    isForClaude &&
+    !isLast &&
+    !filesHand();
   /** Does one thing that Claude asked for, on the page as it is by now: what came of it and, when that is more than what the
    * robot says, what Claude is `told`. */
   const does = async (
@@ -1817,9 +1831,7 @@ export function useAssistant({
     if (action.do === 'choose') return choosing(action, read, doing, signal);
     if (action.do === 'look' || action.do === 'study')
       return { ...cameOf('', read, true), told: await readFor(action, signal) };
-    const isOfNuvem = action.do === 'open' && action.page === 'nuvem' && SCHOOL.cloud;
-    if (isOfNuvem && !isLast && doing.isForClaude && !filesHand())
-      return inNuvem(doing, read, signal);
+    if (isForNuvem(action, doing)) return inNuvem(doing, read, signal);
     const hearing = await withEnd(known, (seen) => hear(said, how, seen, before), signal);
     const { named, exact, isSpoken } = hearing.heard.said;
     // The class was said, and of its subjects none.

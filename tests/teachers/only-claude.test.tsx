@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { claudeSays } from './invented-claude';
 import { invented, NOW } from './invented-school';
-import { InventedServer } from './invented-server';
+import { InventedServer, placeOf } from './invented-server';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ComponentType } from 'react';
@@ -132,6 +132,8 @@ it('does at once, and for nothing, what the page understands with both', async (
 });
 
 it('takes the yes, the no and “desfaz” said alone, and nothing more than them', async () => {
+  // As the class in sight has it.
+  server.write(placeOf('1', '111', '1004'), 7, 'self');
   open('notas');
   await say('o 4 ficou com 6', GRADE);
   await told(/Gravar/u);

@@ -194,7 +194,7 @@ export type TeachersPortalV1 = {
 };
 
 /** What a page that is open is told from time to time: whoever asks is still in, and who understands them by now. */
-export type StillInV1 = { state: 'in'; way: AssistantWayV1 };
+export type StillInV1 = { state: 'in'; way?: AssistantWayV1 };
 
 /** Who changed something: the name in the account they were in, and as what. Of a teacher, also the
  * account itself, for the picture. */
