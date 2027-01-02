@@ -90,7 +90,7 @@
   font-size: calc(var(--size) * 0.34);
 }
 /* It goes up to its step as the 3x4 comes. */
-.la-group .tp-face[data-tall='true'] {
+.la-group .tp-face[data-by='portrait'] {
   height: calc(var(--size) * 4 / 3);
 }
 /* Until a photo comes, its place has the blue they are all taken on. */

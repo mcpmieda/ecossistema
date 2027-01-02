@@ -229,6 +229,12 @@ function scheduleV1() {
     pumpV1();
   });
 }
+/** Another one of the queue, when it can be read together with this. */
+function withV1(url: string, other: string): QueuedV1 | null {
+  const entry = entries.get(other);
+  const isWaiting = entry?.state === 'queued' && entry.subject !== undefined;
+  return isWaiting && kindOfV1(other) === kindOfV1(url) ? { url: other, entry } : null;
+}
 function pumpV1() {
   while (running < MAX_PARALLEL_V1 && queue.length) {
     // The end of the queue is what the person is looking at now.
@@ -242,10 +248,9 @@ function pumpV1() {
         index >= 0 && items.length < PHOTO_AVATAR_BATCH_MAX_V1;
         index--
       ) {
-        const other = entries.get(queue[index]!);
-        if (other?.state !== 'queued' || !other.subject) continue;
-        if (kindOfV1(queue[index]!) !== kindOfV1(url)) continue;
-        items.push({ url: queue[index]!, entry: other });
+        const other = withV1(url, queue[index]!);
+        if (!other) continue;
+        items.push(other);
         queue.splice(index, 1);
       }
     void loadV1(items);

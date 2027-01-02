@@ -41,7 +41,7 @@ export const Face = memo(function Face({
       size={size}
       className="tp-face"
       data-tint={student.number % 6}
-      data-tall={portrait && true}
+      data-by={portrait && 'portrait'}
     >
       {photo ? (
         <img className="avatar__image" src={photo} alt="" decoding={isEager ? 'sync' : 'async'} />
