@@ -26,12 +26,14 @@ type Alone = Pick<Hearing['alone'], 'reading' | 'did'>;
 const ORDER = '(?:primeir|segund|terceir|quart|quint|ultim|penultim)[oa]s?';
 const POINTS = asWords(
   [
-    '[dn]?el[ea]s?|[dn]?ess[ea]s?|[dn]?isso|[dn]?est[ea]s?|[dn]?isto|[dn]?aquel[ea]s?|[dn]?aquilo',
+    '[dn]?el[ea]s?|[dn]?ess[ea]s?|[dn]?isso|(?<!quem |que |como )[dn]?est[ea]s?|[dn]?isto|[dn]?aquel[ea]s?|[dn]?aquilo',
     'outr[oa]s?|tambem|mesm[oa]s?|debaixo|de (?:baixo|cima|antes|novo)|anterior|antes|sobr(?:ou|aram)',
-    `${ORDER}(?! (?:trimestre|tri|unidade|ano|feira|aula))(?<!(?:na|da|de|a|pra|para) (?:segunda|quarta|quinta))`,
+    `${ORDER}(?! (?:trimestre|tri|unidade|ano|feira|aula))(?<!(?:na|da|de|pra|para) (?:segunda|quarta|quinta))`,
   ].join('|'),
 );
-export const pointsAway = (text: string): boolean => POINTS.test(plainV1(text));
+/** "Está", of what is, points to nothing. */
+const IS = /(?<!\p{L})est(?:á|ão)(?!\p{L})/giu;
+export const pointsAway = (text: string): boolean => POINTS.test(plainV1(text.replace(IS, 'é')));
 /** To do it something would have to be asked. The page asks nothing by itself: only whose grade it is, which only the
  * teacher knows, and the yes to what is ready. */
 export const asksByItself = ({ did, reading }: Alone): boolean => {

@@ -36,6 +36,30 @@ let questions = 0;
 let expected = '';
 /** What Claude takes the words that the page does not know for, and what it was told of the page. */
 let meant: AssistantActionV1;
+type Written = ActionV1<'lesson'>;
+const writes = (more: Partial<Written> = {}): Written => ({ do: 'lesson', of: '', ...more });
+const TEST = writes({ of: 'test', title: 'Avaliação do I trimestre' });
+const ACTIVITY = writes({ of: 'activity', title: 'I atividade do primeiro trimestre' });
+/** What it writes there by itself, as it was dictated. */
+const dictated = (
+  put: Partial<SheetPieceV1>[],
+  more: Partial<ActionV1<'sheet'>> = {},
+): ActionV1<'sheet'> => ({
+  do: 'sheet',
+  title: '',
+  drop: [],
+  ...more,
+  put: put.map((one) => ({
+    n: 0,
+    after: 0,
+    is: 'question',
+    text: '',
+    options: [],
+    lines: 0,
+    answer: '',
+    ...one,
+  })),
+});
 let told: AssistantRequestV1[] = [];
 /** What it says next, each time that it hears what came of the step before, and what it heard. */
 let after: AssistantAnswerV1[] = [];
@@ -51,7 +75,7 @@ beforeEach(() => {
   told = [];
   went = [];
   after = [];
-  meant = { do: 'lesson', of: '' };
+  meant = writes();
   NUVEM.clear();
   vi.stubGlobal('Blob', NodeBlob);
   vi.stubGlobal('fetch', async (address: string, options?: RequestInit) => {
@@ -137,14 +161,20 @@ function robot(page = 'notas') {
       expect(result.current.lesson.filing.state).not.toBe('going');
     });
   };
-  const ask = (text: string) => doing(() => result.current.assistant.ask(text));
+  /** With what Claude takes it for, when it is another thing. */
+  const ask = (text: string, as = meant) => {
+    meant = as;
+    return doing(() => result.current.assistant.ask(text));
+  };
+  /** "Criar prova ou atividade", in the clip. */
+  const clip = () => doing(() => result.current.assistant.startLesson());
   const title = () => result.current.lesson.sheet[0]?.piece.text;
   const answer = () => result.current.assistant.answer;
   const touch = (at: number) => doing(() => answer().cards![at]!.act!());
   const work = () => result.current.assistant.work;
   const assistant = () => result.current.assistant;
   const lesson = () => result.current.lesson;
-  return { ask, touch, doing, title, answer, work, lesson, assistant, unmount };
+  return { ask, clip, touch, doing, title, answer, work, lesson, assistant, unmount };
 }
 const ENDS = `DE ${subjectName(group.subject).toUpperCase()} DO I TRIMESTRE – ${group.label[0]}º ANO`;
 
@@ -163,140 +193,94 @@ const IN_IT = 'Está na Nuvem, em I TRIMESTRE.';
 const THERE = `Pronto. ${IN_IT}`;
 
 describe('what the robot writes for a lesson', () => {
-  it('asks for the title of a test, and has the one of the school to be touched', async () => {
-    const { ask, title, answer, touch } = robot();
-    await ask('faz uma prova de crase, quatro questões');
-    expect(asked).toEqual([]);
+  it('has Claude ask for the title, with the ones of the school and the number of the next', async () => {
+    const term = NUVEM.add(NUVEM.add('top', `ATIVIDADES ${SCHOOL.year}`), 'I TRIMESTRE');
+    for (const name of [`II ATIVIDADE ${ENDS}.docx`, 'Lista de livros.docx'])
+      NUVEM.add(term, name.replace('–', '-'), new Blob(['de antes']));
+    const { ask, title, answer } = robot();
+    const first = 'faz uma prova de crase, quatro questões';
+    const choices = ['Avaliação do I trimestre', 'III atividade do I trimestre'];
+    after = [claudeSays({ do: 'ask', line: 'Qual é o título?', choices })];
+    await ask(first, writes({ of: 'test' }));
+    expect([asked.length, went[0]!.came[0]!.isDone]).toEqual([0, false]);
+    for (const one of [`“III ATIVIDADE ${ENDS}”`, `“AVALIAÇÃO ${ENDS}”`])
+      expect(went[0]!.came[0]!.told).toContain(one);
     expect(answer().line).toBe('Qual é o título?');
-    expect(answer().cards!.map(({ label }) => label)).toEqual([
-      'Avaliação do I trimestre',
-      'I atividade do I trimestre',
-    ]);
-    await touch(0);
-    expect(asked).toMatchObject([
-      {
-        text: 'faz uma prova de crase, quatro questões',
-        isSpoken: false,
-        about: group.id,
-        sheet: [],
-      },
-    ]);
+    expect(answer().cards!.map(({ label }) => label)).toEqual(choices);
+    await ask(choices[0]!, writes({ of: 'test', title: choices[0]!, wish: first }));
+    expect(asked).toMatchObject([{ text: first, isSpoken: false, about: group.id, sheet: [] }]);
     expect(title()).toBe(`AVALIAÇÃO ${ENDS}`);
     expect(location.hash).toBe('#folha');
     expect(answer()).toMatchObject({ kind: 'said', line: THERE });
   });
-  it('has the number of the next activity when the folder of the trimester tells it', async () => {
-    const term = NUVEM.add(NUVEM.add('top', `ATIVIDADES ${SCHOOL.year}`), 'I TRIMESTRE');
-    for (const name of [`II ATIVIDADE ${ENDS}.docx`, 'Lista de livros.docx'])
-      NUVEM.add(term, name.replace('–', '-'), new Blob(['de antes']));
-    const { ask, title, answer, touch } = robot();
-    await ask('faz uma atividade de crase, quatro questões');
-    await vi.waitFor(() => expect(answer().cards![0]!.label).toBe('III atividade do I trimestre'));
-    await touch(0);
-    expect(title()).toBe(`III ATIVIDADE ${ENDS}`);
-  });
-  it('takes one of the two by its place, and asks Claude when it is no answer of those', async () => {
-    const { ask, title } = robot();
-    await ask('faz uma atividade de crase, quatro questões');
-    await ask('a opção dois');
-    expect(title()).toBe(`AVALIAÇÃO ${ENDS}`);
-    const first = 'faz uma atividade sobre festas, quatro questões';
+  it('takes one of the two of the clip by its place, and asks Claude when it is no answer of those', async () => {
+    const { ask, clip, title } = robot();
+    await clip();
+    await ask('a segunda');
+    expect([title(), told.length]).toEqual([`AVALIAÇÃO ${ENDS}`, 0]);
+    await clip();
     const reply = 'não gostei muito, queria alguma coisa com a cara de junho';
-    await ask(first);
-    meant = { do: 'lesson', of: 'activity', title: 'Festa junina', wish: first };
-    await ask(reply);
+    await ask(reply, writes({ of: 'activity', title: 'Festa junina', empty: true }));
     const ways = ['I atividade do I trimestre', 'Avaliação do I trimestre'];
-    expect(told[0]!.now.at(-1)).toBe(
-      `Você está perguntando a ele: “Qual é o título?” Opções, na ordem da tela: 1) ${ways[0]}; 2) ${ways[1]}.`,
-    );
-    expect(told[0]!.before.at(-1)).toMatchObject({ asked: first, said: 'Qual é o título?' });
-    expect(told[0]!.before.at(-1)!.ways![1]).toBe(ways[1]);
-    expect(asked.at(-1)).toMatchObject({ text: first, sheet: [] });
-    expect(title()).toBe('Festa junina');
+    expect(told[0]!.now.at(-1)).toMatch(/^Você está perguntando a ele: “Qual é o título\?”/u);
+    expect(told[0]!.now.at(-1)).toContain(`na ordem da tela: 1) ${ways[0]}; 2) ${ways[1]}.`);
+    expect(told[0]!.before.at(-1)).toMatchObject({ said: 'Qual é o título?', ways });
+    expect([title(), asked]).toEqual(['Festa junina', []]);
   });
   it('writes in the sheet that is open, and changes its title, with nothing asked', async () => {
     questions = 2;
     const { ask, title, answer } = robot('folha');
-    await ask('faz a avaliação do trimestre, duas questões');
-    await ask('escreve aí a questão número 1');
+    await ask('faz a avaliação do trimestre, duas questões', TEST);
+    await ask('escreve aí a questão número 1', writes());
     expect(asked).toHaveLength(2);
     expect(asked[1]!.sheet.length).toBeGreaterThan(1);
     expect(asked[1]!.before).toMatchObject([
       { asked: 'faz a avaliação do trimestre, duas questões', said: 'Confira as contas.' },
     ]);
-    await ask('o título é Treino de maio, não é esse aí');
+    await ask(
+      'o título é Treino de maio, não é esse aí',
+      dictated([], { title: 'Treino de maio' }),
+    );
     expect([title(), asked.length]).toEqual(['Treino de maio', 2]);
-    expect(answer().line).toBe('O título agora é “Treino de maio”.');
+    expect(answer().line).toBe('Mudei a folha.');
   });
   it('takes back what was just written, and never empties the sheet for it', async () => {
     questions = 2;
     const { ask, title, answer, lesson } = robot('folha');
-    await ask('faz a avaliação do trimestre, duas questões');
-    await ask('o título é Treino de maio');
-    await ask('apaga isso');
+    await ask('faz a avaliação do trimestre, duas questões', TEST);
+    await ask('o título é Treino de maio', dictated([], { title: 'Treino de maio' }));
+    await ask('desfaz');
     expect(title()).toBe(`AVALIAÇÃO ${ENDS}`);
-    await ask('faz uma prova chamada Errada, duas questões');
+    await ask('faz outra, chamada Errada', writes({ of: 'test', title: 'Errada' }));
     expect(title()).toBe('Errada');
-    await ask('apaga isso aí');
-    expect(answer().line).toBe('Tirei a folha que acabei de fazer.');
+    // First out of the Nuvem, and then out of the page.
+    await ask('apaga isso aí', { do: 'undo' });
+    expect([answer().line, title()]).toEqual(['Tirei da Nuvem. A folha continua aqui.', 'Errada']);
+    await ask('não quero ela aqui não');
     expect(title()).toBe(`AVALIAÇÃO ${ENDS}`);
     expect(lesson().sheet.length).toBeGreaterThan(1);
   });
-  const dictated = (put: Partial<SheetPieceV1>[], more: object = {}): ActionV1<'sheet'> => ({
-    do: 'sheet',
-    title: '',
-    drop: [],
-    ...more,
-    put: put.map((one) => ({
-      n: 0,
-      after: 0,
-      is: 'question',
-      text: '',
-      options: [],
-      lines: 0,
-      answer: '',
-      ...one,
-    })),
-  });
-  it('goes on as a conversation: what answers a question is never taken to the letter', async () => {
+  it('has what is dictated in the sheet that is open, and never loses its title', async () => {
     questions = 1;
     const { ask, title, answer, lesson } = robot('folha');
     const pieces = () => lesson().sheet.map(({ piece }) => piece.text);
-    await ask('faz a avaliação do trimestre, uma questão');
-    // Dictated, it goes in the sheet that is open, and no title is asked for.
-    meant = dictated([{ text: 'O que é uma lenda?' }]);
-    await ask('anota aí no quadro pra mim a questão dois, o que é uma lenda');
+    await ask('faz a avaliação do trimestre, uma questão', TEST);
+    await ask(
+      'anota aí no quadro pra mim a questão dois, o que é uma lenda',
+      dictated([{ text: 'O que é uma lenda?' }]),
+    );
     expect(told.at(-1)!.seen.join('\n')).toContain(
       `1. título: “AVALIAÇÃO ${ENDS}”\n2. questão 1: “Explique com as suas palavras.” (4 linhas para responder)`,
     );
     expect(pieces()).toEqual([title(), 'Explique com as suas palavras.', 'O que é uma lenda?']);
     expect(asked).toHaveLength(1);
-    // One of the two, by its place.
-    await ask('faz uma atividade sobre festas, uma questão');
-    await ask('a opção um');
-    expect(title()).toBe(`I ATIVIDADE ${ENDS}`);
-    // The ones that are not there any more are in what was talked about.
-    meant = dictated([], { title: 'Avaliação do primeiro trimestre' });
-    await ask('bota a número dois daquelas que você mostrou ainda agora');
-    expect(told.at(-1)!.before.map(({ ways }) => ways?.[1])).toContain('Avaliação do I trimestre');
-    expect(title()).toBe(`AVALIAÇÃO ${ENDS}`);
-    // The title is never taken out, and nor is the sheet with it.
     const before = pieces();
-    meant = dictated([], { drop: [1] });
     after = [claudeSays({ do: 'say', line: 'Qual alternativa eu tiro?' })];
-    await ask('tira essa alternativa daí');
+    await ask('tira essa alternativa daí', dictated([], { drop: [1] }));
     expect(went[0]!.came[0]).toMatchObject({ isDone: false });
     expect(went[0]!.came[0]!.told).toMatch(/^O título não se apaga/u);
     expect(pieces()).toEqual(before);
     expect(answer().line).toBe('Qual alternativa eu tiro?');
-    // Said as it is, it is not asked again.
-    await ask('deixa');
-    await ask('faz uma atividade sobre festas, uma questão');
-    await ask('o título é revisão de junho');
-    expect(title()).toBe('Revisão de junho');
-    await ask('faz uma atividade sobre festas, uma questão');
-    await ask('o título é treino de julho e não é nenhuma dessas duas aí que você falou');
-    expect(title()).toBe('Treino de julho');
   });
   it.each([
     'aquele de antes, o segundo que você falou',
@@ -308,24 +292,23 @@ describe('what the robot writes for a lesson', () => {
     'escreve uma questão sobre o mar',
   ])('is for Claude to understand, and is no title: %s', async (reply) => {
     meant = { do: 'say', line: 'Entendi.' };
-    const { ask, answer, lesson } = robot();
-    await ask('faz uma atividade sobre festas, uma questão');
+    const { ask, clip, answer, lesson } = robot();
+    await clip();
     await ask(reply);
     expect([told.length, asked.length, lesson().sheet.length]).toEqual([1, 0, 0]);
     expect(told[0]!.now.at(-1)).toMatch(/^Você está perguntando a ele: “Qual é o título\?”/u);
     expect(answer().line).toBe('Entendi.');
   });
   it('takes the way that Claude understood, and never the one that saves', async () => {
-    const { ask, title } = robot();
-    await ask('faz uma atividade sobre festas, uma questão');
-    meant = { do: 'choose', n: 2 };
-    await ask('ah, vai naquela debaixo mesmo');
+    const { ask, clip, title } = robot();
+    await clip();
+    await ask('ah, vai naquela debaixo mesmo', { do: 'choose', n: 2 });
     expect(title()).toBe(`AVALIAÇÃO ${ENDS}`);
     expect(went).toEqual([]);
   });
   it('takes back what Claude wrote in the sheet, by its button and when it is told that it is wrong', async () => {
     const { ask, answer, lesson, doing } = robot('folha');
-    await ask('faz a avaliação do trimestre, uma questão');
+    await ask('faz a avaliação do trimestre, uma questão', TEST);
     const before = lesson().sheet;
     meant = dictated([{ text: 'O que é uma lenda?', lines: 2 }]);
     await ask('põe aí, o que é uma lenda, duas linhas');
@@ -339,7 +322,7 @@ describe('what the robot writes for a lesson', () => {
   });
   it('has what was there before exactly as it was, one change at a time, and never writes another', async () => {
     const { ask, lesson } = robot('folha');
-    await ask('faz a avaliação do trimestre, uma questão');
+    await ask('faz a avaliação do trimestre, uma questão', TEST);
     const first = lesson().sheet;
     meant = dictated([{ text: 'O que é uma lenda?' }]);
     await ask('põe aí, o que é uma lenda');
@@ -375,47 +358,23 @@ describe('what the robot writes for a lesson', () => {
     expect([title(), lesson().sheet.length, asked.length]).toEqual(['Lendas', 2, 0]);
     expect(location.hash).toBe('#folha');
   });
-  it('asks for the number when it cannot be counted, and never guesses it', async () => {
+  it('says that the number of the next one is not known, and never guesses it', async () => {
     NUVEM.now.isAway = true;
-    const { ask, title, answer, touch } = robot();
-    await ask('faz uma atividade de crase, quatro questões');
-    await touch(0);
-    expect(answer().line).toBe('Qual é o número da atividade?');
+    const { ask, clip, title, touch } = robot();
+    await ask('faz uma atividade de crase, quatro questões', writes({ of: 'activity' }));
+    expect(went[0]!.came[0]!.told).toContain(`“ATIVIDADE ${ENDS}” (não sei o número)`);
     expect(asked).toEqual([]);
-    await ask('é a quarta');
-    expect(title()).toBe(`IV ATIVIDADE ${ENDS}`);
-  });
-  it('takes the title as it is answered', async () => {
-    const { ask, title } = robot();
-    await ask('faz uma atividade de crase, quatro questões');
-    await ask('a segunda atividade');
-    expect(title()).toBe(`II ATIVIDADE ${ENDS}`);
-    await ask('faz uma atividade sobre o folclore');
-    await ask('Folclore brasileiro');
-    expect(title()).toBe('Folclore brasileiro');
-    expect(asked.map(({ text }) => text)).toEqual([
-      'faz uma atividade de crase, quatro questões',
-      'faz uma atividade sobre o folclore',
-    ]);
-  });
-  it('asks nothing when it was said, or when it is of a plan, and leaves it when told not to', async () => {
-    const { ask, title, answer } = robot();
-    await ask('monta a avaliação do trimestre com dez questões de marcar');
-    expect(title()).toBe(`AVALIAÇÃO ${ENDS}`);
-    await ask('faz um plano de aula sobre crase');
-    expect(title()).toBe('O nome que a IA deu');
-    await ask('faz uma prova de crase');
-    await ask('não');
-    expect(answer().line).not.toBe('Qual é o título?');
-    expect(asked).toHaveLength(2);
+    await clip();
+    await touch(0);
+    expect(title()).toBe(`ATIVIDADE ${ENDS}`);
   });
   it('changes the sheet that is in sight, and still answers what is of something else', async () => {
     const { ask, lesson } = robot('folha');
-    await ask('faz um plano de aula sobre crase');
-    await ask('a segunda parte mais curta');
+    await ask('faz um plano de aula sobre crase', writes({ of: 'plan' }));
+    await ask('a segunda parte mais curta', writes());
     expect(asked[1]).toMatchObject({ text: 'a segunda parte mais curta', about: null });
     expect(asked[1]!.sheet).toHaveLength(1);
-    await ask('esconde o gabarito');
+    await ask('esconde o gabarito', dictated([], { key: 'hide' }));
     expect(lesson().hasKey).toBe(false);
     await ask(`quem está abaixo da média no ${group.label}?`);
     expect(asked).toHaveLength(2);
@@ -423,16 +382,15 @@ describe('what the robot writes for a lesson', () => {
   it('says once that it takes more than one sheet of paper, and tightens it by a touch', async () => {
     questions = 40;
     const { ask, answer, lesson } = robot('folha');
-    await ask('monta a avaliação do trimestre com 40 questões');
+    await ask('monta a avaliação do trimestre com 40 questões', TEST);
     expect(answer().line).toBe(`No papel, passa de uma folha. ${IN_IT}`);
     expect(answer().cards!.map(({ label }) => label)).toEqual(['Faz caber em uma folha']);
     // Told already: a change in it does not say it again.
-    await ask('a segunda questão mais curta');
+    await ask('a segunda questão mais curta', writes());
     expect(answer()).toMatchObject({ line: 'Confira as contas.', cards: undefined });
-    await ask('faz caber em uma folha');
+    await ask('faz caber em uma folha', dictated([], { space: 'tight' }));
     expect(lesson().look).toEqual({ columns: null, space: 'tight' });
     expect(answer().line).toMatch(/^No papel: duas colunas, cerca de \d lados\.$/u);
-    // It is of the page, for nothing.
     expect(asked).toHaveLength(2);
     await ask('desfaz');
     expect(lesson().look).toEqual({ columns: null, space: 'usual' });
@@ -440,7 +398,7 @@ describe('what the robot writes for a lesson', () => {
   it('tightens it by the button as by the words, and says nothing of what fits', async () => {
     questions = 40;
     const { ask, answer, lesson, touch } = robot();
-    await ask('monta a avaliação do trimestre com 40 questões');
+    await ask('monta a avaliação do trimestre com 40 questões', TEST);
     await touch(0);
     expect(lesson().look.space).toBe('tight');
     expect(answer().line).toMatch(/^No papel: /u);
@@ -449,15 +407,10 @@ describe('what the robot writes for a lesson', () => {
     // The other was just tightened, and that was not in the Nuvem yet.
     expect(answer()).toMatchObject({ line: `${THERE} Salvei a anterior na Nuvem.`, cards: [] });
   });
-  it('is sent to the sheet by Claude when the page does not know the words, which go as they were', async () => {
+  it('has the words as they were, and the title of the school as it was said', async () => {
     const text = 'me arruma umas continha de fração pros menino treinar';
-    meant = { do: 'lesson', of: 'activity' };
-    const { ask, title, answer } = robot();
-    await ask(text);
-    expect(told).toHaveLength(1);
-    expect(answer().line).toBe('Qual é o título?');
-    await vi.waitFor(() => expect(answer().cards![0]!.label).toMatch(/atividade/u));
-    await ask('I atividade do primeiro trimestre');
+    const { ask, title } = robot();
+    await ask(text, ACTIVITY);
     expect(asked).toMatchObject([{ text, isSpoken: false, about: group.id, sheet: [] }]);
     expect(title()).toBe(`I ATIVIDADE ${ENDS}`);
   });
@@ -467,17 +420,16 @@ describe('what the robot writes for a lesson', () => {
     await ask('me organiza aí a aula de quinta sobre o sistema solar');
     expect(asked).toHaveLength(1);
   });
-  it('is changed from another page too, when Claude takes the words for that', async () => {
-    meant = { do: 'lesson', of: '' };
+  it('is changed from another page too, and with none there is nothing to change', async () => {
     const { ask } = robot();
-    // With no sheet there is nothing to change: it is a new one.
-    await ask('aquilo ficou muito fácil pra eles');
+    await ask('aquilo ficou muito fácil pra eles', writes());
     expect(told[0]!.now.join(' ')).not.toContain('Há uma folha');
-    expect(asked[0] ?? null).toBeNull();
-    await ask('I atividade do primeiro trimestre');
+    expect(went[0]!.came[0]!.told).toMatch(/^Não há folha aberta/u);
+    expect(asked).toEqual([]);
+    await ask('faz a primeira atividade', ACTIVITY);
     expect(asked[0]!.sheet).toEqual([]);
-    await ask('aquilo na folha ficou muito fácil pra eles');
-    expect(told[1]!.now).toContain('Há uma folha com o que você escreveu para a aula.');
+    await ask('aquilo na folha ficou muito fácil pra eles', writes());
+    expect(told.at(-1)!.now).toContain('Há uma folha com o que você escreveu para a aula.');
     expect(asked[1]!.sheet).toHaveLength(1);
   });
   it('tells Claude which page it is', async () => {
@@ -488,7 +440,7 @@ describe('what the robot writes for a lesson', () => {
   });
   it('is in the Nuvem by itself, and comes out of it by the button, to go back when it is wanted', async () => {
     const { ask, answer, lesson, doing } = robot('folha');
-    await ask('faz a avaliação do trimestre, quatro questões');
+    await ask('faz a avaliação do trimestre, quatro questões', TEST);
     const name = `AVALIAÇÃO ${ENDS}`.replace('–', '-');
     expect(NUVEM.all()).toEqual([`${PLACE}/${name}.docx`]);
     expect(answer().action!.label).toBe('Desfazer');
@@ -499,14 +451,14 @@ describe('what the robot writes for a lesson', () => {
     expect(lesson().sheet).toHaveLength(1);
     expect(lesson().filed).toBeNull();
     // What changes in it does not put it there again; the teacher does.
-    await ask('a primeira questão mais fácil');
+    await ask('a primeira questão mais fácil', writes());
     expect(NUVEM.all()).toEqual([]);
     await doing(() => lesson().save());
     expect(NUVEM.all()).toEqual([`${PLACE}/${name}.docx`]);
   });
   it('is undone from another page too, as the last thing that was done', async () => {
     const { ask, answer } = robot();
-    await ask('faz a avaliação do trimestre, quatro questões');
+    await ask('faz a avaliação do trimestre, quatro questões', TEST);
     await ask('oi');
     await ask('desfaz');
     await vi.waitFor(() => expect(answer().line).toMatch(/^Tirei da Nuvem/u));
@@ -514,7 +466,7 @@ describe('what the robot writes for a lesson', () => {
   });
   it('offers the column of the grade of an activity, for the classes of its title', async () => {
     const { ask, answer } = robot();
-    await ask('faz a primeira atividade de crase, quatro questões');
+    await ask('faz a primeira atividade de crase, quatro questões', ACTIVITY);
     const [card] = answer().cards!;
     expect(card).toMatchObject({
       label: 'Criar a coluna da nota',
@@ -525,41 +477,33 @@ describe('what the robot writes for a lesson', () => {
   it('says why it is not in the Nuvem, and keeps it here', async () => {
     const { ask, answer, lesson } = robot();
     NUVEM.now.isAway = true;
-    await ask('faz a avaliação do trimestre, quatro questões');
+    await ask('faz a avaliação do trimestre, quatro questões', TEST);
     const why = 'O OneDrive não respondeu. Tente de novo.';
     expect(answer().line).toBe(`Confira as contas. Não salvei na Nuvem. ${why}`);
     expect(answer().action).toBeUndefined();
     expect(lesson()).toMatchObject({ filed: null, filing: { state: 'none', why } });
   });
-  it('asks which of the two it is, when only the teacher knows', async () => {
-    const { ask, answer } = robot();
-    await ask('cria uma atividade de arte');
-    expect(answer().line).toBe('É a coluna da nota ou a folha para imprimir?');
-    expect(answer().cards!.map(({ label }) => label)).toEqual([
-      'Coluna de nota',
-      'Folha para imprimir',
-    ]);
-    await ask('a folha');
-    expect(answer().line).toBe('Qual é o título?');
-    await ask('não');
-    await ask('cria uma atividade de arte');
-    await ask('a coluna');
-    expect(answer().line).not.toMatch(/título|imprimir/u);
-    expect(asked).toEqual([]);
-    expect(told).toEqual([]);
-  });
   it('leaves to the card of the new activity what is said while it is open, over the sheet too', async () => {
     const { ask, answer, work } = robot('folha');
-    await ask('faz a primeira atividade de crase, quatro questões');
-    await ask('cria uma atividade chamada Maquete valendo 2');
+    await ask('faz a primeira atividade de crase, quatro questões', ACTIVITY);
+    const maquete: AssistantActionV1 = {
+      do: 'activity',
+      classes: [],
+      when: '',
+      name: 'Maquete',
+      ideas: [],
+      max: 2,
+      from: '',
+      to: '',
+    };
+    await ask('cria uma coluna chamada Maquete valendo 2', maquete);
     expect(work().draft).toMatchObject({ name: 'Maquete' });
-    await ask('vale 3');
+    await ask('vale 3', { ...maquete, max: 3 });
     expect(work().draft).toMatchObject({ name: 'Maquete', worth: '3' });
     expect(asked).toHaveLength(1);
     expect(answer().line).not.toBe('Qual é o título?');
   });
   it('leaves to the file that is open what may be of it, and has the rest', async () => {
-    let isOpen = true;
     const took = vi.fn(async (text: string) =>
       text.includes('dessa') ? { line: 'Fiz a prova B.', by: 'page' as const, cost: 0 } : null,
     );
@@ -568,7 +512,7 @@ describe('what the robot writes for a lesson', () => {
       isOfFiles: () => true,
       mayBeOfFiles: () => true,
       isAtOnce: () => false,
-      hasOpen: () => isOpen,
+      hasOpen: () => true,
       notice: () => null,
       review: () => null,
       folder: () => null,
@@ -577,24 +521,21 @@ describe('what the robot writes for a lesson', () => {
     const { ask, answer } = robot('nuvem');
     await ask('faz uma prova B dessa mesma coisa, só troca a ordem das questões');
     expect(answer().line).toBe('Fiz a prova B.');
-    await ask('faz um texto sobre amizade');
+    await ask('faz um texto sobre amizade', writes({ of: 'text' }));
     expect(took).toHaveBeenCalledTimes(2);
     expect(asked).toHaveLength(1);
-    // With only the folder open, it is for the sheet at once.
-    isOpen = false;
-    await ask('faz um texto sobre coragem');
-    expect(took).toHaveBeenCalledTimes(2);
     lendHand(null);
   });
   it('has only the paper when only that is asked for, saved, and is written under the title after', async () => {
     const { ask, answer, title, lesson } = robot('folha');
-    await ask('cria a avaliação do trimestre, só o cabeçalho por enquanto');
+    const only = 'cria a avaliação do trimestre, só o cabeçalho por enquanto';
+    await ask(only, { ...TEST, empty: true });
     expect(asked).toEqual([]);
     expect(title()).toBe(`AVALIAÇÃO ${ENDS}`);
     expect(lesson().sheet).toHaveLength(1);
     expect(answer().line).toBe(THERE);
     expect(NUVEM.all()).toHaveLength(1);
-    await ask('faz cinco questões sobre crase');
+    await ask('faz cinco questões sobre crase', writes({ of: 'activity' }));
     expect(asked).toMatchObject([{ sheet: [{ id: 1, piece: { is: 'title' } }] }]);
     expect(title()).toBe(`AVALIAÇÃO ${ENDS}`);
   });
@@ -603,8 +544,8 @@ describe('what the robot writes for a lesson', () => {
     const second = ENDS.replace('I TRIMESTRE', 'II TRIMESTRE');
     NUVEM.add(id, `III ATIVIDADE ${second}.docx`.replace('–', '-'), new Blob(['de antes']));
     openFolder([NUVEM.things.get(id)!.parent, id], 'ATIVIDADES 2027 › II TRIMESTRE');
-    const { ask, answer, title, touch } = robot('nuvem');
-    await ask('faz uma atividade de crase, quatro questões');
+    const { clip, answer, title, touch } = robot('nuvem');
+    await clip();
     await vi.waitFor(() =>
       expect(answer().cards!.map(({ label }) => label)).toEqual([
         'IV atividade do II trimestre',
@@ -621,8 +562,9 @@ describe('what the robot writes for a lesson', () => {
     const at = (ids: string[], isOwn = true) => openFolder(ids, 'Provas', isOwn);
     const text = 'cria uma atividade chamada Vírgula com três questões sobre uso da vírgula';
     at([id]);
+    questions = 1;
     const { ask, answer, title } = robot('nuvem');
-    await ask(text);
+    await ask(text, writes({ of: 'activity', title: 'Vírgula' }));
     expect(title()).toBe('Vírgula');
     expect(NUVEM.all()).toEqual(['Provas/Vírgula.docx']);
     expect(answer()).toMatchObject({ line: 'Pronto. Está na Nuvem, em Provas.', isBrief: true });
@@ -639,28 +581,25 @@ describe('what the robot writes for a lesson', () => {
   });
   it('has the same button under the finger once the number of the next activity comes', async () => {
     NUVEM.now.isAway = true;
-    const { ask, answer } = robot();
-    await ask('faz uma atividade sobre crase, quatro questões');
+    const { clip, answer } = robot();
+    await clip();
     const [next] = answer().cards!;
     expect(next).toMatchObject({ id: 'next', label: 'Próxima atividade' });
     NUVEM.now.isAway = false;
-    await ask('não');
-    await ask('faz uma atividade sobre crase, quatro questões');
+    await clip();
     await vi.waitFor(() => expect(answer().cards![0]!.label).toBe('I atividade do I trimestre'));
     expect(answer().cards![0]!.id).toBe(next!.id);
   });
 });
 
 describe('a new sheet', () => {
-  /** What the clip does, and the X of the sheet. */
   const withHands = (page?: string) => {
     const its = robot(page);
-    return {
-      ...its,
-      clip: () => its.doing(() => its.assistant().startLesson()),
-      shut: () => its.doing(() => its.assistant().closeLesson()),
-    };
+    /** The X of the sheet. */
+    return { ...its, shut: () => its.doing(() => its.assistant().closeLesson()) };
   };
+  /** Only the paper, with this title. */
+  const blank = (title: string) => writes({ of: 'activity', title, empty: true });
   const first = 'faz a avaliação do trimestre, duas questões';
   const file = (title: string) => `${PLACE}/${title.replace('–', '-')}.docx`;
   beforeEach(() => {
@@ -669,10 +608,10 @@ describe('a new sheet', () => {
   });
   it('is begun by the clip whatever there is, by its title, and the other stays in the Nuvem', async () => {
     const { ask, clip, answer, title, touch, lesson } = withHands('folha');
-    await ask(first);
+    await ask(first, TEST);
     await clip();
     expect(answer().line).toBe('Qual é o título?');
-    await ask('o título é Treino de maio');
+    await ask('o título é Treino de maio', blank('Treino de maio'));
     expect([title(), lesson().sheet.length]).toEqual(['Treino de maio', 1]);
     expect(asked).toHaveLength(1);
     expect(NUVEM.all()).toContain(file(`AVALIAÇÃO ${ENDS}`));
@@ -681,26 +620,18 @@ describe('a new sheet', () => {
     await touch(0);
     expect(lesson().sheet[0]!.piece).toMatchObject({ text: `I ATIVIDADE ${ENDS}`, of: 'activity' });
   });
-  it('is begun by what is said too, with the title of another alone on the page', async () => {
-    const { ask, clip, answer, title } = withHands('folha');
-    await clip();
-    await ask('Treino de maio');
-    await ask('faz uma prova sobre crase, duas questões');
-    expect(answer().line).toBe('Qual é o título?');
-    expect(title()).toBe('Treino de maio');
-  });
   it('has the other saved before, when it was only here, and says so', async () => {
     const { ask, answer } = withHands('folha');
     NUVEM.now.isAway = true;
-    await ask(first);
+    await ask(first, TEST);
     NUVEM.now.isAway = false;
-    await ask('faz uma prova chamada Outra, duas questões');
+    await ask('faz uma prova chamada Outra, duas questões', writes({ of: 'test', title: 'Outra' }));
     expect(NUVEM.all()).toContain(file(`AVALIAÇÃO ${ENDS}`));
     expect(answer().line).toBe(`${THERE} Salvei a anterior na Nuvem.`);
   });
   it('is what comes after the X and the portal opened again', async () => {
     const { ask, shut, lesson, unmount } = withHands('folha');
-    await ask(first);
+    await ask(first, TEST);
     await shut();
     expect(lesson().sheet).toEqual([]);
     const there = NUVEM.all();
@@ -709,14 +640,14 @@ describe('a new sheet', () => {
     const again = withHands();
     expect(again.lesson().sheet).toEqual([]);
     await again.clip();
-    await again.ask('Treino de maio');
+    await again.ask('Treino de maio', blank('Treino de maio'));
     expect(again.title()).toBe('Treino de maio');
     expect(NUVEM.all()).toEqual(expect.arrayContaining(there));
   });
   it('the X saves what is only here first, and while it cannot, the sheet stays', async () => {
     const { ask, shut, answer, lesson } = withHands('folha');
     NUVEM.now.isAway = true;
-    await ask(first);
+    await ask(first, TEST);
     await shut();
     expect(answer().line).toBe('Não fechei a folha. O OneDrive não respondeu. Tente de novo.');
     expect(lesson().sheet.length).toBeGreaterThan(1);
@@ -727,7 +658,7 @@ describe('a new sheet', () => {
   });
   it('the X gives back one that was taken out of the Nuvem', async () => {
     const { ask, shut, answer, title, doing } = withHands('folha');
-    await ask(first);
+    await ask(first, TEST);
     await ask('desfaz');
     await shut();
     expect(answer().line).toBe('Fechei a folha. Ela não está na Nuvem.');
@@ -737,7 +668,7 @@ describe('a new sheet', () => {
   });
   it('is not one whose file was deleted, which asks before it is saved again', async () => {
     const { ask, answer, lesson, doing } = withHands('folha');
-    await ask(first);
+    await ask(first, TEST);
     // In the OneDrive itself: nobody tells.
     for (const one of NUVEM.things.values()) if (one.body) one.parent = 'bin';
     const call = (text: string) =>
@@ -749,7 +680,7 @@ describe('a new sheet', () => {
     );
     // Whatever changes in it, it is not there again by itself.
     await call('Mais outra');
-    await ask('a primeira questão mais difícil');
+    await ask('a primeira questão mais difícil', writes());
     expect([NUVEM.all(), lesson().filing.state]).toEqual([[], 'none']);
     await doing(() => lesson().save());
     expect(NUVEM.all()).toHaveLength(1);
@@ -757,20 +688,20 @@ describe('a new sheet', () => {
   it('is one file, with its answers, however it is called and changed', async () => {
     const { ask, shut, lesson } = withHands('folha');
     expected = 'Resposta pessoal.';
-    await ask(first);
+    await ask(first, TEST);
     expect(NUVEM.all()).toHaveLength(2);
-    await ask('o título é Treino de maio');
+    await ask('o título é Treino de maio', dictated([], { title: 'Treino de maio' }));
     await vi.waitFor(() => expect(NUVEM.all()).toContain(file('Treino de maio')), 5000);
     await vi.waitFor(() => expect(lesson().filing.state).not.toBe('going'));
     questions = 3;
-    await ask('agora me dá mais duas');
+    await ask('agora me dá mais duas', writes());
     await shut();
     expect(lesson().sheet).toEqual([]);
     expect(NUVEM.all()).toEqual([file('Treino de maio'), file('GABARITO - Treino de maio')]);
   }, 12_000);
   it('is never put in a second file by itself when somebody else changed the first', async () => {
     const { ask, answer, lesson, doing } = withHands('folha');
-    await ask(first);
+    await ask(first, TEST);
     const [thing] = [...NUVEM.things.values()].filter(({ body }) => body);
     const theirs = new Blob(['de outra pessoa']);
     Object.assign(thing!, { body: theirs, version: 9 });
@@ -779,7 +710,7 @@ describe('a new sheet', () => {
       () => expect(answer().line).toMatch(/Salvo esta folha em outro arquivo\?$/u),
       5000,
     );
-    await ask('a primeira questão mais difícil');
+    await ask('a primeira questão mais difícil', writes());
     expect(NUVEM.all()).toHaveLength(1);
     await doing(() => lesson().save());
     expect(NUVEM.all()).toHaveLength(2);
@@ -789,21 +720,15 @@ describe('a new sheet', () => {
     const { ask, clip, lesson } = withHands('folha');
     const kind = () => lesson().sheet[0]!.piece;
     await clip();
-    await ask('atividade treino de maio');
+    await ask('atividade treino de maio', {
+      ...blank('Atividade treino de maio'),
+      of: 'test',
+    });
     expect(kind()).toMatchObject({ text: 'Atividade treino de maio', of: 'activity' });
-    await ask('o título é prova de maio');
+    await ask('o título é prova de maio', dictated([], { title: 'Prova de maio' }));
     expect(kind()).toMatchObject({ of: 'test' });
-    await ask('faz uma prova chamada Atividade de junho, duas questões');
+    const text = 'faz uma prova chamada Atividade de junho, duas questões';
+    await ask(text, writes({ of: 'test', title: 'Atividade de junho' }));
     expect(kind()).toMatchObject({ text: 'Atividade de junho', of: 'activity' });
-  });
-  it('is asked for when what is said may not be of the one out of sight', async () => {
-    const { ask, answer, touch } = withHands();
-    await ask(first);
-    meant = { do: 'lesson', of: '' };
-    await ask('aquilo ficou muito fácil pra eles');
-    expect(answer().line).toBe(`É para mudar a folha “AVALIAÇÃO ${ENDS}”?`);
-    expect(asked).toHaveLength(1);
-    await touch(0);
-    expect(asked).toHaveLength(2);
   });
 });

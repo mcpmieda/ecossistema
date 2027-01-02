@@ -8,6 +8,7 @@ import type {
   ActionV1,
   AssistantAnswerV1,
   AssistantRequestV1,
+  AssistantStepV1,
 } from '../../shared/teachers/assistant-v1';
 import type {
   PartV1,
@@ -43,6 +44,8 @@ const taken = (change: TeachersPortalChangeV1): TeachersPortalAnswerV1 => {
   return { state: 'saved', parts: Object.fromEntries(ids.map((id) => [id, partsIn(id)])) };
 };
 const asked: AssistantRequestV1[] = [];
+/** What came of what Claude wanted done. */
+const went: AssistantStepV1[] = [];
 let claude: AssistantAnswerV1 = { state: 'off' };
 globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestInit) => {
   const url = String(address);
@@ -50,6 +53,10 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
   if (options?.method !== 'POST') return Response.json(url.includes('faltas') ? {} : invented());
   const body: unknown = JSON.parse(String(options.body));
   if (url.includes('registro')) return Response.json({ state: 'kept' });
+  if (url.includes('passo')) {
+    went.push(body as AssistantStepV1);
+    return Response.json({ state: 'away' });
+  }
   if (url.includes('pedido')) {
     asked.push(body as AssistantRequestV1);
     return Response.json(claude);
@@ -81,6 +88,7 @@ beforeEach(() => {
   localStorage.clear();
   sent.length = 0;
   asked.length = 0;
+  went.length = 0;
   refusal = null;
   claude = { state: 'off' };
   history.replaceState(null, '', '#sala');
@@ -108,6 +116,27 @@ const press = async (name: string) =>
 const card = () => screen.queryByRole('dialog', { name: 'Nova atividade' });
 const typed = (label: string) => within(card()!).getByLabelText<HTMLInputElement>(label).value;
 const balloon = () => document.querySelector('.ta-answer')!.textContent;
+const ACTIVITY: ActionV1<'activity'> = {
+  do: 'activity',
+  classes: [],
+  when: '',
+  name: '',
+  ideas: [],
+  max: 0,
+  from: '',
+  to: '',
+};
+/** What is said of it, and what Claude takes that for. */
+const puts = async (text: string, more: Partial<ActionV1<'activity'>>) => {
+  claude = claudeSays({ ...ACTIVITY, ...more });
+  await say(text);
+};
+const begins = async (more: Partial<ActionV1<'activity'>> = {}) => {
+  const its = { name: 'CAED', max: 5, from: '2027-03-12', ...more };
+  await puts('cria para mim uma atividade nova o nome dela é kaedi valendo 5 pontos', its);
+  expect(asked).toHaveLength(1);
+  asked.length = 0;
+};
 const CAED = {
   operation: 'activity',
   id: '1',
@@ -121,9 +150,7 @@ const CAED = {
 };
 
 it('opens with what was said, and only the teacher saves it', async () => {
-  await say(
-    'cria para mim uma atividade nova o nome dela é kaedi ela vai valer 5 pontos pra sexta',
-  );
+  await begins();
   expect([typed('Nome'), typed('Vale'), typed('Início, dia')]).toEqual(['CAED', '5', '12']);
   expect(balloon()).toBe('“CAED”, 5 pontos, sexta, 12 de março, para o 6A. Posso gravar?');
   expect(sent).toEqual([]);
@@ -135,32 +162,33 @@ it('opens with what was said, and only the teacher saves it', async () => {
   expect(sent.at(-1)).toEqual({ operation: 'drop-activity', id: '1', part: '1900' });
 });
 it.each([
+  'pode gravar',
   'pode estar gravando atividade?',
-  'grave para mim atividade',
   'sim quando eu pedi para gravar você pode gravar sem ficar perguntando duas vezes',
 ])('saves it the first time it is told to: %s', async (yes) => {
-  await say('cria uma atividade chamada kaedi valendo 5 pontos pra sexta');
+  await begins();
   await say(yes);
   expect(sent).toEqual([CAED]);
   expect(asked).toEqual([]);
 });
-it('asks what was not said, and each answer goes in its place', async () => {
-  await say('cria uma atividade');
+it('has what was not said over the card, and each answer goes in its place', async () => {
+  await puts('cria uma atividade', {});
   expect(balloon()).toBe('Qual é o nome, quanto vale e que dia é?');
-  await say('kaedi');
+  await puts('kaedi', { name: 'CAED' });
   expect(balloon()).toBe('Quanto vale e que dia é?');
-  await say('5 pontos');
+  await puts('5 pontos', { max: 5 });
   await say('grava');
   expect(sent).toEqual([]);
-  await say('sexta');
-  await say('não, é dia 15, e também no 8A');
+  await puts('sexta', { from: '2027-03-12' });
+  await puts('não, é dia 15, e também no 8A', { classes: ['6A', '8A'], from: '2027-03-15' });
   await say('pode gravar');
   expect(sent).toEqual([{ ...CAED, also: ['2'], from: '2027-03-15' }]);
 });
 it('asks before a weekend, and a yes in any words is one', async () => {
-  await say('cria uma atividade chamada caedi valendo 5 pontos dia 13');
+  await begins({ from: '2027-03-13' });
   expect(balloon()).toMatch(/Cai num sábado\. Gravo assim mesmo\?$/u);
   expect(screen.getByRole('button', { name: 'Gravar no sábado' })).toBeTruthy();
+  claude = claudeSays({ do: 'save' });
   await say('é sábado mesmo');
   expect(sent).toEqual([{ ...CAED, from: '2027-03-13' }]);
 });
@@ -169,7 +197,7 @@ it('asks before a holiday of the calendar', async () => {
     kind: 'feriado',
     text: 'Padroeiro da cidade',
   });
-  await say('cria uma atividade chamada caedi valendo 5 pontos dia 15');
+  await begins({ from: '2027-03-15' });
   expect(balloon()).toMatch(
     /Nesse dia não tem aula \(Padroeiro da cidade\)\. Gravo assim mesmo\?$/u,
   );
@@ -178,7 +206,7 @@ it('asks before a holiday of the calendar', async () => {
   expect(sent).toEqual([{ ...CAED, from: '2027-03-15' }]);
 });
 it('is changed by hand too, and stays with the reason when the school does not take it', async () => {
-  await say('cria uma atividade chamada caedi valendo 5 pontos pra sexta');
+  await begins();
   await act(async () => {
     fireEvent.change(within(card()!).getByLabelText('Vale'), { target: { value: '2,5' } });
   });
@@ -201,7 +229,7 @@ it('is changed by hand too, and stays with the reason when the school does not t
   );
 });
 it('is over the page: what is only asked is answered, and nothing else changes', async () => {
-  await say('cria uma atividade chamada caedi valendo 5 pontos pra sexta');
+  await begins();
   await say('quem está abaixo?');
   expect(balloon()).toMatch(/^Abaixo de 60%/u);
   for (const other of ['abre o 8A', 'o Davi Barreto tirou 8 na prova', 'desfaz']) {
@@ -214,19 +242,8 @@ it('is over the page: what is only asked is answered, and nothing else changes',
   expect(sent).toEqual([]);
 });
 it('goes to Claude with what is in it, and comes back only with what changes', async () => {
-  const action: ActionV1<'activity'> = {
-    do: 'activity',
-    classes: [],
-    when: '',
-    name: 'Maquete do {6A:4}',
-    ideas: [],
-    max: 0,
-    from: '',
-    to: '',
-  };
-  claude = claudeSays(action);
-  await say('cria uma atividade chamada caedi valendo 5 pontos pra sexta');
-  await say('ah bota aí que é aquela da maquete que o Davi fez');
+  await begins();
+  await puts('ah bota aí que é aquela da maquete que o Davi fez', { name: 'Maquete do {6A:4}' });
   expect(asked[0]!.now.at(-1)).toBe(
     'Cartão aberto na tela: atividade nova, ainda sem gravar. Tem: “CAED”, 5 pontos, sexta, 12 de março, para o 6A. Falta: só o sim do professor. Ainda há 11,5 pontos para distribuir em atividades no 6A.',
   );
@@ -238,19 +255,11 @@ it('goes to Claude with what is in it, and comes back only with what changes', a
   expect(sent).toEqual([]);
 });
 it('has other names to choose from, when the teacher asks for one', async () => {
-  const action: ActionV1<'activity'> = {
-    do: 'activity',
-    classes: [],
-    when: '',
+  await begins();
+  await puts('hum não gostei desse título, queria um que falasse da água', {
     name: 'apagar',
     ideas: ['Água em casa', 'guardiões da água'],
-    max: 0,
-    from: '',
-    to: '',
-  };
-  claude = claudeSays(action);
-  await say('cria uma atividade chamada caedi valendo 5 pontos pra sexta');
-  await say('hum não gostei desse título, queria um que falasse da água, você pode me recomendar?');
+  });
   expect(balloon()).toMatch(/^Que tal um destes nomes\?/u);
   expect(typed('Nome')).toBe('');
   await say('o segundo');
@@ -261,7 +270,7 @@ it('has other names to choose from, when the teacher asks for one', async () => 
 });
 it('is not made while the school does not let the robot take grades', async () => {
   SCHOOL.assistant = { ...SCHOOL.assistant, grades: false };
-  await say('cria uma atividade chamada caedi valendo 5 pontos');
+  await begins();
   expect(card()).toBeNull();
-  expect(balloon()).toMatch(/^A escola desligou/u);
+  expect(went[0]!.came[0]!.told).toMatch(/^A escola desligou/u);
 });

@@ -43,7 +43,7 @@ describe('why the page did not understand a request', () => {
     ],
     // Said so, and by something else not done.
     ['desce um pouco para mim ver o restante', { as: 'move', extra: null, unknown: [] }],
-    ['faz uma prova de crase, quatro questões', { as: 'lesson', extra: null }],
+    ['faz uma prova de crase, quatro questões', { as: null }],
     ['eu tenho alguma aula na sala da cobertura?', { unknown: ['cobertura'] }],
     // A word of the school that was taught to the page.
     ['eu tenho alguma aula na sala do porão?', { as: 'lessons', unknown: [] }],

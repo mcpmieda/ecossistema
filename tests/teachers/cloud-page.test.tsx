@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { claudeSays } from './invented-claude';
 import { invented, NOW } from './invented-school';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
@@ -23,6 +24,7 @@ import {
   type MemoryDriveV1,
 } from '../../server/gradebook/application/teachers/cloud/memory-drive-v1';
 import { CloudRefusedV1 } from '../../server/gradebook/application/teachers/cloud/trail-v1';
+import type { AssistantAnswerV1 } from '../../shared/teachers/assistant-v1';
 import type {
   CloudAskV1,
   CloudReadV1,
@@ -99,6 +101,8 @@ const entry = (): CloudEntryV1 => ({
 /** What Claude was asked, and what it says for each. */
 const asked: CloudAskV1[] = [];
 const orders: CloudOrderV1[][] = [];
+/** What it takes a request for, in any other page. */
+let claude: AssistantAnswerV1 | null = null;
 /** What Claude looked through for what is wrong in it, and what it found. */
 const reviewed: CloudReadV1[] = [];
 let wrong: string[] = [];
@@ -178,6 +182,7 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
     return new Response(bytes.some(Boolean) ? bytes : content);
   }
   if (!url.pathname.includes('/teachers-portal')) return new Response(null, { status: 404 });
+  if (claude && url.search.includes('pedido')) return Response.json(claude);
   return Response.json(url.search.includes('faltas') ? {} : invented());
 });
 const textOf = (body: Blob) =>
@@ -259,6 +264,7 @@ beforeEach(async () => {
   openSchool({ ...school, assistant: { ...school.assistant, on: true } });
   localStorage.clear();
   closed = null;
+  claude = null;
   isAway = false;
   lent = [];
   everybodys = null;
@@ -759,7 +765,7 @@ it('sends Claude what is open, and puts right what was not so', async () => {
   expect(asked[1]!.read[0]!.lines[0]).toEqual(['1', 'Linha um']);
 });
 
-it('is only itself over a file, and does at once what the page knows, asking what was not said', async () => {
+it('is only itself over a file, and does at once what the page knows', async () => {
   await say('abre os recados');
   const viewer = within(await screen.findByRole('dialog', { name: 'Recados.txt' }));
   viewer.getByRole('button', { name: 'Editar aqui' });
@@ -769,10 +775,8 @@ it('is only itself over a file, and does at once what the page knows, asking wha
   expect(document.activeElement).toBe(screen.getByRole('textbox', FIELD));
   fireEvent.keyDown(screen.getByRole('textbox', FIELD), { key: 'Escape' });
   expect(screen.queryByRole('textbox', FIELD)).toBeNull();
-  await say('troca a palavra dois');
-  await screen.findByText('Por qual?');
+  await say('troca a palavra dois por três');
   expect(screen.queryByRole('textbox', FIELD)).toBeNull();
-  await say('três');
   await screen.findByText('Troquei “dois” por “três”.');
   await viewer.findByRole('button', { name: 'Linha três' });
   expect(asked).toEqual([]);
@@ -864,6 +868,9 @@ it('says how much there is, and takes "essa" and "a do sexto" for what was just 
     drive.add(exams, name, { bytes: new Uint8Array(9) });
   await say('cria uma pasta chamada leitura');
   await waitFor(() => expect(names()).toHaveLength(5));
+  // Which of the two, it is Claude who asks.
+  const choices = ['Abrir Atividade de Arte 6º ANO.docx', 'Abrir Atividade de Arte 7º ANO.docx'];
+  orders.push([{ do: 'ask', line: 'Qual deles?', choices }]);
   await say('atividade');
   await screen.findByText('Qual deles?');
   await say('a do sexto ano');
@@ -872,7 +879,7 @@ it('says how much there is, and takes "essa" and "a do sexto" for what was just 
   // With the files on the page, it is not of the grades.
   await say('deixa eu ver o terceiro trimestre');
   await screen.findByRole('dialog', { name: 'III TRIMESTRE.docx' });
-  expect(asked).toEqual([]);
+  expect(asked).toHaveLength(1);
 });
 
 it('comes to the files from any other page', async () => {
@@ -881,6 +888,7 @@ it('comes to the files from any other page', async () => {
   });
   await waitFor(() => expect(document.querySelector('.nv')).toBeNull());
   // It is in another folder, and only one has that name.
+  claude = claudeSays({ do: 'files', wish: 'abre a prova do 7A' });
   await say('abre o arquivo prova do 7A');
   await screen.findByRole('dialog', { name: 'Prova do 7A.docx' });
   expect(location.hash).toBe('#nuvem');

@@ -1106,6 +1106,7 @@ export function useAssistant({
   const shut = () => {
     if (closeFront()) return;
     if (page === 'resposta' && !isTold) pageBack();
+    else if (page === 'folha' && lesson.isOpen()) void closeLesson();
     else close();
   };
   /** Where the page is told to go. What the new activity takes is for its card. */
@@ -2640,7 +2641,9 @@ export function useAssistant({
     const place = placeFor(classes);
     const own = title && titleAs(title, place.of);
     const write = async (): Promise<Told> => {
-      if (sheet.length && (!of || (isBare && !empty))) {
+      // One that is out of sight with a name of its own is no room for what has another.
+      const isRoom = isBare && !empty && (page === 'folha' || !own || own === named.text);
+      if (sheet.length && (!of || isRoom)) {
         if (own && named?.is === 'title') lesson.write(sheet[0]!.id, titledAs(named, own));
         const kept = isBare ? own || named.text : null;
         return writeLesson(all, { isSpoken, isNew: false, title: kept });
