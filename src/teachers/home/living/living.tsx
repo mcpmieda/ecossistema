@@ -15,6 +15,8 @@ export type Act = {
   picture: ReactNode;
   title: string;
   line: string;
+  /** Claude wrote the line. */
+  isTold?: boolean;
   under: ReactNode;
 };
 /** How wide each of the giant letters is, in ems of its own size: of a digit, of a comma and of any other. */
@@ -78,7 +80,7 @@ export function Living({ act, light }: Readonly<{ act: Act; light: Light }>) {
               </b>
               {one.picture}
             </div>
-            <div className="th-info">
+            <div className="th-info" data-told={one.isTold}>
               <h2>{one.title}</h2>
               <p>{one.line}</p>
             </div>

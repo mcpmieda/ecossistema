@@ -5,7 +5,12 @@ import { isNamedV1 } from '../../shared/teachers/file-names-v1';
 import { isOfFilesFromAfar } from '../../src/teachers/cloud/robot/hand';
 import { mistakesIn, sumOf } from '../../src/teachers/cloud/robot/mistakes';
 import { choiceIn } from '../../src/teachers/cloud/robot/names';
-import { inDocument, partOf, questionsOf } from '../../src/teachers/cloud/robot/in-document';
+import {
+  isOfDocument,
+  inDocument,
+  partOf,
+  questionsOf,
+} from '../../src/teachers/cloud/robot/in-document';
 import { runSteps, type Step, type Tools } from '../../src/teachers/cloud/robot/steps';
 import type { Line } from '../../src/teachers/cloud/robot/pages';
 import { plainTextOf } from '../../src/teachers/cloud/robot/plain-text';
@@ -637,4 +642,26 @@ describe('the name of a file, as it is said', () => {
     expect(choiceIn('a de arte', choices)).toBeNull();
     expect(choiceIn('a do sexto ano', [])).toBeNull();
   });
+});
+
+describe('what is over an exam', () => {
+  it.each([
+    'Muda a turma para 8º B',
+    'muda o ano para 2028',
+    'coloca a turma 7A',
+    'põe o professor Fulano',
+    'a turma é o 8º B',
+    'altera a disciplina pra história',
+    'muda o valor para 8',
+  ])('is of the document that is open, whoever teaches there: "%s"', (said) =>
+    expect(isOfDocument(said)).toBe(true),
+  );
+  it.each([
+    'abre a turma 8B',
+    'muda para a turma 8B',
+    'mostra as notas do 8B',
+    'quem faltou no 8B?',
+    'bota a turma toda com 8',
+    'qual é a média da turma?',
+  ])('and not "%s", which is of a class', (said) => expect(isOfDocument(said)).toBe(false));
 });

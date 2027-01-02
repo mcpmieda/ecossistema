@@ -8,6 +8,7 @@ import {
   nextActivity,
   roomsOf,
   termIn,
+  termOfPlace,
   titleIn,
   titleOf,
   titleSaid,
@@ -107,6 +108,8 @@ describe('the title of the school', () => {
   it('tells its trimester and what the column of its grade is called', () => {
     expect(termIn('II ATIVIDADE DE ARTE DO III TRIMESTRE – 6º ANO')).toBe(3);
     expect(termIn('Cores do Brasil')).toBeNull();
+    expect(termOfPlace('ATIVIDADES 2027 › II TRIMESTRE › Artes')).toBe(2);
+    expect(termOfPlace('Provas')).toBeNull();
     expect(columnOf('II ATIVIDADE DE ARTE DO III TRIMESTRE – 6º ANO')).toBe('II Atividade');
     expect(columnOf('Cores do Brasil')).toBe('Atividade');
   });

@@ -55,14 +55,15 @@ export async function changed(request: Parameters<typeof change>[0]): Promise<Cl
 }
 /** A Nuvem takes some seconds at the most. */
 const COUNTS_MS = 8000;
-/** Which activity is the next one in a trimester; null when it cannot be known, without the Nuvem or with more in the
+/** Which activity is the next one in a trimester, by its folder or by the one that is open `at`; null when it cannot be known, without the Nuvem or with more in the
  * folder than it tells: it is asked, and never guessed. */
-export async function nextIn(of: Of): Promise<number | null> {
+export async function nextIn(of: Of, at: CloudTrailV1 | null = null): Promise<number | null> {
   if (!SCHOOL.cloud) return null;
   const late = new Promise<null>((done) => {
     setTimeout(done, COUNTS_MS, null);
   });
-  const counted = folderOf(placeOf(SCHOOL.year, of.term)).then((found) => {
+  const folder = at ? opened(at) : folderOf(placeOf(SCHOOL.year, of.term));
+  const counted = folder.then((found) => {
     if (found?.isCut) return null;
     return nextActivity(found?.items.map(({ name }) => name) ?? [], of);
   });

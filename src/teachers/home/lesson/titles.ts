@@ -72,6 +72,9 @@ export const termIn = (title: string): number | null => {
   const said = TERM.exec(plainV1(title))?.[1];
   return (said && numberOf(said)) || null;
 };
+/** The trimester of a folder, by its own name or by the one of a folder it is in: "ATIVIDADES 2027 › II TRIMESTRE". */
+export const termOfPlace = (place: string): number | null =>
+  place.split(' › ').reduceRight<number | null>((found, name) => found ?? termIn(name), null);
 const WAYS = [
   [/\bparalel[ao]\b/u, 'PARALELA'],
   [/\bdiagnostic[ao]\b/u, 'DIAGNÓSTICA'],

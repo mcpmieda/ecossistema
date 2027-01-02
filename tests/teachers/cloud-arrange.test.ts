@@ -453,6 +453,7 @@ describe('what is asked of a file at once', () => {
       card: 'odd',
       total: ['3,0', '2,0'],
       cleaned: 0,
+      fit: 'all',
     };
     const tell = (orders: Parameters<typeof toldOf>[0], more = {}) =>
       toldOf(orders, 'Feito', { ...changed, ...more } as never);
@@ -462,6 +463,11 @@ describe('what is asked of a file at once', () => {
     const nothing = { numbers: [], notices: 0, card: null, total: null };
     expect(tell([{ do: 'clean' }], nothing)).toBe('Feito. Não havia nome de aluno escrito nela.');
     expect(tell([{ do: 'number' }], { card: null, total: null })).toBe('Feito.');
+    const title = { do: 'dress', lines: ['1'], looks: { larger: 4 } } as const;
+    expect(tell([title], { ...nothing, fit: 'some' })).toBe(
+      'Feito. A letra só aumentou até caber na caixa.',
+    );
+    expect(tell([title], { ...nothing, fit: 'none' })).toMatch(/do mesmo tamanho/u);
   });
 });
 

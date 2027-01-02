@@ -128,6 +128,7 @@ export const Tile = ({
   say,
   span,
   at,
+  isTold,
   children,
 }: Readonly<{
   id: string;
@@ -136,11 +137,14 @@ export const Tile = ({
   /** Of the twelve parts of a wide screen. */
   span: number;
   at: number;
+  /** Claude wrote of it. */
+  isTold?: boolean;
   children?: ReactNode;
 }>) => (
   <section
     className="la-tile"
     data-tile={id}
+    data-told={isTold || undefined}
     style={{ '--span': span, '--at': at } as CSSProperties}
   >
     <small className="la-of">{name}</small>
@@ -180,6 +184,7 @@ export function Pieces({
       say={more[id] ? `${more[id]} ${say}` : say}
       span={spans[at]!}
       at={at + 1}
+      isTold={!!more[id]}
     >
       <Drawing chart={chart} />
     </Tile>

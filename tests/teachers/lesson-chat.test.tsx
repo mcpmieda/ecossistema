@@ -123,6 +123,16 @@ function robot(page = 'notas') {
 }
 const ENDS = `DE ${subjectName(group.subject).toUpperCase()} DO I TRIMESTRE – ${group.label[0]}º ANO`;
 
+/** The Nuvem with this folder of the teacher open in it. */
+function openFolder(ids: string[], place: string, isOwn = true) {
+  const folder = { trail: { from: 'meus', ids }, place, isOwn, names: [] };
+  const no = () => null;
+  const hand = { undo: no, notice: no, review: no, hasOpen: () => false, drop: () => undefined };
+  const isNot = () => false;
+  const of = { isOfFiles: isNot, mayBeOfFiles: isNot, isAtOnce: isNot };
+  lendHand({ ...hand, ...of, ask: async () => null, folder: () => folder });
+}
+
 const PLACE = `ATIVIDADES ${SCHOOL.year}/I TRIMESTRE`;
 const IN_IT = 'Está na Nuvem, em I TRIMESTRE.';
 const THERE = `Pronto. ${IN_IT}`;
@@ -381,22 +391,27 @@ describe('what the robot writes for a lesson', () => {
     expect(asked).toMatchObject([{ sheet: [{ id: 1, piece: { is: 'title' } }] }]);
     expect(title()).toBe(`AVALIAÇÃO ${ENDS}`);
   });
+  it('has the trimester and the number of the folder that is open in the Nuvem', async () => {
+    const id = NUVEM.add(NUVEM.add('top', 'ATIVIDADES 2027'), 'II TRIMESTRE');
+    const second = ENDS.replace('I TRIMESTRE', 'II TRIMESTRE');
+    NUVEM.add(id, `III ATIVIDADE ${second}.docx`.replace('–', '-'), new Blob(['de antes']));
+    openFolder([NUVEM.things.get(id)!.parent, id], 'ATIVIDADES 2027 › II TRIMESTRE');
+    const { ask, answer, title, touch } = robot('nuvem');
+    await ask('faz uma atividade de crase, quatro questões');
+    await vi.waitFor(() =>
+      expect(answer().cards!.map(({ label }) => label)).toEqual([
+        'IV atividade do II trimestre',
+        'Avaliação do II trimestre',
+      ]),
+    );
+    await touch(0);
+    expect(title()).toBe(`IV ATIVIDADE ${second}`);
+    expect(answer().line).toBe('Pronto. Está na Nuvem, em II TRIMESTRE.');
+    lendHand(null);
+  });
   it('goes to the folder that is open in the Nuvem, when it is the teacher’s own and was chosen', async () => {
     const id = NUVEM.add('top', 'Provas');
-    const at = (ids: string[], isOwn = true) => {
-      const folder = { trail: { from: 'meus', ids }, place: 'Provas', isOwn, names: [] };
-      const no = () => null;
-      const hand = {
-        undo: no,
-        notice: no,
-        review: no,
-        hasOpen: () => false,
-        drop: () => undefined,
-      };
-      const isNot = () => false;
-      const of = { isOfFiles: isNot, mayBeOfFiles: isNot, isAtOnce: isNot };
-      lendHand({ ...hand, ...of, ask: async () => null, folder: () => folder });
-    };
+    const at = (ids: string[], isOwn = true) => openFolder(ids, 'Provas', isOwn);
     const text = 'cria uma atividade chamada Vírgula com três questões sobre uso da vírgula';
     at([id]);
     const { ask, answer, title } = robot('nuvem');

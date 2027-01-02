@@ -184,6 +184,41 @@ describe('what Claude wrote of an answer', () => {
     });
     expect(guideOf('As faltas são poucas.', shown).lead).toBe('As faltas são poucas.');
   });
+  it('has a place for what is of several of them, for what goes on after a semicolon and for a number', () => {
+    const top = {
+      people: ['6A 4', '6A 7', '8A 2', '8A 5', '9A 1'],
+      pieces: ['terms', 'against', 'spread', 'absences'] as const,
+    };
+    const line =
+      'Priorize {6A:4}: caiu de 30,0 no 1º trimestre para 17,5 no 2º (mínimo 18,0) e não fez as duas atividades do 2º. ' +
+      '{6A:7} subiu de 22,5 para 30,0, mas tem 11 faltas no mês. ' +
+      '{8A:2}, {8A:5} e {9A:1} ficaram acima do mínimo nos dois trimestres, com no máximo 2 faltas no mês; o 3º trimestre ainda está sem notas.';
+    expect(guideOf(line, top)).toEqual({
+      lead: '',
+      people: {
+        '6A 4':
+          'Priorize {6A:4}: caiu de 30,0 no 1º trimestre para 17,5 no 2º (mínimo 18,0) e não fez as duas atividades do 2º.',
+        '6A 7': '{6A:7} subiu de 22,5 para 30,0, mas tem 11 faltas no mês.',
+      },
+      pieces: {
+        spread:
+          '{8A:2}, {8A:5} e {9A:1} ficaram acima do mínimo nos dois trimestres, com no máximo 2 faltas no mês.',
+        terms: 'O 3º trimestre ainda está sem notas.',
+      },
+    });
+    // With nobody named, it goes on about the one before; what has no place is under the title.
+    expect(guideOf('{6A:4} caiu; não fez a prova. {6A:7} e {8A:2} leem bem.', top)).toEqual({
+      lead: '{6A:7} e {8A:2} leem bem.',
+      people: { '6A 4': '{6A:4} caiu; não fez a prova.' },
+      pieces: {},
+    });
+    // The mark of a list goes, and a number that begins a sentence does not.
+    expect(guideOf('1. {6A:4} caiu.\n2) {6A:7} subiu.\n3 alunos leem bem.', top)).toEqual({
+      lead: '3 alunos leem bem.',
+      people: { '6A 4': '{6A:4} caiu.', '6A 7': '{6A:7} subiu.' },
+      pieces: {},
+    });
+  });
   it('is of the answer in sight only when it is of who is there, or was asked of it', () => {
     const there = ['{9A:3}', '{8A:4}'];
     expect(isOfIt('{9A:3} vai bem.', 'e aí?', there)).toBe(true);

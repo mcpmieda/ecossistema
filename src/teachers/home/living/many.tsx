@@ -45,26 +45,31 @@ function Drawing({ figure }: Readonly<{ figure: Figure }>) {
   }
   return null;
 }
+/** Whether a card is open before it is touched: what the robot wrote of somebody is not left closed. */
+const opensWith = ({ isWhole, guide }: Of, { id }: Person, size: Size) =>
+  isWhole || (size !== 'line' && id in guide.people);
 /** A student with what was asked and, of a few or once touched, the rest. */
 function Card({
   one,
   at,
   place,
   size,
-  of: { period, guide, isWhole },
+  of,
 }: Readonly<{ one: Person; at: number; place: number | null; size: Size; of: Of }>) {
+  const { period, guide } = of;
   /** As the teacher left it; otherwise as all of them are. */
   const [own, setOwn] = useState<boolean | null>(null);
-  const isOpen = own ?? isWhole;
-  const isLine = size === 'line';
-  const details = isLine || isOpen ? detailsOf(one, period) : null;
   const said = guide.people[one.id];
+  const isLine = size === 'line';
+  const isOpen = own ?? opensWith(of, one, size);
+  const details = isLine || isOpen ? detailsOf(one, period) : null;
   return (
     <li
       className="la-card"
       data-who={one.id}
       data-level={one.level}
       data-open={isOpen}
+      data-told={said && true}
       style={{ '--at': Math.min(at, 12) } as CSSProperties}
     >
       <button type="button" aria-expanded={isOpen} onClick={() => setOwn(!isOpen)}>
@@ -120,7 +125,10 @@ function Part({
   of,
 }: Readonly<{ block: Block; from: number; isRanked: boolean; size: Size; of: Of }>) {
   const [isAll, setAll] = useState(false);
-  const shown = size === 'photo' && !isAll ? people.slice(0, OF_EACH) : people;
+  const shown =
+    size === 'photo' && !isAll
+      ? people.filter(({ id }, at) => at < OF_EACH || of.guide.people[id])
+      : people;
   return (
     <section
       className="la-block"
@@ -211,6 +219,7 @@ export function actOfMany(
     ),
     title,
     line: of.guide.lead || line,
+    isTold: !!of.guide.lead || undefined,
     under: (
       <>
         {isLine ? parts : null}

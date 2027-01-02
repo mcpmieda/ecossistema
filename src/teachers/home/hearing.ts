@@ -364,11 +364,8 @@ function askedFor(
 /** "Compara o 4 com o 7 do 8A": each by the name or by the number. */
 function besides({ masked, named }: Said, { term }: Aim, known: Known): Alone | null {
   const label = named?.label ?? (known.inSight ? known.group.label : undefined);
-  const isThere = (of: string, number: number) => {
-    const group = SCHOOL.classes.find((one) => one.label === of);
-    return group !== undefined && known.grades[group.id]!.some((one) => one.number === number);
-  };
-  const did = besideIn(masked, label, isThere, term);
+  const isOurs = (of: string) => SCHOOL.classes.some((one) => one.label === of);
+  const did = besideIn(masked, label, isOurs, term);
   return did && { isRead: true, reading: readAction(did, known), did };
 }
 /** "Sétimo": which class of it, or that there is none. With a class in sight "o 7" may be somebody in it. */

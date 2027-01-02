@@ -132,6 +132,7 @@ import {
   roman,
   roomsOf,
   termIn,
+  termOfPlace,
   titleIn,
   titleOf,
   titleSaid,
@@ -1279,10 +1280,12 @@ export function useAssistant({
   };
   /** What is written of the answer in sight goes to its page, each thing where it is of. */
   const besidesOf = (text: string, { line, says }: Reading, read: Read): Came | null => {
-    const isOfPage = read.did?.do === 'say' && page === 'resposta' && !waits(latest.current);
+    // After seeing the grades too: what was understood is then `study`, and what was answered is what counts.
+    const isWritten = read.asked?.state === 'read' && read.asked.action.do === 'say';
+    const isOfPage = isWritten && page === 'resposta' && !waits(latest.current);
     if (!isOfPage || !isOfIt(line, text, shownNow())) return null;
     tellBesides({ line });
-    bringInSight('.la .th-scene[data-state="in"] .th-info');
+    bringInSight('.la [data-state="in"] [data-told]');
     setAnswer({ ...REST, says: says ?? { say: 'shown' } });
     remember(text, read.did, line);
     return cameOf(line, read, true);
@@ -2325,12 +2328,14 @@ export function useAssistant({
     const isOf =
       named ?? SCHOOL.classes.find(({ label }) => label === labels[0]) ?? (inSight ? group : there);
     const its = isOf ?? group;
-    const term = termOf(group.id).id;
-    const of = { group: its, term, rooms: roomsOf(labels, its) };
     // At the top of the Nuvem no folder was chosen, and in one of everybody a test is seen by all.
     const folder = page === 'nuvem' ? filesHand()?.folder() : null;
     const isInto = folder && folder.isOwn && folder.trail.ids.length > 0;
     const into = isInto ? { at: folder.trail, place: folder.place } : null;
+    // The folder of a trimester says which one it is, and the activities in it are counted.
+    const ofFolder = folder ? termOfPlace(folder.place) : null;
+    const term = ofFolder ?? termOf(group.id).id;
+    const of = { group: its, term, rooms: roomsOf(labels, its) };
     const room = labels.length === 1 ? labels[0]! : null;
     const how = {
       isSpoken,
@@ -2340,7 +2345,7 @@ export function useAssistant({
     const title = kind && titleIn(text, of);
     if (!kind || title) return writeLesson(text, { ...how, title });
     const own = { text, how, kind, of };
-    const counting = nextIn(of);
+    const counting = nextIn(of, ofFolder ? into?.at : null);
     const asked = (line: string, cards?: readonly Card[]): Answer => ({
       kind: 'said',
       line,
