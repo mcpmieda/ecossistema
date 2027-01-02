@@ -109,6 +109,7 @@ beforeEach(() => {
       bookings: true,
       voice: true,
       keeps: true,
+      way: 'claude',
       ears: 'browser',
       speaker: 'Puck',
       pace: 100,
@@ -409,6 +410,14 @@ it('asks the model of Claude the school touches', async () => {
   expect(screen.getByRole('tab', { name: 'Opus 5.6' }).getAttribute('aria-selected')).toBe('true');
   await user.click(screen.getByRole('tab', { name: 'Haiku 5.5' }));
   await waitFor(() => expect(sent).toEqual([{ operation: 'assistant', model: 'haiku' }]));
+});
+
+it('has who understands a request chosen by the school, and says what each of them takes', async () => {
+  const user = await open('assistente', 'Quem entende o pedido');
+  expect(screen.getByRole('tab', { name: 'Só IA' }).getAttribute('aria-selected')).toBe('true');
+  expect(screen.getByText(/^Todo pedido escrito ou falado vai à IA: .*US\$ 0,02/u)).toBeTruthy();
+  await user.click(screen.getByRole('tab', { name: 'Grátis + IA' }));
+  await waitFor(() => expect(sent).toEqual([{ operation: 'assistant', way: 'both' }]));
 });
 
 it('has who writes down what is said chosen by the school, with how each of them did', async () => {

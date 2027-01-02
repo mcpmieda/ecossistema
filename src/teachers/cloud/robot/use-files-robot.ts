@@ -90,7 +90,11 @@ const REMEMBERED = 6;
 const LONGEST = 2000;
 const DONE_LONGEST = 600;
 /** Claude gave no answer that can be used, and why. */
-class NotAnswered extends Error {}
+class NotAnswered extends Error {
+  constructor(readonly state: keyof typeof AT_MOST) {
+    super(AT_MOST[state]);
+  }
+}
 /** Where the page has no folder. */
 const NOWHERE: Seen = { trail: null, where: [], things: [] };
 /** As many of the ones that were found as are told. */
@@ -118,6 +122,16 @@ const where = (name: string, trail: CloudTrailV1, way: readonly { readonly name:
 
 /** The robot's hand on the files: it understands, does what is simple, asks before the rest, and does it by the same
  * requests as a press. */
+/** How something is asked. */
+type Asks = {
+  isSpoken: boolean;
+  isInstead?: boolean;
+  signal?: AbortSignal;
+  onStep?: Tools['onStep'];
+  isForClaude?: boolean;
+};
+/** Why there is nothing to do. */
+type Unplanned = Pick<FilesAnswer, 'line' | 'cost' | 'unanswered'>;
 export function useFilesRobot(files: Files): void {
   const now = useRef(files);
   now.current = files;
@@ -219,7 +233,7 @@ export function useFilesRobot(files: Files): void {
         done: done.slice(-2 * CLOUD_STEPS_V1).map((line) => line.slice(0, DONE_LONGEST)),
         read,
       });
-      if (answer.state !== 'read') throw new NotAnswered(AT_MOST[answer.state]);
+      if (answer.state !== 'read') throw new NotAnswered(answer.state);
       const { more, cost, isWhole } = answer;
       const orders = inTurn(answer.orders);
       const isOnly = orders.filter((order) => order.do === 'write').length === 1;
@@ -236,8 +250,9 @@ export function useFilesRobot(files: Files): void {
       try {
         return await work();
       } catch (cause) {
-        if (cause instanceof NotAnswered) return { line: cause.message, cost: 0 };
-        return { line: why(cause), cost: 0 };
+        if (cause instanceof NotAnswered)
+          return { line: cause.message, cost: 0, unanswered: cause.state };
+        return { line: why(cause), cost: 0, unanswered: 'away' as const };
       }
     };
 
@@ -469,17 +484,19 @@ export function useFilesRobot(files: Files): void {
     async function planOf(
       text: string,
       isSpoken: boolean,
-      onStep?: Tools['onStep'],
-    ): Promise<(Round & Pick<Plan, 'by' | 'read'>) | { line: string; cost: number }> {
-      const isWaited = expected;
+      { onStep, isForClaude }: Pick<Asks, 'onStep' | 'isForClaude'>,
+    ): Promise<(Round & Pick<Plan, 'by' | 'read'>) | Unplanned> {
+      const isWaited = isForClaude ? null : expected;
       expected = null;
+      if (isForClaude) offered = [];
       const answered = isWaited?.(text);
       if (answered) return byPage(answered);
       const seen = await look();
-      const own = await ownPlan(text, seen, onStep);
+      const own = isForClaude ? null : await ownPlan(text, seen, onStep);
       if (own) return own;
       const sought = await inOtherFolders(text).catch(() => null);
-      if (sought?.n) return byPage({ order: { do: 'open', n: sought.n }, seen: sought.found });
+      if (sought?.n && !isForClaude)
+        return byPage({ order: { do: 'open', n: sought.n }, seen: sought.found });
       return planOfClaude(asked(text, isSpoken), seen, sought?.found.things ?? []);
     }
     /** `found` has that name in some other folder: which of them it is, Claude says. They go along, after what is on the
@@ -488,7 +505,7 @@ export function useFilesRobot(files: Files): void {
       said: ReturnType<typeof asked>,
       seen: Seen,
       found: readonly Thing[],
-    ): Promise<(Round & Pick<Plan, 'by' | 'read'>) | { line: string; cost: number }> {
+    ): Promise<(Round & Pick<Plan, 'by' | 'read'>) | Unplanned> {
       const more = found.filter(({ item }) => !seen.things.some((one) => one.item.id === item.id));
       const all = { ...seen, things: [...seen.things, ...more].slice(0, CLOUD_LISTED_V1) };
       const done = more.length
@@ -518,25 +535,15 @@ export function useFilesRobot(files: Files): void {
 
     async function take(
       text: string,
-      {
-        isSpoken,
-        isInstead,
-        signal,
-        onStep,
-      }: {
-        isSpoken: boolean;
-        isInstead?: boolean;
-        signal?: AbortSignal;
-        onStep?: Tools['onStep'];
-      },
+      { isSpoken, isInstead, signal, onStep, isForClaude = false }: Asks,
     ): Promise<FilesAnswer | null> {
       const { open } = now.current;
       open?.holds(true);
       try {
         if (isInstead) await goBack(began);
         began = Date.now();
-        await putRight(text);
-        const plan = await planOf(text, isSpoken, onStep);
+        if (!isForClaude) await putRight(text);
+        const plan = await planOf(text, isSpoken, { onStep, isForClaude });
         if (signal?.aborted) return null;
         if ('line' in plan) return { ...plan, isFailed: true, by: 'claude' };
         const { queue, more, by, cost, read } = plan;

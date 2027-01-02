@@ -13,9 +13,11 @@ import {
   ASKED_DAYS_V1,
   ASSISTANT_EARS_V1,
   ASSISTANT_MODELS_V1,
+  ASSISTANT_WAYS_V1,
   LESSONS_MOST_V1,
   type AssistantEarsV1,
   type AssistantModelV1,
+  type AssistantWayV1,
 } from '../../../shared/teachers/assistant-v1';
 import {
   DeskCardV1,
@@ -42,6 +44,15 @@ const EARS = (Object.keys(ASSISTANT_EARS_V1) as AssistantEarsV1[]).map((id) => (
   id,
   label: ASSISTANT_EARS_V1[id],
 }));
+const WAYS = (Object.keys(ASSISTANT_WAYS_V1) as AssistantWayV1[]).map((id) => ({
+  id,
+  label: ASSISTANT_WAYS_V1[id],
+}));
+const WAY_TOLD: Readonly<Record<AssistantWayV1, string>> = {
+  both: 'A página responde na hora, sem custo, o que entende por inteiro. O resto vai à IA.',
+  claude:
+    'Todo pedido escrito ou falado vai à IA: leva alguns segundos e custa cerca de US$ 0,02 cada um.',
+};
 const share = (value: number) => `${Math.round(value * 100)}%`;
 const money = (value: number) =>
   value.toLocaleString('pt-BR', { style: 'currency', currency: 'USD' });
@@ -243,6 +254,16 @@ export function AssistantSection() {
               isDisabled={busy}
               onChange={(on) => void change({ operation: 'assistant', on })}
             />
+          </DeskGroupV1>
+          <DeskGroupV1 label="Quem entende o pedido">
+            <DeskChoiceV1<AssistantWayV1>
+              label="Quem entende o pedido"
+              items={WAYS}
+              value={assistant.way}
+              disabled={busy || !assistant.on}
+              onChange={(way) => void change({ operation: 'assistant', way })}
+            />
+            <p className="tpanel-note">{WAY_TOLD[assistant.way]}</p>
           </DeskGroupV1>
           <DeskGroupV1 label="Modelo">
             <DeskChoiceV1<AssistantModelV1>

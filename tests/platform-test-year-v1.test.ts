@@ -7,6 +7,7 @@ import {
   keepAfterV1,
   keepAskedV1,
 } from '../server/gradebook/application/teachers/asked-v1';
+import { readWayV1 } from '../server/gradebook/application/teachers/agenda-v1';
 import { paidSqlV1, payAskV1 } from '../server/gradebook/application/teachers/asks-v1';
 import { readImproveV1 } from '../server/gradebook/application/teachers/improve-v1';
 import { forgetAskedV1 } from '../server/gradebook/application/teachers/papers-v1';
@@ -337,6 +338,33 @@ describe('the copy', () => {
     await pg.exec(`UPDATE teste_gradebook.assistente_pedido SET em=now()-interval '91 days'`);
     await forgetAskedV1({} as RuntimeEnv, copy);
     expect(await one(`${kept} teste_gradebook.assistente_pedido`)).toEqual({ many: 0, told: 0 });
+  }, 60_000);
+
+  it('takes who understands the robot, with nothing else of it touched, and each year has its own', async () => {
+    await make();
+    for (const schema of ['gradebook', 'teste_gradebook'])
+      await pg.exec(`ALTER TABLE ${schema}.painel_professores DROP COLUMN assistente_caminho`);
+    await pg.exec(`UPDATE teste_gradebook.painel_professores SET assistente_ensino='Só do teste.'`);
+    const all = async () =>
+      (
+        await pg.query<{ one: object; marks: number }>(
+          `SELECT to_jsonb(p)-'assistente_caminho' AS one,(SELECT count(*)::int FROM teste_gradebook.nota) AS marks
+          FROM teste_gradebook.painel_professores p`,
+        )
+      ).rows;
+    const before = await all();
+    const migration = 'gradebook-simplified/0057_assistant_way_v1.sql';
+    // Half a copy stops it with nothing done.
+    await pg.exec('UPDATE ano_teste.estado SET feitos=feitos-1');
+    await expect(applyMigrationV1(pg, migration)).rejects.toThrow('ano-teste-em-andamento');
+    await pg.exec('ROLLBACK; UPDATE ano_teste.estado SET feitos=passos');
+    await applyMigrationV1(pg, migration);
+    expect(await all()).toEqual(before);
+    expect(await readWayV1(copy)).toBe('claude');
+    await pg.exec(
+      `SET ROLE gradebook_app; UPDATE teste_gradebook.painel_professores SET assistente_caminho='gratis-ia'; RESET ROLE`,
+    );
+    expect([await readWayV1(copy), await readWayV1(school)]).toEqual(['both', 'claude']);
   }, 60_000);
 
   it('starts over, and goes without leaving anything', async () => {
