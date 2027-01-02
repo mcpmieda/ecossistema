@@ -69,7 +69,6 @@ import { SCHOOL_ROOMS, type Floor } from './school-rooms';
 import { forAll, hasStarted, meanOf, nameIn, round, standingOf, sumOf, total } from './standing';
 import { classIn, partCalled, type Card, type Reading } from './understand';
 import { setOf } from './wordings';
-import type { OnScreen } from './on-screen';
 import type { Arrangement } from './seating';
 
 /*
@@ -91,7 +90,7 @@ export type Known = {
   /** It is counted for a page of its own (`living/`), wherever the teacher was when they asked. */
   isDrawn?: boolean;
   /** The student whose page is in sight, or who was just told. */
-  seen?: OnScreen | null;
+  seen?: { group: SchoolClass; student: Student; term: ClassTerm } | null;
   /** The minute of the day. */
   now: number;
   booked: BookingsState['mine'];
@@ -106,7 +105,7 @@ export type Known = {
   /** The robot answers out loud. */
   isAloud?: boolean;
   /** There is a sheet with what was written for a lesson. */
-  hasSheet?: boolean;
+  sheet?: string;
   /** How the class in sight sits now, also before the school has it. */
   seating?: Arrangement;
   /** How the year ended, once somebody asks and it is read; null when it could not be. */
@@ -703,6 +702,7 @@ export function askWho(
     return { line: `São ${found.length} alunos com esse nome. De qual turma?` };
   return {
     line: 'De quem você fala?',
+    isOfOne: true,
     cards: found.map(({ group, student }) => {
       const one = `${group.label}:${student.number}`;
       return {

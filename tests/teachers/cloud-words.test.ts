@@ -282,20 +282,18 @@ describe('what the page understands by itself', () => {
     ].map((name) => item(`${name}.docx`));
     const found = (text: string, picked: number[] = []) => {
       const order = orderIn(text, SCHOOL, { picked, everybody: [] });
-      if (order?.do === 'ask')
-        return order.choices.map((one) => SCHOOL.findIndex(({ name }) => one.endsWith(name)) + 1);
       return order && 'n' in order ? order.n : order;
     };
     expect(found('abre a prova do sexto')).toBe(1);
-    // Of two it asks, and the paralela is none of them.
-    expect(found('abre a avaliação do 9º')).toEqual([2, 3]);
+    // Which of two, Claude knows or asks.
+    expect(found('abre a avaliação do 9º')).toBeNull();
     expect(found('abre a paralela do nono')).toBe(4);
     expect(found('abre a segunda atividade do oitavo')).toBe(8);
     expect(found('apaga a II atividade do 7o')).toEqual([7]);
     expect(found('abre a primeira atividade do 7C')).toBe(6);
-    // The one with nothing else in its name opens, and to delete one it asks.
+    // The one with nothing else in its name opens; to delete one, it may be the other.
     expect(found('abre a I atividade do 7º')).toBe(5);
-    expect(found('apaga a I atividade do 7º')).toEqual([5, 6]);
+    expect(found('apaga a I atividade do 7º')).toBeNull();
     for (const said of [
       'abre a I atividade do 8º',
       'abre a prova do 6º do 2º tri',
@@ -305,7 +303,7 @@ describe('what the page understands by itself', () => {
     const subjects = ['ARTE', 'ÉTICA E CIDADANIA'].map((one) =>
       item(`AVALIAÇÃO DE ${one} - 6º ANO.docx`),
     );
-    expect(orderIn('abre a prova do sexto', subjects)).toMatchObject({ do: 'ask' });
+    expect(orderIn('abre a prova do sexto', subjects)).toBeNull();
     // Only what it is, with a folder of them there.
     const all = [item('ATIVIDADES 2027', 'folder'), ...SCHOOL];
     expect(orderIn('abre a pasta atividades', all)).toEqual({ do: 'open', n: 1 });
@@ -315,13 +313,6 @@ describe('what the page understands by itself', () => {
     expect(found('agora a do sexto', [7])).toBeNull();
     expect(found('abre a prova do sexto', [5])).toBe(1);
   });
-  it('asks which one, among a few', () => {
-    expect(orderIn('abre a semana', LIST)).toEqual({
-      do: 'ask',
-      line: 'Qual deles?',
-      choices: ['Abrir Semana 1.docx', 'Abrir Semana 2.docx'],
-    });
-  });
   it.each([
     'apaga tudo',
     'exclui a prova e a lista',
@@ -329,6 +320,8 @@ describe('what the page understands by itself', () => {
     'abre a prova do 9C',
     'junta as duas listas numa pasta',
     'quem está abaixo da média no 7A?',
+    // Which one, among a few.
+    'abre a semana',
     'não abre a pasta provas',
     // Of two things, and with the name of a test.
     'cria pasta Poetas e põe a lista de livros dentro',

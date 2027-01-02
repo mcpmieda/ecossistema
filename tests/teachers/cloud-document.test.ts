@@ -96,37 +96,18 @@ describe('what the page understands of the document that is open', () => {
     expect(ask('tira a 1', open)).toBeNull();
     expect(edits('tira a 2', open)).toEqual([['4', null]]);
   });
-  it('asks which one it is, when it is not there or is there twice', () => {
-    expect(ask('tira a questão 9')).toEqual({
-      do: 'ask',
-      line: 'Não há questão 9: a última é a 3. Qual eu tiro?',
-      begins: 'tira a questão ',
-    });
-    expect(ask('tira a 5', WITH_TEXTS)).toMatchObject({
-      line: 'Não há questão 5: da 4 passa para a 6. Qual delas eu tiro?',
-    });
-    const twice = ask('tira a questão 6, a prova tá longa', WITH_TEXTS);
-    expect(twice).toMatchObject({
-      do: 'ask',
-      line: 'Há 2 questões 6: a primeira começa com “Que perguntas o lead responde?” e a segunda começa com “Explique o provérbio do macaco.”. Qual delas?',
-    });
-    const begins = twice?.do === 'ask' ? twice.begins : '';
-    expect(edits(`${begins}a segunda`, WITH_TEXTS)).toEqual([
-      ['14', null],
-      ['15', null],
-      ['16', '6. Escreva um final novo.'],
-    ]);
+  it('does not ask which one it is, when it is not there or is there twice: Claude knows, or asks', () => {
+    expect(ask('tira a questão 9')).toBeNull();
+    expect(ask('tira a 5', WITH_TEXTS)).toBeNull();
+    expect(ask('tira a questão 6, a prova tá longa', WITH_TEXTS)).toBeNull();
   });
-  it('takes out the only question that has a word in it, and asks when there are two', () => {
+  it('takes out the only question that has a word in it, and not one of two', () => {
     expect(edits('tira a questão do provérbio', WITH_TEXTS)).toEqual([
       ['14', null],
       ['15', null],
       ['16', '6. Escreva um final novo.'],
     ]);
-    expect(ask('tira a do lead', WITH_TEXTS)).toMatchObject({
-      do: 'ask',
-      line: expect.stringMatching(/^Há 2 com “lead”: a 4, .* e a 6, /u) as string,
-    });
+    expect(ask('tira a do lead', WITH_TEXTS)).toBeNull();
     for (const said of ['tira a do Mandela', 'tira a do fim', 'tira a da figura', 'tira a data'])
       expect([said, ask(said, WITH_TEXTS)?.do]).not.toEqual([said, 'edit']);
   });
@@ -272,15 +253,8 @@ describe('what the page understands of the document that is open', () => {
     expect(worth('muda a 1 para 3')).toBeNull();
   });
   it('asks what was not said, and is opened with nothing else', () => {
-    const then = (text: string, answer: string) => {
-      const order = ask(text);
-      return order?.do === 'ask' ? edits(order.begins + answer) : order;
-    };
-    expect(then('muda a data', 'quinze de março')).toEqual([['3', 'Data: 15/03/2027']]);
-    expect(then('troca a palavra rima', 'métrica')).toEqual([
-      ['10', 'b) O cordel não tem métrica.'],
-    ]);
-    expect(ask('aumenta o valor da 2')).toMatchObject({ do: 'ask', line: 'Para quanto?' });
+    for (const text of ['muda a data', 'troca a palavra rima', 'aumenta o valor da 2'])
+      expect(ask(text)).toBeNull();
     for (const text of [
       'edita a atividade',
       'quero editar essa prova',

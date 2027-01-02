@@ -89,6 +89,17 @@ const papers: File[] = [];
 /** The photos that Claude was asked to copy, and what it wrote down. */
 const photos: string[] = [];
 let copied: PaperReadV1 = { state: 'off' };
+const GRADE: ActionV1<'grade'> = {
+  do: 'grade',
+  class: '',
+  part: 'prova',
+  when: '',
+  marks: [],
+  rest: null,
+  all: false,
+  except: [],
+  doubt: '',
+};
 /** What Claude was asked, and what it answers. */
 const asked: AssistantRequestV1[] = [];
 /** Nothing is that the school is not reached. */
@@ -358,9 +369,7 @@ describe('the card of a student', () => {
     await ask('volta um');
     expect([name(), location.hash]).toEqual([second, '#sala']);
     await ask('o anterior');
-    await ask('o anterior');
     expect(name()).toBe(first());
-    expect(screen.getByText('Não há mais ninguém antes.')).toBeTruthy();
   });
   it.each([
     ['', false],
@@ -482,7 +491,7 @@ describe('the robot’s field', () => {
       /^2 alunos de recuperação final$/u,
       /^2 de 81 alunos \(2%\), 1 aprovado e 1 reprovado, nas suas 3 turmas\./u,
     );
-    await ask('desses alunos aí quem foi aprovado');
+    await ask('quem foi aprovado na recuperação?');
     await onPage(
       /^1 aluno de recuperação final e aprovado na matéria$/u,
       /^1 de 2 que ficaram nela \(50%\)/u,
@@ -811,7 +820,7 @@ describe('the robot’s field', () => {
   it('says that a class is not of the teacher, and asks nobody', async () => {
     asked.length = 0;
     open('hoje');
-    for (const request of ['me fala do 7B', 'faz um resumo do 6A e do 7B pra reunião']) {
+    for (const request of ['notas do 7B', 'quem está abaixo da média no 7B?']) {
       await ask(request);
       await screen.findByText(/^Você não dá aula no 7º B\./u, {}, { timeout: 3000 });
       fireEvent.click(screen.getByLabelText('Fechar'));
@@ -837,7 +846,7 @@ describe('the robot’s field', () => {
     await act(async () =>
       ears.onresult({
         resultIndex: 0,
-        results: [Object.assign([{ transcript: 'abre o 7B' }], { isFinal: true })],
+        results: [Object.assign([{ transcript: 'notas do 7B' }], { isFinal: true })],
       }),
     );
     await screen.findByText(/^Você não dá aula no 7º B\./u, {}, { timeout: 5000 });
@@ -880,7 +889,7 @@ describe('the robot’s field', () => {
     await act(() => new Promise((done) => setTimeout(done, 300)));
     expect(sent).toHaveLength(1);
   }, 15_000);
-  it('saves live what waits, the first time it is told to, and Claude is not asked', async () => {
+  it('saves live what waits, the first time it is told to, and Claude is not asked for the yes', async () => {
     asked.length = 0;
     vi.stubGlobal('AudioContext', class {});
     open('notas');
@@ -899,6 +908,16 @@ describe('the robot’s field', () => {
     await vi.waitFor(() => expect(bar()).toBe('Breno Figueira 7,0'), 6000);
     await hears('pode gravar essa nota');
     await vi.waitFor(() => expect(sent).toHaveLength(1), 6000);
+    claude = claudeSays({
+      do: 'activity',
+      classes: [],
+      when: '',
+      name: 'Leitura',
+      ideas: [],
+      max: 5,
+      from: '2027-03-12',
+      to: '',
+    });
     await hears('cria uma atividade chamada leitura valendo 5 pontos pra sexta');
     await screen.findByRole('dialog', { name: 'Nova atividade' }, { timeout: 6000 });
     const { parts } = SCHOOL.classes[0]!;
@@ -911,7 +930,7 @@ describe('the robot’s field', () => {
     await vi.waitFor(() => expect(sent).toHaveLength(2), 6000);
     expect(sent[1]).toMatchObject({ operation: 'activity', max: 5 });
     await act(async () => void fireEvent.click(screen.getByLabelText('Desligar o ao vivo')));
-    expect(asked).toHaveLength(0);
+    expect(asked).toHaveLength(1);
   }, 40_000);
   it('puts a grade right live too', async () => {
     asked.length = 0;
@@ -1211,18 +1230,6 @@ describe('the robot’s field', () => {
     });
     const answers = (action: AssistantActionV1) => void (claude = claudeSays(action));
     const say = (line: string) => answers({ do: 'say', line });
-    const GRADE: ActionV1<'grade'> = {
-      do: 'grade',
-      class: '',
-      part: 'prova',
-      when: '',
-      marks: [],
-      rest: null,
-      all: false,
-      except: [],
-      doubt: '',
-    };
-
     describe('with what there is on the page to be touched', () => {
       // Nothing takes any room here, and so nothing would be seen.
       beforeEach(() => {
@@ -1724,31 +1731,30 @@ describe('the robot’s field', () => {
       await say('não, o 26 foi 6', 'Breno Figueira 6,0 e Davi Figueira 7,0');
       expect(await wentIn()).toEqual(['1026=6', '1028=7']);
     });
-    it('asks who leaves when it may be either, and saves none before', async () => {
-      open('notas');
-      await say('na prova o 26 tirou 8 e o 27 tirou 7', TWO);
-      await ask('não, foi o 28');
-      expect(await screen.findByText('Quem sai, para Davi Figueira entrar?')).toBeTruthy();
-      await ask('grava');
-      expect(screen.getByText('Quem sai, para Davi Figueira entrar?')).toBeTruthy();
-      expect(sent).toEqual([]);
-      await say('a Camila', 'Breno Figueira 8,0 e Davi Figueira 7,0');
-      expect(await wentIn()).toEqual(['1026=8', '1028=7']);
-    });
     it.each([
-      ['sim', 'Davi Figueira 5,0', ['1028=5']],
-      ['não', 'Breno Figueira 7,0 e Davi Figueira 5,0', ['1026=7', '1028=5']],
+      ['não, foi o 28', 'na prova o 26 tirou 8 e o 27 tirou 7', TWO, 7],
+      ['não, o 28 tirou 5', 'na prova o 26 tirou 7', 'Breno Figueira 7,0', 5],
     ])(
-      'asks whether the one before leaves, after a no with another grade: %s',
-      async (reply, now, marks) => {
+      'leaves to Claude who leaves when it may be another: %s',
+      async (fix, first, were, value) => {
         open('notas');
-        await say('na prova o 26 tirou 7', 'Breno Figueira 7,0');
-        await ask('não, o 28 tirou 5');
-        expect(await screen.findByText('Tiro a nota de Breno Figueira?')).toBeTruthy();
-        await ask('grava');
-        expect(sent).toEqual([]);
-        await say(reply, now);
-        expect(await wentIn()).toEqual(marks);
+        await say(first, were);
+        asked.length = 0;
+        await ask(fix);
+        expect([asked.length, sent]).toEqual([1, []]);
+        expect(asked[0]!.now.join(' ')).toMatch(/esperam o sim/u);
+        // And the page does it as Claude understood it, with nothing else asked.
+        const marks = [
+          { who: were === TWO ? '6A:27' : '6A:26', value: 'tirar' as const },
+          { who: '6A:28', value },
+        ];
+        claude = claudeSays({ ...GRADE, marks });
+        await ask(fix);
+        const now = `Davi Figueira ${value},0`;
+        await vi.waitFor(() =>
+          expect(waiting()).toBe(were === TWO ? `Breno Figueira 8,0 e ${now}` : now),
+        );
+        expect(await wentIn()).toEqual([...(were === TWO ? ['1026=8'] : []), `1028=${value}`]);
       },
     );
     it('takes one more grade with no no before it', async () => {

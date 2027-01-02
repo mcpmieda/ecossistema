@@ -4,17 +4,14 @@ import {
   classesIn,
   columnOf,
   fileNameOf,
-  gradedIn,
   gradedOf,
   nextActivity,
+  officialOf,
   roomsOf,
   termIn,
   termOfPlace,
   titled,
-  titleGiven,
-  titleIn,
   titleOf,
-  titleSaid,
 } from '../../src/teachers/home/lesson/titles';
 import { SCHOOL } from '../../src/teachers/school';
 
@@ -23,85 +20,14 @@ const of = { group, term: 2 };
 
 describe('the title of the school', () => {
   it.each([
-    [
-      'monta a primeira atividade de arte do sexto ano',
-      'I ATIVIDADE DE ARTE DO II TRIMESTRE – 6º ANO',
-    ],
-    [
-      'cria a 2ª atividade do terceiro trimestre sobre cores',
-      'II ATIVIDADE DE ARTE DO III TRIMESTRE – 6º ANO',
-    ],
-    [
-      'faz a atividade número 3 com cinco questões',
-      'III ATIVIDADE DE ARTE DO II TRIMESTRE – 6º ANO',
-    ],
-    ['a primeira atividade avaliativa', 'I ATIVIDADE AVALIATIVA DE ARTE DO II TRIMESTRE – 6º ANO'],
-    ['uma atividade diagnóstica de arte', 'ATIVIDADE DIAGNÓSTICA DE ARTE DO II TRIMESTRE – 6º ANO'],
-    ['faz a avaliação do trimestre', 'AVALIAÇÃO DE ARTE DO II TRIMESTRE – 6º ANO'],
-    ['monta a prova do 1º trimestre do sétimo ano', 'AVALIAÇÃO DE ARTE DO I TRIMESTRE – 7º ANO'],
-    ['avaliação de arte do III trimestre', 'AVALIAÇÃO DE ARTE DO III TRIMESTRE – 6º ANO'],
-    ['cria a avaliação paralela', 'AVALIAÇÃO PARALELA DE ARTE DO II TRIMESTRE – 6º ANO'],
-    ['faz uma prova chamada Folclore brasileiro, dez questões', 'Folclore brasileiro'],
-    ['uma atividade com o título "Cores e formas"', 'Cores e formas'],
-    ['cria uma atividade chamada Vírgula com três questões sobre uso da vírgula', 'Vírgula'],
-    ['faz uma prova chamada Cores do Brasil para o 6C', 'Cores do Brasil'],
-  ])('%s', (text, title) => expect(titleIn(text, of)).toBe(title));
-  it.each([
-    'faz uma atividade sobre o folclore, cinco questões',
-    'monta uma prova de cores, dez de marcar',
-    'quero 5 questões para o sexto ano',
-  ])('is asked for when it is not said: %s', (text) => expect(titleIn(text, of)).toBeNull());
-  it('is of a test or an activity, and not of a plan or a text', () => {
-    expect(gradedIn('monta uma avaliação de arte')).toBe('test');
-    expect(gradedIn('quero cinco questões de arte')).toBe('activity');
-    expect(gradedIn('um plano de aula para antes da prova')).toBeNull();
-    expect(gradedIn('um texto sobre cores')).toBeNull();
-  });
-  describe('is as it was answered', () => {
-    const said = (text: string, more = {}) => titleSaid(text, { kind: 'activity', of, ...more });
-    it.each([
-      ['a opção um', 0],
-      ['a primeira', 0],
-      ['é essa primeira aí', 0],
-      ['quero a segunda', 1],
-      ['a opção 2', 1],
-      ['a última', 1],
-      ['o título é o segundo', 1],
-    ])('by the place of a button: %s', (text, at) => expect(said(text)).toEqual({ at }));
-    it.each([
-      ['a terceira', 'III ATIVIDADE DE ARTE DO II TRIMESTRE – 6º ANO'],
-      ['a primeira atividade', 'I ATIVIDADE DE ARTE DO II TRIMESTRE – 6º ANO'],
-      ['a avaliação do trimestre', 'AVALIAÇÃO DE ARTE DO II TRIMESTRE – 6º ANO'],
-      ['Folclore brasileiro', 'Folclore brasileiro'],
-      ['o título é Cores do Brasil', 'Cores do Brasil'],
-      ['bota revisão geral', 'Revisão geral'],
-      ['o título é treino de maio não é nenhum desses que você mostrou', 'Treino de maio'],
-      ['chama de Revisão geral, não é nenhum desses', 'Revisão geral'],
-      ['não quero essas duas, o nome vai ser Revisão geral, tá bom?', 'Revisão geral'],
-      ['nenhum desses. Bota Revisão geral por favor', 'Revisão geral'],
-      ['Bullying não é brincadeira', 'Bullying não é brincadeira'],
-      ['Botânica e uso da água', 'Botânica e uso da água'],
-    ])('clean: %s', (text, title) => expect(said(text)).toEqual({ title }));
-    it('left to the robot, and by the number when it is what was asked', () => {
-      expect(said('tanto faz')).toEqual({ title: null });
-      const title = 'II ATIVIDADE DE ARTE DO II TRIMESTRE – 6º ANO';
-      expect(said('a segunda', { isNumber: true })).toEqual({ title });
-    });
-    it.each([
-      'não gostei de nenhum',
-      'quais eram as opções?',
-      'aquele que a gente falou antes',
-      'pode ser um parecido com o segundo que você sugeriu',
-      'então, eu estava pensando em algo que fale das festas juninas e da comida',
-      'abre as notas',
-    ])('and only Claude can tell: %s', (text) => expect(said(text)).toBeNull());
-    it('said of the sheet that is there, only when it is the title that is said', () => {
-      expect(titleGiven('o título é Cores do Brasil', of)).toBe('Cores do Brasil');
-      expect(titleGiven('muda o título para segunda atividade', of)).toMatch(/^II ATIVIDADE DE/u);
-      expect(titleGiven('a questão 2 tem o título errado', of)).toBeNull();
-      expect(titleGiven('bota Cores do Brasil', of)).toBeNull();
-    });
-  });
+    ['I atividade do I trimestre', 'I ATIVIDADE DE ARTE DO I TRIMESTRE – 6º ANO'],
+    ['Avaliação do III trimestre', 'AVALIAÇÃO DE ARTE DO III TRIMESTRE – 6º ANO'],
+    ['segunda atividade do primeiro trimestre', 'II ATIVIDADE DE ARTE DO I TRIMESTRE – 6º ANO'],
+    // Any other is as it was said, whatever it has in it.
+    ['Cria da Ladeira', 'Cria da Ladeira'],
+    ['Avaliação do trimestre das águas', 'Avaliação do trimestre das águas'],
+    ['AVALIAÇÃO DE ARTE DO II TRIMESTRE – 6º ANO', 'AVALIAÇÃO DE ARTE DO II TRIMESTRE – 6º ANO'],
+  ])('%s', (text, title) => expect(officialOf(text, of)).toBe(title));
   it('goes to the name of the file with a hyphen, and none of what a name may not have', () => {
     expect(fileNameOf(titleOf({ kind: 'test' }, of))).toBe(
       'AVALIAÇÃO DE ARTE DO II TRIMESTRE - 6º ANO',
@@ -138,8 +64,6 @@ describe('the title of the school', () => {
     expect(title).toBe('AVALIAÇÃO DE ARTE DO I TRIMESTRE – 6º ANO C e D');
     expect(classesIn(title, own)).toEqual(['6C', '6D']);
     expect(classesIn('Cores do Brasil', own)).toEqual(labels);
-    // Of another year, the classes of this one are not said.
-    expect(titleOf({ kind: 'test', year: '9' }, its)).toMatch(/– 9º ANO$/u);
     Object.assign(SCHOOL, { classes });
   });
   it('tells its trimester and what the column of its grade is called', () => {

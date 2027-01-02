@@ -398,20 +398,10 @@ export function stepsFor(about: About) {
     };
   }
   /** The same file, with what was changed in it, beside it. */
-  function saveAs(order: Order<'save-as'>, { item, from }: Thing, seen: Seen): Step {
+  function saveAs(order: Order<'save-as'>, { item, from }: Thing): Step {
     const { name, as } = order;
     if (item.kind !== 'file') return stop('Isso eu só faço com um arquivo.');
-    if (!name.trim()) {
-      about.expect((words) => {
-        if (IS_NO.test(words.trim())) return { order: { do: 'say', line: 'Nada mudou.' }, seen };
-        const said = withoutEnd(words, '.!').replace(
-          /^(?:pode ser|com o nome(?: de)?|o nome (?:é|vai ser)|chama(?:r)?(?: de)?) /iu,
-          '',
-        );
-        return wordsOf(said).length <= 8 ? { order: { ...order, name: said }, seen } : null;
-      });
-      return { kind: 'stop', line: 'Com que nome?' };
-    }
+    if (!name.trim()) return stop('Com que nome?');
     const end = splitNameV1(item.name)[1];
     const whole = name.toLowerCase().endsWith(end.toLowerCase()) ? name : name + end;
     if (!isCloudNameV1(whole)) return stop(WHY.name);
@@ -671,7 +661,7 @@ export function stepsFor(about: About) {
       case 'copy':
         return place(order, some, seen);
       case 'save-as':
-        return saveAs(order, some[0]!, seen);
+        return saveAs(order, some[0]!);
       case 'drop':
         return drop(some);
       case 'give':

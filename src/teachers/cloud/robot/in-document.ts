@@ -16,8 +16,6 @@ export type DocumentOrder =
   | { readonly do: 'arrange'; readonly orders: readonly WordOrderV1[]; readonly line: string }
   | { readonly do: 'edit'; readonly edits: readonly CloudEditV1[]; readonly line: string }
   | { readonly do: 'tell'; readonly line: string }
-  /** What is still to be said, which goes after what `begins`. */
-  | { readonly do: 'ask'; readonly line: string; readonly begins: string }
   /** To be changed, with nothing said yet of what; or to be looked through for what is wrong in it. */
   | { readonly do: 'open' | 'review' | 'sum' }
   | { readonly do: 'save' | 'forget' }
@@ -129,7 +127,6 @@ export const questionsOfExam = (all: readonly WordQuestion[]): Question[] =>
     const own = lines.length ? lines : [[at, ''] as const];
     return { at, number, lines: own, own: isSure ? own : null };
   });
-const QUESTION_AS_IT_IS = /^\s*(?:quest[ãa]o\s*)?\d{1,2}\s*[.)ºª°:–_-]*\s*/iu;
 /** As much of it as tells it from another. */
 const BEGINS = 45;
 const together = (all: readonly string[]) => new Intl.ListFormat('pt-BR').format(all);
@@ -177,46 +174,12 @@ function questionsIn(words: string, all: readonly Question[]): Question[] | null
   return some.length && some.every((one) => one !== null) ? [...new Set(some)] : null;
 }
 
-/** "Tira a 17", that is not there, or "a 6", of which there are two: which of them it is, the page asks. */
-const NTHS = ['primeira', 'segunda', 'terceira'];
-const OF_SAME = whole(
-  String.raw`tira das questoes (\d{1,2}):? (?:e |foi )?a (${NTHS.join('|')}|ultima)`,
-);
 export const beginsWith = (words: string) => {
   const text = words.replace(/\s+/gu, ' ').trim();
   return text.length > BEGINS ? `${text.slice(0, BEGINS).trimEnd()}…` : text;
 };
-const beginsOf = ({ lines: [line] }: Question) =>
-  beginsWith(line![1].replace(QUESTION_AS_IT_IS, ''));
-function whichOne({ plain }: Said, all: readonly Question[]): DocumentOrder | null {
-  const [, which, nth] = OF_SAME.exec(plain) ?? [];
-  if (which) {
-    const same = all.filter(({ number }) => number === Number(which));
-    const one = same.at(NTHS.indexOf(nth!));
-    return one?.own ? without([one], all) : null;
-  }
-  const words = TAKES.exec(plain);
-  const said = Number(inDigitsV1(words?.[2] ?? ''));
-  // Without at least these, they may be of something else.
-  if (!said || all.length < 3) return null;
-  const same = all.filter(({ number }) => number === said);
-  if (same.length === 1) return null;
-  if (same.length) {
-    const each = same.map((one, at) => `a ${NTHS[at] ?? 'última'} começa com “${beginsOf(one)}”`);
-    const line = `Há ${same.length} questões ${said}: ${together(each)}. Qual delas?`;
-    return { do: 'ask', line, begins: `tira das questões ${said}: ` };
-  }
-  const numbers = all.map(({ number }) => number);
-  const [before, after] = [
-    Math.max(...numbers.filter((one) => one < said)),
-    numbers.find((one) => one > said),
-  ];
-  const line = after
-    ? `Não há questão ${said}: da ${before} passa para a ${after}. Qual delas eu tiro?`
-    : `Não há questão ${said}: a última é a ${numbers.at(-1)}. Qual eu tiro?`;
-  return { do: 'ask', line, begins: 'tira a questão ' };
-}
-/** "Tira a do lead": the only question that has that in it. Of two of them it asks, and with none Claude looks for it. */
+
+/** "Tira a do lead": the only question that has that in it. Of two of them, or of none, Claude knows which. */
 const OF_WORD = whole(
   String.raw`(?:tir|apag|remov|exclu|delet)[a-z]* a (?:(?:questao|pergunta) )?(?:d[aeo]s? |sobre (?:[ao]s? )?|que fala d[aeo]s? )(\S+(?: \S+){0,3})`,
 );
@@ -231,15 +194,7 @@ function byWord({ plain }: Said, all: readonly Question[]): DocumentOrder | null
     (own ?? lines).some(([, text]) => placesOf(text, word).length > 0),
   );
   const [one, ...others] = having;
-  if (!one) return null;
-  if (!others.length) return one.own && without([one], all);
-  if (others.length > 2) return null;
-  const each = having.map((each) => `a ${each.number}, que começa com “${beginsOf(each)}”`);
-  return {
-    do: 'ask',
-    line: `Há ${having.length} com “${word}”: ${together(each)}. Qual delas?`,
-    begins: 'tira a questão ',
-  };
+  return one?.own && !others.length ? without([one], all) : null;
 }
 
 /** "A numeração", "os números", put right one after the other, each where it is. */
@@ -609,12 +564,9 @@ function worthIn({ plain }: Said, all: readonly Question[]): DocumentOrder | nul
   const [, which, worth, last] = WORTH.exec(plain) ?? [];
   const one = which && questionIn(which, all);
   if (!one) return null;
+  if (!last) return null;
   // "Muda a 2 para 3" may be of its number.
   const isSaid = /\b(?:valor|pontos?|pontuacao)\b/u.test(plain) || worth !== undefined;
-  if (!last) {
-    const begins = `muda o valor da questão ${one.number} para `;
-    return isSaid ? { do: 'ask', line: `Para quanto?`, begins } : null;
-  }
   const amount = new RegExp(`^${AMOUNT}$`, 'u').test(inDigitsV1(last)) ? amountIn(last) : null;
   if (amount === null || !(isSaid || /[.,]\d|meio/u.test(last))) return null;
   const places = one.lines.flatMap(([at, text]) =>
@@ -636,17 +588,6 @@ function worthIn({ plain }: Said, all: readonly Question[]): DocumentOrder | nul
 /** "10", "9,5". */
 export const amountText = (amount: number) => String(amount).replace('.', ',');
 
-/** What was said without what goes in its place. */
-const HALF_DAY = whole(
-  String.raw`${any('troc', 'mud', 'alter', 'corrig', 'atualiz')}[a-z]* (?:a )?data(?: d[aeo] \S+)?`,
-);
-const HALF_SWAP = whole(String.raw`(?:troc|substitu|mud|alter)[a-z]* (?:a|essa|uma) palavra (\S+)`);
-function halfOf(said: Said): DocumentOrder | null {
-  if (HALF_DAY.test(said.plain))
-    return { do: 'ask', line: 'Para que dia?', begins: 'muda a data para ' };
-  const word = unquoted(groupsOf(said, HALF_SWAP)?.[0] ?? '');
-  return word ? { do: 'ask', line: 'Por qual?', begins: `troca “${word}” por ` } : null;
-}
 const IT_IS_OPEN = `(?:${any(
   'aqui|isso|nisso|el[ea]|nel[ea]',
   '(?:(?:n?ess[ea]|n?est[ea]|n?[oa]|em) )?(?:arquivo|documento|prova|avaliacao|atividade|trabalho|texto|folha|plano|planilha|lista|slides?)(?: (?:aqui|abert[oa]))?',
@@ -752,14 +693,12 @@ function understood(
   return (
     readQuestion(trimmed, all) ??
     takeQuestions(trimmed, all) ??
-    whichOne(trimmed, all) ??
     byWord(trimmed, all) ??
     manyIn(trimmed, all) ??
     moveIn(trimmed, all) ??
     inOrder(trimmed, lines, all) ??
     worthIn(trimmed, all) ??
     dateIn(trimmed, lines, thisYear) ??
-    halfOf(trimmed) ??
     swapIn(trimmed, lines) ??
     atEndIn(trimmed, lines)
   );

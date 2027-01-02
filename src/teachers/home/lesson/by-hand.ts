@@ -10,6 +10,8 @@ import {
 
 import { plainV1 } from '../../../../shared/teachers/names-v1';
 import { asWords } from '../wordings';
+import type { Filed } from './filing';
+import type { Look } from './paper';
 import { titled as titledAs } from './titles';
 
 /*
@@ -46,6 +48,22 @@ export function toldLesson(sheet: LessonSheetV1, isInSight: boolean): string[] {
   return lines;
 }
 
+/** What the sheet is called, and where it is: to answer that, nothing has to be opened. */
+export function sheetTold(
+  { sheet, filed }: { sheet: LessonSheetV1; filed: Filed | null },
+  { state }: { state: string },
+): string | undefined {
+  const title = sheet[0]?.piece;
+  if (!title) return undefined;
+  const many = sheet.filter(({ piece }) => piece.is === 'question').length;
+  const names = filed?.papers.map(({ item }) => `“${item.name}”`).join(' e ');
+  const file = names ? `, no arquivo ${names}` : '';
+  const there = filed
+    ? `Está salva na Nuvem, em ${filed.place}${file}, e o que muda nela vai para lá sozinho.`
+    : 'Não está salva na Nuvem.';
+  const where = state === 'going' ? 'Está indo agora para a Nuvem.' : there;
+  return `Há uma folha com o que você escreveu para a aula: “${title.text}”, com ${many} questões. ${where}`;
+}
 /** What there was before the last change, which is still kept: each piece that is another now, or is not there any more. */
 export function toldPast(sheet: LessonSheetV1, past: readonly LessonSheetV1[]): string[] {
   const last = past.at(-1);
@@ -134,6 +152,12 @@ const drops = (sheet: LessonSheetV1, all: readonly number[]): Change[] =>
       ? 'O título não se apaga: mude em title.'
       : { do: 'drop', id: old.id };
   });
+/** How it is to be on paper, of what was said: to fit in less of it, as many columns as that takes. */
+export const lookAsked = ({ columns, space }: ActionV1<'sheet'>): Partial<Look> => ({
+  ...((columns === 1 || columns === 2) && { columns }),
+  ...(space === 'tight' && !columns && { columns: null }),
+  ...(space && { space }),
+});
 /** The sheet as it is to be, or why it cannot be so. The places that are said are of the sheet as it is now. */
 export function sheetAfter(
   sheet: LessonSheetV1,

@@ -5,7 +5,6 @@ import {
   movedLine,
   savedAfter,
   stillIn,
-  type Doubt,
   type Fix,
   type Saved,
   type Waiting,
@@ -26,10 +25,8 @@ const waiting = (marks: readonly (readonly [number, Mark])[], last: number[]): W
 });
 const ONE = waiting([[4, 7]], [4]);
 /** Who leaves, "-4", and who gets what, "3=7". */
-const told = (found: Fix | Doubt | null): string => {
+const told = (found: Fix | null): string => {
   if (!found) return '';
-  if ('ways' in found)
-    return `${found.line} ${found.ways.map(({ label, fix }) => `${label}: ${told(fix)}`).join('; ')}`;
   const puts = found.puts.map(({ who, value }) => `${who.join('|')}=${value}`);
   return [...found.outs.map((number) => `-${number}`), ...puts].join(' ');
 };
@@ -99,7 +96,7 @@ describe('a grade that waits, put right in a few words', () => {
     expect(fixed('não é o Davi, é a Camila', now)).toBe('-4 3=9');
     expect(fixed('não, era 8', now)).toBe('5=8');
   });
-  it('is asked when it may be either', () => {
+  it('is for Claude when it may be either', () => {
     const both = waiting(
       [
         [4, 9],
@@ -107,19 +104,13 @@ describe('a grade that waits, put right in a few words', () => {
       ],
       [4, 5],
     );
-    expect(fixed('não, foi a Camila', both)).toBe(
-      'Quem sai, para Camila entrar? Davi: -4 3=9; Elisa: -5 3=7',
-    );
-    expect(fixed('não, era 8', both)).toBe('De quem é 8,0? Davi: 4=8; Elisa: 5=8');
+    expect(fixed('não, foi a Camila', both)).toBe('');
+    expect(fixed('não, era 8', both)).toBe('');
     expect(fixed('a Camila também', both)).toBe('');
     // Another grade, after a no: the one before may have been wrong, or she is one more.
-    expect(fixed('não, a Camila tirou 5')).toBe(
-      'Tiro a nota de Davi? Sim, só Camila, 5,0: -4 3=5; Não, as duas notas: 3=5',
-    );
+    expect(fixed('não, a Camila tirou 5')).toBe('');
     expect(fixed('a Camila tirou 5')).toBe('');
-    expect(fixed('errei, a Camila tirou 5', both)).toBe(
-      'Quem sai, para Camila entrar? Davi: -4 3=5; Elisa: -5 3=5; Ninguém: 3=5',
-    );
+    expect(fixed('errei, a Camila tirou 5', both)).toBe('');
     // She has another one waiting already.
     const hers = waiting(
       [
@@ -128,9 +119,7 @@ describe('a grade that waits, put right in a few words', () => {
       ],
       [4],
     );
-    expect(fixed('não, foi a Camila', hers)).toBe(
-      'Qual é a nota de Camila? 7,0: -4 3=7; 8,0: -4 3=8',
-    );
+    expect(fixed('não, foi a Camila', hers)).toBe('');
   });
 });
 

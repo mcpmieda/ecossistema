@@ -965,6 +965,6 @@ it('gives Claude the numbers it asks for, and nobody’s name', () => {
   expect(numbersFor(all, known('sala'))).toEqual(numbersFor(all, known('hoje')));
   const [one] = numbersFor({ ...study, classes: [], who: ['8A:1'] }, known('hoje'));
   expect(one).toBe(
-    '{8A:1}: 1º 7,0 (Caderno 4,0, Prova 3,0); 2º 13,5 (Prova 8,5, Simulado 5,0); 3º sem nota; faltas no mês 1',
+    '{8A:1}: 1º 7,0 (Caderno 4,0, Prova 3,0); 2º 13,5 (Prova 8,5, Simulado 5,0); 3º sem nota; no ano, soma 20,5, faltam 39,5 para o mínimo de 60,0; faltas no mês 1',
   );
 });
