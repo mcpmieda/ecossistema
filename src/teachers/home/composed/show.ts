@@ -62,7 +62,9 @@ export function showPage(
   if (!isPage(composed))
     return { isDone: false, told: `Nada disso dá para mostrar.\n${told}`, title: '' };
   putPage({ shown, from: of, finals: known.finals ?? null }, isChange || isGrowing);
-  const title = composed.title.map(({ who, text }) => (who ? named(who) : text)).join('');
+  const title = composed.title
+    .map(({ who, text, is }) => (who && is === 'name' ? named(who) : text))
+    .join('');
   return { isDone: true, told, title };
 }
 /** The step of the page that is being written; the teacher may have gone to another. */

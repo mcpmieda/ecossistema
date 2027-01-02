@@ -161,6 +161,18 @@ export function periodIn(plain: string): 'year' | '1' | '2' | '3' | null {
   ].filter((one) => one !== false);
   return found.length === 1 ? found[0]! : null;
 }
+/** Whether it speaks of one student as of a girl, of a boy, or the other way round. */
+export const isOfOther = (plain: string, sex: 'F' | 'M') =>
+  sex === 'F'
+    ? /\b(?:[dn]?ele|o aluno|o menino|sozinho)\b/u.test(plain)
+    : /\b(?:[dn]?ela|a aluna|a menina|sozinha)\b/u.test(plain);
+/** How somebody is inside, or at home. */
+const INNER =
+  /\b(?:distraid|preguic|desinteress|desmotiv|relaxad|bagunc|indisciplin|timid|ansios|triste|deprim|familia|em casa)/u;
+const AS_IDEA =
+  /\?|\b(?:talvez|sera|pode ser|vale|pergunt\w+|convers\w+|ouc\w+|veja|procur\w+|fal[ae]\w*|lig\w+|cham\w+|tent\w+)\b/u;
+/** What no grade shows of a student, said as if it were known: asked or suggested, it is an idea. */
+export const isGuess = (plain: string) => INNER.test(plain) && !AS_IDEA.test(plain);
 /** Which way it says that something went: 1 up, -1 down and 0 when it does not say. */
 export function wayOf(plain: string): number {
   if (/\b(?:sub|cresc|melhor(?:ou|aram)|avanc)/u.test(plain)) return 1;

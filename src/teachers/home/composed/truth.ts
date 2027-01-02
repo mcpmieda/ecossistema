@@ -2,7 +2,17 @@ import { SCHOOL, type SchoolClass } from '../../school';
 import type { Known } from '../answers';
 import { nameOf } from '../measures';
 import { nameIn, round } from '../standing';
-import { claimsIn, inNumbers, isAbout, isLoose, isPlace, periodIn, wayOf } from './claims';
+import {
+  claimsIn,
+  inNumbers,
+  isAbout,
+  isGuess,
+  isLoose,
+  isOfOther,
+  isPlace,
+  periodIn,
+  wayOf,
+} from './claims';
 import { factsIn } from './facts';
 import { ROWS_OF, type Row, type Series, type SetOf, type Unit, type Who } from './series';
 
@@ -66,6 +76,14 @@ function calledBy(token: string, known: Known): Said | null {
   return student && group
     ? { text: nameIn(student, students), is: 'name', who: { group, student } }
     : null;
+}
+
+/** "{8A:4|ele|ela}": of the two words, the one that is of who it is. Claude never knows which. */
+const EITHER = /^([^|]+)\|([^|]*)\|([^|]*)$/u;
+function wordOf(token: string, find: (token: string) => Said | null): Said | null {
+  const [, ref = '', his = '', hers = ''] = EITHER.exec(token) ?? [];
+  const who = find(ref.trim())?.who;
+  return who ? { text: who.student.sex === 'F' ? hers : his, is: 'words', who } : null;
 }
 
 /** "1 alunos" is not said. */
@@ -138,7 +156,8 @@ export function truthOf(
   const piecesOf = (sentence: string): readonly Said[] | string => {
     const pieces: Said[] = [];
     for (const [at, piece] of sentence.split(TOKEN).entries()) {
-      const found = at % 2 ? (calledBy(piece, known) ?? countedIn(piece, data)) : null;
+      const find = (token: string) => calledBy(token, known) ?? countedIn(token, data);
+      const found = at % 2 ? (find(piece) ?? wordOf(piece, find)) : null;
       if (at % 2 && !found) return `{${piece}} não existe`;
       pieces.push(...(found ? [found] : withNumbers(piece)));
     }
@@ -172,7 +191,12 @@ export function truthOf(
     if (isNamed(words)) return 'aluno se escreve {8A:4}, e não pelo nome';
     if (of.students.length && isOwn && isPlace(plain))
       return 'o lugar que um aluno tem na turma ninguém contou';
-    if (!of.students.length && !of.classes.length && !isAbout(plain)) return null;
+    const [one, ...others] = of.students;
+    if (one && !others.length && isOfOther(plain, one.student.sex))
+      return 'você não sabe se é ele ou ela: escreva {8A:4|ele|ela}, e a página põe a palavra certa';
+    if (one && isGuess(plain))
+      return 'nenhum dado mostra como o aluno é, nem por quê: diga como pergunta ou sugestão';
+    if (!one && !of.classes.length && !isAbout(plain)) return null;
     if (isLoose(plain)) return 'conta de cabeça: use {a.n}, {a.all} e {a.mean}';
     const claims = claimsIn(plain);
     if (periodIn(plain) && claims.some(({ unit }) => unit === 'falta')) return OF_MONTH;

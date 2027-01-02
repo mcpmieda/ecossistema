@@ -183,6 +183,26 @@ describe('a number that is not so', () => {
   ])('is of the period that it says: %s', (text, a, isSo) =>
     expect(said(text, { a }) !== '').toBe(isSo),
   );
+  it('calls each one as they are, which Claude does not know', () => {
+    const { students } = SCHOOL.classes.find(({ label }) => label === '8A')!;
+    const [her, him] = ['F', 'M'].map((sex) => students.find((one) => one.sex === sex)!.number);
+    const called = (number: number) =>
+      said(`{8A:${number}} vem bem. Dê parabéns a {8A:${number}|ele|ela}.`);
+    expect(called(her!)).toMatch(/parabéns a ela\.$/u);
+    expect(called(him!)).toMatch(/parabéns a ele\.$/u);
+    // By its own guess, only when it is right.
+    expect(said(`{8A:${him}} vem bem. Fale com ela.`)).not.toContain('ela.');
+    expect(said(`{8A:${her}} vem bem. Fale com ela.`)).toContain('Fale com ela.');
+    expect(said('{a.1|O primeiro|A primeira} da lista.', { a: SUM })).toMatch(
+      /^[OA] primeir[oa] da/u,
+    );
+  });
+  it.each([
+    ['{8A:5} está distraída.', false],
+    ['{8A:5} tem problema em casa.', false],
+    ['Será que {8A:5} anda distraída?', true],
+    ['Vale conversar com a família de {8A:5}.', true],
+  ])('is no guess of how somebody is: %s', (text, isSo) => expect(said(text) !== '').toBe(isSo));
   it('went the other way', () => {
     openSchool(three());
     const data = { a: { of: 'change', when: '2', who: ['8A:5'] } };
