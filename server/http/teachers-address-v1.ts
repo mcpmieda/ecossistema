@@ -1,6 +1,6 @@
 import { SCHOOL_LETTERHEAD_PATH_V1 } from '../../shared/school-letterhead-v1';
 import { PHOTO_AVATAR_BATCH_PATH_V1 } from '../../shared/student-photos/avatar-batch-v1';
-import { ALOUD_PATH_V1 } from '../../shared/teachers/aloud-v1';
+import { ALOUD_PATH_V1 } from '../../shared/teachers/robot-voice-v1';
 import { SPOKEN_PATH_V1 } from '../../shared/teachers/assistant-v1';
 import {
   TEACHERS_CLOUD_FILE_PATH_V1,

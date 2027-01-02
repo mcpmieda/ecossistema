@@ -13,6 +13,8 @@ const PROBLEMS: Readonly<Record<number, string>> = {
 };
 const FAILED = 'Essa conta não entrou. Use a conta da escola que você usa no Teams.';
 const AWAY = 'Não deu para abrir agora. Confira a internet e tente de novo.';
+const OLD =
+  'Este aparelho precisa ser atualizado. No iPhone: Ajustes › Geral › Atualização de Software.';
 
 type Pages = ComponentType<{ now: number; onLeave: () => void }>;
 type At =
@@ -39,6 +41,16 @@ async function portalNow() {
   }
   return readPortal();
 }
+/** The pages; null when the browser cannot read what they are written in, as an iPhone before iOS 16.4. What did not
+ * come fails in another way. */
+const pagesNow = async (): Promise<Pages | null> => {
+  try {
+    return (await import('./home/portal')).HomePortal;
+  } catch (cause) {
+    if (cause instanceof SyntaxError) return null;
+    throw cause;
+  }
+};
 /** Asks the school who this is and, for a teacher with classes, brings the pages: they read what came
  * as they load (`openSchool`), so they only come after it. */
 async function enter(): Promise<At> {
@@ -49,7 +61,8 @@ async function enter(): Promise<At> {
     openSchool(portal);
     // In the place of a teacher it is somebody else who is signed in.
     if (!inPlaceOf()) await keptPhotos(portal.teacher.oid);
-    return { kind: 'in', Pages: (await import('./home/portal')).HomePortal };
+    const Pages = await pagesNow();
+    return Pages ? { kind: 'in', Pages } : { kind: 'refused', problem: OLD };
   } catch (cause) {
     const { status, testWeeks } = cause instanceof PortalAwayError ? cause : new PortalAwayError(0);
     if (testWeeks !== null || (isInTestYearV1 && status !== 401 && status !== 0)) {
