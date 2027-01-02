@@ -1519,11 +1519,13 @@ export function useAssistant({
   /** The request that was told once to take back, and not to write: told again, Claude knows what it is doing. */
   const sentBack = useRef('');
   const noGrade = useRef('');
-  /** A new column with neither how much it is worth nor its day is told back once: it may be something to be written. */
+  /** A new column with neither how much it is worth nor its day is told back once, unless it was called a column: it may be
+   * something to be written. */
   const isOfNoGrade = (action: AssistantActionV1, text: string): boolean => {
     const isIt =
       action.do === 'activity' &&
       !(action.max || action.from || work.draft) &&
+      !/coluna/iu.test(text) &&
       noGrade.current !== text;
     if (isIt) noGrade.current = text;
     return isIt;
