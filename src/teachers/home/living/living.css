@@ -31,8 +31,8 @@
   font-size: clamp(22px, 2.3 * var(--vw), 34px);
 }
 
-/* As in the photo of a class: the first in the middle, and the others beside, a step behind. The number beside them is
-   the answer: they are as large as the room it leaves, and never over it. */
+/* As on a podium: the first in the middle, by their 3x4, and the others beside, each one a step lower. The number beside
+   them is the answer: they are as large as the room it leaves, and never over it. */
 .la .th-set > * {
   --type: min(84cqh, 48cqw / var(--ems));
 }
@@ -41,7 +41,7 @@
 }
 .la-group {
   /* How wide all of them are, in parts of the height of the stage. */
-  --wide: 190;
+  --wide: 200;
   --unit: min(1cqh, (100cqw - var(--type) * var(--ems) - 30px) / var(--wide));
 
   display: flex;
@@ -51,7 +51,7 @@
   justify-content: center;
 }
 .la-group > span {
-  --size: calc(43 * var(--unit));
+  --size: calc(50 * var(--unit));
 
   z-index: calc(9 - var(--at));
   flex: none;
@@ -60,10 +60,10 @@
     backwards;
 }
 .la-group > span:nth-child(1) {
-  --size: calc(64 * var(--unit));
+  --size: calc(54 * var(--unit));
 }
 .la-group > span:nth-child(n + 4) {
-  --size: calc(32 * var(--unit));
+  --size: calc(34 * var(--unit));
 }
 /* Alone, the photo is as large as it is sharp. */
 .la-group[data-many='1'] {
@@ -76,17 +76,22 @@
   --wide: 100;
 }
 .la-group[data-many='3'] {
-  --wide: 138;
+  --wide: 142;
 }
 .la-group[data-many='4'] {
-  --wide: 166;
+  --wide: 171;
 }
 .la-group .tp-face {
   width: var(--size);
   height: var(--size);
   border: max(3px, 0.9cqh) solid #fff;
   box-shadow: 0 2.6cqh 4cqh -1.4cqh rgb(5 8 40 / 0.65);
+  transition: height 0.45s cubic-bezier(0.25, 1.35, 0.45, 1);
   font-size: calc(var(--size) * 0.34);
+}
+/* It goes up to its step as the 3x4 comes. */
+.la-group .tp-face[data-by='portrait'] {
+  height: calc(var(--size) * 4 / 3);
 }
 /* Until a photo comes, its place has the blue they are all taken on. */
 .la .tp-face {
@@ -956,6 +961,9 @@
     ) {
     animation: none;
   }
+  .la-group .tp-face {
+    transition: none;
+  }
   .la-blocks[data-state='out'] {
     display: none;
   }
@@ -985,11 +993,11 @@
 
     padding: 112px 16px 14px;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: calc(67 * var(--vw)) auto;
+    grid-template-rows: calc(71 * var(--vw)) auto;
   }
   .la .th-set .th-big {
     top: 0;
-    font-size: min(51cqh, 92cqw / var(--ems));
+    font-size: min(48cqh, 92cqw / var(--ems));
   }
   .la .th-info {
     padding: 12px 0 0;
@@ -1002,15 +1010,15 @@
     margin: 0;
   }
   .la-group > span {
-    --size: 25cqw;
+    --size: 27cqw;
 
     margin-inline: -2.6cqw;
   }
   .la-group > span:nth-child(1) {
-    --size: 34cqw;
+    --size: 31cqw;
   }
   .la-group > span:nth-child(n + 4) {
-    --size: 19cqw;
+    --size: 18cqw;
   }
   .la-group[data-many='1'] > span {
     --size: 36cqw;

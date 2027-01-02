@@ -1,3 +1,4 @@
+import type { LessonPieceV1 } from '../../../../shared/teachers/lesson-sheet-v1';
 import { plainV1 } from '../../../../shared/teachers/names-v1';
 import { SCHOOL, type SchoolClass } from '../../school';
 import { subjectName } from '../../subjects';
@@ -37,11 +38,22 @@ export function titleOf({ kind, way, number, term, year }: Made, of: Of): string
 }
 const ofYear = ({ subject, label }: SchoolClass) =>
   SCHOOL.classes.filter((one) => one.subject === subject && one.label.startsWith(label[0]!));
-/** Of a title in the way of the school; null of any other. */
+/** What a title says that it is of, however it is written: "II ATIVIDADE", "Primeira atividade", "Prova de maio". */
+const KIND = new RegExp(
+  String.raw`^(?:(?:${ORDINAL}) )?(?:(atividades?)|provas?|provinha|avaliac(?:ao|oes)|simulado)\b`,
+  'u',
+);
 export function gradedOf(title: string): Graded | null {
-  if (/^(?:[IVX]+ )?ATIVIDADE\b/u.test(title)) return 'activity';
-  return /^AVALIAÇÃO(?: |$)/u.test(title) ? 'test' : null;
+  const found = KIND.exec(plainV1(title).trim());
+  return found && (found[1] ? 'activity' : 'test');
 }
+type TitlePiece = Extract<LessonPieceV1, { is: 'title' }>;
+/** With another title, which may say that the test is an activity: a plan and a text are still what they are. */
+export const titled = (piece: TitlePiece, text: string): TitlePiece => ({
+  ...piece,
+  text,
+  of: piece.of === 'test' || piece.of === 'activity' ? (gradedOf(text) ?? piece.of) : piece.of,
+});
 /** "C e D", of the classes that were said, when the teacher has others of that year. */
 export function roomsOf(labels: readonly string[], group: SchoolClass): string {
   const own = ofYear(group);

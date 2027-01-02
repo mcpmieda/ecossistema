@@ -14,6 +14,8 @@ export const PHOTO_AVATAR_BATCH_MAX_V1 = 16;
 export const photoAvatarBatchRequestV1 = z
   .object({
     version: z.literal(1),
+    /** The 3x4 of each student in place of the avatar, to the same readers: none for who has no 3x4. */
+    variant: z.literal('portrait').optional(),
     subjects: z.array(photoAdminSubjectV1).min(1).max(PHOTO_AVATAR_BATCH_MAX_V1),
     /** Per subject, in order: the SHA-256 of the image the browser already holds, or null. */
     known: z

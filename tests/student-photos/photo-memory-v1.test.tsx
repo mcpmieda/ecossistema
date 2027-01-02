@@ -18,6 +18,7 @@ import {
   type PhotoAvatarBatchItemV1,
 } from '../../shared/student-photos/avatar-batch-v1';
 import type { PhotoAdminSubjectV1 } from '../../shared/student-photos/admin-http-v1';
+import { photoImageUrlV1 } from '../../shared/student-photos/catalog-v1';
 
 const account = (n: number) => '10000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const subject = (n: number) => ({
@@ -242,6 +243,30 @@ it('asks ahead for the first rows of a list so they mount with their photos', as
   expect(images(view)).toHaveLength(3);
   await settle();
   expect(fetcher).toHaveBeenCalledTimes(1);
+});
+
+it('reads the 3x4 together, apart from the avatars, and keeps one for each', async () => {
+  const fetcher = vi.fn(async (_url: string, init?: RequestInit) =>
+    together(asked(init).map(webp)),
+  );
+  vi.stubGlobal('fetch', fetcher);
+  const photo = (n: number, variant: 'avatar' | 'portrait') => ({
+    url: photoImageUrlV1(subject(n), variant),
+    subject: subject(n),
+  });
+  primePhotoMemoryV1([
+    photo(41, 'avatar'),
+    photo(41, 'portrait'),
+    photo(42, 'avatar'),
+    photo(42, 'portrait'),
+  ]);
+  await waitFor(() => expect(created).toHaveBeenCalledTimes(4));
+  const read = fetcher.mock.calls.map(([, init]) => {
+    const { variant } = JSON.parse(String(init?.body)) as { variant?: string };
+    return [variant ?? 'avatar', asked(init)];
+  });
+  expect(read).toHaveLength(2);
+  expect(Object.fromEntries(read)).toEqual({ avatar: [41, 42], portrait: [41, 42] });
 });
 
 it('reads an avatar of a given revision alone, not in the joint read', async () => {

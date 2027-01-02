@@ -28,14 +28,14 @@ const emsIn = (letter: string) => {
 const IN_FRONT = 5;
 const ORDER = [3, 2, 4, 1, 5];
 
-/** Who it is about, as in the photo of a class. */
+/** Who it is about, as on a podium: the first in the middle, by their 3x4, and the others a step lower to each side. */
 export function Portraits({ students }: Readonly<{ students: readonly Student[] }>) {
   const shown = [...new Map(students.map((one) => [one.id, one])).values()].slice(0, IN_FRONT);
   return (
     <span className="th-object la-group" data-many={shown.length}>
       {shown.map((student, at) => (
         <span key={student.id} style={{ order: ORDER[at], '--at': at } as CSSProperties}>
-          <Face student={student} size="lg" isEager />
+          <Face student={student} size="lg" isEager isTall={at === 0 && shown.length > 1} />
         </span>
       ))}
     </span>

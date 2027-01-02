@@ -134,6 +134,7 @@ import {
   roomsOf,
   termIn,
   termOfPlace,
+  titled as titledAs,
   titleIn,
   titleOf,
   titleGiven,
@@ -2503,7 +2504,7 @@ export function useAssistant({
     const title = page === 'folha' ? titleGiven(text, { group: its, term }) : null;
     const old = sheet.find(({ piece }) => piece.is === 'title');
     if (!title || old?.piece.is !== 'title') return null;
-    lesson.write(old.id, { ...old.piece, text: title });
+    lesson.write(old.id, titledAs(old.piece, title));
     const line = `O título agora é “${title}”.`;
     note(line, 'show', true);
     rememberWritten(text, line, false);
@@ -2544,10 +2545,10 @@ export function useAssistant({
     const line = 'Fechei a folha. Ela não está na Nuvem.';
     setAnswer({ kind: 'said', line, mood: 'back', read: true, action: { label: UNDO, act } });
   };
-  // Its file was deleted: it is never made again by itself.
-  const isGone = lesson.filing.isGone === true;
+  // Its file was deleted, or has what somebody else wrote: another one is never made by itself.
+  const { lost } = lesson.filing;
   useEffect(() => {
-    if (!isGone) return;
+    if (!lost) return;
     const again = async () => {
       rest();
       void tellFiled(lesson.save(), '');
@@ -2555,11 +2556,11 @@ export function useAssistant({
     };
     setAnswer({
       kind: 'said',
-      line: 'O arquivo desta folha foi apagado na Nuvem. Salvo de novo?',
+      line: `${lost.line} ${lost.asks}`,
       mood: 'ask',
       read: true,
       cards: [
-        { label: 'Salvar de novo', action: null, act: again },
+        { label: lost.yes, action: null, act: again },
         {
           label: 'Fechar a folha',
           action: null,
@@ -2570,7 +2571,7 @@ export function useAssistant({
         },
       ],
     });
-  }, [isGone]);
+  }, [lost]);
   /** "Apaga isso" is of what was just written: the sheet is never emptied for it. */
   const forgets = (wanted: string): boolean => {
     if (!isToForget(wanted)) return false;

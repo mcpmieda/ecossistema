@@ -188,7 +188,7 @@ async function serveAvatarBatchV1(
   const images = await readAvatarBatchV1(
     batch.subjects,
     {
-      families: (subjects) => repository.avatarFamilies(subjects),
+      families: (subjects) => repository.avatarFamilies(subjects, batch.variant === 'portrait'),
       read: (asset, signal) => storage.read(asset, signal),
       authorize: async () => {
         request.signal.throwIfAborted();

@@ -10,14 +10,15 @@ import { SCHOOL } from '../../school';
 import { writeLesson, type LessonEnd } from '../../server';
 import { hearDrops } from '../../cloud/cloud-server';
 import { deviceOwner, deviceStore, keepIn } from '../device';
-import { file, takeOut, whyNotFiled, type Filed, type Sheet } from './filing';
+import { file, takeOut, whyNotFiled, type Filed, type Lost, type Sheet } from './filing';
 import { USUAL, type Look } from './paper';
+import { titled } from './titles';
 
 /** What is on the page. */
 type Kept = Sheet & {
   /** Which one it is: with each new one that is asked it is another. */
   id: number;
-  /** It was taken out of the Nuvem, here or there: it goes back only when the teacher says so. */
+  /** It was taken out of the Nuvem, here or there, or its file has what somebody else wrote: it goes back only when the teacher says so. */
   isOut: boolean;
 };
 const NOTHING: Kept = {
@@ -33,8 +34,13 @@ const NOTHING: Kept = {
 };
 /** On this device, with where it is in the Nuvem, and whether that is how it is now. */
 type OnDevice = Kept & { filed?: Filed | null; isBehind?: boolean };
-/** Whether it is in the Nuvem; `why` it is not, or not as it is now. `isGone`: it was there, and was deleted. */
-export type Filing = { state: 'none' | 'going' | 'there'; why: string | null; isGone?: boolean };
+/** Whether it is in the Nuvem; `why` it is not, or not as it is now. `lost`: it was there, and the file is not of it any
+ * more. */
+export type Filing = {
+  state: 'none' | 'going' | 'there';
+  why: string | null;
+  lost?: Lost | null;
+};
 const NOT_THERE: Filing = { state: 'none', why: null };
 const THERE: Filing = { state: 'there', why: null };
 /** After the last of what is changed by hand, for all of it to go at once. */
@@ -136,15 +142,15 @@ export function useLesson() {
     const now = latest.current;
     setFiling({ state: 'going', why: null });
     /** Only of the one that is on the page, and with no other on the way. */
-    const tell = (why: string | null, isGone = false) => {
+    const tell = (why: string | null, lost: Lost | null = null) => {
       const isHere = latest.current.id === now.id;
       if (why !== null || (isHere && latest.current !== now)) behind.current.add(now.id);
       else behind.current.delete(now.id);
       if (!isHere) return;
-      if (isGone) put({ ...latest.current, isOut: true });
+      if (lost) put({ ...latest.current, isOut: true });
       keep();
       if (queue.current !== going) return;
-      setFiling({ state: filed.current.has(now.id) ? 'there' : 'none', why, isGone });
+      setFiling({ state: filed.current.has(now.id) ? 'there' : 'none', why, lost });
     };
     const going = queue.current.then(async () => {
       if (dropped.current.has(now.id)) return null;
@@ -157,10 +163,10 @@ export function useLesson() {
         tell(null);
         return null;
       } catch (cause) {
-        const { line, isLost, isGone } = whyNotFiled(cause);
-        if (isLost) filed.current.delete(now.id);
+        const { line, lost } = whyNotFiled(cause);
+        if (lost) filed.current.delete(now.id);
         // Nor is it made again by itself.
-        tell(line, isGone && wasThere);
+        tell(line, wasThere ? lost : null);
         return line;
       }
     });
@@ -301,12 +307,11 @@ export function useLesson() {
             if (event.do === 'put' && start.sheet.length) setChanged(event.id);
           }
           waiting.current = null;
-          const isNamed = title && event.do === 'put' && event.piece.is === 'title';
-          const change = isNamed ? { ...event, piece: { ...event.piece, text: title } } : event;
-          put({
-            ...latest.current,
-            sheet: withChangeV1(latest.current.sheet, change as typeof event),
-          });
+          const change =
+            title && event.do === 'put' && event.piece.is === 'title'
+              ? { ...event, piece: titled(event.piece, title) }
+              : event;
+          put({ ...latest.current, sheet: withChangeV1(latest.current.sheet, change) });
         },
         own.signal,
       );
