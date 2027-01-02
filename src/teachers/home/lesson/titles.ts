@@ -136,7 +136,7 @@ const CHANGES = 'mud(?:a|ar|e)|tro(?:ca|car|que)|alter(?:a|ar|e)';
 const GIVEN = new RegExp(
   String.raw`(?:^|[\s,.;])(?:${[
     String.raw`(?:o )?(?:t[ií]tulo|nome)(?: d\p{L}{1,4}(?: \p{L}{4,})?)?(?: ${IS}|:)`,
-    String.raw`(?:${PUTS}|${CHANGES}) o (?:t[ií]tulo|nome)(?: (?:para|pra|por|de|como|assim))?`,
+    `(?:${PUTS}|${CHANGES}) o (?:t[ií]tulo|nome)(?: (?:para|pra|por|de|como|assim))?`,
     String.raw`cham[ae]r?(?: (?:ela|ele|isso|a \p{L}+))?(?: de)?`,
   ].join('|')})[\s:]+(.+)$`,
   'iu',

@@ -835,10 +835,9 @@ function besideOf(
   const them = groups.flatMap((group) => eachIn(group, known)).filter(isThem);
   const hasAny = (when: Period) => them.some((one) => valueOf(one, measure, when) !== null);
   // With no grade in the trimester there is nothing to compare: it is the last one that has any.
-  const last = periods()
-    .filter((when) => Number(when) < Number(asked) && hasAny(when))
-    .at(-1);
-  const period = isOfDays || hasAny(asked) ? asked : (last ?? asked);
+  const before = periods().filter((when) => Number(when) < Number(asked));
+  before.reverse();
+  const period = isOfDays || hasAny(asked) ? asked : (before.find(hasAny) ?? asked);
   const rows = them
     .map((one) => ({ ...one, value: valueOf(one, measure, period) }))
     .sort((a, b) => (b.value ?? -1) - (a.value ?? -1));
