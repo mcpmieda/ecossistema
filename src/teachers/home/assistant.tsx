@@ -1033,7 +1033,7 @@ export function useAssistant({
     if (!last) return setAnswer({ kind: 'said', line: 'Não há nada para desfazer.' });
     if (isLately(last)) return undoIt(last);
     const act = async () => {
-      undoIt(last);
+      await undoIt(last);
       return cameOf('', UNREAD, true);
     };
     setAnswer({
@@ -1204,7 +1204,7 @@ export function useAssistant({
     if (current?.marks.size && says(YES, wanted) && !isHeld(text)) agree();
     else if (waits(current) && says([...DROP, ...NO], wanted)) decline(current, wanted);
     else if (says(BACK, wanted) && work.isOpen()) fail(WORK_FIRST);
-    else if (says(BACK, wanted)) goBack();
+    else if (says(BACK, wanted)) void goBack();
     else if (says(REDO, wanted)) redo();
     else if (says(SHUT, wanted)) shut();
     else if (says(THANKS, wanted)) setAnswer({ kind: 'said', line: 'De nada!', mood: 'cheer' });
