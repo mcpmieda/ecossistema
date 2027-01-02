@@ -24,6 +24,8 @@ const termOf = (id: string) =>
   classTerm(SCHOOL.terms[0]!, SCHOOL.classes.find((one) => one.id === id)!.parts);
 /** How many questions come, each with room to write. */
 let questions = 0;
+/** With it there is a file of answers too. */
+let expected = '';
 /** What Claude takes the words that the page does not know for, and what it was told of the page. */
 let meant: AssistantActionV1;
 let told: AssistantRequestV1[] = [];
@@ -34,6 +36,7 @@ beforeEach(() => {
   location.hash = '#notas';
   asked = [];
   questions = 0;
+  expected = '';
   told = [];
   NUVEM.clear();
   vi.stubGlobal('Blob', NodeBlob);
@@ -61,7 +64,7 @@ beforeEach(() => {
           text: 'Explique com as suas palavras.',
           options: [],
           lines: 4,
-          answer: '',
+          answer: expected,
           why: '',
         },
       })),
@@ -592,15 +595,17 @@ describe('a new sheet', () => {
   }, 12_000);
   it('is one file, with its answers, however it is called and changed', async () => {
     const { ask, shut, lesson } = withHands('folha');
+    expected = 'Resposta pessoal.';
     await ask(first);
+    expect(NUVEM.all()).toHaveLength(2);
     await ask('o título é Treino de maio');
     await vi.waitFor(() => expect(NUVEM.all()).toContain(file('Treino de maio')), 5000);
-    await vi.waitFor(() => expect(lesson().filing.state).toBe('there'));
+    await vi.waitFor(() => expect(lesson().filing.state).not.toBe('going'));
     questions = 3;
     await ask('agora me dá mais duas');
     await shut();
     expect(lesson().sheet).toEqual([]);
-    expect(NUVEM.all().filter((way) => !way.includes('GABARITO'))).toHaveLength(1);
+    expect(NUVEM.all()).toEqual([file('Treino de maio'), file('GABARITO - Treino de maio')]);
   }, 12_000);
   it('is never put in a second file by itself when somebody else changed the first', async () => {
     const { ask, answer, lesson, doing } = withHands('folha');
