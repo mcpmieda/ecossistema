@@ -40,6 +40,8 @@ vi.stubGlobal(
 );
 const asked: AssistantRequestV1[] = [];
 let claude: AssistantAnswerV1 = { state: 'off' };
+/** What is answered first, one each time. */
+const first: AssistantAnswerV1[] = [];
 globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestInit) => {
   const url = String(address);
   if (url.includes('/teachers-aloud')) return Response.json({ state: 'away' });
@@ -47,7 +49,7 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
   if (options?.method !== 'POST') return Response.json(url.includes('faltas') ? {} : invented());
   if (!url.includes('pedido')) return Response.json({ state: 'kept' });
   asked.push(JSON.parse(String(options.body)) as AssistantRequestV1);
-  return Response.json(claude);
+  return Response.json(first.shift() ?? claude);
 });
 
 let Portal: ComponentType<{ now: number; onLeave: () => void }>;
@@ -166,6 +168,24 @@ it('changes the page of the answer when more of it is asked, and does not say it
   expect(document.querySelector('[data-state="in"] [data-tile="parts"] h3')!.textContent).toMatch(
     /^Na prova foi pior\. /u,
   );
+});
+it('puts on the page what Claude answers after seeing the grades, each thing where it is of', async () => {
+  await say('quem tem mais pontos em todas as turmas?');
+  const cards = () => [
+    ...document.querySelectorAll('.la-blocks[data-state="in"] .la-card[data-who]'),
+  ];
+  const [one, two] = cards().map((card) => card.getAttribute('data-who')!.replace(' ', ':'));
+  const line = `{${one}} caiu na prova. {${two}} tem 11 faltas.`;
+  first.push(claudeSays({ do: 'study', classes: [], who: [one!, two!], when: '' }));
+  claude = claudeSays({ do: 'say', line });
+  await say('o que eu preciso saber sobre esses alunos pro conselho?');
+  expect([asked.length, balloon()]).toEqual([2, '']);
+  const told = cards().map((card) => [card.getAttribute('data-told') === 'true', card.textContent]);
+  expect(told.slice(0, 2)).toEqual([
+    [true, expect.stringContaining('caiu na prova.')],
+    [true, expect.stringContaining('tem 11 faltas.')],
+  ]);
+  expect(told.slice(2).some(([isTold]) => isTold)).toBe(false);
 });
 it('puts two students side by side for nothing, and goes on with them', async () => {
   const title = () => document.querySelector('.th-scene[data-state="in"] h2')!.textContent;

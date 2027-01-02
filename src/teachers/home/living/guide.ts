@@ -1,10 +1,11 @@
 import { plainV1, REFS_V1 } from '../../../../shared/teachers/names-v1';
+import { capital } from '../measures';
 import { asWords, setOf } from '../wordings';
 import type { PieceId } from './pieces';
 
 /*
  * What Claude wrote of the answer in sight goes to where it belongs on the page: of one student to them, of a thing that
- * has a piece to that piece, and what is left under the title. So does "fale sobre eles", which needs nobody to answer it.
+ * has a piece to that piece, also when it names several, and what is left under the title. So does "fale sobre eles", which needs nobody to answer it.
  */
 export type Guide = {
   /** Under the title. */
@@ -33,6 +34,18 @@ const OF: readonly (readonly [RegExp, readonly PieceId[]])[] = [
   [asWords('turmas?'), ['places', 'classes', 'against']],
   [asWords('media|minimo|abaixo|acima'), ['spread', 'below', 'against']],
 ];
+/** The piece for a sentence: of what it says first, of those that are there. */
+function pieceFor(text: string, shown: readonly PieceId[]): PieceId | undefined {
+  const plain = plainV1(text);
+  return OF.map(([words, ids]) => ({ at: plain.search(words), ids }))
+    .filter(({ at }) => at >= 0)
+    .sort((one, other) => one.at - other.at)
+    .flatMap(({ ids }) => ids)
+    .find((id) => shown.includes(id));
+}
+const LEAD = 'lead';
+const ENDED = /[.!?…:]$/u;
+const LISTED = /^(?:[-•*]|\d{1,3}[.)])\s/u;
 /** The sentences, each where it is of. `shown` are the students and the pieces that are there. */
 export function guideOf(
   line: string,
@@ -40,36 +53,47 @@ export function guideOf(
   /** Puts the names in. */
   named: (text: string) => string = (text) => text,
 ): Guide {
-  const people = new Map<string, string[]>();
-  const pieces = new Map<PieceId, string[]>();
-  const lead: string[] = [];
-  const put = <Key>(where: Map<Key, string[]>, key: Key, text: string) =>
-    where.set(key, [...(where.get(key) ?? []), text]);
-  for (const raw of line.split(/(?<=[.!?])\s+|\n+|;\s+/u)) {
-    const text = raw.replace(/^[-•*\d.)\s]+(?=\S)/u, '').trim();
-    if (!text) continue;
-    const who = [
-      ...new Set([...text.matchAll(REFS_V1)].map(([, label, number]) => `${label} ${number}`)),
-    ];
-    const [one] = who;
-    const plain = plainV1(text);
-    const piece = OF.filter(([words]) => words.test(plain))
-      .flatMap(([, ids]) => ids)
-      .find((id) => shown.pieces.includes(id));
-    if (one && who.length === 1 && shown.people.includes(one)) put(people, one, text);
-    else if (!who.length && piece && lead.length) put(pieces, piece, text);
-    else lead.push(text);
-  }
-  const joined = <Key extends string>(where: Map<Key, string[]>) =>
-    Object.fromEntries([...where].map(([key, texts]) => [key, named(texts.join(' '))])) as Record<
-      Key,
-      string
-    >;
-  return {
-    lead: named(lead.join(' ')),
-    people: joined(people),
-    pieces: joined(pieces),
+  /** What is told under the title, in each piece and of each student. */
+  const texts = new Map<string, string[]>();
+  let last = LEAD;
+  const placeOf = (text: string, goesOn: boolean): string => {
+    const who = [...text.matchAll(REFS_V1)].map(([, label, number]) => `${label} ${number}`);
+    const [one] = new Set(who);
+    if (one && new Set(who).size === 1 && shown.people.includes(one)) return one;
+    const piece = pieceFor(text, shown.pieces);
+    // After a semicolon, with nobody named, it goes on about whoever came before.
+    if (!one && goesOn && (shown.people.includes(last) || !piece)) return last;
+    // What comes first is of the whole answer.
+    return piece && texts.size ? piece : LEAD;
   };
+  const parts = line
+    .split('\n')
+    .flatMap((one) =>
+      one
+        .trim()
+        .replace(LISTED, '')
+        .split(/(?<=[.!?])\s+/u),
+    )
+    .flatMap((sentence) =>
+      sentence.split(/;\s+/u).map((text, at) => [text.trim(), at > 0] as const),
+    )
+    .filter(([text]) => text);
+  for (const [text, goesOn] of parts) {
+    const place = placeOf(text, goesOn);
+    const there = texts.get(place) ?? [];
+    if (goesOn && place === last) there.push(`${there.pop()}; ${text}`);
+    else there.push(capital(text));
+    texts.set(place, there);
+    last = place;
+  }
+  const told = <Key extends string>(places: readonly Key[]) =>
+    Object.fromEntries(
+      places.flatMap((place) => {
+        const all = texts.get(place)?.map((text) => (ENDED.test(text) ? text : `${text}.`));
+        return all ? [[place, named(all.join(' '))]] : [];
+      }),
+    ) as Record<Key, string>;
+  return { lead: told([LEAD])[LEAD] ?? '', people: told(shown.people), pieces: told(shown.pieces) };
 }
 
 const ASKS = asWords(

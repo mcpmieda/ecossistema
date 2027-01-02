@@ -105,7 +105,7 @@ function actOf(
     onOpen,
   }: { id: string; more: Besides; known: Known; light: Light; onOpen: OnOpen },
 ): Act {
-  const term = Number(draws.action.when) || null;
+  const term = Number(draws.kind === 'students' ? draws.counted.period : draws.action.when) || null;
   const guide = (shown: Parameters<typeof guideOf>[1]) =>
     more.line ? guideOf(more.line, shown, (text) => withNames(text, known.grades)) : NO_GUIDE;
   if (draws.kind !== 'student') {

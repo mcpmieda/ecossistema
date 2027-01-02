@@ -32,7 +32,7 @@ const MOST = 8;
 export function besideIn(
   masked: string,
   label: string | undefined,
-  isThere: (label: string, number: number) => boolean,
+  isOurs: (label: string) => boolean,
   shown: ClassTerm,
 ): ActionV1<'student'> | null {
   if (!COMPARES.test(plainV1(masked))) return null;
@@ -42,7 +42,8 @@ export function besideIn(
   for (const [all, number, year, letter] of [...masked.matchAll(ONE)].reverse()) {
     if (year) own = `${year}${letter!.toUpperCase()}`;
     else if (all.endsWith(' ')) own = label;
-    if (!own || !isThere(own, Number(number))) return null;
+    // Of a number that nobody has, the page says so.
+    if (!own || !isOurs(own)) return null;
     const at = said.lastIndexOf(all);
     said = `${said.slice(0, at)}{${own}:${Number(number)}} ${said.slice(at + all.length)}`;
   }

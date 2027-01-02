@@ -770,8 +770,22 @@ const OF_DOCUMENT = asWords(
   'resum[a-z]*|corrig[a-z]*|corrij[a-z]*|le|leia|ler|escrev[a-z]*|acrescent[a-z]*|adicion[a-z]*',
   'troc[a-z]*|substitu[a-z]*|fim|final|comeco|inicio|salv[a-z]*|documento|arquivo',
 );
+/** "Muda a turma para 8º B", "a turma é o 8º B": with a document open it is of what is over it, whoever teaches there. */
+const HEAD_NAME =
+  '(?:turma|serie|ano|disciplina|materia|componente|professora?|valor|data)(?! (?:tod[ao]|inteir[ao]))';
+const OF_HEADING = new RegExp(
+  any(
+    String.raw`\b(?:mud|alter|corrig|corrij|atualiz|coloc|bot|preench|tir|apag|deix)[a-z]* (?:a|o|na|no) ${HEAD_NAME}\b`,
+    String.raw`\b(?:poe|por|ponha) (?:a|o|na|no) ${HEAD_NAME}\b`,
+    String.raw`^(?:a|o) ${HEAD_NAME} (?:agora )?(?:e|vai ser|passa a ser|fica)\b`,
+  ),
+  'u',
+);
 /** Whether it is of what is written in the document that is open. */
-export const isOfDocument = (text: string) => OF_DOCUMENT.test(plainV1(text));
+export const isOfDocument = (text: string) => {
+  const plain = plainV1(text);
+  return OF_DOCUMENT.test(plain) || OF_HEADING.test(plain);
+};
 /** What is done with files, and not with what is written in them. */
 const OF_FILES = asWords(
   'pastas?|lixeira|nuvem|professor[a-z]*|colegas?|imprim[a-z]*|renome[a-z]*|abr(?:e|ir|a)',
