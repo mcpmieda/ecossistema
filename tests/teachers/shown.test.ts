@@ -127,6 +127,11 @@ describe('the tool of it', () => {
     expect(data).toEqual({ do: 'show', ...readShowV1(PAGE) });
     expect(SHOW_V1.safeParse({ do: 'show' }).success).toBe(true);
   });
+  it('has an example in its form, with nothing left out', () => {
+    const example = JSON.parse(/^- Exemplo.*?: (\{.*\})$/mu.exec(ABOUT_SHOW_V1)![1]!) as object;
+    const { page, data } = readShowV1(example);
+    expect([page.length, Object.keys(data)]).toEqual([3, ['u']]);
+  });
   it('says every drawing, way, look and colour there is', () => {
     for (const name of [...DRAWS_V1, ...FLOWS_V1, ...LOOKS_V1, ...TONES_V1])
       expect(ABOUT_SHOW_V1).toMatch(new RegExp(`\\b${name}\\b`, 'u'));

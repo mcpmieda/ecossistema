@@ -5,10 +5,10 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { readShowV1 } from '../../shared/teachers/shown-v1';
 import type { Known } from '../../src/teachers/home/answers';
 import { compose, isPage } from '../../src/teachers/home/composed/compose';
+import { AnswerPage } from '../../src/teachers/home/composed/answer-page';
 import { ComposedPage } from '../../src/teachers/home/composed/page';
 import { growsPage, outlineNow, showPage } from '../../src/teachers/home/composed/show';
 import { plainOf } from '../../src/teachers/home/composed/truth';
-import { LivingPage } from '../../src/teachers/home/living/page';
 import { nameIn, partToType, standingOf } from '../../src/teachers/home/standing';
 import { classTerm, openSchool, pointsText, SCHOOL, type Grades } from '../../src/teachers/school';
 
@@ -108,7 +108,7 @@ describe('what Claude writes on a page', () => {
     expect(left('Os dois se abraçam.').said).toBe('Os dois se abraçam.');
   });
   it('names nobody by itself', () => {
-    const [{ name }] = SCHOOL.classes[0]!.students as [{ name: string }];
+    const { name } = SCHOOL.classes[0]!.students[0]!;
     expect(left(`Fale com ${name.split(' ')[0]} hoje.`).said).toBe('');
     expect(left('Fale com {8A:999} hoje.').said).toBe('');
   });
@@ -242,7 +242,7 @@ describe('the page Claude asks for', () => {
   const action = (show: object) => readShowV1({ title: 'Uma', data: { a: SUM }, ...show });
   const mounted = () => {
     location.hash = '#hoje';
-    render(<LivingPage known={known()} onOpen={() => undefined} onAsk={() => undefined} />);
+    render(<AnswerPage known={known()} onOpen={() => undefined} onAsk={() => undefined} />);
   };
   it('opens, and it is told what is there and what was left out', () => {
     mounted();

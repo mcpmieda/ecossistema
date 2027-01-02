@@ -6,7 +6,7 @@ import {
   type ShownV1,
   type ShowV1,
 } from '../../../../shared/teachers/shown-v1';
-import { Unread, type Known } from '../answers';
+import type { Known } from '../answers';
 import type { DoneOne } from '../agent';
 import { onAsked, openAnswer, stepNow, tellAll } from '../living/steps';
 import { compose, isPage, type Composed, type From } from './compose';
@@ -16,7 +16,13 @@ import { rowsIn } from './series';
  * The pages that Claude drew in this visit, each one a step of the browser as any other answer, and what Claude is told of
  * them: what there is now, by its place, and what was left out and why.
  */
-type Page = { shown: ShownV1; from: From; isGrowing?: boolean };
+type Page = {
+  shown: ShownV1;
+  from: From;
+  isGrowing?: boolean;
+  /** How the year ended, as it was read for it. */
+  finals?: Known['finals'];
+};
 const pages = new Map<number, Page>();
 const pageNow = () => pages.get(stepNow());
 /** The one in the address; nothing when the answer there is drawn by the portal. */
@@ -74,17 +80,12 @@ export function showPage(action: ShowV1, from: From, known: Known): DoneOne {
   const { drop: _, ...own } = action;
   const shown = isChange ? withShowV1(now.shown, action) : own;
   const of = isChange ? { ...from, told: [...now.from.told, ...from.told] } : from;
-  let composed: Composed;
-  try {
-    composed = compose(shown, of, known);
-  } catch (cause) {
-    if (!(cause instanceof Unread)) throw cause;
-    return { isDone: false, told: 'Como o ano terminou ainda não foi lido. Use study antes.' };
-  }
+  // Whoever asks reads how the year ended, when it takes that, and asks again (`Unread`).
+  const composed = compose(shown, of, known);
   if (!isPage(composed))
     return { isDone: false, told: `Nada disso dá para mostrar.\n${toldOf(composed)}` };
   if (!isChange) openAnswer(null);
-  pages.set(stepNow(), { shown, from: of });
+  pages.set(stepNow(), { shown, from: of, finals: known.finals });
   tellAll();
   return { isDone: true, told: toldOf(composed) };
 }
