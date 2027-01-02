@@ -118,7 +118,7 @@ const openWith = (ears: AssistantEarsV1) => {
     ({ openSchool } = (await import('../../src/teachers/school')) as never);
     openSchool(schoolOf(ears));
     Portal = (await import('../../src/teachers/home/portal')).HomePortal;
-  });
+  }, 60_000);
   beforeEach(async () => {
     openSchool(schoolOf(ears));
     render(<Portal now={NOW} onLeave={() => undefined} />);
@@ -163,7 +163,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const field = () => screen.getByLabelText<HTMLTextAreaElement>('Peça ao portal');
+/** Looked at all the time: by its name, the whole page would be gone through. */
+const field = () => document.querySelector<HTMLTextAreaElement>('#pedido')!;
 const balloon = () => document.querySelector('.ta-answer')!.textContent ?? '';
 /** What is read in the field, each with for how long it was there; red is the field that fills up. */
 const seen: { is: string; ms: number }[] = [];

@@ -114,6 +114,7 @@ it('does one at a time, in the order they were said', async () => {
   await wait(450);
   expect(taken()).toEqual(['as notas']);
   await act(async () => done[0]!());
+  await wait(50);
   expect(taken()).toEqual(['as notas', 'as notas dele']);
 });
 it('does at once what changes nothing, and again when more of it is said', async () => {

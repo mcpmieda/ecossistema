@@ -12,6 +12,10 @@
 .ta-field:not([data-look='off'], [data-look='touched']) textarea {
   min-height: calc(2 * 20px + 14px);
 }
+/* And the second line, as it comes, does not push the first one up. */
+.ta-field[data-voice='false'][data-words='true'] textarea {
+  align-content: start;
+}
 .ta-field:is([data-look='ready'], [data-look='hearing'], [data-look='writing']) textarea {
   box-shadow: inset 0 0 0 1.5px rgb(255 90 98 / 0.6);
 }
