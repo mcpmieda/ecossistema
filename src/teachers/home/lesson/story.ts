@@ -1,0 +1,88 @@
+import type { LessonPieceV1, LessonSheetV1 } from '../../../../shared/teachers/lesson-sheet-v1';
+import type { Look } from './paper';
+import { pointsOf } from './worth';
+
+/*
+ * What was done to a sheet, each thing in plain words, for the teacher to see and to go back to (BN-DEC-230). It is read of
+ * the sheet before and after: nobody has to say what they did.
+ */
+export type Told = { readonly sheet: LessonSheetV1; readonly look: Look };
+const BEGINNING = 32;
+const beginsWith = (text: string) => {
+  const line = text.replace(/\s+/gu, ' ').trim();
+  return line.length > BEGINNING ? `${line.slice(0, BEGINNING).trimEnd()}…` : line;
+};
+const NAMES = { section: 'a parte', text: 'o texto', item: 'o item' } as const;
+/** "Questão 3", by the number it has in this sheet. */
+function calledIn(sheet: LessonSheetV1): Map<number, string> {
+  let number = 0;
+  return new Map(
+    sheet.map(({ id, piece }) => {
+      if (piece.is === 'question') {
+        number += 1;
+        return [id, `a questão ${number}`];
+      }
+      if (piece.is === 'title') return [id, 'o título'];
+      return [id, `${NAMES[piece.is]} “${beginsWith(piece.text)}”`];
+    }),
+  );
+}
+/** What of a question is another now. */
+function changedOf(was: LessonPieceV1, now: LessonPieceV1): string | null {
+  if (was.is !== 'question' || now.is !== 'question') return null;
+  const parts = [
+    was.text !== now.text && 'enunciado',
+    was.options.join('\n') !== now.options.join('\n') && 'alternativas',
+    was.lines !== now.lines && 'linhas',
+    (was.answer !== now.answer || was.why !== now.why) && 'resposta',
+    was.worth !== now.worth && 'valor',
+  ].filter((one) => one !== false);
+  return parts.length ? parts.join(', ') : null;
+}
+const COLUMNS = { 1: 'uma coluna', 2: 'duas colunas' } as const;
+const SPACES = { tight: 'menos espaço', usual: 'espaço normal', wide: 'mais espaço' } as const;
+function lookTold(was: Look, now: Look): string[] {
+  return [
+    was.columns !== now.columns &&
+      (now.columns ? COLUMNS[now.columns] : 'colunas conforme o tamanho'),
+    was.space !== now.space && SPACES[now.space],
+  ].filter((one) => one !== false);
+}
+const capital = (text: string) => text.charAt(0).toLocaleUpperCase('pt-BR') + text.slice(1);
+/** As many as are told one by one. */
+const FEW = 3;
+const many = (names: readonly string[], what: string, all: string) =>
+  names.length > FEW ? [`${all}: ${names.length}`] : names.map((name) => `${what} ${name}`);
+
+function worthTold(was: LessonPieceV1 | undefined, now: LessonPieceV1 | undefined): string[] {
+  if (was?.is !== 'title' || now?.is !== 'title' || was.worth === now.worth) return [];
+  return [now.worth ? `vale ${pointsOf(now.worth)}` : 'ficou sem valor'];
+}
+/** What is another in it, in a line; nothing when it is the same. */
+export function storyOf(was: Told, now: Told): string | null {
+  const [before, after] = [calledIn(was.sheet), calledIn(now.sheet)];
+  const old = new Map(was.sheet.map(({ id, piece }) => [id, piece]));
+  const gone = was.sheet.flatMap(({ id }) => (after.has(id) ? [] : [before.get(id)!]));
+  const fresh = now.sheet.flatMap(({ id }) => (before.has(id) ? [] : [after.get(id)!]));
+  const title = now.sheet[0]?.piece;
+  const wasTitle = was.sheet[0]?.piece;
+  const changed = now.sheet.flatMap(({ id, piece }) => {
+    const own = old.get(id);
+    if (!own || piece.is === 'title' || JSON.stringify(own) === JSON.stringify(piece)) return [];
+    const parts = changedOf(own, piece);
+    return [parts ? `${after.get(id)!} (${parts})` : after.get(id)!];
+  });
+  const stays = (sheet: LessonSheetV1, other: ReadonlyMap<number, string>) =>
+    sheet.flatMap(({ id }) => (other.has(id) ? [id] : [])).join();
+  const isMoved = stays(was.sheet, after) !== stays(now.sheet, before);
+  const lines = [
+    ...(title && wasTitle && title.text !== wasTitle.text ? [`título “${title.text}”`] : []),
+    ...worthTold(wasTitle, title),
+    ...many(fresh, 'entrou', 'peças novas'),
+    ...many(gone, 'saiu', 'peças que saíram'),
+    ...many(changed, 'mudou', 'peças mudadas'),
+    ...(isMoved ? ['mudou a ordem'] : []),
+    ...lookTold(was.look, now.look),
+  ];
+  return lines.length ? capital(lines.join('; ')) : null;
+}

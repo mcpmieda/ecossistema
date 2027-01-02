@@ -2,11 +2,13 @@
  * The sheet of a lesson (BN-DEC-200): white paper on the ground of the page of the day (`stage.css`).
  */
 .ls {
+  --bench: 820px;
+
   padding: 26px 24px calc(270px + var(--under));
 }
 .ls-top {
   display: flex;
-  max-width: 820px;
+  max-width: var(--bench);
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
@@ -40,12 +42,140 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+/* To build it or to see it on paper, one at a time; side by side where there is room for both. */
+.ls-views {
+  max-width: var(--bench);
+  margin: 0 auto 12px;
+  color: #fff;
+}
+.ls :is(.ls-views, .ls-choose) .toggle-button {
+  min-height: 44px;
+  background: rgb(255 255 255 / 0.14);
+  color: inherit;
+  font-weight: 650;
+}
+.ls :is(.ls-views, .ls-choose) .toggle-button[data-selected='true'] {
+  background: #fff;
+  color: var(--navy);
+}
+.ls-bench {
+  display: grid;
+  max-width: var(--bench);
+  align-items: start;
+  margin: 0 auto;
+  gap: 22px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ls-bench[data-view='paper'] > .ls-paper {
+  display: none;
+}
+@media (width >= 1180px) {
+  .ls {
+    --bench: 1480px;
+  }
+  .ls-views {
+    display: none;
+  }
+  .ls-bench {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ls-bench[data-view='paper'] > .ls-paper {
+    display: block;
+  }
+  .ls-printed {
+    position: sticky;
+    top: 12px;
+  }
+}
+
+.ls-printed {
+  display: grid;
+  min-width: 0;
+  color: #fff;
+  gap: 12px;
+}
+.ls-look {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+}
+.ls-choose {
+  display: grid;
+  gap: 4px;
+}
+.ls-choose .label {
+  color: inherit;
+  font-size: 13px;
+  font-weight: 650;
+}
+.ls-sides {
+  font-size: 15px;
+  font-weight: 650;
+}
+.ls-sheets {
+  display: grid;
+  gap: 16px;
+  transition: opacity 0.2s;
+}
+.ls-sheets[aria-busy='true'] {
+  opacity: 0.6;
+}
+.ls-sheets canvas,
+.ls-blank {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 24px 50px -28px rgb(5 8 40 / 0.9);
+}
+.ls-blank {
+  aspect-ratio: 21 / 29.7;
+}
+
+/* What was done to it, from the last. */
+.ls-story {
+  display: grid;
+}
+.ls-story > li {
+  display: grid;
+  align-items: center;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line, #e3e5f0);
+  gap: 11px;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+}
+.ls-story i {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--mist);
+  color: var(--navy);
+  place-content: center;
+}
+.ls-story strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.ls-story small {
+  color: var(--quiet);
+  font-size: 13px;
+}
+.ls-story em {
+  color: var(--good);
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 700;
+}
 
 .ls-paper {
-  max-width: 820px;
+  min-width: 0;
   min-height: 60cqh;
   padding: 44px 52px 56px;
-  margin: 0 auto;
   border-radius: 20px;
   background: #fff;
   box-shadow: 0 24px 50px -28px rgb(5 8 40 / 0.9);
@@ -90,6 +220,10 @@
   resize: none;
   transition: background-color 0.15s;
 }
+.ls-heading > .ls-title > textarea:not(:focus) {
+  background: var(--mist);
+  box-shadow: inset 0 -2px 0 color-mix(in oklab, var(--navy) 30%, transparent);
+}
 .ls-words > textarea:focus {
   background: var(--mist);
   box-shadow: 0 0 0 2px var(--focus);
@@ -99,9 +233,59 @@
     background: var(--mist);
   }
 }
-.ls-paper > .ls-title {
+/* The title is a field to the eye too: what the robot called it, the teacher writes over. */
+.ls-heading {
+  display: grid;
+  justify-items: start;
   margin-bottom: 18px;
-  font-size: 30px;
+  gap: 5px 0;
+}
+.ls-heading > span {
+  color: var(--quiet);
+  font-size: 13px;
+  font-weight: 700;
+}
+/* The page's own buttons are white, on its ground. */
+.ls-heading :is(.ls-usual, .ls-worth > button) {
+  background: var(--mist);
+  color: var(--navy);
+}
+/* What it is worth, and a question of it, as it is said: the words, and the number after them. */
+.ls-worth {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 8px;
+  color: var(--quiet);
+  font-size: 14px;
+  gap: 6px 12px;
+}
+.ls-worth [data-slot='textfield'] {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.ls-worth [data-slot='label'] {
+  color: inherit;
+  font-size: inherit;
+}
+.ls-worth [data-slot='input'] {
+  width: 68px;
+  min-height: 44px;
+  background: var(--mist);
+  box-shadow: none;
+  color: var(--navy);
+  font-weight: 700;
+  text-align: center;
+}
+.ls-worth > output[data-right='false'] {
+  color: #c5283a;
+  font-weight: 650;
+}
+.ls-heading > .ls-title {
+  width: 100%;
+  margin: 0;
+  font-size: 28px;
   font-weight: 800;
   letter-spacing: -0.04em;
   line-height: 1.15;
@@ -237,8 +421,8 @@
     padding: 26px 16px 36px;
     border-radius: 16px;
   }
-  .ls-paper > .ls-title {
-    font-size: 23px;
+  .ls-heading > .ls-title {
+    font-size: 22px;
   }
   .ls-question {
     gap: 0 8px;

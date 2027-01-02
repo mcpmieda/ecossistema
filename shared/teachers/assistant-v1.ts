@@ -196,6 +196,10 @@ export type AssistantActionV1 =
       columns?: number;
       space?: '' | 'tight' | 'usual' | 'wide';
       key?: '' | 'show' | 'hide';
+      /** What all of it is worth, in points; under zero takes it off. */
+      worth?: number;
+      /** Back to how it was right after this point of its story, from 1. */
+      back?: number;
     }
   /** What is done with the teacher's files, one step after the other: each thing by its place in the list that was told
    * last (BN-DEC-229). */
@@ -231,6 +235,8 @@ export type SheetPieceV1 = {
   options: readonly string[];
   lines: number;
   answer: string;
+  /** Of a question, in points; under zero takes it off. */
+  worth?: number;
 };
 export type ActionV1<Do extends AssistantActionV1['do']> = Extract<AssistantActionV1, { do: Do }>;
 

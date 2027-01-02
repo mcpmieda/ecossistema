@@ -252,6 +252,19 @@ describe('what the robot writes for a lesson', () => {
     expect(title()).toBe(`AVALIAÇÃO ${ENDS}`);
     expect(lesson().sheet.length).toBeGreaterThan(1);
   });
+  it('goes back to a point of its story when Claude says which, and tells it all of them', async () => {
+    questions = 2;
+    const { ask, title, answer, lesson } = robot('folha');
+    await ask('faz a avaliação do trimestre, duas questões', TEST);
+    await ask('o título é Treino', dictated([], { title: 'Treino' }));
+    await ask('tira a primeira', dictated([], { drop: [2] }));
+    await ask('volta como estava antes do título', dictated([], { back: 1 }));
+    expect(told.at(-1)!.seen.join()).toMatch(
+      /Histórico da folha.+1\) .+Como começou.+Título “Treino”/su,
+    );
+    expect([title(), lesson().sheet.length]).toEqual([`AVALIAÇÃO ${ENDS}`, 3]);
+    expect(answer().line).toBe('A folha voltou a como era.');
+  });
   it('has what is dictated in the sheet that is open, and never loses its title', async () => {
     questions = 1;
     const { ask, title, answer, lesson } = robot('folha');
@@ -461,7 +474,9 @@ describe('what the robot writes for a lesson', () => {
     meant = { do: 'say', line: 'Oi.' };
     const { ask } = robot('folha');
     await ask('me explica uma coisa aqui rapidinho por obséquio');
-    expect(told[0]!.now.join(' ')).toContain('Na tela: a folha do que você escreve para a aula');
+    expect(told[0]!.now.join(' ')).toContain(
+      'Na tela: o Laboratório, com a folha do que você escreve para a aula',
+    );
   });
   it('is in the Nuvem by itself, and comes out of it by the button, to go back when it is wanted', async () => {
     const { ask, answer, lesson, doing } = robot('folha');

@@ -277,9 +277,100 @@ describe('the sheet', () => {
 });
 
 describe('the page of the sheet', () => {
+  const SCHOOLS = 'AVALIAÇÃO DE ARTE DO I TRIMESTRE – 6º ANO';
   const Page = ({ onAsk = vi.fn() }: { onAsk?: (text: string) => void }) => (
-    <LessonPage lesson={useLesson()} onAsk={onAsk} onClose={vi.fn()} />
+    <LessonPage
+      lesson={useLesson()}
+      phone={false}
+      onAsk={onAsk}
+      onUsual={async () => SCHOOLS}
+      onClose={vi.fn()}
+    />
   );
+  /** With the sheet that was written before, as the page opens anew. */
+  const opened = async (onAsk?: (text: string) => void) => {
+    await written();
+    cleanup();
+    render(<Page onAsk={onAsk} />);
+    return userEvent.setup();
+  };
+  const seen = () =>
+    screen
+      .getAllByRole('textbox', { name: /^(?:Título|Enunciado)/u })
+      .map((field) => (field as HTMLTextAreaElement).value);
+  it('has the title in a field, to be written over or to be the one of the school', async () => {
+    const user = await opened();
+    const title = screen.getByRole('textbox', { name: 'Título' });
+    fireEvent.change(title, { target: { value: 'Treino de maio' } });
+    fireEvent.blur(title);
+    expect(title).toHaveProperty('value', 'Treino de maio');
+    await user.click(screen.getByRole('button', { name: 'Usar o título da escola' }));
+    expect(title).toHaveProperty('value', SCHOOLS);
+    expect(screen.queryByRole('button', { name: 'Usar o título da escola' })).toBeNull();
+  });
+  it('shares what it is worth between its questions, and says when it does not close', async () => {
+    const user = await opened();
+    const field = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
+    const type = async (name: string, text: string) => {
+      await user.clear(field(name));
+      await user.type(field(name), `${text}{Enter}`);
+    };
+    const each = () => [1, 2].map((number) => field(`Valor da questão ${number}`).value);
+    expect(screen.queryByRole('textbox', { name: 'Valor da questão 1' })).toBeNull();
+    await type('Quanto vale', '5');
+    expect(each()).toEqual(['2,5', '2,5']);
+    expect(screen.getByText('As questões somam 5,0 pontos.')).toBeTruthy();
+    await type('Valor da questão 1', '1,5');
+    expect(screen.getByText('As questões somam 4,0 pontos: faltam 1,0.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Dividir igual' }));
+    expect(each()).toEqual(['2,5', '2,5']);
+    expect(screen.queryByRole('button', { name: 'Dividir igual' })).toBeNull();
+  });
+  it('does by a touch what fits the question, with nothing asked of the robot', async () => {
+    const onAsk = vi.fn();
+    const user = await opened(onAsk);
+    const does = async (name: string, number = 2) => {
+      await user.click(screen.getByRole('button', { name: `Mudar a questão ${number}` }));
+      await user.click(await screen.findByRole('menuitem', { name }));
+    };
+    await does('Duplicar', 1);
+    expect(seen()).toEqual(['Frações', 'Um?', 'Um?', 'Dois?']);
+    await does('Pôr outra abaixo', 3);
+    expect(seen().at(-1)).toBe('Escreva aqui a questão.');
+    await does('Mais uma linha', 1);
+    expect(document.querySelectorAll('.ls-lines')[0]!.children).toHaveLength(3);
+    expect(onAsk).not.toHaveBeenCalled();
+    // It is answered in writing: to be marked, the robot has to make up the alternatives.
+    await user.click(screen.getByRole('button', { name: 'Mudar a questão 1' }));
+    expect(screen.queryByRole('menuitem', { name: 'Passar para escrever' })).toBeNull();
+    await user.click(screen.getByRole('menuitem', { name: 'Passar para marcar' }));
+    expect(onAsk).toHaveBeenCalledWith(expect.stringMatching(/^transforma a questão 1 em/u));
+  });
+  it('tells what was done to it, also once it is read again, and goes back to any of it', async () => {
+    let user = await opened();
+    const title = () => screen.getByRole('textbox', { name: 'Título' });
+    fireEvent.change(title(), { target: { value: 'Treino de maio' } });
+    fireEvent.blur(title());
+    await user.click(screen.getByRole('button', { name: 'Mudar a questão 2' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Tirar' }));
+    cleanup();
+    render(<Page />);
+    user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Histórico da folha' }));
+    const told = () => screen.getAllByRole('listitem').map((one) => one.textContent);
+    expect(told()).toEqual([
+      expect.stringMatching(/^Saiu a questão 2Você, .+Agora$/u),
+      expect.stringMatching(/^Título “Treino de maio”Você/u),
+      expect.stringMatching(/^Como começou/u),
+    ]);
+    await user.click(screen.getAllByRole('button', { name: 'Voltar para aqui' })[0]!);
+    expect(told()[0]).toMatch(/^Entrou a questão 2/u);
+    // And what was there before going back is not lost.
+    await user.click(screen.getAllByRole('button', { name: 'Voltar para aqui' }).at(-1)!);
+    expect(told()).toHaveLength(5);
+    await user.keyboard('{Escape}');
+    await vi.waitFor(() => expect(seen()).toEqual(['Frações', 'Um?', 'Dois?']));
+  });
   it('is written on, and asks by the number that is seen', async () => {
     await written();
     cleanup();
@@ -357,6 +448,20 @@ describe('the Word documents', () => {
       '1. A – 1 em 2.',
       '2. Resposta pessoal',
     ]);
+  });
+  it('say what it is worth, over the sheet, in each question and in the answers', async () => {
+    const [first, ...questions] = SHEET;
+    const worth = [
+      first!,
+      ...questions.map((one, at) => ({ ...one, piece: { ...one.piece, worth: at + 1.5 } })),
+    ];
+    const [sheet, answers] = await documentsOf(blank, worth, about, USUAL);
+    const lines = (await linesOf(sheet!.body)).join('\n');
+    // Nobody said the whole of it: it is what they add up to.
+    expect(lines).toContain('VALOR » 4,0');
+    expect(lines).toMatch(/^1\. \(1,5\) Qual é < 1\?$/mu);
+    expect(lines).toMatch(/^2\. \(2,5\) Explique\./mu);
+    expect((await linesOf(answers!.body))[1]).toBe('1. (1,5) A – 1 em 2.');
   });
   it('say the class when it is for only one, and keep whose it is in one line', async () => {
     const firstOf = async (more: object) => {

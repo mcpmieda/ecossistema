@@ -752,6 +752,8 @@ export function HomePortal({
         return (
           <LessonPage
             lesson={lesson}
+            phone={phone}
+            onUsual={assistant.usualTitle}
             onAsk={assistant.askLesson}
             onClose={() => void assistant.closeLesson()}
           />

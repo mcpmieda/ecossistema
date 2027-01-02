@@ -35,22 +35,34 @@ import './activity.css';
 export const POINTS = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
 const cents = (value: number) => Math.round(value * 100) / 100;
 /** The points a text stands for; null while it is not a number over zero. */
-const pointsIn = (text: string) => {
+export const pointsIn = (text: string) => {
   const value = /^\d+(,\d{0,2})?$/u.test(text) ? Number(text.replace(',', '.')) : 0;
   return value > 0 ? value : null;
 };
 /** Points typed with a comma. */
-function Worth({
+export function Worth({
   label,
   value,
   isWrong,
   onChange,
-}: Readonly<{ label: string; value: string; isWrong: boolean; onChange: (text: string) => void }>) {
+  onEnd,
+}: Readonly<{
+  label: string;
+  value: string;
+  isWrong: boolean;
+  onChange: (text: string) => void;
+  /** What was typed is whole. */
+  onEnd?: () => void;
+}>) {
   return (
     <TextField
       value={value}
       onChange={(text) => onChange(text.replace('.', ',').replace(/[^\d,]/gu, ''))}
       isInvalid={isWrong}
+      onBlur={onEnd}
+      onKeyDown={({ key }) => {
+        if (key === 'Enter') onEnd?.();
+      }}
     >
       <Label>{label}</Label>
       <Input inputMode="decimal" placeholder="0" maxLength={6} />

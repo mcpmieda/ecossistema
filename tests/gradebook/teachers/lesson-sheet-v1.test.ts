@@ -352,6 +352,17 @@ describe('a sheet that is changed', () => {
       'A folha que está na tela:\n1. {"t":"titulo","x":"Prova"}\n2. {"t":"texto","x":"Leia com calma."}\n3. (questão 1) {"t":"questao","x":"Um?","op":[],"linhas":2,"r":"sim","por":""}\n4. (questão 2)',
     );
   });
+  it('has what it is worth, and keeps it in a question that is another one', async () => {
+    back = [lines({ ...TITLE, questoes: 1, vale: 5 }, { ...OPEN, vale: 5 })];
+    const worthIn = (sheet: LessonSheetV1) =>
+      sheet.map(({ piece }) => ('worth' in piece ? piece.worth : undefined));
+    const { sheet } = await ask({ text: 'uma questão valendo 5' });
+    expect(worthIn(sheet)).toEqual([5, 5]);
+    back = [lines({ ...OPEN, n: 2, x: 'Outra?', vale: 0 })];
+    const next = await ask({ text: 'troca por outra', sheet });
+    expect(sentOf(1).text).toMatch(/"x":"Frações na cozinha","vale":5\}[^]*"vale":5\}/u);
+    expect([next.texts[1], ...worthIn(next.sheet)]).toEqual(['Outra?', 5, 5]);
+  });
   it('asks again for what is of no piece', async () => {
     back = [lines({ t: 'fora', n: 8 }), lines({ t: 'fora', n: 5 })];
     const { texts } = await ask({ sheet: SHEET });

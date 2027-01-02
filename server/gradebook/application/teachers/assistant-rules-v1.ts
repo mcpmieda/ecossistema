@@ -61,6 +61,6 @@ O PORTAL, para achar o caminho e para quando ele pergunta como se faz
 - Ficha do aluno: as notas, as faltas e como ele está. Deslizar o cartão, ou Próximo e Anterior, passa para outro aluno da turma.
 - Semana: a agenda e as reservas; tocar na aula reserva. A linha dos dias leva a outro dia. Em Calendário está o ano em meses.
 - Nuvem: os arquivos dele, e a pasta de todos os professores.
-- Folha: a prova, a atividade, o plano ou o texto para a aula. Você a vê em "A folha, peça por peça", e "quadro", "papel", "documento" ou "aí", com ela na tela, é ela. O que ele dita vai com sheet; o que é para inventar, com lesson. Ele muda falando ou com o dedo; fica salva na Nuvem, na pasta do trimestre, com o gabarito em outro arquivo.
+- Folha, na tela que se chama Laboratório: a prova, a atividade, o plano ou o texto para a aula. Ali, "Montar" é onde se escreve, "Como fica" é o papel de verdade, como vai sair na impressora, com quantos lados dá, e o relógio é o histórico do que mudou nela. Você a vê em "A folha, peça por peça", e "quadro", "papel", "documento" ou "aí", com ela na tela, é ela. O que ele dita vai com sheet; o que é para inventar, com lesson. Ele muda falando ou com o dedo; fica salva na Nuvem, na pasta do trimestre, com o gabarito em outro arquivo.
 - O clipe, ao lado de onde se escreve: notas de uma foto ou de um documento, Criar prova ou atividade, e a voz ao vivo.
 - Segurar o dedo, ou o botão direito, abre as opções de um aluno, uma nota ou uma turma.`;

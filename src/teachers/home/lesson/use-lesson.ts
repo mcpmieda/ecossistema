@@ -12,6 +12,7 @@ import { hearDrops } from '../../cloud/cloud-server';
 import { deviceOwner, deviceStore, keepIn } from '../device';
 import { file, takeOut, whyNotFiled, type Filed, type Lost, type Sheet } from './filing';
 import { USUAL, type Look } from './paper';
+import { storyOf } from './story';
 import { titled } from './titles';
 
 /** What is on the page. */
@@ -32,8 +33,20 @@ const NOTHING: Kept = {
   id: 0,
   isOut: false,
 };
-/** On this device, with where it is in the Nuvem, and whether that is how it is now. */
-type OnDevice = Kept & { filed?: Filed | null; isBehind?: boolean };
+/** Who changed it: the teacher by hand, or the robot because it was asked. */
+export type By = 'hand' | 'robot';
+/** As it was before something was done to it. */
+type Was = { readonly kept: Kept; readonly at: number; readonly by: By };
+/** On this device, with where it is in the Nuvem, whether that is how it is now, and what was done to it. */
+type OnDevice = Kept & { filed?: Filed | null; isBehind?: boolean; past?: readonly Was[] };
+/** Something that was done to it, in plain words, and where to go back to how it was right after. */
+export type Done = {
+  readonly id: number;
+  readonly at: number;
+  /** Nobody: it is how it began. */
+  readonly by: By | null;
+  readonly line: string;
+};
 /** Whether it is in the Nuvem; `why` it is not, or not as it is now. `lost`: it was there, and the file is not of it any
  * more. */
 export type Filing = {
@@ -60,6 +73,10 @@ function keptBefore(): OnDevice {
   }
 }
 const UNDONE_MOST = 30;
+/** In letters, of all that is kept of it on the device. */
+const PAST_MOST = 400_000;
+const isSame = (one: Kept, other: Kept) =>
+  JSON.stringify([one.sheet, one.look]) === JSON.stringify([other.sheet, other.look]);
 /** Why it did not come, or not all of it. */
 function whyNot(end: LessonEnd, isAnything: boolean): string {
   if (end.state === 'written')
@@ -109,7 +126,7 @@ export function useLesson() {
   /** As it is now, for what comes before the page is drawn again. */
   const latest = useRef(kept);
   /** As it was before each change, the last of them at the end. */
-  const before = useRef<Kept[]>([]);
+  const before = useRef<readonly Was[]>(onDevice.past ?? []);
   const call = useRef<AbortController | null>(null);
   /** What was there when something was asked, until the first of it comes. */
   const waiting = useRef<Kept | null>(null);
@@ -121,12 +138,17 @@ export function useLesson() {
   const dropped = useRef(new Set<number>());
   const keep = () => {
     const { current } = latest;
-    const whole: OnDevice = {
-      ...current,
-      filed: filed.current.get(current.id),
-      isBehind: behind.current.has(current.id),
-    };
-    keepIn(deviceStore(), keptName(), JSON.stringify(whole));
+    const whole = (past: readonly Was[]) =>
+      JSON.stringify({
+        ...current,
+        filed: filed.current.get(current.id),
+        isBehind: behind.current.has(current.id),
+        past,
+      } satisfies OnDevice);
+    // Of this sheet alone, and the oldest go first when there is no room.
+    let past = before.current.filter(({ kept: one }) => one.id === current.id);
+    while (past.length && JSON.stringify(past).length > PAST_MOST) past = past.slice(1);
+    keepIn(deviceStore(), keptName(), whole(past));
   };
   const put = (next: Kept) => {
     latest.current = next;
@@ -204,7 +226,7 @@ export function useLesson() {
       if (!ids.has(papers[0]?.item.id ?? '') && !at.ids.some((one) => ids.has(one))) continue;
       filed.current.delete(id);
       dropped.current.add(id);
-      before.current = before.current.filter((one) => one.id !== id);
+      before.current = before.current.filter((one) => one.kept.id !== id);
       if (latest.current.id !== id) continue;
       clearTimeout(settles.current);
       leave();
@@ -222,8 +244,8 @@ export function useLesson() {
       hearDrops(null);
     };
   }, []);
-  const remember = (was: Kept) => {
-    before.current = [...before.current, was].slice(-UNDONE_MOST);
+  const remember = (was: Kept, by: By) => {
+    before.current = [...before.current, { kept: was, at: Date.now(), by }].slice(-UNDONE_MOST);
   };
   /** Another sheet is on the page. */
   const turn = (next: Kept) => {
@@ -256,10 +278,21 @@ export function useLesson() {
       ? null
       : Promise.resolve('A anterior volta na seta de desfazer da folha.');
   };
-  const change = (to: (sheet: LessonSheetV1) => LessonSheetV1) => {
-    remember(latest.current);
+  const change = (to: (sheet: LessonSheetV1) => LessonSheetV1, by: By = 'hand') => {
+    remember(latest.current, by);
     put({ ...latest.current, sheet: to(latest.current.sheet) });
     settle();
+  };
+  const ownPast = () => before.current.filter(({ kept: one }) => one.id === latest.current.id);
+  /** What was done to this one, from how it began to how it is now. */
+  const done = (): Done[] => {
+    const own = ownPast();
+    return own.flatMap(({ kept: was, at, by }, index) => {
+      const next = own[index + 1]?.kept ?? latest.current;
+      const line = storyOf(was, next);
+      const began: Done[] = index ? [] : [{ id: 0, at, by: null, line: 'Como começou' }];
+      return [...began, ...(line ? [{ id: index + 1, at, by, line }] : [])];
+    });
   };
   return {
     ...kept,
@@ -272,7 +305,19 @@ export function useLesson() {
     showKey: setHasKey,
     canUndo: isWriting || before.current.length > 0,
     /** As it was before each change that may be taken back, the last of them at the end. */
-    past: (): readonly LessonSheetV1[] => before.current.map(({ sheet }) => sheet),
+    past: (): readonly LessonSheetV1[] => before.current.map(({ kept: { sheet } }) => sheet),
+    done,
+    /** As it was right after that: what came since may come back too. */
+    backTo(id: number, by: By = 'hand'): boolean {
+      const own = ownPast();
+      const to = own[id]?.kept;
+      if (!to || isSame(to, latest.current)) return false;
+      leave();
+      remember(latest.current, by);
+      put({ ...latest.current, sheet: to.sheet, look: to.look });
+      settle();
+      return true;
+    },
     isOpen: () => latest.current.sheet.length > 0,
     /** As it is now, for what comes before the page is drawn again. */
     now: () => ({ ...latest.current, filed: filed.current.get(latest.current.id) ?? null }),
@@ -305,7 +350,7 @@ export function useLesson() {
             return;
           }
           if (waiting.current) {
-            remember(waiting.current);
+            remember(waiting.current, 'robot');
             if (event.do === 'put' && start.sheet.length) setChanged(event.id);
           }
           waiting.current = null;
@@ -345,7 +390,7 @@ export function useLesson() {
       const aside = setAside();
       leave();
       clearTimeout(settles.current);
-      if (was.sheet.length) remember(was);
+      if (was.sheet.length) remember(was, 'robot');
       const title = { id: 1, piece: { is: 'title', text, of } } as const;
       const sheet = [title, ...pieces.map((piece, at) => ({ id: at + 2, piece }))];
       turn({ ...NOTHING, ...asked, year: SCHOOL.year, id: Date.now(), sheet });
@@ -369,17 +414,23 @@ export function useLesson() {
     isFiled: (id: number) => filed.current.has(id),
     stop: () => call.current?.abort(),
     /** On paper as it was asked for; what was not said stays. Gives how it is now. */
-    lay(look: Partial<Look>): Look {
-      remember(latest.current);
+    lay(look: Partial<Look>, by: By = 'hand'): Look {
+      remember(latest.current, by);
       put({ ...latest.current, look: { ...latest.current.look, ...look } });
       settle();
       return latest.current.look;
     },
     /** Several pieces at once, as one change. */
-    edit: (sheet: LessonSheetV1) => change(() => sheet),
-    write: (id: number, piece: LessonPieceV1) =>
-      change((sheet) => withChangeV1(sheet, { do: 'put', id, after: null, piece })),
+    edit: (sheet: LessonSheetV1, by: By = 'hand') => change(() => sheet, by),
+    write: (id: number, piece: LessonPieceV1, by: By = 'hand') =>
+      change((sheet) => withChangeV1(sheet, { do: 'put', id, after: null, piece }), by),
     drop: (id: number) => change((sheet) => withChangeV1(sheet, { do: 'drop', id })),
+    /** Another one under it. */
+    add: (after: number, piece: LessonPieceV1) =>
+      change((sheet) => {
+        const id = Math.max(...sheet.map((one) => one.id)) + 1;
+        return withChangeV1(sheet, { do: 'put', id, after, piece });
+      }),
     /** Changes places with the question before it, or after it. */
     move: (id: number, by: -1 | 1) =>
       change((sheet) => {
@@ -394,8 +445,9 @@ export function useLesson() {
     /** Takes back the last change or, while nothing of what was asked came, the request. A sheet that goes takes its files
      * out of the Nuvem: gives why they stayed there. */
     async undo(): Promise<string | null> {
-      const last = waiting.current ?? before.current.pop();
+      const last = waiting.current ?? before.current.at(-1)?.kept;
       if (!last) return null;
+      if (!waiting.current) before.current = before.current.slice(0, -1);
       const { id } = latest.current;
       leave();
       if (last.id !== id) {
@@ -421,7 +473,7 @@ export function useLesson() {
       const last = latest.current;
       if (last.id !== id) return { why: null, isLeft: false };
       const isLeft = last.sheet.length > 0 && !filed.current.has(id);
-      before.current = isLeft ? [last] : [];
+      before.current = isLeft ? [{ kept: last, at: Date.now(), by: 'hand' }] : [];
       turn(NOTHING);
       return { why: null, isLeft };
     },

@@ -127,6 +127,7 @@ import {
   sheetTold,
   toldLesson,
   toldPast,
+  toldStory,
   wantsPast,
 } from './lesson/by-hand';
 import { nextIn } from './lesson/folder';
@@ -1943,7 +1944,11 @@ export function useAssistant({
     },
     seen: () => {
       const { sheet } = lesson.now();
-      const own = [...toldLesson(sheet, page === 'folha'), ...toldPast(sheet, lesson.past())];
+      const own = [
+        ...toldLesson(sheet, page === 'folha'),
+        ...toldPast(sheet, lesson.past()),
+        ...toldStory(lesson.done()),
+      ];
       return [...own, ...filesTold()];
     },
   };
@@ -2617,7 +2622,7 @@ export function useAssistant({
   };
   /** The sheet on paper as it was asked for, and how much it takes now. */
   const layOut = (look: Partial<Look>): Came => {
-    const line = laidOut(lesson.now().sheet, lesson.lay(look));
+    const line = laidOut(lesson.now().sheet, lesson.lay(look, 'robot'));
     note(line, 'show', true);
     return cameOf(line, UNREAD, true);
   };
@@ -2800,7 +2805,7 @@ export function useAssistant({
     // One that is out of sight with a name of its own is no room for what has another.
     const isRoom = isBare && !empty && (page === 'folha' || !own || own === named.text);
     const writeIn = (): Promise<Told> => {
-      if (own && named?.is === 'title') lesson.write(sheet[0]!.id, titledAs(named, own));
+      if (own && named?.is === 'title') lesson.write(sheet[0]!.id, titledAs(named, own), 'robot');
       const kept = isBare ? own || named.text : null;
       return writeLesson(all, { isSpoken, isNew: false, title: kept });
     };
@@ -2826,26 +2831,36 @@ export function useAssistant({
   };
   /** A title that Claude understood, with the names in it: one of the two that were to be touched is the school's. */
   const titleAs = (given: string, of: Of): string => officialOf(withNames(given, grades), of);
+  /** To how it was at some point of its story, which comes before all else; null when that was not asked. */
+  const backInStory = (read: Read & { did: ActionV1<'sheet'> }): Came | null => {
+    const { back } = read.did;
+    if (!back) return null;
+    if (!lesson.backTo(back - 1, 'robot')) return fail('A folha já está assim.', read, true);
+    goToHashV1('#folha');
+    const line = 'A folha voltou a como era.';
+    setAnswer({ kind: 'said', line, mood: 'back' });
+    return cameOf(line, read, true);
+  };
   /** How it looks, when that is all that was asked; null when there is something to write too. */
   const onlyLooks = (read: Read & { did: ActionV1<'sheet'> }): Came | null => {
-    const { title, put, drop, key } = read.did;
+    const { title, put, drop, key, worth } = read.did;
     if (key) lesson.showKey(key === 'show');
-    if (title || put.length + drop.length > 0 || !lesson.now().sheet.length) return null;
+    if (title || worth || put.length + drop.length > 0 || !lesson.now().sheet.length) return null;
     const look = lookAsked(read.did);
     if (Object.keys(look).length) return { ...layOut(look), did: read.did };
     return key ? cameOf('', read, true) : null;
   };
   /** What was dictated goes in the sheet as it is, and what is wrong there is put right, with the way back. */
   const inSheet = async (text: string, read: Read & { did: ActionV1<'sheet'> }): Promise<Came> => {
-    const looked = onlyLooks(read);
+    const looked = backInStory(read) ?? onlyLooks(read);
     if (looked) return looked;
-    const { title, put, drop } = read.did;
+    const { title, put, drop, worth } = read.did;
     const { sheet, about, term } = lesson.now();
     const isNew = !sheet.length;
     const place = isNew ? placeFor() : null;
     const its = SCHOOL.classes.find(({ id }) => id === about) ?? group;
     const named = title && titleAs(title, place?.of ?? { group: its, term });
-    const after = sheetAfter(sheet, { title: named, put, drop });
+    const after = sheetAfter(sheet, { title: named, put, drop, worth });
     if ('why' in after && !(isNew && named && !put.length)) return fail(after.why, read, true);
     goToHashV1('#folha');
     const pieces = 'sheet' in after ? after.sheet : [];
@@ -2856,7 +2871,7 @@ export function useAssistant({
           of: gradedOf(named) ?? 'activity',
           pieces: pieces.map(({ piece }) => piece),
         }).going
-      : lesson.edit(pieces);
+      : lesson.edit(pieces, 'robot');
     const { sheet: now } = lesson.now();
     const entry = notebook.add({
       what: 'o que escrevi na folha',
@@ -3325,6 +3340,12 @@ export function useAssistant({
         act: () => writeLesson(text, { isSpoken: false, isNew: false }),
       }),
     closeLesson,
+    /** The title the school would give to the one that is open. */
+    usualTitle: () => {
+      const title = lesson.now().sheet[0]?.piece;
+      const isTest = title?.is === 'title' && title.of === 'test';
+      return usualTitle(isTest ? 'test' : 'activity', placeFor());
+    },
     /** "Criar prova ou atividade", in the clip: always a new one. */
     startLesson: () => void ask(NEW_PAPER, { act: startLesson }),
     has,
