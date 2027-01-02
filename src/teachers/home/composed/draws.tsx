@@ -176,6 +176,7 @@ function Columns({ box, sets }: Of) {
                   <i
                     key={`${set.id} ${series.source}`}
                     data-set={isOfMany ? order % 5 : undefined}
+                    data-none={own.value === null}
                     style={at(own.share)}
                   >
                     {isTold(row, index) ? <b>{own.text}</b> : null}
@@ -712,8 +713,8 @@ const NEEDS: Partial<Record<DrawV1, number>> = {
   bars: 3,
 };
 /** How many of the four parts of the page each of some boxes takes: what was asked for, as long as what it draws may be
- * read there, and the last of each line what is left of it. */
-export function widthsOf(boxes: readonly BoxV1[]): readonly number[] {
+ * read there, and the last of each line what is left of it. While the page is written, that is for the next one. */
+export function widthsOf(boxes: readonly BoxV1[], isGrowing: boolean): readonly number[] {
   const lines: number[][] = [[]];
   for (const { draw, wide, has, ways, rows } of boxes) {
     const isWhole = has.length > 0 || ways.length > 0 || rows.length > 0;
@@ -724,7 +725,8 @@ export function widthsOf(boxes: readonly BoxV1[]): readonly number[] {
     if (taken + own > 4) lines.push([own]);
     else line.push(own);
   }
-  return lines.flatMap((line) => {
+  return lines.flatMap((line, index) => {
+    if (isGrowing && index === lines.length - 1) return line;
     const left = 4 - line.reduce((sum, one) => sum + one, 0);
     return line.map((own, at) => (at === line.length - 1 ? own + left : own));
   });

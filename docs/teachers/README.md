@@ -585,6 +585,28 @@ Quando a pergunta ao robô não tem uma tela própria, a resposta é desenhada n
 - **As fotos vêm antes:** com a página parada, `bringPhotos` guarda no aparelho as que faltam, para aparecerem junto com a resposta.
 - **Redesenhou o portal? Redesenhe aqui também.** Para conferir, no celular e no computador: "quem está a mais de 16 pontos do mínimo nas minhas turmas?", "quem tem 5 faltas ou mais?", "quais são os 5 melhores alunos?", "qual turma tem mais faltas?", "como está o 9A?", "abre o aluno 3 do 8A", "fale sobre eles" e "volta".
 
+## Página desenhada pela IA (BN-DEC-227)
+
+Quando ver ajuda mais do que ler, a IA desenha a página da resposta com a ferramenta `show`. Não há telas prontas: há **caixas que se encaixam**, e cada página nasce do pedido. Fica em `src/teachers/home/composed/`, e abre como um passo do navegador, igual à página viva.
+
+| Arquivo | O que tem |
+|---|---|
+| `shared/teachers/shown-v1.ts` | a forma da página e o leitor, que é o mesmo no servidor e na página: o que está fora da forma some, e o resto fica |
+| `shared/teachers/grows-v1.ts` | o que dá para mostrar do que já foi escrito: só caixa inteira |
+| `server/…/teachers/show-tool-v1.ts` | a ferramenta como a IA a lê |
+| `composed/series.ts` | conta o que ela pediu, com as regras das respostas do robô |
+| `composed/truth.ts` | confere número e nome de cada frase |
+| `composed/compose.ts`, `show.ts` | junta tudo, abre ou muda a página e diz à IA o que ficou e o que saiu |
+| `composed/box.tsx`, `draws.tsx`, `composed.css` | as caixas, os desenhos e a aparência |
+
+- **Uma caixa** tem título, texto, lista, tabela de palavras, emoji, um desenho, uma pergunta (`ways`) ou outras caixas (`has`), arrumadas de sete jeitos (`flow`). O material (`look`), a cor (`tone`), o tamanho e a largura valem para qualquer uma. Por isso uma peça nova serve logo para todas as combinações.
+- **Desenho novo** é uma função em `DRAWN`, que recebe qualquer coisa contada, mais o nome em `DRAWS_V1`, a largura mínima em `NEEDS` e meia linha em `ABOUT_SHOW_V1`. Ele só usa `--on`, `--hot`, `--low` e `--fine`, para servir na lousa, no papel e em qualquer cor.
+- **A conferência dos números.** Algarismo ou por extenso, cada número de uma frase tem de estar no que se contou, no que as ferramentas disseram ou no que o professor pediu. Falando de um aluno, tem de ser daquele aluno; de uma turma, daquela turma. Passa sem isso só o que é de como dar a aula ("10 minutos", "grupos de 4"), em frase que não fala de ninguém. A frase que não passa some, e a IA é avisada.
+- **Pergunta da página:** com uma só, o toque já responde; com várias, aparece "Responder". A resposta vai à IA como fala do professor. Opções sem pergunta são atalhos.
+- **Enquanto é escrita, nada se mexe:** a caixa entra inteira, embaixo das outras. Etapas, escolhas e frente a frente esperam ficar completas, porque mudariam de lugar. O teste confere a cada letra.
+- **Não abriu?** Sem nada que dê para mostrar, `showPage` responde que não foi feito, e a página de sempre responde.
+- **Mudou a ferramenta ou o texto dela? Confira às cegas:** peça a outra IA, que só leia a descrição, as páginas de uns 12 pedidos, e olhe uma por uma. Foi assim que apareceram os piores defeitos.
+
 ## A Nuvem (BN-DEC-195)
 
 A pasta de cada professor no OneDrive da Secretaria, dentro do portal: `src/teachers/cloud/` na tela, `server/gradebook/application/teachers/cloud/` no servidor, `/api/gradebook/teachers-cloud` e `/teachers-cloud-file`. No Centro, Painel dos Professores › **OneDrive** (`src/features/teachers/cloud.tsx`, `/teachers-cloud-panel`).

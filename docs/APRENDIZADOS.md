@@ -69,6 +69,8 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 ## Portal do Professor
 
 - **Recurso novo nasce com o robô sabendo usar,** do jeito que uma pessoa comum pediria, no chat e no ao vivo ([guia](teachers/README.md)).
+- **Descrição de ferramenta se prova às cegas:** outra IA lê só o texto da ferramenta e faz as chamadas. Em 12 páginas de resposta, ela achou o que 30 escritas por quem fez o código não acharam: um percentual calculado sobre a coisa errada, opções que sumiam, campos ambíguos.
+- **Na prévia, arquivo mudado com a página aberta vira outro módulo** (`?t=…`): um `import()` de fora abre uma cópia, com outra memória. Pegue o endereço em `performance.getEntriesByType('resource')`.
 - **Expressão regular grande custa na primeira vez que é usada,** e o robô tem centenas: as de um assunto só podem rodar quando a frase tem uma palavra dele (`OF_IT`, em `seats/said.ts`). Sem isso, o primeiro pedido do professor esperava mais de um segundo.
 - **Antes de ensinar uma frase ao robô, veja "O que melhorar"** (Painel › Assistente): o motivo já está calculado, e quase sempre é uma palavra que serve para dez frases ([guia](teachers/README.md#o-que-melhorar-bn-dec-210)).
 - **O que a página faz e o Claude não sabe vira "não consigo".** A página rolava com "desce", mas "desce um pouco pra mim ver o restante" foi à IA, que mandou arrastar o dedo. Regra nova na página é ação nova nas regras dele, com um exemplo de palavras diferentes.

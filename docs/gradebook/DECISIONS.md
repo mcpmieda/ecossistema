@@ -4820,3 +4820,17 @@ o grande no meio, tipo uma escadinha."
 - **Na resposta com mais de um aluno,** o primeiro fica no meio com a 3x4 original, na mesma moldura. Os outros descem um degrau para cada lado.
 - **O número grande continua inteiro à vista** (BN-DEC-220).
 - **O professor recebe a 3x4 só de aluno das próprias turmas,** com a mesma conferência da foto quadrada.
+
+## BN-DEC-227 - A IA desenha a página de cada resposta
+
+**Responsável, 02/01/2027:** "As páginas dinâmicas estão muito padronizadas. Eu queria que a própria IA fizesse um desenho com base na realidade
+do que o professor pediu, e não sempre a mesma aparência. Algo que eles olhem e falem 'essa página está viva, falando só e fazendo tudo só'." E,
+com seis exemplos: "sempre uma coisa diferente, impressionante e criativa da outra."
+
+- **Não há lista de telas.** A IA monta a página com caixas que se encaixam: escolhe quais, a ordem, o tamanho, o destaque, a cor do momento e o
+  que dizer, pergunta ao professor e muda a mesma página enquanto a conversa segue.
+- **Número, nome e foto são da página,** e não dela. A IA diz o que contar. Frase com um número que não está em nada que se leu não aparece, e de
+  um aluno só vale número daquele aluno.
+- **Nada de HTML, CSS ou código vindo dela.** É uma descrição, conferida no servidor e na página. O que está fora da forma some sem derrubar o
+  resto; se não sobra nada, a resposta é a página de antes (BN-DEC-194 e 220).
+- **Ainda sem decisão:** a IA escrever peça nova em código, numa caixa isolada, e imagem da internet de fonte livre.

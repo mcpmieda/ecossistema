@@ -94,12 +94,13 @@ function Choose({ boxes }: Readonly<{ boxes: readonly BoxV1[] }>) {
     </div>
   );
 }
-const Inside = ({ box }: Readonly<{ box: BoxV1 }>) => {
+function Inside({ box }: Readonly<{ box: BoxV1 }>) {
+  const { isGrowing } = useStage();
   if (!box.has.length) return null;
   if (box.flow === 'steps' && box.has.length > 1) return <Steps boxes={box.has} />;
   if (box.flow === 'choose' && box.has.length > 1) return <Choose boxes={box.has} />;
   const isBeside = box.flow === 'side';
-  const widths = isBeside ? widthsOf(box.has) : [];
+  const widths = isBeside ? widthsOf(box.has, isGrowing) : [];
   return (
     <div className="cp-has" data-flow={box.flow} data-many={box.has.length}>
       {box.has.map((one, index) => (
@@ -107,7 +108,7 @@ const Inside = ({ box }: Readonly<{ box: BoxV1 }>) => {
       ))}
     </div>
   );
-};
+}
 /** A table of words, as Claude wrote it. */
 function Rows({ rows }: Readonly<{ rows: BoxV1['rows'] }>) {
   const { says } = useStage();

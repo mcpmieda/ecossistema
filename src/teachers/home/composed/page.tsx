@@ -66,6 +66,7 @@ export function ComposedPage({
     data,
     says,
     light,
+    isGrowing,
     counts: countsIn(data),
     onOpen,
     answers,
@@ -83,7 +84,7 @@ export function ComposedPage({
       if (isOne) send(all);
     },
   };
-  const widths = widthsOf(page);
+  const widths = widthsOf(page, isGrowing);
   const sources = sourcesOf(composed);
   const lastAsk = page.findIndex((box) => withInside(box).includes(questions.at(-1)!));
   const isFirst = shown.open !== 'title' && page.length > 0;

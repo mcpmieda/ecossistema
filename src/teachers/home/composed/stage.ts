@@ -9,6 +9,8 @@ export type Stage = {
   data: ReadonlyMap<string, Series>;
   says: Truth['says'];
   light: Light;
+  /** Claude is still writing it. */
+  isGrowing: boolean;
   /** Opens somebody, or a class, where the portal has them. */
   onOpen: (at: Who | { group: SchoolClass; student?: undefined }) => void;
   /** What the teacher chose in each question of the page, and whether it went already. */
