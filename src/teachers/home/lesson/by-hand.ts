@@ -57,8 +57,9 @@ export function sheetTold(
   if (!title) return undefined;
   const many = sheet.filter(({ piece }) => piece.is === 'question').length;
   const names = filed?.papers.map(({ item }) => `“${item.name}”`).join(' e ');
+  const file = names ? `, no arquivo ${names}` : '';
   const there = filed
-    ? `Está salva na Nuvem, em ${filed.place}${names ? `, no arquivo ${names}` : ''}, e o que muda nela vai para lá sozinho.`
+    ? `Está salva na Nuvem, em ${filed.place}${file}, e o que muda nela vai para lá sozinho.`
     : 'Não está salva na Nuvem.';
   const where = state === 'going' ? 'Está indo agora para a Nuvem.' : there;
   return `Há uma folha com o que você escreveu para a aula: “${title.text}”, com ${many} questões. ${where}`;
