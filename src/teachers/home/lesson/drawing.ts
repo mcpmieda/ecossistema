@@ -10,6 +10,8 @@ import {
  * A drawing of Claude's on paper: each of its shapes is drawn here, and there is no other way in.
  */
 type Pen = CanvasRenderingContext2D;
+/** With what is under it, when there is a map: the outline of each place, which is the project's own, and its colour. */
+export type Drawn = DrawingV1 & { readonly paths?: readonly { d: string; fill: string }[] };
 const THICK = 4;
 const LETTER = 34;
 /** From a line to its dashes, and from an arrow to its point, by how thick it is. */
@@ -138,7 +140,7 @@ function filled(pen: Pen, wide: number, tall: number) {
   };
 }
 /** All of it on white paper, this wide in dots, without the paper that nobody drew on. */
-export function drawnOn(canvas: HTMLCanvasElement, drawing: DrawingV1, wide: number): void {
+export function drawnOn(canvas: HTMLCanvasElement, drawing: Drawn, wide: number): void {
   const by = wide / drawing.w;
   canvas.width = Math.round(wide);
   canvas.height = Math.round(drawing.h * by);
@@ -148,6 +150,14 @@ export function drawnOn(canvas: HTMLCanvasElement, drawing: DrawingV1, wide: num
   pen.scale(by, by);
   pen.lineJoin = 'round';
   pen.lineCap = 'round';
+  for (const { d, fill } of drawing.paths ?? []) {
+    const outline = new Path2D(d);
+    pen.fillStyle = fill;
+    pen.fill(outline);
+    pen.strokeStyle = colourOf('black');
+    pen.lineWidth = 2;
+    pen.stroke(outline);
+  }
   for (const shape of drawing.shapes) draw(pen, shape, drawing);
   const { x, y, w, h } = filled(pen, canvas.width, canvas.height);
   const kept = pen.getImageData(x, y, w, h);
