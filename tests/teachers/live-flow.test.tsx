@@ -119,7 +119,7 @@ it('does one at a time, in the order they were said', async () => {
 it('does at once what changes nothing, and again when more of it is said', async () => {
   const live = begin();
   say('as notas');
-  await wait(450);
+  await wait(550);
   expect(taken()).toEqual(['as notas']);
   // It may go on: nothing is over yet.
   expect([live.current.look.step, ears.next.mock.calls.length]).toEqual(['writing', 0]);

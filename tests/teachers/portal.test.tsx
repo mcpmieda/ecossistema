@@ -1104,6 +1104,9 @@ describe('the robot’s field', () => {
     vi.useFakeTimers();
     try {
       await act(async () => void fireEvent(microphone, finger('pointerdown')));
+      // It may be only a touch.
+      expect(document.querySelector('.ta-hearing')).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(300));
       const row = document.querySelector('.ta-hearing')!;
       expect(row.textContent).toContain('0:00');
       await say('abrir a semana');

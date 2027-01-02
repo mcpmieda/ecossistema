@@ -3479,11 +3479,11 @@ function writeIn(
 /** How long an answer takes to be read, in the corner. */
 const readsFor = (line: string) => Math.max(6000, 2500 + 60 * line.length);
 /** What is in the empty field: that it is where to ask, or that it listens. */
-function placeholderOf(look: SpokenLook, { isEnding }: Live, aloud: Aloud): string {
-  const isOpen = look.step === 'ready' || look.step === 'hearing';
-  if (isOpen && aloud.voice === 'speaking') return 'Falando…';
-  if (look.step === 'ready' && isEnding) return 'Ainda está aí?';
-  return hintOf(look) ?? 'Peça algo aqui';
+function placeholderOf(look: SpokenLook, { step, isEnding }: Live, aloud: Aloud): string {
+  const isOpen = step === 'listening' || step === 'hearing';
+  if (isOpen && look.step !== 'writing' && aloud.voice === 'speaking') return 'Falando…';
+  if (isEnding && look.step === 'ready') return 'Ainda está aí?';
+  return hintOf(look) ?? (isOpen ? 'Pode falar' : 'Peça algo aqui');
 }
 /** The clip, while nobody speaks, and the microphone or, with something written, the arrow. */
 function FieldEnd({
