@@ -893,6 +893,19 @@ it('has a tool for each thing of the page, in a form that leaves out what was no
   // The same words each time, or it would be read again, and paid, as new.
   expect(JSON.stringify(toolsV1())).toBe(JSON.stringify(tools));
 });
+it('ends with what is made up for a lesson, and goes on from the paper alone when Claude says so', async () => {
+  const ends = async (more: object) => {
+    back = () => said({ do: 'lesson', of: 'activity', ...more });
+    return ((await ask('faz uma paralela daquela prova')) as Read).calls[0]!.ends;
+  };
+  expect(await ends({ next: 'see' })).toBe(true);
+  expect(await ends({ empty: true, next: 'see' })).toBe(false);
+  expect(await ends({ empty: true })).toBe(true);
+});
+it('has nothing in bold in what it says', async () => {
+  back = () => said({ do: 'say', line: 'Está salva: **Vírgula**.' });
+  expect(await ask('cadê a da vírgula?')).toMatchObject({ line: 'Está salva: Vírgula.' });
+});
 it('takes only what the page sends, with no room for anything else', () => {
   const fits = (more: object) =>
     assistantRequestSchemaV1.safeParse({ ...REQUEST, ...more }).success;

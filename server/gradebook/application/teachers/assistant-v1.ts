@@ -599,7 +599,8 @@ async function goesOnV1(
     return {
       state: 'read',
       calls,
-      line: back(saidV1(line, thread.spelt)),
+      // It is read out and shown as it is: nothing in it is in bold.
+      line: back(saidV1(line, thread.spelt)).replaceAll('**', ''),
       ...(text && { aloud: await sealWordsV1(text, person, secret) }),
       thread: await sealThreadV1(apiKey, of, thread),
       left: turn.left,
