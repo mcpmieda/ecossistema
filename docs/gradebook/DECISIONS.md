@@ -4845,3 +4845,17 @@ Completa a BN-DEC-220.
 - **Na hora e de graça,** com o que já está na página. O número da peça e os cartões são sempre os mesmos.
 - **O voltar do celular volta de página,** sem passar por cada toque.
 - **O robô faz o mesmo** com "só os do 6A", "só quem caiu" e "volta todo mundo".
+
+## BN-DEC-226 - Uma chave escolhe quem entende o robô: "Grátis + IA" ou "Só IA"
+
+**Responsável, 02/01/2027:** "colocamos uma chave para alternar entre grátis + IA ou só IA, até conseguirmos treinar as grátis para não dar
+problema." As regras da página decidem por palavra, sem contexto, e vinham errando: pediam o título que já estava na folha e saíam da página ao
+ouvir "nuvem".
+
+- **Fica em Painel dos Professores › Assistente › Quem entende o pedido,** e começa em **"Só IA"**, no ano real e no de teste, cada um com a sua.
+- **"Só IA":** tudo o que o professor escreve ou fala vai à IA. Da página continuam os botões, o sim e o não a algo que espera na tela e o
+  "desfaz", ditos sozinhos, e as ordens da voz ("desligar", "silêncio").
+- **"Grátis + IA":** como era. A página faz na hora o que entende por inteiro, e a IA faz o resto.
+- **A IA não respondeu, ou o dinheiro do mês acabou?** Vale o caminho de "Grátis + IA", e o robô diz isso em uma frase.
+- **Vale também para quem está com o portal aberto,** em até meio minuto, sem recarregar a página.
+- Completa a BN-DEC-213. Volta a "Grátis + IA" quando o responsável achar que as regras estão treinadas.

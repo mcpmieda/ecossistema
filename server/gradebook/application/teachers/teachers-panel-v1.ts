@@ -7,7 +7,7 @@ import type { SpeakerV1 } from '../../../../shared/teachers/robot-voice-v1';
 import { assessmentLabelV1 } from '../../../../shared/gradebook-contracts/settings/assessment-names-v1';
 import { quantitativeMilliV1 } from '../../../../shared/gradebook-contracts/settings/year-points-v1';
 import { isReportYearV1 } from '../../../../shared/student-identity/report-year-v1';
-import type { AssistantEarsV1, AssistantModelV1 } from '../../../../shared/teachers/assistant-v1';
+import type { AssistantModelV1 } from '../../../../shared/teachers/assistant-v1';
 import type { TeacherAccountV1 } from '../../../platform/groups/teachers-group-v1';
 import {
   lockResetWriterV1,
@@ -23,6 +23,7 @@ import {
   ASSISTANT_COLUMNS_V1,
   assistantOfV1,
   EARS_NAMES_V1,
+  WAY_NAMES_V1,
   bookingsV1,
   IN_CLASSROOM_SQL_V1,
   noticesV1,
@@ -287,11 +288,14 @@ const ASSISTANT = {
   bookings: 'assistente_reservas',
   voice: 'assistente_voz',
   keeps: 'assistente_registro',
+  way: 'assistente_caminho',
   ears: 'assistente_ouvinte',
   model: 'assistente_modelo',
   perDay: 'pedidos_por_dia',
   monthLimit: 'gasto_por_mes',
 } as const;
+/** What is chosen by another name in the database. */
+const NAMES: Readonly<Record<string, string>> = { ...EARS_NAMES_V1, ...WAY_NAMES_V1 };
 /** And how it sounds, which is the same in the year of test. */
 const ROBOT_VOICE = { speaker: 'voz', pace: 'ritmo', brief: 'curta' } as const;
 /** Each one of them that was asked to change. */
@@ -306,7 +310,7 @@ async function changeAssistantV1(
     for (const [key, column] of Object.entries(columns)) {
       const asked = change[key as keyof typeof ASSISTANT | keyof typeof ROBOT_VOICE];
       if (asked === undefined) continue;
-      const value = key === 'ears' ? EARS_NAMES_V1[asked as AssistantEarsV1] : asked;
+      const value = key === 'ears' || key === 'way' ? NAMES[asked as string]! : asked;
       const cast = { boolean: '::integer::boolean', number: '::integer', string: '' }[
         typeof value as 'boolean' | 'number' | 'string'
       ];

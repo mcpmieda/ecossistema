@@ -6,10 +6,13 @@ import type {
   ShiftV1,
   TermIdV1,
 } from '../../../../shared/teachers/panel-v1';
-import type { AssistantEarsV1 } from '../../../../shared/teachers/assistant-v1';
+import type { AssistantEarsV1, AssistantWayV1 } from '../../../../shared/teachers/assistant-v1';
 import type { PortalBookingV1 } from '../../../../shared/teachers/portal-v1';
 import { PACES_V1 } from '../../../../shared/teachers/robot-voice-v1';
-import type { GradebookPostgresTransactionV1 } from '../../persistence/postgres/postgres-database-v1';
+import type {
+  GradebookPostgresTransactionalPortV1,
+  GradebookPostgresTransactionV1,
+} from '../../persistence/postgres/postgres-database-v1';
 import { SCHOOL_TODAY_SQL_V1 } from '../school-year-v1';
 
 /*
@@ -106,9 +109,22 @@ export async function releasesV1(tx: TxV1, year: number): Promise<ReleaseV1[]> {
 export const EARS_NAMES_V1 = { browser: 'navegador', cloudflare: 'cloudflare' } as const;
 export const earsOfV1 = (value: unknown): AssistantEarsV1 =>
   value === EARS_NAMES_V1.cloudflare ? 'cloudflare' : 'browser';
+/** And who understands it. */
+export const WAY_NAMES_V1 = { both: 'gratis-ia', claude: 'so-ia' } as const;
+const wayOfV1 = (value: unknown): AssistantWayV1 =>
+  value === WAY_NAMES_V1.both ? 'both' : 'claude';
+/** The same, for a page that is open already. */
+export async function readWayV1(
+  database: GradebookPostgresTransactionalPortV1,
+): Promise<AssistantWayV1> {
+  const [row] = await database.transaction((tx) =>
+    tx.query<Row>('SELECT assistente_caminho AS way FROM gradebook.painel_professores', []),
+  );
+  return wayOfV1(row?.way);
+}
 /** What the assistant may do, as the Painel dos Professores says. */
 export const ASSISTANT_COLUMNS_V1 = `assistente::int AS "on",assistente_notas::int AS grades,
-  assistente_reservas::int AS bookings,assistente_voz::int AS voice,assistente_registro::int AS keeps,assistente_ouvinte AS ears,
+  assistente_reservas::int AS bookings,assistente_voz::int AS voice,assistente_registro::int AS keeps,assistente_ouvinte AS ears,assistente_caminho AS way,
   (SELECT ritmo FROM robo_voz.ajuste) AS pace,(SELECT curta::int FROM robo_voz.ajuste) AS brief`;
 export const assistantOfV1 = (row: Row | undefined) => ({
   on: yesV1(row?.on),
@@ -116,6 +132,7 @@ export const assistantOfV1 = (row: Row | undefined) => ({
   bookings: yesV1(row?.bookings),
   voice: yesV1(row?.voice),
   keeps: yesV1(row?.keeps),
+  way: wayOfV1(row?.way),
   ears: earsOfV1(row?.ears),
   pace: PACES_V1.find((pace) => pace === Number(row?.pace)) ?? 100,
   brief: yesV1(row?.brief),

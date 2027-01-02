@@ -217,3 +217,7 @@ Aditiva: nada muda nos cinco esquemas da escola. **Aplicar antes** do deploy, de
 ## 0056 — O retrato de cada pedido ao robô (01/01/2027)
 
 `0056_assistant_moment_v1.sql` (BN-DEC-210) acrescenta a `assistente_pedido` o `retrato` (jsonb, até 4 KB: a tela, por que a página não entendeu, a fala, o aparelho e o que o professor fez depois) e `resolvido_em`, quando a escola deu o caso por resolvido. As duas são da mesma linha do pedido e somem com ela, aos 90 dias. `gradebook_app` passa a poder atualizar só essas duas colunas. Quando há uma cópia do ano de teste, ela ganha as duas também; com uma cópia pela metade, a migration para sem mudar nada. Aditiva. **Aplicar antes** do deploy, depois da `0055`: o portal grava uma e o Painel lê as duas, e o código anterior segue funcionando.
+
+## 0057 — Quem entende o robô (02/01/2027)
+
+`0057_assistant_way_v1.sql` (BN-DEC-226) acrescenta a `painel_professores` o `assistente_caminho`: `so-ia`, o padrão, ou `gratis-ia`. Quando há uma cópia do ano de teste, ela ganha a mesma coluna, com escolha própria e sem mais nada dela mudar; com uma cópia pela metade, a migration para sem mudar nada. `gradebook_app` tem a tabela inteira nas duas, e por isso a coluna não pede permissão. Aditiva. **Aplicar antes** do deploy, depois da `0056`: o portal e o Painel leem a coluna, e o código anterior segue funcionando.
