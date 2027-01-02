@@ -567,7 +567,7 @@ export function seriesOf(asked: CountedV1, known: Known): Series | null {
       noun:
         asked.by === 'lessons' && asked.of === 'size'
           ? 'horário'
-          : (NOUNS[asked.by] ?? WORDS[asked.of].noun),
+          : (NOUNS[asked.by] ?? WORDS[asked.of].noun + ofPart(asked.part)),
       textOf: asked.by === 'bands' ? (value) => `${Math.round(value)}%` : textOf(asked),
     };
   } catch (cause) {

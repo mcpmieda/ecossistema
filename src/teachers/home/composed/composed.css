@@ -802,7 +802,7 @@
 }
 .cp-bars > [data-dim='true'] .cp-bar,
 .cp-columns > [data-dim='true'] {
-  opacity: 0.58;
+  opacity: 0.74;
 }
 .cp-bars > [data-lit='true'] .cp-bar {
   box-shadow: inset 0 0 0 2px var(--lit);
@@ -1459,7 +1459,7 @@
 }
 .cp-faces b {
   color: color-mix(in srgb, var(--lit) 90%, #fff);
-  font-size: 19px;
+  font-size: 17px;
   font-variant-numeric: tabular-nums;
   font-weight: 900;
   letter-spacing: -0.05em;
@@ -1790,6 +1790,9 @@
   .cp-page {
     padding: 74px 28px 170px;
     gap: 18px 16px;
+  }
+  .cp-has[data-flow='rail'] {
+    grid-auto-columns: calc(150px + 45px * var(--wide));
   }
   .cp-draw[data-draw='podium'] {
     max-width: 560px;
