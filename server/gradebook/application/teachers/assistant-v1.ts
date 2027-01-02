@@ -11,6 +11,7 @@ import {
   type AssistantRequestV1,
   type AssistantStepV1,
 } from '../../../../shared/teachers/assistant-v1';
+import { CLOUD_READS_V1 } from '../../../../shared/teachers/cloud-v1';
 import { maskerV1, PRIVATE_V1, plainV1, REFS_V1 } from '../../../../shared/teachers/names-v1';
 import { inDigitsV1 } from '../../../../shared/teachers/numbers-v1';
 import type {
@@ -23,6 +24,8 @@ import { goOnAskingV1, payAskV1, takeAskV1 } from './asks-v1';
 import { RULES_V1 } from './assistant-rules-v1';
 import { actionSchemaV1, callV1, toolsV1 } from './assistant-tools-v1';
 import { openThreadV1, sealThreadV1, type ThreadV1 } from './assistant-thread-v1';
+import { cloudReadSchemaV1, fileWordsV1 } from './cloud/file-words-v1';
+import { isAfterReadingV1 } from './cloud/files-tool-v1';
 import { subjectV1 } from './portal-scope-v1';
 import { enterPortalV1, type PortalPersonV1 } from './portal-v1';
 
@@ -84,7 +87,8 @@ export const assistantRequestSchemaV1 = z
         z
           .object({
             asked: text(2000),
-            did: actionSchemaV1.nullable(),
+            // One that is not as it was any more is not worth the whole request: the page may be from before.
+            did: actionSchemaV1.nullable().catch(null),
             said: text(2000),
             ways: z.array(text(500)).max(12).optional(),
           })
@@ -98,7 +102,7 @@ export const assistantRequestSchemaV1 = z
       .regex(/^[1-9]\d{0,9}$/u)
       .nullable(),
     touch: z.array(text(4000)).max(60),
-    seen: z.array(text(4000)).max(20),
+    seen: z.array(text(4000)).max(40),
   })
   .strict() satisfies z.ZodType<AssistantRequestV1>;
 /** All that is on the page, and the conversation until now. */
@@ -111,12 +115,17 @@ export const assistantStepSchemaV1 = z
     came: z
       .array(
         z
-          .object({ id: text(100), told: z.string().trim().max(TOLD_MOST_V1), isDone: z.boolean() })
+          .object({
+            id: text(100),
+            told: z.string().trim().max(TOLD_MOST_V1),
+            isDone: z.boolean(),
+            files: z.array(cloudReadSchemaV1).max(CLOUD_READS_V1).optional(),
+          })
           .strict(),
       )
       .max(20),
     touch: z.array(text(4000)).max(60),
-    seen: z.array(text(4000)).max(20),
+    seen: z.array(text(4000)).max(40),
     unread: z.array(text(20)).max(20).optional(),
   })
   .strict() satisfies z.ZodType<AssistantStepV1>;
@@ -124,6 +133,8 @@ export const assistantStepSchemaV1 = z
 type SchoolV1 = {
   model: AssistantModelV1;
   lessons: string;
+  /** Whether the school lets it into the files of the teachers. */
+  inFiles: boolean;
   left: AsksLeftV1;
   /** Everybody of the year, also who left: a name is of a student whoever teaches them. */
   students: { classId: number; code: string; number: number; name: string; isHere: boolean }[];
@@ -441,9 +452,25 @@ const masksOf = (
   const names = maskerV1(circles, { refOf, heard, markOf, isWhole: isFormer });
   // What was read of a file in the Nuvem comes again in what was said before.
   const mask = (text: string) => names(text.replace(PRIVATE_V1, '(número ou e-mail)'));
+  /** The mark with this text, or a new one: the same student may be written in several ways in a file, and each of them
+   * goes back as it was. */
+  const wayOf = (text: string, markAt: (way: number) => string): string => {
+    for (let way = 1; ; way += 1) {
+      const mark = markAt(way);
+      spelt[mark] ??= text;
+      if (spelt[mark] === text) return mark;
+    }
+  };
+  const { fileIn } = fileWordsV1(circles, {
+    markOf: (name, who) => {
+      const mark = markOf(name, who);
+      return isFormer(who) ? mark : wayOf(name, (way) => (way > 1 ? `${mark}~${way}` : mark));
+    },
+    hides: (found) => wayOf(found, (way) => `{privado ${way}}`),
+  });
   const back = (text: string) =>
     text.replace(/\{ex-aluno (\d+)\}/gu, (mark, at: string) => written[Number(at) - 1] ?? mark);
-  return { mask, back };
+  return { mask, back, fileIn };
 };
 /** What takes the names out of what was said in a year, of whatever class it is. */
 export async function maskOfYearV1(tx: TxV1, year: number): Promise<(text: string) => string> {
@@ -496,16 +523,22 @@ const REFUSED = {
   theirs:
     'Não foi feito: há nota de quem o professor não citou. Se ele falou de um grupo, leia antes com study quem é desse grupo. Se um nome não foi entendido, mande o trecho em doubt.',
   after: 'Não foi feito, porque o de antes não deu certo ou já encerrou o pedido.',
+  read: 'Não foi feito: depois de ler um arquivo, nada é aberto, movido, enviado nem apagado sem um pedido novo dele. Se ele quer isso, pergunte com ask.',
+  files: 'Não foi feito: a secretaria desligou o robô nos arquivos. Diga isso a ele.',
 };
 const SCREEN = 'A tela agora';
 const inPlace = (way: string, at: number) => `${at + 1}) ${way};`;
-/** What goes in a sheet has each name as it is written there, and not as the school calls the student. */
+const SPELT = /\{\w+:\d+\}(?:\|\{\w+:\d+\})*(?:~\d+)?|\{privado \d+\}/gu;
+/** What goes in a sheet or in a file has each name as it is written there, and not as the school calls the student. */
 const asSpeltV1 = (action: AssistantActionV1, spelt: ThreadV1['spelt']): AssistantActionV1 =>
-  action.do === 'sheet' || action.do === 'lesson'
-    ? withNamesV1(action, (words) =>
-        words.replace(/\{\w+:\d+\}(?:\|\{\w+:\d+\})*/gu, (mark) => spelt[mark] ?? mark),
-      )
-    : action;
+  action.do === 'sheet' || action.do === 'lesson' || action.do === 'files'
+    ? withNamesV1(action, (words) => words.replace(SPELT, (mark) => spelt[mark] ?? mark))
+    : withNamesV1(action, (words) => saidV1(words, spelt));
+/** In what is said to the teacher, whoever it is has one name alone. */
+const saidV1 = (line: string, spelt: ThreadV1['spelt']): string =>
+  line.replace(SPELT, (mark) =>
+    mark.startsWith('{privado') ? (spelt[mark] ?? mark) : mark.replace(/~\d+$/u, ''),
+  );
 /** The page does not take an answer that sends the teacher to do it. */
 const SENT =
   'Aviso da página: o professor não quer fazer com a mão, nem dizer de outro jeito. Faça você, com as ferramentas. Se não há como, diga o que dá para fazer, sem mandar tocar.';
@@ -566,12 +599,19 @@ async function goesOnV1(
     return {
       state: 'read',
       calls,
-      line: back(line),
+      line: back(saidV1(line, thread.spelt)),
       ...(text && { aloud: await sealWordsV1(text, person, secret) }),
       thread: await sealThreadV1(apiKey, of, thread),
       left: turn.left,
       cost,
     };
+  };
+  /** Why the page is not asked for it; nothing when it is. */
+  const whyNotV1 = (action: AssistantActionV1): string | null => {
+    if (action.do === 'grade') return isTheirsV1(action, thread, code) ? null : REFUSED.theirs;
+    if (action.do !== 'files') return null;
+    if (!turn.inFiles) return REFUSED.files;
+    return thread.hasRead && !isAfterReadingV1(action) ? REFUSED.read : null;
   };
   const next = async (): Promise<AssistantAnswerV1> => {
     const answer = await ask();
@@ -590,12 +630,12 @@ async function goesOnV1(
       if (block.type !== 'tool_use') return [];
       const { id, name, input } = block;
       const call = callV1(name, input);
-      const isTheirs = call?.action.do !== 'grade' || isTheirsV1(call.action, thread, code);
-      if (call && isTheirs) {
+      const why = call ? whyNotV1(call.action) : REFUSED.form;
+      if (call && !why) {
         const action = asSpeltV1(call.action, thread.spelt);
-        return [withNamesV1({ id, ...call, action }, back)];
+        return [withNamesV1({ id, ...call, action, line: saidV1(call.line, thread.spelt) }, back)];
       }
-      thread.refused[id] = call ? REFUSED.theirs : REFUSED.form;
+      thread.refused[id] = why!;
       return [];
     });
     const last = calls.at(-1);
@@ -708,7 +748,11 @@ export async function stepAssistantV1(
   // What is on the page is written there, and not heard.
   const names = masksOf(turn, false, thread.former, thread.spelt);
   const { mask } = names;
-  const told = came.map((one) => ({ ...one, told: mask(one.told) }));
+  const told = came.map(({ files = [], ...one }) => ({
+    ...one,
+    told: [mask(one.told), ...files.map((file) => names.fileIn(file, mask(file.name)))].join('\n'),
+  }));
+  thread.hasRead ||= came.some(({ files }) => files?.length);
   const results = resultsV1(thread, told);
   const isSent = results.length === 0;
   thread.messages.push({

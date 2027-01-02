@@ -2,7 +2,7 @@
  * Between the robot, which is of the whole portal, and the Nuvem, which is only there while its page is open: the page
  * lends it a hand with the files, and takes it back as it closes.
  */
-import type { CloudTrailV1 } from '../../../../shared/teachers/cloud-v1';
+import type { CloudReadV1, CloudTrailV1, FilesOrderV1 } from '../../../../shared/teachers/cloud-v1';
 import { plainV1 } from '../../../../shared/teachers/names-v1';
 
 /** What came of a request, for the robot to tell. */
@@ -16,8 +16,6 @@ export type FilesAnswer = {
   readonly isFailed?: boolean;
   /** The page shows it by itself: nothing else has to be said. */
   readonly isSeen?: boolean;
-  /** Why Claude, who was asked, said nothing: nothing was done. */
-  readonly unanswered?: 'over' | 'off' | 'away';
   /** Who understood it and, in millionths of a dollar, what it cost. */
   readonly by: 'page' | 'claude';
   readonly cost: number;
@@ -31,22 +29,28 @@ export type OpenFolder = {
   /** What the things in it are called. */
   readonly names: readonly string[];
 };
+type How = {
+  /** Of what was already done of this same request, which went on. */
+  readonly isInstead: boolean;
+  /** Of one request, whatever it takes to do it. */
+  readonly signal: AbortSignal;
+  /** What is being done now, step after step. */
+  readonly onStep: (line: string) => void;
+};
 export type FilesHand = {
-  /** What was asked of the files; null when it is of something else, or not for the page alone. */
-  readonly ask: (
-    text: string,
-    how: {
-      isSpoken: boolean;
-      /** Of what was already done of this same request, which went on. */
-      isInstead: boolean;
-      /** Who is to understand it: the page alone, which gives null for what it does not know whole, or Claude, once the
-       * robot decided that it is of the files (BN-DEC-227). */
-      by: 'page' | 'claude';
-      signal: AbortSignal;
-      /** What is being done now, step after step. */
-      onStep: (line: string) => void;
-    },
-  ) => Promise<FilesAnswer | null>;
+  /** What was asked of the files, as the page understands it alone; null when it is of something else, or not known whole. */
+  readonly ask: (text: string, how: How) => Promise<FilesAnswer | null>;
+  /** What Claude says to do with them, each by its place in the list that was told last (BN-DEC-229): what came of it, in
+   * words for Claude too, and what is written in the ones it read. */
+  readonly does: (
+    steps: readonly FilesOrderV1[],
+    /** `isLast`: nothing comes after it. */
+    how: How & { readonly isLast: boolean },
+  ) => Promise<FilesAnswer & { readonly told: string; readonly read: readonly CloudReadV1[] }>;
+  /** What was asked along with a reading, for when nothing more is changed because of it; null when there is none. */
+  readonly ends: (how: How) => Promise<FilesAnswer | null>;
+  /** The files there are to choose from now, each with its number. */
+  readonly told: () => readonly string[];
   /** The next thing that is wrong in the test that is open and was not told yet; each is told once. */
   readonly notice: () => string | null;
   /** Claude looks for more of them, once for each test; null when there is nothing to look in. */
@@ -81,6 +85,14 @@ export const lendHand = (hand: FilesHand | null): void => {
   waiting.clear();
 };
 export const filesHand = () => lent;
+/** The hand for what takes nobody to the Nuvem, which only comes when it is wanted. */
+let far: typeof import('./afar') | null = null;
+export const bringAfar = async () => (far ??= await import('./afar'));
+/** The files there are to choose from, in the Nuvem or found from another page. */
+export const filesTold = (): readonly string[] => (lent ?? far?.afarHand)?.told() ?? [];
+/** What was asked along with a reading, once the request ends. */
+export const endsFiles: FilesHand['ends'] = async (how) =>
+  (await (lent ?? far?.afarHand)?.ends(how)) ?? null;
 /** The hand of the page that is about to open; null when it does not come. */
 const COMES_MS = 15_000;
 export const comingHand = (): Promise<FilesHand | null> =>

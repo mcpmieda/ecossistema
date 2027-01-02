@@ -54,14 +54,11 @@ export type About = {
   readonly choose: (label: string) => Promise<FilesAnswer | null>;
   /** Opens it over the page to be changed there; null when the teacher stays in another one. */
   readonly opensToEdit: (thing: Thing) => Promise<Paper | null>;
-  /** What may be chosen now, each one a whole request. */
-  readonly offers: (choices: readonly string[]) => void;
   /** What is spoken of: "essa" is one of them. */
   readonly mentions: (some: readonly Thing[]) => void;
-  /** The page is about to show this folder. */
-  readonly arrives: (trail: CloudTrailV1) => void;
-  /** Looks for a name in all the folders, and says how many there are: the next numbers are of them. */
-  readonly find: (words: string) => Promise<number>;
+  /** Looks for a name in all the folders for Claude, who is told of them, and says how many there are; null when it is for
+   * the teacher to see on the page. */
+  readonly find: ((words: string) => Promise<number>) | null;
 };
 
 const IS_NO = /^(?:n[aã]o|nenhum|deixa|esquece|cancela)(?![\p{L}\d])/iu;
@@ -465,7 +462,6 @@ export function stepsFor(about: About) {
     } else if (order.to === 'up' && trail?.ids.length) to = above(trail);
     const { way } = await bringFolder(to);
     if (!(await onGo({ at: 'folder', trail: to }))) return stop(STAYS);
-    about.arrives(to);
     return shown(`Abri ${way.at(-1)?.name ?? 'Meus arquivos'}.`);
   }
   /** A copy in the folder of everybody: what the teacher has stays where it is. */
@@ -578,14 +574,14 @@ export function stepsFor(about: About) {
       },
     };
   }
-  async function finds(words: string, goesOn: boolean): Promise<Step> {
-    if (!goesOn) {
+  async function finds(words: string): Promise<Step> {
+    if (!about.find) {
       if (!(await now.current.onFind(words))) return stop(STAYS);
       return shown(`Procurando “${words}” nas suas pastas.`);
     }
     return shown(
       (await about.find(words))
-        ? `Procurei “${words}” em todas as pastas: a lista é do que achei.`
+        ? `Procurei “${words}” em todas as pastas: o que achei está no fim da lista de arquivos.`
         : `Procurei “${words}” em todas as pastas e não achei nada.`,
     );
   }
@@ -593,7 +589,6 @@ export function stepsFor(about: About) {
     const { item, from } = thing;
     if (item.kind === 'folder') await bringFolder(trailOf(thing));
     if (!(await now.current.onOpen(item, from))) return stop(STAYS);
-    if (item.kind === 'folder') about.arrives(trailOf(thing));
     return shown(`Abri ${item.name}.`);
   }
 
@@ -601,29 +596,18 @@ export function stepsFor(about: About) {
   async function shows(
     order: CloudOrderV1,
     some: readonly Thing[],
-    goesOn: boolean,
     seen: Seen,
   ): Promise<Step | null> {
     switch (order.do) {
       case 'say':
         return told(order.line);
-      case 'ask':
-        about.offers(order.choices);
-        return {
-          kind: 'stop',
-          line: order.line,
-          ways: order.choices.map((label) => ({
-            label,
-            act: async () => (await about.choose(label)) ?? NOT_NOW,
-          })),
-        };
       case 'go':
         return goes(order);
       case 'dropped':
       case 'restore':
         return ofBin(order);
       case 'find':
-        return finds(order.text, goesOn);
+        return finds(order.text);
       case 'open':
         return opens(some[0]!);
       case 'who':
@@ -638,15 +622,12 @@ export function stepsFor(about: About) {
         return null;
     }
   }
-  return async function stepOf(
-    { order, seen, after, isOnly = false }: Queued,
-    goesOn: boolean,
-  ): Promise<Step> {
+  return async function stepOf({ order, seen, after, isOnly = false }: Queued): Promise<Step> {
     const wanted = 'n' in order ? [order.n].flat() : [];
     const some = wanted.flatMap((n) => seen.things[n - 1] ?? []);
     if (some.length < wanted.length) return stop('Não achei isso nesta pasta.');
     about.mentions(some);
-    const show = await shows(order, some, goesOn, seen);
+    const show = await shows(order, some, seen);
     if (show) return show;
     if (!(await allows(order.do, some, seen))) return stop(WHY['read-only']);
     // What is written in a file changes nothing but the file itself, whatever it says.

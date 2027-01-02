@@ -29,7 +29,7 @@ const ENDING = 0.9;
  * request has cost. */
 export async function asksV1(tx: TxV1, oid: string) {
   const [row] = await tx.query<Row>(
-    `SELECT p.assistente::int AS "on",p.assistente_modelo AS model,p.assistente_ensino AS lessons,p.pedidos_por_dia AS per_day,p.gasto_por_mes AS per_month,
+    `SELECT p.assistente::int AS "on",p.assistente_nuvem::int AS files,p.assistente_modelo AS model,p.assistente_ensino AS lessons,p.pedidos_por_dia AS per_day,p.gasto_por_mes AS per_month,
       COALESCE(sum(u.pedidos),0)::int AS many,${paidSqlV1()}::text AS spent,
       COALESCE(sum(u.pedidos) FILTER (WHERE u.dia=${SCHOOL_TODAY_SQL_V1} AND u.oid=$1::uuid),0)::int AS mine
     FROM gradebook.painel_professores p LEFT JOIN gradebook.assistente_uso u ON u.dia>=date_trunc('month',${SCHOOL_TODAY_SQL_V1})
@@ -54,6 +54,8 @@ export async function asksV1(tx: TxV1, oid: string) {
   };
   return {
     on: yesV1(row!.on),
+    /** Whether it may go into the files of the teachers. */
+    inFiles: yesV1(row!.files),
     model: row!.model as AssistantModelV1,
     /** What the school taught it. */
     lessons: String(row!.lessons),
@@ -66,7 +68,7 @@ export async function takeAskV1(
   tx: TxV1,
   oid: string,
 ): Promise<
-  | { model: AssistantModelV1; lessons: string; left: AsksLeftV1 }
+  | { model: AssistantModelV1; lessons: string; inFiles: boolean; left: AsksLeftV1 }
   | Extract<AssistantAnswerV1, { state: 'off' | 'over' }>
 > {
   const { on, leftAfter, isSpent: _, ...asks } = await asksV1(tx, oid);

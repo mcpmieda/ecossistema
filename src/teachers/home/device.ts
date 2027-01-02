@@ -22,6 +22,28 @@ export const keepIn = (store: Storage | null, name: string, value: string): void
     // No room, or nothing is kept here.
   }
 };
+/** What was said to the robot today, so that it goes on from there once the page is read again. It goes as the day ends, or
+ * with whoever leaves. */
+const CHAT = 'portal-do-professor-conversa';
+const chatName = () => `${CHAT} ${deviceOwner()} ${SCHOOL.year}`;
+const today = () => new Date().toDateString();
+export const keepChat = (chat: readonly unknown[]): void =>
+  keepIn(deviceStore(), chatName(), JSON.stringify({ day: today(), chat }));
+export function chatKept<Said>(): readonly Said[] {
+  try {
+    const kept = JSON.parse(deviceStore()?.getItem(chatName()) ?? 'null') as {
+      day: string;
+      chat: readonly Said[];
+    } | null;
+    return kept?.day === today() ? kept.chat : [];
+  } catch {
+    return [];
+  }
+}
+export function forgetChats(): void {
+  const store = deviceStore();
+  for (const name of Object.keys(store ?? {})) if (name.startsWith(CHAT)) store?.removeItem(name);
+}
 /** Whoever asked the device for less movement. */
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** A finger cannot rest over something to hold it: what the teacher chooses with one stays. */

@@ -6,6 +6,7 @@ import {
   type AssistantStepV1,
 } from '../../../shared/teachers/assistant-v1';
 import type { AloudOwnV1 } from '../../../shared/teachers/aloud-v1';
+import type { CloudReadV1 } from '../../../shared/teachers/cloud-v1';
 import { askClaude, stepClaude } from '../server';
 import { isSent, putsIn } from './touch/hand';
 import { inPieces, readNow, toldTouch, touchablesNow, type Touchable } from './touch/screen';
@@ -21,6 +22,8 @@ export type DoneOne = {
   asks?: boolean;
   /** It was not done because there is a right way to do it, which is told: the request goes on, whatever it was. */
   isAgain?: boolean;
+  /** What is written in the files that were read. */
+  files?: readonly CloudReadV1[];
 };
 export type Hands = {
   /** Does it. With nothing after it (`isLast`) what it shows is the answer, told with this `line` when there is one;
@@ -31,8 +34,8 @@ export type Hands = {
   ) => Promise<DoneOne>;
   /** What is in sight, as it is told with every request. */
   sight: () => readonly string[];
-  /** The sheet of a lesson, piece by piece, when there is one. */
-  sheet: () => readonly string[];
+  /** The sheet of a lesson, piece by piece, and the files to choose from, when there are any. */
+  seen: () => readonly string[];
   /** What is being done now, while the teacher waits. */
   onStep: (line: string) => void;
   /** A page that Claude is writing, as far as it goes. */
@@ -130,7 +133,7 @@ class Run {
     const touch = toldTouch(this.screen);
     // All that is written on the page goes at once: what "isso aqui" is, is there.
     const written = readNow();
-    const seen = [...inPieces(written && `Escrito na tela:\n${written}`), ...hands.sheet()];
+    const seen = [...inPieces(written && `Escrito na tela:\n${written}`), ...hands.seen()];
     this.hears(seen);
     let last: Asked = await askClaude({ ...request, touch, seen }, signal, this.grows());
     let cost = 0;
@@ -176,11 +179,11 @@ class Run {
     const came: Step['came'][number][] = [];
     for (const [at, call] of calls.entries()) {
       const isLast = call.ends && at === calls.length - 1 && this.answers < 2;
-      const { isDone, told, asks, isAgain } = await this.doesOne(call, isLast, aloud);
+      const { isDone, told, asks, isAgain, files } = await this.doesOne(call, isLast, aloud);
       const isFinal = NO_OTHER_WAY.has(call.action.do) && !isAgain;
       const isOver = isLast && (isDone || isFinal);
       if (this.signal.aborted || asks || isOver) return null;
-      came.push({ id: call.id, told: told.slice(0, TOLD_MOST_V1), isDone });
+      came.push({ id: call.id, told: told.slice(0, TOLD_MOST_V1), isDone, files });
       if (!isDone) break;
     }
     return { came, ...this.now() };
@@ -198,13 +201,14 @@ class Run {
     // With a number of its own, what the page says is told in its place.
     const own = this.unreadIn(line).length ? '' : line;
     const done = await hands.does(action, { screen, isLast, line: own, ...(isLast && { aloud }) });
-    this.hears([done.told]);
+    const read = (done.files ?? []).flatMap(({ lines }) => lines.map(([, text]) => text));
+    this.hears([done.told, ...read]);
     this.isPrepared ||= done.isDone && PREPARES.has(action.do);
     return done;
   }
   private whole(): Pick<Step, 'touch' | 'seen'> {
     const { hands, screen } = this;
-    return { touch: [...hands.sight(), ...toldTouch(screen)], seen: hands.sheet() };
+    return { touch: [...hands.sight(), ...toldTouch(screen)], seen: hands.seen() };
   }
   /** What the page is now; nothing when it is as Claude was told already. */
   private now(): Pick<Step, 'touch' | 'seen'> {

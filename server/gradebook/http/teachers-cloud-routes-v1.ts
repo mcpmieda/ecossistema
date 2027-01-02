@@ -40,12 +40,7 @@ import {
   openCloudPanelV1,
   pickFolderV1,
 } from '../application/teachers/cloud/cloud-panel-v1';
-import {
-  askCloudRobotV1,
-  cloudAskSchemaV1,
-  cloudReviewSchemaV1,
-  reviewFileV1,
-} from '../application/teachers/cloud/cloud-robot-v1';
+import { reviewFileV1 } from '../application/teachers/cloud/cloud-robot-v1';
 import {
   cloudClashSchemaV1,
   cloudIdSchemaV1,
@@ -55,6 +50,7 @@ import {
   cloudTrailSchemaV1,
   cloudVersionSchemaV1,
 } from '../application/teachers/cloud/cloud-request-v1';
+import { cloudReadSchemaV1 } from '../application/teachers/cloud/file-words-v1';
 import {
   picturesV1,
   readBinV1,
@@ -188,12 +184,8 @@ async function serveCloudV1(request: Request, env: RuntimeEnv, url: URL): Promis
     const search = formOf(cloudSearchSchemaV1, await readBoundedJson(request, LONG_BYTES));
     return answer(await searchV1(entry, search));
   }
-  if (asked.has('robo')) {
-    const wanted = formOf(cloudAskSchemaV1, await readBoundedJson(request, LONG_BYTES));
-    return answer(await askCloudRobotV1(entry, wanted));
-  }
   if (asked.has('revisa')) {
-    const file = formOf(cloudReviewSchemaV1, await readBoundedJson(request, LONG_BYTES));
+    const file = formOf(cloudReadSchemaV1, await readBoundedJson(request, LONG_BYTES));
     return answer(await reviewFileV1(entry, file));
   }
   const change = formOf(cloudRequestSchemaV1, await readBoundedJson(request, 65_536));

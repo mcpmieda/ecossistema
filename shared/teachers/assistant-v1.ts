@@ -1,4 +1,5 @@
 import type { AloudOwnV1 } from './aloud-v1';
+import type { CloudReadV1, FilesOrderV1 } from './cloud-v1';
 import type { LessonKindV1 } from './lesson-sheet-v1';
 import type { MomentV1 } from './moment-v1';
 import type { PaperEndV1 } from './paper-v1';
@@ -196,8 +197,9 @@ export type AssistantActionV1 =
       space?: '' | 'tight' | 'usual' | 'wide';
       key?: '' | 'show' | 'hide';
     }
-  /** What is of the teacher's files: whoever knows them does it, in the Nuvem. */
-  | { do: 'files'; wish: string }
+  /** What is done with the teacher's files, one step after the other: each thing by its place in the list that was told
+   * last (BN-DEC-229). */
+  | { do: 'files'; steps: FilesOrderV1[] }
   /** One of the ways that the robot is offering, by its place, from 1. */
   | { do: 'choose'; n: number }
   /** The yes to what waits for it on the page, and the no. */
@@ -258,7 +260,7 @@ export type AssistantRequestV1 = {
   about: string | null;
   /** What there is to be touched, each piece of the page in a line, with its number. */
   touch: readonly string[];
-  /** All that is written there, and the sheet of a lesson, piece by piece. */
+  /** All that is written there, the sheet of a lesson, piece by piece, and the files there are to choose from. */
   seen: readonly string[];
 };
 /** As much as it is told of what came of one thing, in letters: the grades of some classes, or a page. */
@@ -267,10 +269,10 @@ export const TOLD_MOST_V1 = 20_000;
 export type AssistantStepV1 = {
   /** As it came with the calls: the school signed it, and takes no other. */
   thread: string;
-  /** In words, one for each call that was done or could not be. With none, its answer sent the teacher to touch the page
-   * himself, which is not taken. */
-  came: readonly { id: string; told: string; isDone: boolean }[];
-  /** What there is to be touched now, and the sheet; none when they are as they were. */
+  /** In words, one for each call that was done or could not be, with what is written in the `files` that it read. With
+   * none, its answer sent the teacher to touch the page himself, which is not taken. */
+  came: readonly { id: string; told: string; isDone: boolean; files?: readonly CloudReadV1[] }[];
+  /** What there is to be touched now, the sheet and the files; none when they are as they were. */
   touch: readonly string[];
   seen: readonly string[];
   /** Numbers of its answer that are in nothing it was told: it is not taken before they are looked at again. */

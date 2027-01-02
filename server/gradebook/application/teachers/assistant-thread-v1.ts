@@ -17,8 +17,11 @@ export type ThreadV1 = {
   earlier: readonly string[];
   /** Who only studied here in other years, as their names were written: the page has them so. */
   former: string[];
-  /** How a name is written in what the page sent, by the mark that took its place: what goes back to a sheet is as it was. */
+  /** How a name is written in what the page sent, by the mark that took its place: what goes back to a sheet or to a file is
+   * as it was. */
   spelt: Record<string, string>;
+  /** What is written in some file is in it by now: nothing is moved, sent nor deleted because of it. */
+  hasRead?: boolean;
   /** Why each call of the last answer that the page was not asked for was not done. */
   refused: Record<string, string>;
   messages: Anthropic.Beta.BetaMessageParam[];

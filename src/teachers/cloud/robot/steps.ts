@@ -1,9 +1,8 @@
-import {
-  CLOUD_ROUNDS_V1,
-  type CloudItemV1,
-  type CloudOrderV1,
-  type CloudReadV1,
-  type CloudTrailV1,
+import type {
+  CloudItemV1,
+  CloudOrderV1,
+  CloudReadV1,
+  CloudTrailV1,
 } from '../../../../shared/teachers/cloud-v1';
 import type { Made } from '../past';
 import type { FilesAnswer } from './hand';
@@ -60,23 +59,8 @@ export type Queued = {
   /** Claude said it with these files read: only they may change because of it. */
   readonly after?: readonly string[];
 };
-/** What Claude said to do next. */
-export type Round = {
-  readonly queue: readonly Queued[];
-  readonly more: boolean;
-  readonly cost: number;
-};
 export type Tools = {
-  readonly stepOf: (
-    queued: Queued,
-    /** After it Claude is asked to go on. */
-    goesOn: boolean,
-  ) => Promise<Step>;
-  /** Asks Claude to go on, with what was already done and, when it asked for it, what is in some files. */
-  readonly goOn: (
-    done: readonly string[],
-    read: readonly CloudReadV1[],
-  ) => Promise<Round | { readonly line: string; readonly cost: number }>;
+  readonly stepOf: (queued: Queued) => Promise<Step>;
   readonly read: (queued: Queued) => Promise<readonly CloudReadV1[]>;
   /** The teacher does not want the rest. */
   readonly isStopped: () => boolean;
@@ -89,12 +73,17 @@ export type Tools = {
   readonly keeps: (done: Done, id?: string) => string;
 };
 export type Plan = {
-  queue: Queued[];
-  more: boolean;
+  readonly queue: Queued[];
   by: FilesAnswer['by'];
   cost: number;
-  /** What Claude already had of what is in the files, when it said all this. */
-  read?: readonly CloudReadV1[];
+  /** What was already done of the same request, as it is written down. */
+  readonly past?: string;
+};
+/** What came of it, with what Claude is told: all that was done, also what the page shows by itself, and what was read. */
+export type Ran = FilesAnswer & {
+  readonly done: readonly string[];
+  readonly read: readonly CloudReadV1[];
+  readonly past?: string;
 };
 
 type Change = Extract<Step, { kind: 'change' }>;
@@ -110,8 +99,7 @@ class Run {
   private readonly told: string[] = [];
   /** For Claude to know how far it went: also what the page shows by itself. */
   private readonly done: string[] = [];
-  private read: readonly CloudReadV1[];
-  private rounds = 0;
+  private readonly read: CloudReadV1[] = [];
   private isSeen = false;
   /** What was done of it, as it is written down, and whether something of it may be undone. */
   private past: string | undefined;
@@ -122,33 +110,28 @@ class Run {
     private readonly plan: Plan,
     private readonly tools: Tools,
   ) {
-    this.read = plan.read ?? [];
+    this.past = plan.past;
   }
 
-  async goes(): Promise<FilesAnswer> {
+  async goes(): Promise<Ran> {
     const { plan, tools } = this;
-    while (plan.queue.length || plan.more) {
+    while (plan.queue.length) {
       if (tools.isStopped()) return this.finish({ line: 'Parei aqui.' });
-      const ended = await this.goesOne(plan.queue.shift()).catch((cause: unknown) =>
+      const ended = await this.goesOne(plan.queue.shift()!).catch((cause: unknown) =>
         this.stopped(tools.whyOf(cause)),
       );
       if (ended) return ended;
     }
     return this.finish();
   }
-  /** One step, or Claude again when there is none left; what there is to tell when the request ends there. */
-  private async goesOne(queued: Queued | undefined): Promise<FilesAnswer | null> {
-    if (!queued) {
-      this.plan.more = false;
-      this.read = [];
-      return this.goesOn();
-    }
+  /** One step; what there is to tell when the request ends there. */
+  private async goesOne(queued: Queued): Promise<Ran | null> {
     if (queued.order.do === 'read') {
       this.tools.onStep('Lendo o arquivo');
-      this.read = await this.tools.read(queued);
-      return this.goesOn();
+      this.read.push(...(await this.tools.read(queued)));
+      return null;
     }
-    const step = await this.tools.stepOf(queued, this.plan.more);
+    const step = await this.tools.stepOf(queued);
     if (step.kind === 'change') return step.yes ? this.asks(step) : this.works(step);
     if (step.kind === 'stop') {
       const { kind: _, line, isFailed, ...more } = step;
@@ -159,21 +142,7 @@ class Run {
     this.done.push(step.line);
     return null;
   }
-  /** What Claude says to do from here, before what was already to come. */
-  private async goesOn(): Promise<FilesAnswer | null> {
-    const { plan } = this;
-    if (this.rounds >= CLOUD_ROUNDS_V1)
-      return this.stopped('É muita coisa de uma vez. Diga o que falta.');
-    this.rounds += 1;
-    const next = await this.tools.goOn(this.done, this.read);
-    plan.cost += next.cost;
-    plan.by = 'claude';
-    if ('line' in next) return this.stopped(next.line);
-    plan.queue.unshift(...next.queue);
-    plan.more ||= next.more;
-    return null;
-  }
-  private async works({ line, work }: Change): Promise<FilesAnswer | null> {
+  private async works({ line, work }: Change): Promise<Ran | null> {
     const { tools } = this;
     try {
       tools.onStep(line);
@@ -191,11 +160,11 @@ class Run {
     }
   }
   /** One question for this step and the ones after it that have no way back either. */
-  private async asks(first: Change): Promise<FilesAnswer> {
+  private async asks(first: Change): Promise<Ran> {
     const { queue } = this.plan;
     const all = [first];
     while (queue.length) {
-      const step = await this.tools.stepOf(queue[0]!, false);
+      const step = await this.tools.stepOf(queue[0]!);
       if (step.kind !== 'change' || !step.yes) break;
       queue.shift();
       all.push(step);
@@ -223,7 +192,7 @@ class Run {
     this.plan.cost = 0;
     this.plan.by = 'page';
   }
-  private async answered(all: readonly Change[]): Promise<FilesAnswer> {
+  private async answered(all: readonly Change[]): Promise<Ran> {
     this.isAnswered();
     for (const step of all) {
       const failed = await this.works(step);
@@ -232,21 +201,25 @@ class Run {
     return this.goes();
   }
 
-  private ended({ line = '', ...more }: Partial<FilesAnswer> = {}): FilesAnswer {
+  private ended({ line = '', ...more }: Partial<FilesAnswer> = {}): Ran {
     const said = [...this.told, line].filter(Boolean).join(' ');
-    const { by, cost } = this.plan;
+    const { done, read, past, plan } = this;
     const isSeen = this.isSeen && !said;
-    return { line: said || 'Pronto.', by, cost, ...(isSeen && { isSeen }), ...more };
+    const { by, cost } = plan;
+    return {
+      ...{ line: said || 'Pronto.', by, cost, done, read, past },
+      ...(isSeen && { isSeen }),
+      ...more,
+    };
   }
-  private finish(more: Partial<FilesAnswer> = this.asked?.() ?? {}): FilesAnswer {
+  private finish(more: Partial<FilesAnswer> = this.asked?.() ?? {}): Ran {
     const undo = this.mayGoBack ? this.past : undefined;
     return this.ended({ ...more, ...(undo && { undo }) });
   }
   /** What did not go on, and how far it went. */
-  private stopped(why: string, at?: string): FilesAnswer {
+  private stopped(why: string, at?: string): Ran {
     if (!this.told.length) return this.ended({ line: why, isFailed: true });
     return this.finish({ line: at ? `Parei em ${small(at)}: ${small(why)}` : why });
   }
 }
-export const runSteps = (plan: Plan, tools: Tools): Promise<FilesAnswer> =>
-  new Run(plan, tools).goes();
+export const runSteps = (plan: Plan, tools: Tools): Promise<Ran> => new Run(plan, tools).goes();
