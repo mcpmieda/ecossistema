@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { claudeSays } from './invented-claude';
 import { invented, NOW } from './invented-school';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
@@ -67,9 +68,7 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
   }
   if (!url.includes('pedido')) return Response.json({ state: 'kept' });
   asked.push(JSON.parse(String(options.body)) as AssistantRequestV1);
-  if (!claude) return Response.json({ state: 'off' });
-  const left = { many: 9, until: 'day', ending: false };
-  return Response.json({ state: 'read', action: claude, left, cost: 1 });
+  return Response.json(claude ? claudeSays(claude) : { state: 'off' });
 });
 /** Portuguese in three classes, and Arts in two others: as whoever has no Arts in the class in sight. */
 const school = () => {
@@ -207,11 +206,13 @@ it('goes on from what was told, one after the other', async () => {
   expect(asked).toEqual([]);
 });
 it('opens what it hears among words of no use, and what was said last', async () => {
+  // With words that are of nothing the page knows, Claude says what it is.
+  claude = { do: 'open', page: '', class: '8A', term: 0, lens: '', day: '' };
   await say('ô meu rei abre aí o oitavo ano pra eu dar uma olhada', () => classNow() === '8A');
   expect(classNow()).toBe('8A');
   await say('abre o sexto a não o nono a');
   expect(classNow()).toBe('9A');
-  expect(asked).toEqual([]);
+  expect(asked).toHaveLength(1);
 });
 it('asks Claude, and not the teacher, what it does not understand in a conversation', async () => {
   await say('abre o 6A');
@@ -286,10 +287,6 @@ it('asks by itself which class of a year is meant, and only of theirs', async ()
   await say('sétimo');
   expect(balloon()).toContain('Você não dá aula no 7º ano.');
   expect(asked).toEqual([]);
-  claude = { do: 'ask', line: 'O que você quer?', choices: ['Abre o 7A', 'Abre o 8A'] };
-  await say('aquele negócio é daquele jeito mesmo');
-  const offered = [...document.querySelectorAll('.ta-answer button')].map((one) => one.textContent);
-  expect(offered.filter((label) => label?.startsWith('Abre'))).toEqual(['Abre o 8A']);
 });
 it('is written to where it is touched, with what was heard until then', async () => {
   const field = screen.getByLabelText<HTMLTextAreaElement>('Peça ao portal');

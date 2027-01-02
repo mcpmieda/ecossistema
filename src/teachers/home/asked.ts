@@ -20,7 +20,7 @@ import type { Waiting } from './correction';
 import { begun, endTold, isEnding, nameOf, type Period } from './measures';
 import { cardTold } from './new-work/draft';
 import type { Tab } from './pages';
-import { nameIn, standingOf } from './standing';
+import { nameIn, standingOf, stillToType } from './standing';
 import { classIn } from './understand';
 
 /*
@@ -87,34 +87,15 @@ function waitingTold({ saved, label, part, marks, last }: Waiting): string {
     : `Notas que esperam o sim, em ${part} e ainda sem gravar`;
   return `${what}: ${told.join('; ')}.${lately}`;
 }
-/** The hour, the teacher's classes and bookings, and what is in sight. */
-function nowLines(known: Known, page: string, part: Part | undefined): string[] {
-  const { grades, group, termOf, inSight, now, booked } = known;
-  const { date, weekday } = SCHOOL.today;
-  const manyIn = (one: SchoolClass) => grades[one.id]!.length;
-  const everyone = roomsOf(SCHOOL.classes).reduce((sum, one) => sum + manyIn(one), 0);
-  const subjects = [...new Set(SCHOOL.classes.map(({ subject }) => subjectName(subject)))];
-  const classes = SCHOOL.classes.map((one) => {
-    const at = one.room ? `, sala ${one.room}` : '';
-    return `${nameOf(one)} (${manyIn(one)}${at})`;
-  });
-  const held = booked
-    .slice(0, 10)
-    .map(
-      ({ lesson, day, resource }) =>
-        `${resource.name} em ${shortDay(day)}, ${clock(lesson.start)}, ${nameOf(lesson.group)}`,
-    );
+/** What is in sight, and what waits there. */
+export function sightOfPage(known: Known, page: string, part: Part | undefined): string[] {
+  const { group, termOf, inSight } = known;
   const term = termOf(group.id);
   const seen = known.isYear ? `no ano inteiro; nota vai no ${term.name}` : `no ${term.name}`;
   const parts = [...term.parts, ...(term.parallel ? [term.parallel] : [])].map(({ name, max }) =>
     max === null ? name : `${name} (${pointsText(max)})`,
   );
-  const lent = SCHOOL.resources.map(({ id, name }) => `${id}, ${name}`);
   return [
-    // In digits: "março" is also the name of a student.
-    `Agora: ${DAY_NAMES[weekday]}, ${shortDay(isoOf(date))}/${date.getFullYear()}, ${clock(now)}.`,
-    `Turmas do professor, de ${subjects.join(' e ')} (turma, quantos alunos e a sala da escola; ${everyone} alunos ao todo): ${classes.join(', ')}.`,
-    `Reservas do professor: ${held.join('; ') || 'nenhuma'}. Recursos para reservar (id, nome): ${lent.join('; ') || 'nenhum'}.`,
     inSight
       ? `Na tela: ${PAGES[page]} do ${nameOf(group)}, ${seen}. Avaliações do ${term.name} (nome e valor): ${parts.join(', ') || 'nenhuma'}. O professor está em ${part?.name ?? 'nenhuma'}.`
       : `Na tela: ${PAGES[page]}, e nenhuma turma, ${seen}.`,
@@ -126,6 +107,35 @@ function nowLines(known: Known, page: string, part: Part | undefined): string[] 
     ...(known.work ? [cardTold(known.work)] : []),
     ...(known.waiting ? [waitingTold(known.waiting)] : []),
     ...(known.hasSheet ? ['Há uma folha com o que você escreveu para a aula.'] : []),
+  ];
+}
+/** The hour, the teacher's classes and bookings, and what is in sight. */
+function nowLines(known: Known, page: string, part: Part | undefined): string[] {
+  const { grades, now, booked } = known;
+  const { date, weekday } = SCHOOL.today;
+  const manyIn = (one: SchoolClass) => grades[one.id]!.length;
+  const everyone = roomsOf(SCHOOL.classes).reduce((sum, one) => sum + manyIn(one), 0);
+  const subjects = [...new Set(SCHOOL.classes.map(({ subject }) => subjectName(subject)))];
+  const classes = SCHOOL.classes.map((one) => {
+    const at = one.room ? `, sala ${one.room}` : '';
+    const term = known.termOf(one.id);
+    const below = grades[one.id]!.filter((student) => standingOf(student, term).level === 'below');
+    const blank = stillToType(one, grades[one.id]!, term);
+    return `${nameOf(one)} (${manyIn(one)}${at}, ${below.length} abaixo, ${blank} por lançar)`;
+  });
+  const held = booked
+    .slice(0, 10)
+    .map(
+      ({ lesson, day, resource }) =>
+        `${resource.name} em ${shortDay(day)}, ${clock(lesson.start)}, ${nameOf(lesson.group)}`,
+    );
+  const lent = SCHOOL.resources.map(({ id, name }) => `${id}, ${name}`);
+  return [
+    // In digits: "março" is also the name of a student.
+    `Agora: ${DAY_NAMES[weekday]}, ${shortDay(isoOf(date))}/${date.getFullYear()}, ${clock(now)}.`,
+    `Turmas do professor, de ${subjects.join(' e ')} (turma, quantos alunos, a sala da escola, quantos estão abaixo da média e quantas notas falta lançar no trimestre; ${everyone} alunos ao todo): ${classes.join(', ')}.`,
+    `Reservas do professor: ${held.join('; ') || 'nenhuma'}. Recursos para reservar (id, nome): ${lent.join('; ') || 'nenhum'}.`,
+    ...sightOfPage(known, page, part),
     ...(known.isAloud ? ['Voz alta: ligada. A página fala um resumo do que você responde.'] : []),
   ];
 }
@@ -181,7 +191,7 @@ export function numbersFor({ classes, who }: ActionV1<'study'>, known: Known): s
 
 /** As much as the server takes of a request, as long as somebody may speak, and of a line of grades. */
 export const LONGEST = 2000;
-/** The request with what Claude needs to say what is wanted; `numbers` are what it asked to see. */
+/** The request with what Claude needs to know what is wanted. */
 export function askedOf(
   {
     text,
@@ -194,8 +204,7 @@ export function askedOf(
   },
   { known, page, part }: { known: Known; page: string; part: Part | undefined },
   before: AssistantRequestV1['before'],
-  numbers: readonly string[] = [],
-): AssistantRequestV1 {
+): Omit<AssistantRequestV1, 'touch' | 'seen'> {
   return {
     text: text.slice(0, LONGEST),
     isSpoken,
@@ -205,7 +214,6 @@ export function askedOf(
     school: schoolLines(),
     now: nowLines(known, page, part),
     about: about?.id ?? null,
-    numbers: numbers.map((line) => line.slice(0, LONGEST)),
   };
 }
 

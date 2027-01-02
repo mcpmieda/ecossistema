@@ -10,6 +10,7 @@ import {
 import { AuthorizationError } from '../../auth/roles';
 import { requireAuth, type Session } from '../../auth/session';
 import type { RuntimeEnv } from '../../env';
+import { asksTestYearV1 } from '../../platform/test-year-v1';
 import { requestErrorStatusV1 } from '../../http/request-error-v1';
 import {
   enforceOfficialOrigin,
@@ -27,7 +28,14 @@ import {
   keepAfterV1,
   keepAskedV1,
 } from '../application/teachers/asked-v1';
-import { askAssistantV1, assistantRequestSchemaV1 } from '../application/teachers/assistant-v1';
+import {
+  ASKED_MOST_V1,
+  askAssistantV1,
+  assistantRequestSchemaV1,
+  assistantStepSchemaV1,
+  STEP_MOST_V1,
+  stepAssistantV1,
+} from '../application/teachers/assistant-v1';
 import { readClassHistoryV1 } from '../application/teachers/class-history-v1';
 import {
   paperPhotoSchemaV1,
@@ -49,6 +57,7 @@ import {
 import { RefusedV1 } from '../application/teachers/portal-scope-v1';
 import { readFinalsV1, readRecoveriesV1 } from '../application/teachers/recoveries-v1';
 import {
+  LESSON_MOST_V1,
   lessonAskSchemaV1,
   writeLessonV1,
   type LaterV1,
@@ -219,15 +228,37 @@ export async function handleTeachersPortalRequestV1(
       return answer(await readPhotoV1(database, env.ANTHROPIC_API_KEY, person, photo));
     }
     if (request.method === 'GET') return answer(await readOfV1(database, person, url.searchParams));
+    // What is begun by somebody in a year only goes on there, with them.
+    const of = JSON.stringify([person, asksTestYearV1(request)]);
     // A request of the robot: it changes nothing.
     if (url.searchParams.has('pedido')) {
-      const asked = await sentV1(request, assistantRequestSchemaV1);
+      const asked = await sentV1(request, assistantRequestSchemaV1, ASKED_MOST_V1);
       return answer(
-        await askAssistantV1(database, env.ANTHROPIC_API_KEY, person, asked, env.SESSION_SECRET),
+        await askAssistantV1(
+          database,
+          env.ANTHROPIC_API_KEY,
+          person,
+          of,
+          asked,
+          env.SESSION_SECRET,
+        ),
+      );
+    }
+    if (url.searchParams.has('passo')) {
+      const step = await sentV1(request, assistantStepSchemaV1, STEP_MOST_V1);
+      return answer(
+        await stepAssistantV1(
+          database,
+          env.ANTHROPIC_API_KEY,
+          person,
+          of,
+          step,
+          env.SESSION_SECRET,
+        ),
       );
     }
     if (url.searchParams.has('folha')) {
-      const asked = await sentV1(request, lessonAskSchemaV1);
+      const asked = await sentV1(request, lessonAskSchemaV1, LESSON_MOST_V1);
       const sheet = await writeLessonV1(database, env.ANTHROPIC_API_KEY, person, asked, (work) =>
         later((open) => work(databaseOf(open))),
       );

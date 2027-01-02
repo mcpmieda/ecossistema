@@ -131,7 +131,7 @@ export function useBookings(onProblem: (line: string) => void, notebook: Pick<No
     },
     book,
     /** What this teacher has booked from today on, in order. */
-    mine: comingLessons(0, 35).flatMap((coming) =>
+    mine: comingLessons(0, AHEAD.said).flatMap((coming) =>
       RESOURCES.filter(({ id }) => {
         const held = at(coming.day, coming.lesson)[id];
         return held && !held.teacher && held.label === coming.lesson.group.label;
@@ -143,18 +143,22 @@ export type BookingsState = ReturnType<typeof useBookings>;
 
 /** What can be booked, and the lesson it is for. */
 export type Free = Coming & { resource: string };
-type When = { group: string; weekday: number | null; now: number };
+type When = { group: string; weekday: number | null; date?: string; now: number };
+/** As far ahead as the lessons are looked for: of a day that was said, as far as the agenda goes. */
+const AHEAD = { next: 14, said: 35 };
+const isOn = ({ lesson, day }: Place, { weekday, date }: Pick<When, 'weekday' | 'date'>) =>
+  (weekday === null || lesson.weekday === weekday) && (!date || day === date);
 /** The next lesson of a class that a wish can be booked for, and what is free then: the thing itself
  * or, of the projectors, the first nobody has. Without a lesson ahead, `none`; all taken, `taken`. */
 export function placeFor(
   { at }: Pick<BookingsState, 'at'>,
   /** The id of what is wanted, or any of a kind. */
   wish: string,
-  { group, weekday, now }: When,
+  { group, now, ...when }: When,
 ): Free | 'none' | 'taken' {
   const wanted = RESOURCES.filter(({ id, kind }) => wish === kind || wish === id);
-  const ahead = comingLessons(now).filter(
-    ({ lesson }) => lesson.group.id === group && (weekday === null || lesson.weekday === weekday),
+  const ahead = comingLessons(now, when.date ? AHEAD.said : AHEAD.next).filter(
+    (coming) => coming.lesson.group.id === group && isOn(coming, when),
   );
   for (const coming of ahead) {
     const free = wanted.find(({ id }) => !at(coming.day, coming.lesson)[id]);
@@ -182,12 +186,12 @@ export function otherFor(
 export const heldFor = (
   { mine }: Pick<BookingsState, 'mine'>,
   wish: string,
-  { group, weekday, now }: { group: string | undefined; weekday: number | null; now: number },
+  { group, now, ...when }: Omit<When, 'group'> & { group: string | undefined },
 ) =>
   mine.filter(
     (place) =>
       [place.resource.id, place.resource.kind].includes(wish) &&
-      (weekday === null || place.lesson.weekday === weekday) &&
+      isOn(place, when) &&
       (group === undefined || place.lesson.group.id === group) &&
       !isOver(place, now),
   );

@@ -88,6 +88,8 @@ export type Reading = {
   booking: {
     wish: string;
     weekday: number | null;
+    /** Of the month, when that is what was said. */
+    date?: string;
     class: string | null;
     gives: boolean;
   } | null;
@@ -372,7 +374,10 @@ export function askYear(text: string): string | Pick<Reading, 'line' | 'cards'> 
   const called = own.map((label) => label.replace(/^\d/u, '$&º '));
   return {
     line: `${EITHER.format(called)}?`,
-    cards: own.map((label) => ({ label, action: null })),
+    cards: own.map((label) => ({
+      label,
+      action: { do: 'open', page: '', class: label, term: 0, lens: '', day: '' },
+    })),
   };
 }
 

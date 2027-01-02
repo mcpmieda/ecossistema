@@ -941,9 +941,9 @@ describe('grades, wherever the teacher is', () => {
     expect(readAction(mark('6A:1'), at, SCHOOL.classes[1])).toMatch(/^Esse aluno não é do 8A/u);
     expect(readAction({ ...mark('6A:1'), class: '8A' }, at)).toMatch(/^Esse aluno não é do 8A/u);
     expect(readAction({ ...mark('6A:1'), part: 'maquete' }, at)).toMatch(/^Não achei “maquete”/u);
-    const other = read({ ...mark('6A:1'), when: '1' }, at);
-    expect(other.marks).toEqual([]);
-    expect(other.line).toContain('As notas vão no trimestre que está na tela, o 2º.');
+    expect(readAction({ ...mark('6A:1'), when: '1' }, at)).toMatch(
+      /^As notas vão no trimestre que está na tela, o 2º, e estas são do 1º\./u,
+    );
     const two = { ...GRADE, marks: [...mark('6A:1').marks, ...mark('8A:1').marks] };
     expect(readAction(two, at)).toMatch(/turmas diferentes/u);
   });

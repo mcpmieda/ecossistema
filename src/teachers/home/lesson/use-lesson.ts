@@ -94,7 +94,7 @@ export type Ask = {
   title?: string | null;
   before?: LessonAskV1['before'];
 } & ({ isNew: false } | { isNew: true; its: Asked });
-type Blank = Asked & { text: string; of: LessonKindV1 };
+type Blank = Asked & { text: string; of: LessonKindV1; pieces?: readonly LessonPieceV1[] };
 /** The sheet the robot writes for a lesson, and what the teacher does to it. It stays on this device until they close
  * it. */
 export function useLesson() {
@@ -271,6 +271,8 @@ export function useLesson() {
     filed: filed.current.get(kept.id) ?? null,
     showKey: setHasKey,
     canUndo: isWriting || before.current.length > 0,
+    /** As it was before each change that may be taken back, the last of them at the end. */
+    past: (): readonly LessonSheetV1[] => before.current.map(({ sheet }) => sheet),
     isOpen: () => latest.current.sheet.length > 0,
     /** As it is now, for what comes before the page is drawn again. */
     now: () => ({ ...latest.current, filed: filed.current.get(latest.current.id) ?? null }),
@@ -336,15 +338,17 @@ export function useLesson() {
         aside,
       };
     },
-    /** A new one with its title alone, for the teacher to write in, with nothing asked of Claude. */
-    begin({ text, of, ...asked }: Blank): Wrote {
+    /** A new one with its title alone, for the teacher to write in, or with what they dictated, with nothing asked of
+     * Claude. */
+    begin({ text, of, pieces = [], ...asked }: Blank): Wrote {
       const was = waiting.current ?? latest.current;
       const aside = setAside();
       leave();
       clearTimeout(settles.current);
       if (was.sheet.length) remember(was);
       const title = { id: 1, piece: { is: 'title', text, of } } as const;
-      turn({ ...NOTHING, ...asked, year: SCHOOL.year, id: Date.now(), sheet: [title] });
+      const sheet = [title, ...pieces.map((piece, at) => ({ id: at + 2, piece }))];
+      turn({ ...NOTHING, ...asked, year: SCHOOL.year, id: Date.now(), sheet });
       const going = SCHOOL.cloud ? save() : null;
       const line = 'Só o cabeçalho, com a folha em branco.';
       return { line, isDone: true, cost: 0, going, aside };
@@ -371,6 +375,8 @@ export function useLesson() {
       settle();
       return latest.current.look;
     },
+    /** Several pieces at once, as one change. */
+    edit: (sheet: LessonSheetV1) => change(() => sheet),
     write: (id: number, piece: LessonPieceV1) =>
       change((sheet) => withChangeV1(sheet, { do: 'put', id, after: null, piece })),
     drop: (id: number) => change((sheet) => withChangeV1(sheet, { do: 'drop', id })),

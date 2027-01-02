@@ -15,6 +15,7 @@ import { when } from './parts';
  * for the AI that is to put it right (BN-DEC-210).
  */
 export const REASONS: Readonly<Record<ReasonV1, readonly [label: string, tone: DeskToneV1]>> = {
+  note: ['Recado', 'accent'],
   denied: ['A página faz, e a IA disse que não', 'danger'],
   name: ['Nome não achado', 'warning'],
   unknown: ['Palavra desconhecida', 'warning'],
@@ -45,7 +46,14 @@ const ACTS: Readonly<Record<ActV1, string>> = {
   move: 'rolar a tela',
   press: 'apertar o botão',
   lesson: 'escrever para a aula',
+  sheet: 'mudar a folha',
+  choose: 'escolher uma opção',
   save: 'gravar o que esperava',
+  drop: 'descartar o que esperava',
+  undo: 'desfazer',
+  touch: 'tocar na tela',
+  look: 'ler a tela',
+  note: 'guardar um recado',
 };
 const WINDOWS: Readonly<Record<NonNullable<MomentV1['at']['window']>, string>> = {
   file: 'arquivo aberto',
