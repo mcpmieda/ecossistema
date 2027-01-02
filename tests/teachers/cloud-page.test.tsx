@@ -878,13 +878,14 @@ it('says how much there is, and takes "essa" and "a do sexto" for what was just 
   orders.push([{ do: 'ask', line: 'Qual deles?', choices }]);
   await say('atividade');
   await screen.findByText('Qual deles?');
+  orders.push([{ do: 'open', n: names().indexOf('Atividade de Arte 6º ANO.docx') + 1 }]);
   await say('a do sexto ano');
   await screen.findByRole('dialog', { name: 'Atividade de Arte 6º ANO.docx' });
   await shut();
   // With the files on the page, it is not of the grades.
   await say('deixa eu ver o terceiro trimestre');
   await screen.findByRole('dialog', { name: 'III TRIMESTRE.docx' });
-  expect(asked).toHaveLength(1);
+  expect(asked).toHaveLength(2);
 });
 
 it('with only Claude to understand what is asked, does nothing of the files by itself', async () => {
@@ -910,10 +911,12 @@ it('comes to the files from any other page', async () => {
   });
   await waitFor(() => expect(document.querySelector('.nv')).toBeNull());
   // It is in another folder, and only one has that name.
+  // What was found goes after the three of the first folder.
+  orders.push([{ do: 'open', n: 4 }]);
   await say('abre o arquivo prova do 7A');
   await screen.findByRole('dialog', { name: 'Prova do 7A.docx' });
   expect(location.hash).toBe('#nuvem');
-  expect(asked).toEqual([]);
+  expect(asked.map(({ text }) => text)).toEqual(['abre o arquivo prova do 7A']);
 });
 
 it('what is not of the files is answered as in any other page', async () => {
