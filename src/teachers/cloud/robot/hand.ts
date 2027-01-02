@@ -3,7 +3,6 @@
  * lends it a hand with the files, and takes it back as it closes.
  */
 import type { CloudReadV1, CloudTrailV1, FilesOrderV1 } from '../../../../shared/teachers/cloud-v1';
-import { plainV1 } from '../../../../shared/teachers/names-v1';
 
 /** What came of a request, for the robot to tell. */
 export type FilesAnswer = {
@@ -104,12 +103,3 @@ export const comingHand = (): Promise<FilesHand | null> =>
       resolve(null);
     }, COMES_MS);
   });
-
-/** Of the files for sure, said from any other page: with "prova" and "lista" alone it may be of the grades. */
-const KINDS =
-  'provas?|avaliac(?:ao|oes)|planos?|planilhas?|listas?|textos?|trabalhos?|atividades?|roteiros?|slides?|fotos?';
-const FROM_AFAR = new RegExp(
-  String.raw`\b(?:arquivos?|documentos?|planilhas?|slides?|apresentac(?:ao|oes)|pdfs?|word|excel|power ?point|onedrive|(?:na|da|minha) nuvem|lixeira)\b|\bpastas? (?!d[ao] alun)|^(?:\S+ ){0,3}(?:abr|mostr|acha|ache|procur|cade|onde|baix|le|leia|imprim|apag|exclu|renome|mand|envi|edit)[a-z]* (?:\S+ ){0,2}(?:minhas?|meus?) (?:${KINDS})\b`,
-  'u',
-);
-export const isOfFilesFromAfar = (text: string) => FROM_AFAR.test(plainV1(text));

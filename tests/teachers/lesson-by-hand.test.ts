@@ -77,6 +77,19 @@ it('puts each thing in its place, and leaves the rest as it was', () => {
     why: '',
   });
 });
+it('takes a piece to another place as it is, and says when nothing changed', () => {
+  const idsOf = (after: ReturnType<typeof put>) =>
+    'sheet' in after ? after.sheet.map(({ id }) => id) : after.why;
+  // "Põe a 2 no começo": after the title.
+  const first = put({ n: 3, after: 1 });
+  expect(idsOf(first)).toEqual([1, 7, 4]);
+  expect('sheet' in first && first.sheet[1]!.piece).toEqual(SHEET[2]!.piece);
+  expect(idsOf(put({ n: 2, after: 3, text: 'E o que é mito?' }))).toEqual([1, 7, 4]);
+  // "Duplica ela".
+  expect(idsOf(put({ after: 2, text: 'O que é mito?' }))).toEqual([1, 4, 8, 7]);
+  for (const same of [{ n: 3 }, { n: 3, after: 2 }, { n: 2, lines: 3, text: 'O que é lenda?' }])
+    expect(idsOf(put(same))).toBe('Nada mudou na folha.');
+});
 it('is a test or an activity as its new title says', () => {
   const title = 'AVALIAÇÃO DE ARTE DO I TRIMESTRE – 6º ANO';
   const after = sheetAfter(SHEET, { title, put: [], drop: [] });

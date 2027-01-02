@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { claudeSays } from './invented-claude';
+import { claudeSays, inventedHand } from './invented-claude';
 import { invented, NOW } from './invented-school';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -1026,17 +1026,7 @@ describe('the robot’s field', () => {
       by: 'page' as const,
       cost: 0,
     }));
-    lendHand({
-      ask: question,
-      isOfFiles: () => true,
-      mayBeOfFiles: () => true,
-      isAtOnce: () => false,
-      hasOpen: () => false,
-      notice: () => null,
-      review: () => null,
-      folder: () => null,
-      drop: vi.fn(),
-    });
+    lendHand(inventedHand({ ask: question }));
     onTestFinished(() => lendHand(null));
     open('hoje');
     await speak('exclui a prova');

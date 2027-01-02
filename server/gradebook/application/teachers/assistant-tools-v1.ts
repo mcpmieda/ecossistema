@@ -275,6 +275,8 @@ const ENDS: ReadonlySet<KindV1> = new Set(['ask', 'lesson']);
 /** Of these the page has little to say by itself. */
 const TOLD: ReadonlySet<KindV1> = new Set(['open', 'touch', 'press', 'sheet']);
 
+/** How large each thing may be is only checked as it comes: it is not told with every request. */
+const SIZES = new Set(['minimum', 'maximum', 'minLength', 'maxLength', 'maxItems']);
 /** What may be left out is so in the form, and not also a null. */
 const withoutNull = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.map(withoutNull);
@@ -284,9 +286,9 @@ const withoutNull = (value: unknown): unknown => {
   const one = kinds?.length === 1 ? kinds[0] : kinds && { anyOf: kinds };
   const [kind = type] = Array.isArray(type) ? type.filter((each) => each !== 'null') : [];
   return Object.fromEntries(
-    Object.entries({ ...(kind !== undefined && { type: kind }), ...rest, ...one }).map(
-      ([key, item]) => [key, withoutNull(item)],
-    ),
+    Object.entries({ ...(kind !== undefined && { type: kind }), ...rest, ...one })
+      .filter(([key, item]) => !(SIZES.has(key) && typeof item === 'number'))
+      .map(([key, item]) => [key, withoutNull(item)]),
   );
 };
 function toolOf(name: Exclude<KindV1, 'say'>) {

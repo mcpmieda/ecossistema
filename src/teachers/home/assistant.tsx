@@ -2630,7 +2630,7 @@ export function useAssistant({
   /** Writes for a lesson, or changes what is written, and shows it as it comes. */
   const writeLesson = async (
     text: string,
-    { empty, ...how }: Ask & { empty?: LessonKindV1 },
+    { empty, note, ...how }: Ask & { empty?: LessonKindV1; note?: string | null },
   ): Promise<Came> => {
     close();
     goToHashV1('#folha');
@@ -2654,7 +2654,7 @@ export function useAssistant({
     } = blank ?? (await lesson.ask(text, { ...how, before }));
     // Told once: it is the teacher's to save the paper, or to leave the room.
     const passes = isDone && !passed && passesOne(lesson.now());
-    const left = await aside;
+    const left = [await aside, isDone && note].filter(Boolean).join(' ') || null;
     const line = [said, passes && PASSES_ONE, left].filter(Boolean).join(' ');
     const act = async () => layOut({ columns: null, space: 'tight' });
     const cards = passes ? [{ label: 'Faz caber em uma folha', action: null, act }] : undefined;
@@ -2808,13 +2808,10 @@ export function useAssistant({
       if (!of) return again('Não há folha aberta: diga em of o que é para escrever.');
       const isGraded = of === 'test' || of === 'activity';
       const usual = isGraded && !own ? await usualTitle(of, place) : null;
-      const how = { isSpoken, isNew: true, its: place.its, title: own || usual } as const;
-      const came = await writeLesson(all, empty ? { ...how, empty: of } : how);
-      if (!usual || !came.isDone) return came;
       // It is the school's until the teacher says another.
-      const line = `${came.said} Ficou com o título da escola: se quiser outro, é só dizer.`;
-      setAnswer((now) => (now.line === came.said ? { ...now, line } : now));
-      return { ...came, said: line };
+      const note = usual && 'Ficou com o título da escola: se quiser outro, é só dizer.';
+      const how = { isSpoken, isNew: true, its: place.its, title: own || usual, note } as const;
+      return writeLesson(all, empty ? { ...how, empty: of } : how);
     };
     const came = await (sheet.length && (!of || isRoom) ? writeIn() : begin());
     return { ...came, by: 'claude', did, cost: came.cost + cost };

@@ -97,13 +97,14 @@ function questionOf(given: SheetPieceV1, old: LessonPieceV1 | undefined): Questi
   const before = old?.is === 'question' ? old : { ...NEW, text: old?.text ?? '' };
   const isWritten = !given.options.length && given.lines > 0;
   const options = given.options.length || isWritten ? given.options : before.options;
-  const isSame = !given.text && options.join('\n') === before.options.join('\n');
+  const text = given.text.trim() || before.text;
+  const isSame = text === before.text && options.join('\n') === before.options.join('\n');
   const kept = isSame ? before : NEW;
   const said = given.answer.trim() || kept.answer;
   const answer = options.length ? said.toLowerCase().replace(/[^a-d]/gu, '') : said;
   return {
     is: 'question',
-    text: given.text.trim() || before.text,
+    text,
     options: [...options],
     lines: options.length ? 0 : Math.min(LINES_MOST, given.lines || before.lines),
     answer,
