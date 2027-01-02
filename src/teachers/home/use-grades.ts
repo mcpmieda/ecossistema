@@ -200,6 +200,16 @@ export function useGrades(onTell: Tell, notebook: Pick<Notebook, 'add'>) {
     };
   }, [keeper]);
 
+  /** What the school had where the teacher chose theirs over it: going back is to that one, and not to what the page
+   * showed before. */
+  const over = useRef(new Map<string, Mark>());
+  /** Of a grade that did not go in, which one stays. */
+  const decide = (place: Place, isMine: boolean) => {
+    const held = keeper.stuck().find((item) => keyOf(item) === keyOf(place));
+    if (held && isMine && recoveryTerm(held.part) === null)
+      over.current.set(keyOf(held), held.now as Mark);
+    keeper.decide(place, isMine);
+  };
   /** Changes the grades of an assessment, and gives what they were. */
   const change = ({ group, part, values }: Change): Change | null => {
     const old = new Map<string, Mark>();
@@ -207,9 +217,13 @@ export function useGrades(onTell: Tell, notebook: Pick<Notebook, 'add'>) {
       const from = markOf(student, part);
       const to = values.get(student.id);
       if (to === undefined) continue;
-      if (to !== from) old.set(student.id, from);
+      const place = { group, part, student: student.id };
+      if (to !== from) {
+        old.set(student.id, from);
+        over.current.delete(keyOf(place));
+      }
       // Typed as the school has it, where the teacher was asked which one stays: it is that one.
-      else keeper.decide({ group, part, student: student.id }, false);
+      else keeper.decide(place, false);
     }
     if (!old.size) return null;
     show({ grades: applied(latest.current.grades, { group, part, values }) });
@@ -258,7 +272,14 @@ export function useGrades(onTell: Tell, notebook: Pick<Notebook, 'add'>) {
     latest.current.parts[group]?.find(({ id }) => id === part)?.name;
   /** Of what was changed, `old` being what there was: what nobody else typed over since. */
   const leftOf = ({ group, part, values: old }: Change, now: ReadonlyMap<string, Mark>) =>
-    new Map([...old].filter(([id]) => valueAt({ group, part, student: id }) === now.get(id)));
+    new Map(
+      [...old].flatMap(([student, was]) => {
+        const place = { group, part, student };
+        if (valueAt(place) !== now.get(student)) return [];
+        const held = over.current.get(keyOf(place));
+        return [[student, held === undefined ? was : held] as const];
+      }),
+    );
   /** As it was put in, to be done again. */
   const asPut = (values: ReadonlyMap<string, Mark>, now: ReadonlyMap<string, Mark>) =>
     new Map([...values.keys()].map((id) => [id, now.get(id)!]));
@@ -285,18 +306,23 @@ export function useGrades(onTell: Tell, notebook: Pick<Notebook, 'add'>) {
       if (values.size < old.size)
         return { line: `Desfiz ${values.size} das ${many}. As outras mudaram depois.`, again };
       if (others.length) return { line: `Desfiz: ${what}, voltaram ao que eram.`, again };
-      const first = old.get(only!.id)!;
+      const first = values.get(only!.id)!;
       const went = first === null ? 'saiu' : `voltou a ${written(first)}`;
       return { line: `Desfiz: ${what}, ${went}.`, again };
     };
     return { what, group, part, back, isOver: () => !leftOf(was, now).size };
   };
+  const isOf = ({ group, part, values }: Change, place: Place) =>
+    place.group === group && place.part === part && values.has(place.student);
   /** The same of several classes, which go back together. */
   const doneOfMany = (list: readonly (Change & { old: Change })[]): Done => {
     const total = list.reduce((sum, { old }) => sum + old.values.size, 0);
     const name = partName(list[0]!) ?? 'avaliação';
     const labels = list.map(({ group }) => `do ${classOf(group).label}`);
-    const many = `${total} ${total === 1 ? 'nota' : 'notas'} de ${name}, ${together.format(labels)}`;
+    const where = `de ${name}, ${together.format(labels)}`;
+    const many = `${total} notas ${where}`;
+    const isOne = total === 1;
+    const what = isOne ? `a nota ${where}` : `as ${many}`;
     const back = (): Back => {
       const left = list
         .map(({ old, ...now }) => ({ ...now, old: { ...old, values: leftOf(old, now.values) } }))
@@ -306,13 +332,23 @@ export function useGrades(onTell: Tell, notebook: Pick<Notebook, 'add'>) {
       const again = () => {
         setManyMarks(left.map((one) => ({ ...one, values: asPut(one.old.values, one.values) })));
       };
-      if (!went) return { line: `Não mexi: as ${many}, mudaram depois.` };
+      if (!went) return { line: `Não mexi: ${what}, ${isOne ? 'mudou' : 'mudaram'} depois.` };
       if (went < total)
         return { line: `Desfiz ${went} das ${many}. As outras mudaram depois.`, again };
-      return { line: `Desfiz: as ${many}, voltaram ao que eram.`, again };
+      return {
+        line: `Desfiz: ${what}, ${isOne ? 'voltou ao que era' : 'voltaram ao que eram'}.`,
+        again,
+      };
     };
-    const isOver = () => list.every(({ old, values }) => !leftOf(old, values).size);
-    return { what: `as ${many}`, back, isOver };
+    // What the school did not take is off the page, and is still to be told and decided.
+    const isStuck = () =>
+      keeper
+        .stuck()
+        .some((item) =>
+          list.some((one) => isOf(one, item) && one.values.get(item.student) === item.to),
+        );
+    const isOver = () => list.every(({ old, values }) => !leftOf(old, values).size) && !isStuck();
+    return { what, back, isOver };
   };
   /** The grade that is being typed. */
   const typing = useRef<{ entry: Entry; old: Change; at: number } | null>(null);
@@ -340,8 +376,6 @@ export function useGrades(onTell: Tell, notebook: Pick<Notebook, 'add'>) {
     typing.current = isTyped ? { entry, old: from, at } : null;
     return true;
   };
-  const isOf = ({ group, part, values }: Change, place: Place) =>
-    place.group === group && place.part === part && values.has(place.student);
   /** What of these grades the school does not have, a class at a time, and why. */
   const unsentOf = (list: readonly Change[]): Unsent[] =>
     list.flatMap((one) => {
@@ -374,8 +408,7 @@ export function useGrades(onTell: Tell, notebook: Pick<Notebook, 'add'>) {
     };
     const again = () => {
       const refused = keeper.stuck().filter(({ why }) => typeof why === 'string');
-      for (const item of refused)
-        if (changed.some((one) => isOf(one, item))) keeper.decide(item, true);
+      for (const item of refused) if (changed.some((one) => isOf(one, item))) decide(item, true);
       return send();
     };
     return { entry, sent: send(), again };
@@ -399,8 +432,7 @@ export function useGrades(onTell: Tell, notebook: Pick<Notebook, 'add'>) {
     parts: state.parts,
     /** Whether what was typed is saved, and what the school said of each grade. */
     answers,
-    /** Of a grade that did not go in, which one stays. */
-    decide: keeper.decide,
+    decide,
     /** Sends what waits before the teacher signs out; whether they may go. What could not be sent stays
      * on this device and, told so, they go if they ask again: of these same grades. */
     finish: async () => {

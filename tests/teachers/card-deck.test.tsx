@@ -40,22 +40,28 @@ const roles = () =>
     ]),
   );
 const now = () => document.querySelector<HTMLElement>('[data-at="now"]')!.dataset.card;
+const tell = (
+  target: HTMLElement,
+  type: string,
+  [clientX, clientY]: readonly [x: number, y: number],
+  at: number,
+  finger = 1,
+) => {
+  const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX, clientY });
+  Object.defineProperties(event, {
+    pointerId: { value: finger },
+    isPrimary: { value: finger === 1 },
+    pointerType: { value: 'touch' },
+    timeStamp: { value: 1000 + at },
+  });
+  act(() => void target.dispatchEvent(event));
+};
 /** A finger that goes through these places, in so many ms. */
 const slide = (to: readonly (readonly [x: number, y: number])[], ms: number, from = 150) => {
   const target = screen.getByText(now()!);
-  const tell = (type: string, [clientX, clientY]: readonly [number, number], at: number) => {
-    const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX, clientY });
-    Object.defineProperties(event, {
-      pointerId: { value: 1 },
-      isPrimary: { value: true },
-      pointerType: { value: 'touch' },
-      timeStamp: { value: 1000 + at },
-    });
-    act(() => void target.dispatchEvent(event));
-  };
-  tell('pointerdown', [from, 300], 0);
-  to.forEach((place, index) => tell('pointermove', place, ((index + 1) * ms) / to.length));
-  tell('pointerup', to.at(-1)!, ms + 10);
+  tell(target, 'pointerdown', [from, 300], 0);
+  to.forEach((place, index) => tell(target, 'pointermove', place, ((index + 1) * ms) / to.length));
+  tell(target, 'pointerup', to.at(-1)!, ms + 10);
 };
 /** So many px to the side, in ten moves. */
 const across = (x: number, ms: number, from = 150) =>
@@ -184,5 +190,72 @@ describe('the pile of cards', () => {
     expect(now()).toBe('caio');
     expect(moved).toHaveLength(5);
     Reflect.deleteProperty(Element.prototype, 'animate');
+  });
+  it('goes back to its place when another finger touches it on the way', () => {
+    isCalm = false;
+    Element.prototype.animate = vi.fn(() => ({ cancel: () => undefined }) as unknown as Animation);
+    Element.prototype.getAnimations = () => [];
+    render(<Pile />);
+    const card = document.querySelector<HTMLElement>('[data-at="now"]')!;
+    const atRest = card.style.transform;
+    tell(card, 'pointerdown', [150, 300], 0);
+    tell(card, 'pointermove', [110, 300], 100);
+    tell(card, 'pointermove', [90, 300], 200);
+    expect(card.style.transform).not.toBe(atRest);
+    tell(card, 'pointerdown', [200, 400], 210, 2);
+    tell(card, 'pointerup', [200, 400], 300, 2);
+    tell(card, 'pointerup', [90, 300], 900);
+    expect([now(), card.style.transform]).toEqual(['bia', atRest]);
+    Reflect.deleteProperty(Element.prototype, 'animate');
+  });
+  describe('on a phone where the page comes late', () => {
+    const asked = vi.fn();
+    let show: (id: string) => void;
+    function Late() {
+      const [id, setId] = useState('ana');
+      show = setId;
+      const { deck, step, cards, hands } = useCardDeck(ORDER, id, asked);
+      return (
+        <>
+          <div ref={deck} tabIndex={-1} {...hands}>
+            {cards.map(({ id: one, deep }) => (
+              <div key={one} data-card={one} data-at={deep || 'now'}>
+                {one}
+              </div>
+            ))}
+          </div>
+          <button type="button" onClick={() => step(1)}>
+            Próximo
+          </button>
+        </>
+      );
+    }
+    const frame = () => act(() => new Promise((done) => setTimeout(done, 40)));
+    beforeEach(() => {
+      isCalm = false;
+      asked.mockClear();
+      Element.prototype.animate = vi.fn(
+        () => ({ cancel: () => undefined }) as unknown as Animation,
+      );
+      Element.prototype.getAnimations = () => [];
+      render(<Late />);
+    });
+    afterEach(() => void Reflect.deleteProperty(Element.prototype, 'animate'));
+    it('counts each press, also the one between two pages', async () => {
+      const next = screen.getByText('Próximo');
+      fireEvent.click(next);
+      fireEvent.click(next);
+      await frame();
+      act(() => show('bia'));
+      fireEvent.click(next);
+      await frame();
+      expect(asked.mock.calls.flat()).toEqual(['bia', 'caio', 'davi']);
+    });
+    it('counts each push of the finger', async () => {
+      across(-70, 80);
+      across(-70, 80);
+      await frame();
+      expect(asked.mock.calls.flat()).toEqual(['bia', 'caio']);
+    });
   });
 });
