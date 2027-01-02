@@ -145,6 +145,23 @@ describe('the sheet in the Nuvem', () => {
     expect(NUVEM.all()).toHaveLength(2);
   });
   const asking = (text: string) => sheetOf(TITLE, { ...question, text });
+  it('has a number after the name that another one there already has, and is still its own after', async () => {
+    const term = NUVEM.add(NUVEM.add('top', YEAR), 'II TRIMESTRE');
+    for (const name of ['Pronomes.docx', 'GABARITO - Pronomes.docx', 'Pronomes 1.docx'])
+      NUVEM.add(term, name, new Blob(['de outra']));
+    const named = (title: string) => ({ ...other(title), term: 2 });
+    const first = await filed(named('Substantivos'));
+    const second = await filed(named('Pronomes'), first);
+    expect(second.papers.map(({ item }) => item.name)).toEqual([
+      'Pronomes 2.docx',
+      'GABARITO - Pronomes 2.docx',
+    ]);
+    const third = await filed(named('Pronomes pessoais'), second);
+    expect(third.papers.map(({ item }) => item.name)).toEqual([
+      'Pronomes pessoais.docx',
+      'GABARITO - Pronomes pessoais.docx',
+    ]);
+  });
   it('knows what it wrote also when nobody told that it got there', async () => {
     const first = await filed(sheetOf());
     const test = NUVEM.things.get(first.papers[0]!.item.id)!;

@@ -243,7 +243,7 @@ const ABOUT: Readonly<Record<Exclude<KindV1, 'say'>, string>> = {
 - Folha aberta só com o título está esperando o conteúdo: "monta uma atividade de...", "faz uma prova sobre...", "dez questões de..." é para escrever nela, com of vazio e o título que ela tem. Não pergunte o título, nem comece outra.
 - Folha ou coluna de nota? "Atividade", "prova", "avaliação" e "trabalho" são as duas coisas. Com assunto, título, questões ou texto é aqui, mesmo que diga quanto vale; só com valor e dia, e nada do que escrever, é activity. Na dúvida, comece a folha: a página oferece a coluna depois.
 - classes: as turmas de que ele falou, como na lista dele; um ano ("pro nono") são todas as dele daquele ano. Vazio, a da tela.
-- empty: true quando ele quer só o papel com o título, sem conteúdo, ou respondeu só o título de uma folha em branco.
+- empty: true quando ele quer só o papel com o título, sem conteúdo, ou respondeu só o título de uma folha em branco. Folha nova feita a partir de um arquivo (a paralela, a adaptada)? Leia o arquivo, comece com empty e next see, e escreva nela com sheet, tudo no mesmo pedido.
 - Querer de volta o que já estava é undo, e nunca aqui.
 - wish: o pedido inteiro do que escrever, com as palavras dele, quando a última fala sozinha não diz tudo: ele respondeu ao título, falou "aquilo de antes", mudou de ideia. Senão, vazio.
 - title: só o nome, limpo, quando ele disse um, agora ou antes, ou escolheu uma das opções (copie a opção). Se não disse, vazio, e não pergunte: a página põe o título da escola, começa a escrever e avisa que dá para trocar.
@@ -271,7 +271,7 @@ const ABOUT: Readonly<Record<Exclude<KindV1, 'say'>, string>> = {
 };
 /** What only serves to go on, and what is the end by itself. */
 const READS: ReadonlySet<KindV1> = new Set(['study', 'look']);
-const ENDS: ReadonlySet<KindV1> = new Set(['ask', 'lesson']);
+const ENDS: ReadonlySet<KindV1> = new Set(['ask']);
 /** Of these the page has little to say by itself. */
 const TOLD: ReadonlySet<KindV1> = new Set(['open', 'touch', 'press', 'sheet']);
 
@@ -322,7 +322,9 @@ export function callV1(name: string, input: unknown): Omit<AssistantCallV1, 'id'
   const isReading =
     READS.has(action.do) ||
     (action.do === 'files' && action.steps.some((one) => one.do === 'read'));
-  const ends = !isReading && (ENDS.has(action.do) || given.next !== 'see');
+  // What is made up for a lesson is the end of it; the paper alone may be where what comes next goes.
+  const isWriting = action.do === 'lesson' && !action.empty;
+  const ends = !isReading && (isWriting || ENDS.has(action.do) || given.next !== 'see');
   const says = TOLD.has(action.do) && typeof given.line === 'string' ? given.line.trim() : '';
   return { action, ends, line: says };
 }

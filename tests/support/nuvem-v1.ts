@@ -74,6 +74,10 @@ function nuvemV1() {
             return [done(things.get(add(idOf(request.into), request.name))!)];
           case 'rename': {
             const thing = thingAt(request.at);
+            const isTaken = [...things.values()].some(
+              (one) => one !== thing && one.parent === thing.parent && one.name === request.name,
+            );
+            if (isTaken) return [{ done: false, reason: 'taken' }];
             const key = [...things.values()].find(
               (one) => one.parent === thing.parent && one.name === LESSON_KEY_V1 + thing.name,
             );

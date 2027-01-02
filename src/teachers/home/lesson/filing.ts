@@ -1,4 +1,8 @@
-import type { CloudItemV1, CloudTrailV1 } from '../../../../shared/teachers/cloud-v1';
+import {
+  splitNameV1,
+  type CloudItemV1,
+  type CloudTrailV1,
+} from '../../../../shared/teachers/cloud-v1';
 import { LESSON_KEY_V1, type LessonSheetV1 } from '../../../../shared/teachers/lesson-sheet-v1';
 import {
   change,
@@ -96,11 +100,27 @@ async function writeOurs(
       ({ version } = now);
     }
 }
-/** Puts one of them over what it was before or, when it was not there, in the folder, beside any other of its name. */
+/** As many of the same name as there may be in a folder. */
+const ALIKE = 30;
+/** With that name or, when another one there has it, with a number after it. */
+async function named(trail: CloudTrailV1, name: string): Promise<CloudItemV1> {
+  const [stem, end] = splitNameV1(name);
+  for (let more = 0; ; more += 1)
+    try {
+      const own = more ? `${stem} ${more}${end}` : name;
+      return await changed({ operation: 'rename', at: trail, name: own });
+    } catch (cause) {
+      const isTaken = cause instanceof CloudError && cause.reason === 'taken';
+      if (!isTaken || more === ALIKE) throw cause;
+    }
+}
+/** Puts one of them over what it was before or, when it was not there, in the folder, beside any other of its name. What
+ * was written is told (`onWritten`) before it has another name: one that fails does not make it somebody else's. */
 async function put(
   at: CloudTrailV1,
   { name, body }: Paper,
   before: FiledPaper | undefined,
+  onWritten: (paper: FiledPaper) => void,
 ): Promise<FiledPaper> {
   const mark = await markOf(body);
   if (!before) {
@@ -108,9 +128,12 @@ async function put(
     return { asked: name, item, mark };
   }
   let { item } = before;
-  if (mark !== before.mark) item = await writeOurs(under(at, item.id), before, body, mark);
-  if (name !== before.asked)
-    item = await changed({ operation: 'rename', at: under(at, item.id), name });
+  const trail = under(at, item.id);
+  if (mark !== before.mark) {
+    item = await writeOurs(trail, before, body, mark);
+    onWritten({ ...before, item, mark });
+  }
+  if (name !== before.asked) item = await named(trail, name);
   return { asked: name, item, mark };
 }
 const trailsOf = ({ at, papers }: Filed) => papers.map(({ item }) => under(at, item.id));
@@ -140,8 +163,9 @@ export async function file(
     const [test] = filed.papers;
     // The answers are called as the test is in there.
     const name = index && test ? LESSON_KEY_V1 + test.item.name : paper.name;
-    const done = await put(filed.at, { ...paper, name }, filed.papers[index]);
-    keep({ papers: [...filed.papers.slice(0, index), done, ...filed.papers.slice(index + 1)] });
+    const keepIt = (one: FiledPaper) =>
+      keep({ papers: [...filed.papers.slice(0, index), one, ...filed.papers.slice(index + 1)] });
+    keepIt(await put(filed.at, { ...paper, name }, filed.papers[index], keepIt));
   }
   const over = filed.papers.slice(papers.length);
   if (!over.length) return tellFiles();

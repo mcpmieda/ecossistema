@@ -530,15 +530,24 @@ const SCREEN = 'A tela agora';
 const inPlace = (way: string, at: number) => `${at + 1}) ${way};`;
 const SPELT = /\{\w+:\d+\}(?:\|\{\w+:\d+\})*(?:~\d+)?|\{privado \d+\}/gu;
 /** What goes in a sheet or in a file has each name as it is written there, and not as the school calls the student. */
-const asSpeltV1 = (action: AssistantActionV1, spelt: ThreadV1['spelt']): AssistantActionV1 =>
-  action.do === 'sheet' || action.do === 'lesson' || action.do === 'files'
-    ? withNamesV1(action, (words) => words.replace(SPELT, (mark) => spelt[mark] ?? mark))
-    : withNamesV1(action, (words) => saidV1(words, spelt));
-/** In what is said to the teacher, whoever it is has one name alone. */
-const saidV1 = (line: string, spelt: ThreadV1['spelt']): string =>
-  line.replace(SPELT, (mark) =>
-    mark.startsWith('{privado') ? (spelt[mark] ?? mark) : mark.replace(/~\d+$/u, ''),
+const asSpeltV1 = (
+  action: AssistantActionV1,
+  spelt: ThreadV1['spelt'],
+  said: (words: string) => string,
+): AssistantActionV1 =>
+  withNamesV1(
+    action,
+    action.do === 'sheet' || action.do === 'lesson' || action.do === 'files'
+      ? (words) => words.replace(SPELT, (mark) => spelt[mark] ?? mark)
+      : said,
   );
+/** In what is said to the teacher the page puts the name of a student of theirs. Any other is as it was written: it may be
+ * of somebody in a question, who is called as two of the school are. */
+const saidV1 = (line: string, spelt: ThreadV1['spelt'], codes: ReadonlySet<string>): string =>
+  line.replace(SPELT, (mark) => {
+    const [own, code] = /^\{(\w+):\d+\}(?=$|~)/u.exec(mark) ?? [];
+    return own && codes.has(code!) ? own : (spelt[mark] ?? mark);
+  });
 /** The page does not take an answer that sends the teacher to do it. */
 const SENT =
   'Aviso da página: o professor não quer fazer com a mão, nem dizer de outro jeito. Faça você, com as ferramentas. Se não há como, diga o que dá para fazer, sem mandar tocar.';
@@ -571,6 +580,8 @@ async function goesOnV1(
 ): Promise<AssistantAnswerV1> {
   const code = turn.students.find(({ classId }) => classId === turn.about)?.code;
   const { messages } = thread;
+  const codes = new Set(turn.taught.map((one) => one.code));
+  const said = (line: string) => saidV1(line, thread.spelt, codes);
   let cost = 0;
   const ask = async () => {
     const isOver =
@@ -599,7 +610,8 @@ async function goesOnV1(
     return {
       state: 'read',
       calls,
-      line: back(saidV1(line, thread.spelt)),
+      // It is read out and shown as it is: nothing in it is in bold.
+      line: back(said(line)).replaceAll('**', ''),
       ...(text && { aloud: await sealWordsV1(text, person, secret) }),
       thread: await sealThreadV1(apiKey, of, thread),
       left: turn.left,
@@ -634,8 +646,8 @@ async function goesOnV1(
       const call = callV1(name, input);
       const why = call ? whyNotV1(call.action) : REFUSED.form;
       if (call && !why) {
-        const action = asSpeltV1(call.action, thread.spelt);
-        return [withNamesV1({ id, ...call, action, line: saidV1(call.line, thread.spelt) }, back)];
+        const action = asSpeltV1(call.action, thread.spelt, said);
+        return [withNamesV1({ id, ...call, action, line: said(call.line) }, back)];
       }
       thread.refused[id] = why!;
       return [];

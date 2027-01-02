@@ -893,6 +893,32 @@ it('has a tool for each thing of the page, in a form that leaves out what was no
   // The same words each time, or it would be read again, and paid, as new.
   expect(JSON.stringify(toolsV1())).toBe(JSON.stringify(tools));
 });
+it('ends with what is made up for a lesson, and goes on from the paper alone when Claude says so', async () => {
+  const ends = async (more: object) => {
+    back = () => said({ do: 'lesson', of: 'activity', ...more });
+    return ((await ask('faz uma paralela daquela prova')) as Read).calls[0]!.ends;
+  };
+  expect(await ends({ next: 'see' })).toBe(true);
+  expect(await ends({ empty: true, next: 'see' })).toBe(false);
+  expect(await ends({ empty: true })).toBe(true);
+});
+it('says the name of somebody in a question as it is written, whoever in the school is called so', async () => {
+  await school.exec(`UPDATE gradebook.aluno SET nome='BRENO MOURA PRADO' WHERE id=${YEAR}0001`);
+  back = () => said({ do: 'say', line: 'A 1 fala de {6A:1}|{6A:2}, e {6A:1} vai bem.' });
+  const seen = ['1. questão 1: “Breno ficou contente.”'];
+  const answer = (await ask('lê a primeira', { seen, about: null })) as Read;
+  expect(
+    sentOf()
+      .messages[0]!.content.map(({ text }) => text)
+      .join(),
+  ).not.toMatch(/breno/iu);
+  // The students of the teacher are named by the page.
+  expect(answer.line).toBe('A 1 fala de Breno, e {6A:1} vai bem.');
+});
+it('has nothing in bold in what it says', async () => {
+  back = () => said({ do: 'say', line: 'Está salva: **Vírgula**.' });
+  expect(await ask('cadê a da vírgula?')).toMatchObject({ line: 'Está salva: Vírgula.' });
+});
 it('takes only what the page sends, with no room for anything else', () => {
   const fits = (more: object) =>
     assistantRequestSchemaV1.safeParse({ ...REQUEST, ...more }).success;
