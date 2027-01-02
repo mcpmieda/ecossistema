@@ -145,6 +145,7 @@ const MarkTile = memo(function MarkTile({
         <div data-part={isNow ? part.id : undefined}>
           <MarkField
             student={{ id, name }}
+            of={part.name}
             place={isNow ? { group, part: part.id, student: id } : undefined}
             mark={mark}
             max={part.max}

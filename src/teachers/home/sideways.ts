@@ -31,9 +31,8 @@ type Hold = {
 type Sides = {
   /** Whether there is anything on that side: where there is not, it goes less and less. */
   isOpen: (side: Side) => boolean;
-  isBusy?: () => boolean;
   /** It is known to slide, from now on. */
-  onTake: () => void;
+  onTake?: () => void;
   /** So many px from its place. */
   onMove: (x: number) => void;
   /** Let go far or fast enough to go; whether it did. */
@@ -51,11 +50,13 @@ export function useSideways(box: RefObject<HTMLElement | null>, sides: Sides) {
     return current?.isOurs ? current : null;
   };
   const onPointerDown = (event: PointerEvent) => {
+    // Another finger takes nothing out of the first one.
+    if (!event.isPrimary) return;
     hold.current = null;
     const isText = (event.target as Element).closest('input') !== null;
     const isMouse = event.pointerType === 'mouse';
     const isEdge = Math.min(event.clientX, innerWidth - event.clientX) < EDGE;
-    if (event.button || !event.isPrimary || (isMouse ? isText : isEdge)) return;
+    if (event.button || (isMouse ? isText : isEdge)) return;
     const width = box.current!.offsetWidth;
     hold.current = {
       pointer: event.pointerId,
@@ -69,7 +70,7 @@ export function useSideways(box: RefObject<HTMLElement | null>, sides: Sides) {
   };
   const onPointerMove = (event: PointerEvent) => {
     const { current } = hold;
-    if (!current || event.pointerId !== current.pointer || sides.isBusy?.()) return;
+    if (!current || event.pointerId !== current.pointer) return;
     const across = event.clientX - current.from.x;
     if (!current.isOurs) {
       const down = Math.abs(event.clientY - current.from.y);
@@ -82,7 +83,7 @@ export function useSideways(box: RefObject<HTMLElement | null>, sides: Sides) {
       current.from.x += Math.sign(across) * CLEAR;
       box.current!.dataset.held = 'true';
       box.current!.setPointerCapture(event.pointerId);
-      sides.onTake();
+      sides.onTake?.();
     }
     // A drawer under it is pulled down to close: not by this finger.
     event.stopPropagation();

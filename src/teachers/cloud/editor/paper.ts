@@ -4,6 +4,7 @@ import {
   type CloudEditV1,
   type CloudItemV1,
   type CloudTrailV1,
+  type CloudVersionV1,
 } from '../../../../shared/teachers/cloud-v1';
 import {
   above,
@@ -51,6 +52,20 @@ export type Written =
     }
   | { readonly kind: 'cells'; readonly sheets: readonly Sheet[] }
   | { readonly kind: 'text'; readonly lines: readonly Line[] };
+/** The versions of a file that was just saved here as this one, from the newest. None when somebody else saved it since:
+ * what is theirs is not taken for ours. */
+async function versionsOf(
+  trail: CloudTrailV1,
+  { id, version }: Pick<CloudItemV1, 'id' | 'version'>,
+): Promise<readonly CloudVersionV1[]> {
+  const all = await readVersions(trail);
+  return (await itemNow(trail, id))?.version === version ? all : [];
+}
+/** What the school has of it now. */
+async function itemNow(trail: CloudTrailV1, id: string): Promise<CloudItemV1 | undefined> {
+  const folder = await readFolder(above(trail));
+  return folder.state === 'folder' ? folder.items.find((one) => one.id === id) : undefined;
+}
 /** Where what is written may be read here line by line, and where something of it may be changed. */
 export const canReadHere = (item: CloudItemV1) =>
   item.kind === 'file' && canWrite(item) && item.size <= CLOUD_EDIT_BYTES_V1;
@@ -236,8 +251,7 @@ export class Paper {
   }
   /** As it is in the school now: what was seen before may be another one already. */
   private async bring(): Promise<Written> {
-    const folder = await readFolder(above(this.trail));
-    const now = folder.state === 'folder' && folder.items.find(({ id }) => id === this.item.id);
+    const now = await itemNow(this.trail, this.item.id);
     if (!now) throw new CloudError('gone');
     // Its version comes first: saved by somebody in between, what is written here is refused.
     const item = { ...this.item, ...now };
@@ -369,6 +383,8 @@ export class Paper {
     if (next.text === wasAt(this.written, at) && !next.below.length) some.delete(at);
     else some.set(at, next);
     this.put({ edits: some });
+    // What is being written is not taken from under the hand.
+    if (this.isSoon) this.saveSoon();
   };
   /** Some changes at once, seen on the page and then saved by themselves; how it was before them, or null when none of
    * them changes something. */
@@ -427,14 +443,19 @@ export class Paper {
       }
     });
   /** With nothing else asked for a moment: what is asked meanwhile does not wait for the school. */
-  private saveSoon(): void {
+  private saveSoon(wait = SAVES_MS): void {
     clearTimeout(this.timer);
     this.isSoon = true;
-    this.timer = window.setTimeout(() => (this.held ? this.saveSoon() : this.saveNow()), SAVES_MS);
+    this.timer = window.setTimeout(() => (this.held ? this.saveSoon() : this.saveNow()), wait);
   }
   /** What was to be saved by itself goes now. Why not, when it could not, is on the page. */
   saveNow = (): void => {
-    if (this.isSoon) void this.save(true).catch(() => undefined);
+    if (!this.isSoon) return;
+    this.save(true).catch((cause: unknown) => {
+      // Without internet it is tried again by itself: the teacher may not be seeing it any more.
+      const isAway = cause instanceof CloudError && cause.reason === 'away';
+      if (isAway && this.isPending) this.saveSoon(RETRY_MS);
+    });
   };
   /** As it was before some change that was not saved yet. */
   goTo = (edits: Edits): void => {
@@ -500,7 +521,7 @@ export class Paper {
       const before = this.written!;
       const saved = await writeOver(trail, item.version, body, isRobot);
       // The one just written, and the one before it: what somebody else saves after it is not for this to undo.
-      const [last, previous] = await readVersions(trail).catch(() => []);
+      const [last, previous] = await versionsOf(trail, saved).catch(() => []);
       const versions = { base: previous?.id ?? '', over: last?.id ?? '' };
       textsSaved(item.id, versions);
       // What the hand changed after that goes back by itself.
@@ -577,6 +598,10 @@ function whyNotSaved(cause: unknown): string {
 /** The ones with something that was not saved, also while the teacher is in another page, and the one that is open. */
 const pending = new Map<string, Paper>();
 let open: Paper | null = null;
+/** The internet is back: what the robot changed does not wait. */
+globalThis.addEventListener?.('online', () => {
+  for (const paper of pending.values()) paper.saveNow();
+});
 const paperOf = (id: string) => pending.get(id) ?? (open?.item.id === id ? open : undefined);
 /** What is being saved of a file is saved by now. */
 export const quiet = async (id: string): Promise<unknown> => paperOf(id)?.quiet();
@@ -589,22 +614,27 @@ export async function backTo({ at, item, edits, saved }: TextWas): Promise<void>
     else keepLeft(at, item, was, true);
     return;
   }
-  if (paper?.isPending) throw new NotReadable('Há mudança por salvar neste arquivo');
+  // Also of before the page was read again: it has a place only in the version it was written over.
+  if (paper?.isPending || leftOf(item.id))
+    throw new NotReadable('Há mudança por salvar neste arquivo');
+  // Its version comes first: saved by somebody in between, what is written here is refused.
+  const now = await itemNow(at, item.id);
+  if (!now) throw new CloudError('gone');
   if ((await readVersions(at))[0]?.id !== saved.over) throw new CloudError('changed');
   const bytes = await readContent(at, 'file', undefined, saved.base);
   const body = was.size
     ? await editWords(item, bytes, editsOf(was, await read(item, bytes)))
     : new Blob([bytes]);
-  const folder = await readFolder(above(at));
-  const now = folder.state === 'folder' && folder.items.find(({ id }) => id === item.id);
-  if (!now) throw new CloudError('gone');
-  await writeOver(at, now.version, body, true);
-  textsNow(item.id, (await readVersions(at))[0]?.id ?? '');
+  const back = await writeOver(at, now.version, body, true);
+  const [last] = await versionsOf(at, back).catch(() => []);
+  textsNow(item.id, saved, last?.id ?? '');
   await paper?.again();
 }
 
 /** Longer than there is between two requests one after the other. */
 const SAVES_MS = 6000;
+/** Without internet. */
+const RETRY_MS = 20_000;
 const PREPARES_MS = 1200;
 /** What is open over the page, if anything is. */
 export function usePaper(
