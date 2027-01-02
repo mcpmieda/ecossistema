@@ -45,8 +45,9 @@ const linesOf = (text: string, wide: number, letter: number) =>
     .reduce((sum, line) => sum + Math.max(1, Math.ceil((line.length * letter * LETTER) / wide)), 0);
 /** With more than this under it, a question and its figure would not be on one page. */
 const TALLEST = 20;
-/** What is written under a figure. */
+/** What is written under a figure, and where it came from: that is as small as the school wants it, and no smaller. */
 export const CAPTION = 9;
+export const SOURCE = 5;
 /** How large a figure is in a column of that width, in centimetres: all of it, in its own shape. */
 export function sizeIn(column: number, { wide, tall }: Pick<FigureV1, 'wide' | 'tall'>) {
   const own = Math.min(wide, column, TALLEST / tall);

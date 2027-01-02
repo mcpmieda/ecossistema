@@ -16,6 +16,7 @@ import {
   type LessonPieceV1,
   type LessonSheetV1,
 } from '../../../../shared/teachers/lesson-sheet-v1';
+import { FIGURE_ADDRESS_V1, FIGURE_WORDS_V1 } from '../../../../shared/teachers/figures-v1';
 import { plainV1 } from '../../../../shared/teachers/names-v1';
 import type { GradebookPostgresTransactionalPortV1 } from '../../persistence/postgres/postgres-database-v1';
 import { payAskV1 } from './asks-v1';
@@ -62,6 +63,13 @@ const piece = z.union([
       tall: z.number().positive(),
       wide: z.number().min(FIGURE_WIDE_V1.least).max(FIGURE_WIDE_V1.most),
       at: z.enum(FIGURE_PLACES_V1).optional(),
+      source: z
+        .object({
+          page: z.url({ protocol: /^https$/u }).max(FIGURE_ADDRESS_V1),
+          isHidden: z.boolean().optional(),
+        })
+        .strict()
+        .optional(),
     })
     .strict(),
   z
@@ -126,6 +134,11 @@ const LINE = z.discriminatedUnion('t', [
     vale: worth,
     ...at,
   }),
+  z.object({
+    t: z.literal('figura'),
+    busca: z.string().trim().min(1).max(FIGURE_WORDS_V1),
+    depois: place,
+  }),
   z.object({ t: z.literal('fora'), n: z.number().int().min(1) }),
   z.object({ t: z.literal('fala'), x: words }),
 ]);
@@ -139,7 +152,7 @@ function lineV1(said: string): LineV1 | null {
 }
 /** The piece a line is of, in the place of the `old` one; null when there is no right answer in it. */
 function pieceV1(
-  line: Exclude<LineV1, { t: 'fora' | 'fala' }>,
+  line: Exclude<LineV1, { t: 'fora' | 'fala' | 'figura' }>,
   old: LessonPieceV1 | undefined,
 ): LessonPieceV1 | null {
   if (line.t === 'titulo') {
@@ -208,6 +221,26 @@ const marksOf = (own: readonly StudentV1[], ...others: (readonly StudentV1[])[])
     );
   });
 
+type SchoolV1 = {
+  students: readonly (StudentV1 & { classId: number; isHere: boolean })[];
+  former: readonly StudentV1[];
+  /** The classes of the teacher. */
+  own: ReadonlySet<number>;
+};
+const marksInV1 = ({ students, former, own }: SchoolV1) =>
+  marksOf(
+    students.filter(({ classId, isHere }) => isHere && own.has(classId)),
+    students,
+    former,
+  );
+/** What may be asked of somebody out of the school: a text with no name of a student in it. */
+export const withoutNamesV1 = (text: string, school: SchoolV1): string =>
+  marksInV1(school)
+    .all(false)(text)
+    .replace(/\{P[\d-]+\}/gu, ' ')
+    .replace(/\s+/gu, ' ')
+    .trim();
+
 /** "7º ano, Matemática", of the class in sight or, without it, of each that the teacher has. */
 function aboutV1(
   taught: readonly { id: string; code: string; subject: string }[],
@@ -274,7 +307,7 @@ async function writtenV1(
 function readerV1(
   shown: LessonSheetV1,
   back: (text: string) => string,
-  tell: (change: LessonChangeV1) => void,
+  tell: (event: Exclude<LessonEventV1, { do: 'end' | 'say' }>) => void,
 ) {
   let sheet = shown;
   let next = Math.max(0, ...shown.map(({ id }) => id));
@@ -287,6 +320,14 @@ function readerV1(
     sheet = withChangeV1(sheet, one);
     tell(one);
   };
+  /** The piece it is put beside, or the last one there is; in a question, before its answers. */
+  const finds = ({ busca: text, depois }: Extract<LineV1, { t: 'figura' }>): boolean => {
+    const beside = depois ? shown[depois - 1] : sheet.at(-1);
+    if (!beside) return false;
+    const isAsked = beside.piece.is === 'question';
+    tell({ do: 'find', text, beside: beside.id, at: isAsked ? 'in' : undefined });
+    return true;
+  };
   /** The title is changed, and never taken out: without it the sheet has no name. */
   const leaves = (old: LessonSheetV1[number] | undefined): boolean => {
     if (old && old.piece.is !== 'title') change({ do: 'drop', id: old.id });
@@ -298,6 +339,7 @@ function readerV1(
       said = line.x;
       return true;
     }
+    if (line.t === 'figura') return finds(line);
     // With nothing on the page there is no number to speak of: whatever comes is new.
     const old = shown.length && line.n ? shown[line.n - 1] : undefined;
     if (shown.length && line.n && !old) return false;
@@ -348,8 +390,7 @@ export async function writeLessonV1(
   if ('state' in turn)
     return only(turn.state === 'over' ? { do: 'end', ...turn } : { do: 'end', state: 'off' });
 
-  const own = turn.students.filter(({ classId, isHere }) => isHere && turn.own.has(classId));
-  const { all, inFile, back } = marksOf(own, turn.students, turn.former);
+  const { all, inFile, back } = marksInV1(turn);
   const about = aboutV1(turn.taught, asked.about);
   const earlier = asked.before.map(
     (one) => `Professor: ${all(asked.isSpoken)(one.asked)}\nVocê: ${inFile(one.said)}`,

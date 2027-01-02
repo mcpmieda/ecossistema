@@ -22,6 +22,7 @@ import {
   TEACHERS_CLOUD_PANEL_PATH_V1,
   TEACHERS_CLOUD_PATH_V1,
 } from '../../shared/teachers/cloud-v1';
+import { FIGURES_PATH_V1 } from '../../shared/teachers/figures-v1';
 import { PAPER_PATH_V1 } from '../../shared/teachers/paper-v1';
 import { TEACHER_PHOTO_PATH_V1, TEACHERS_PORTAL_PATH_V1 } from '../../shared/teachers/portal-v1';
 import type {
@@ -83,6 +84,8 @@ export const ADMIN_OPERATION_ROUTES_V1: Readonly<Record<string, RouteV1>> = {
   [ALOUD_PATH_V1]: { methods: ['POST'], operation: 'write', bodyBytes: 1024 },
   // So is a paper with grades.
   [PAPER_PATH_V1]: { methods: ['POST'], operation: 'write' },
+  // Looked for with a POST, and then a picture for each that was found.
+  [FIGURES_PATH_V1]: { methods: ['GET', 'POST'], operation: 'read', bodyBytes: 1024 },
   [TEACHERS_CLOUD_PATH_V1]: { methods: ['GET', 'POST'], operation: 'write' },
   // The parts of a file have a budget of their own: sending a large one never takes that of the grades.
   [TEACHERS_CLOUD_FILE_PATH_V1]: { methods: ['GET', 'PUT'], operation: 'import' },

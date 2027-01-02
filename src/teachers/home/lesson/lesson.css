@@ -412,10 +412,60 @@
   font-variant-numeric: tabular-nums;
   font-weight: 650;
 }
+/* As small on the page as it can still be read: on paper it is 5 points. */
+.ls-source {
+  margin-top: 2px;
+  color: var(--quiet);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
 /* Where it comes from. */
 .ls-ways {
   display: grid;
   gap: 10px;
+}
+.ls-found {
+  display: grid;
+  padding: 0;
+  margin: 0;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  list-style: none;
+}
+@media (width >= 480px) {
+  .ls-found {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.ls-found > li {
+  min-height: 140px;
+  border-radius: 12px;
+  background: var(--box);
+}
+.ls-found button {
+  display: grid;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+  border: 1px solid #e3e5f0;
+  border-radius: inherit;
+  background: #fff;
+}
+.ls-found button:disabled {
+  opacity: 0.5;
+}
+.ls-found img {
+  width: 100%;
+  height: 112px;
+  object-fit: contain;
+}
+.ls-found small {
+  overflow: hidden;
+  padding: 4px 8px 6px;
+  color: var(--quiet);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .ls-pictures img {
   width: 54px;
@@ -428,7 +478,7 @@
   width: 54px;
   height: 36px;
 }
-.ls-coming:empty {
+:is(.ls-coming, .ls-told):empty {
   display: none;
 }
 .ls-options {

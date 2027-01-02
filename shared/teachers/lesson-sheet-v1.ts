@@ -35,7 +35,13 @@ export type FigureV1 = {
   wide: number;
   /** In which place of the question beside it; without one it is of no question. */
   at?: FigurePlaceV1;
+  /** The page of the internet it came from, which is written under it unless the teacher hides it. */
+  source?: { page: string; isHidden?: boolean };
 };
+/** A figure with the picture of another one, in its own place and size. */
+export function repicturedV1(figure: FigureV1, { mark, tall, alt, source }: FigureV1): FigureV1 {
+  return { ...figure, mark, tall, alt, source };
+}
 export type LessonPieceV1 =
   /** `worth`: what all of it is worth, in points, when that was said. */
   | { is: 'title'; text: string; of: LessonKindV1; worth?: number }
@@ -74,6 +80,8 @@ export type LessonChangeV1 =
 /** What comes of it, a line each. The `end` is the last of them. */
 export type LessonEventV1 =
   | LessonChangeV1
+  /** A figure goes there, for the teacher to choose among the ones that are found with these words. */
+  | { do: 'find'; text: string; beside: number | null; at?: FigurePlaceV1 }
   | { do: 'say'; line: string }
   /** `away` is when it stopped on the way: what came is good. It is not `isWhole` when a part of it did not come. What
    * it `cost` is in millionths of a dollar. */

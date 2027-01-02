@@ -6,6 +6,7 @@ import {
   type LessonPieceV1,
   type LessonSheetV1,
 } from '../../../../shared/teachers/lesson-sheet-v1';
+import { typedAddressV1 } from '../../../../shared/teachers/figures-v1';
 import { schoolLetterheadFitsV1 } from '../../../../shared/school-letterhead-v1';
 import { probePhotoSourceV1 } from '../../../../shared/student-photos/source-probe-v1';
 import { withParts, type Bytes } from '../../cloud/robot/zip-write';
@@ -21,6 +22,7 @@ import {
   roomOf,
   ROOMY_MARGIN,
   sizeIn,
+  SOURCE,
   type Look,
   type Measures,
 } from './paper';
@@ -37,6 +39,8 @@ const LETTERS = ['a', 'b', 'c', 'd'];
 const twips = (centimetres: number) => Math.round((centimetres / 2.54) * 1440);
 const safe = (words: string) =>
   words.replace(/[&<>]/gu, (sign) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[sign]!);
+
+const quoted = (words: string) => safe(words).replaceAll('"', '&quot;');
 
 type Run = { text: string; letter: number; isBold?: boolean; font?: string };
 const run = ({ text, letter, isBold, font = 'Arial' }: Run) => {
@@ -98,8 +102,7 @@ function drawing(
 ): string {
   const size = `cx="${Math.round(wide * FINE)}" cy="${Math.round(tall * FINE)}"`;
   const named = `id="${number}" name="Figura ${number}"`;
-  const told = safe(alt).replaceAll('"', '&quot;');
-  return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent ${size}/><wp:docPr ${named} descr="${told}"/><a:graphic xmlns:a="${SPACE}/main"><a:graphicData uri="${SPACE}/picture"><pic:pic xmlns:pic="${SPACE}/picture"><pic:nvPicPr><pic:cNvPr ${named}/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${link}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${size}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+  return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent ${size}/><wp:docPr ${named} descr="${quoted(alt)}"/><a:graphic xmlns:a="${SPACE}/main"><a:graphicData uri="${SPACE}/picture"><pic:pic xmlns:pic="${SPACE}/picture"><pic:nvPicPr><pic:cNvPr ${named}/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${link}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${size}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
 }
 
 type Question = Extract<LessonPieceV1, { is: 'question' }>;
@@ -119,18 +122,26 @@ const together = (all: readonly Written[]) =>
     )
     .join('');
 const linkOf = ({ mark }: Pick<FigureV1, 'mark'>) => `figura-${mark}`;
-/** A figure, by the number of its piece, and what is written under it. */
+/** A figure, by the number of its piece, and what is written under it: where it came from, which a touch opens in Word
+ * too, and its caption. */
 function figureOf(figure: FigureV1, id: number, { wide, letter }: OnPaper): Written[] {
-  const size = sizeIn(wide, figure);
-  const looks = { isCentred: true, over: letter / 2, under: figure.text ? 0 : letter / 3 };
+  const { text, alt, source } = figure;
   // The first one is of the letterhead.
-  const picture = drawing(linkOf(figure), { ...size, alt: figure.alt, number: id + 1 });
-  const caption = figure.text && run({ text: figure.text, letter: CAPTION });
-  return [
-    [picture, looks],
-    ...(caption ? [[caption, { isCentred: true, over: 2, under: letter / 3 }] as const] : []),
+  const picture = drawing(linkOf(figure), { ...sizeIn(wide, figure), alt, number: id + 1 });
+  const from =
+    source && !source.isHidden && run({ text: typedAddressV1(source.page), letter: SOURCE });
+  const all: Written[] = [
+    [picture, { over: letter / 2 }],
+    ...(from ? [[`<w:hyperlink r:id="${sourceOf(id)}">${from}</w:hyperlink>`] as const] : []),
+    ...(text ? [[run({ text, letter: CAPTION }), { over: 2 }] as const] : []),
   ];
+  const last = all.length - 1;
+  return all.map(([inside, looks], at) => [
+    inside,
+    { ...looks, isCentred: true, under: at === last ? letter / 3 : 0 },
+  ]);
 }
+const sourceOf = (id: number) => `fonte-${id}`;
 /** "(2,0) ", before what is asked. */
 const worthIn = ({ worth }: Question) => (worth ? `(${pointsOf(worth)}) ` : '');
 /** What is asked, and what it is answered in. */
@@ -289,8 +300,8 @@ const titleOn = (title: string) =>
   });
 
 const RELATIONS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-const relation = (id: string, kind: string, target: string) =>
-  `<Relationship Id="${id}" Type="${RELATIONS}/${kind}" Target="${target}"/>`;
+const relation = (id: string, kind: string, target: string, isOutside = false) =>
+  `<Relationship Id="${id}" Type="${RELATIONS}/${kind}" Target="${target}"${isOutside ? ' TargetMode="External"' : ''}/>`;
 /** The pictures of a sheet, by their marks. */
 export type Figures = ReadonlyMap<string, Bytes>;
 /** Where a figure is in the file: if the device loses it, it comes back from there. */
@@ -298,7 +309,16 @@ export const mediaOf = (mark: string) => `word/media/${linkOf({ mark })}.jpeg`;
 async function documentWith(
   blank: ArrayBuffer,
   body: string,
-  { letterhead = null, figures = new Map() }: { letterhead?: Bytes | null; figures?: Figures } = {},
+  {
+    letterhead = null,
+    figures = new Map(),
+    sheet = [],
+  }: {
+    letterhead?: Bytes | null;
+    figures?: Figures;
+    /** What there is in it, for the pages its figures came from. */
+    sheet?: LessonSheetV1;
+  } = {},
 ): Promise<Blob> {
   const textOf = (name: string) =>
     filesIn(blank)
@@ -312,9 +332,16 @@ async function documentWith(
   const withIn = async (name: string, end: string, more: readonly string[]) =>
     (await textOf(name)).replace(end, more.join('') + end);
   const text = await textOf(NAME);
-  const links = [...figures.keys()].map((mark) =>
-    relation(linkOf({ mark }), 'image', mediaOf(mark).replace('word/', '')),
-  );
+  const links = [
+    ...[...figures.keys()].map((mark) =>
+      relation(linkOf({ mark }), 'image', mediaOf(mark).replace('word/', '')),
+    ),
+    ...sheet.flatMap(({ id, piece }) =>
+      piece.is === 'figure' && piece.source
+        ? [relation(sourceOf(id), 'hyperlink', quoted(piece.source.page), true)]
+        : [],
+    ),
+  ];
   const parts = new Map<string, string | Bytes>([
     [NAME, text.replace(/<w:body>[\s\S]*<\/w:body>/u, () => `<w:body>${body}</w:body>`)],
     ...[...figures].map(([mark, bytes]) => [mediaOf(mark), bytes] as const),
@@ -359,7 +386,7 @@ function forStudents(
     endOf(section(PAPER.margin, measures)),
     section(PAPER.margin, ONE),
   ];
-  return documentWith(blank, body.join(''), { letterhead, figures });
+  return documentWith(blank, body.join(''), { letterhead, figures, sheet });
 }
 /** What the teacher keeps: a plan, or a text to be read. */
 function forTeacher(
@@ -377,7 +404,7 @@ function forTeacher(
     piecesOf(sheet, on),
     section(ROOMY_MARGIN, ONE),
   ];
-  return documentWith(blank, body.join(''), { figures });
+  return documentWith(blank, body.join(''), { figures, sheet });
 }
 /** The answers, on white: the title, and each by the number of its question. */
 function answersOf(blank: ArrayBuffer, sheet: LessonSheetV1, title: string): Promise<Blob> {

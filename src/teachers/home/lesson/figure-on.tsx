@@ -1,6 +1,7 @@
 import { Button } from '@heroui/react';
-import { ArrowDown, ArrowUp, Minus, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Link2, Link2Off, Minus, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useSyncExternalStore, type CSSProperties } from 'react';
+import { typedAddressV1 } from '../../../../shared/teachers/figures-v1';
 import type { FigureV1 } from '../../../../shared/teachers/lesson-sheet-v1';
 import { figureAddress, hearFigures } from './figure-store';
 import { acrossOf, sizeIn, widthOf } from './paper';
@@ -21,6 +22,7 @@ export function FigureOn({
   const address = useSyncExternalStore(hearFigures, () => figureAddress(figure.mark));
   const across = acrossOf(lesson);
   const { wide } = sizeIn(across, figure);
+  const { source } = figure;
   const write = (change: Partial<FigureV1>) => lesson.write(id, { ...figure, ...change });
   /** What one more touch makes of it, in the room there is. */
   const widthBy = (by: number) => sizeIn(across, { ...figure, wide: widthOf(wide * by) }).wide;
@@ -50,6 +52,11 @@ export function FigureOn({
           style={{ '--share': `${(wide / across) * 100}%` } as CSSProperties}
         />
       )}
+      {source && !source.isHidden ? (
+        <a className="ls-source" href={source.page} target="_blank" rel="noopener noreferrer">
+          {typedAddressV1(source.page)}
+        </a>
+      ) : null}
       <Words
         text={figure.text}
         label="Legenda da figura"
@@ -75,6 +82,13 @@ export function FigureOn({
         <span>
           {act('Subir a figura', ArrowUp, () => lesson.move(id, -1))}
           {act('Descer a figura', ArrowDown, () => lesson.move(id, 1))}
+          {source
+            ? act(
+                source.isHidden ? 'Mostrar de onde veio' : 'Esconder de onde veio',
+                source.isHidden ? Link2 : Link2Off,
+                () => write({ source: { ...source, isHidden: !source.isHidden } }),
+              )
+            : null}
           {act('Trocar a figura', RefreshCw, () => lesson.pick([{ beside: id, instead: id }]))}
           {act('Tirar a figura', Trash2, () => lesson.drop(id))}
         </span>

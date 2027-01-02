@@ -1,3 +1,4 @@
+import type { FigureFoundV1 } from '../../../../shared/teachers/figures-v1';
 import type { CloudItemV1, CloudTrailV1 } from '../../../../shared/teachers/cloud-v1';
 import type { FigureV1, LessonSheetV1 } from '../../../../shared/teachers/lesson-sheet-v1';
 import { probePhotoSourceV1 } from '../../../../shared/student-photos/source-probe-v1';
@@ -5,6 +6,7 @@ import { openPicture } from '../../cloud/robot/light';
 import { readContent, under } from '../../cloud/cloud-server';
 import { kindOf } from '../../cloud/kinds';
 import { nameOf, openedPart, partsIn, type Bytes } from '../../cloud/robot/zip-write';
+import { bringFigure } from '../../server';
 import { deviceOwner } from '../device';
 import { mediaOf, type Figures } from './document';
 import { widthOf } from './paper';
@@ -98,8 +100,8 @@ export async function forgetFigures(sheets: readonly LessonSheetV1[]): Promise<v
 const MOST_BYTES = 25 * 1024 * 1024;
 /** From side to side of the paper, sharp enough in print. */
 const DRAWN = { side: 1400, quality: 0.82 };
-/** As wide as it begins, in centimetres, and as tall at the most. */
-const BEGINS = { wide: 8, tall: 7 };
+/** How much of the paper it takes as it begins, in square centimetres: a strip is wide, and a portrait is not tall. */
+const BEGINS = { area: 42, wide: 16, tall: 9 };
 /** A figure out of a file. It is drawn again on the device: what comes of it has no place, day or phone of the photo
  * written in it, and is light enough for the phone and for the Word. */
 export async function figureFrom(file: Blob, alt: string): Promise<FigureV1> {
@@ -109,8 +111,14 @@ export async function figureFrom(file: Blob, alt: string): Promise<FigureV1> {
   if (!bytes) throw new NoFigure(OTHER);
   const { width, height } = probePhotoSourceV1(bytes);
   const tall = height / width;
-  const wide = widthOf(Math.min(BEGINS.wide, BEGINS.tall / tall));
+  const wide = widthOf(Math.min(Math.sqrt(BEGINS.area / tall), BEGINS.wide, BEGINS.tall / tall));
   return { is: 'figure', text: '', alt, mark: await keep(bytes), tall, wide };
+}
+/** One that was found on the internet, with the page it came from. */
+export async function figureOfWeb({ pass, title, page }: FigureFoundV1): Promise<FigureV1> {
+  const file = await bringFigure(pass);
+  if (!file) throw new NoFigure('Essa figura não veio. Escolha outra.');
+  return { ...(await figureFrom(file, title)), source: { page } };
 }
 /** What a phone or a program calls a picture says nothing of it. */
 const SAYS_NOTHING =

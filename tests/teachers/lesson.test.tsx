@@ -19,6 +19,7 @@ import type {
   LessonPieceV1,
   LessonSheetV1,
 } from '../../shared/teachers/lesson-sheet-v1';
+import type { FiguresFoundV1 } from '../../shared/teachers/figures-v1';
 import { change } from '../../src/teachers/cloud/cloud-server';
 import { readWords } from '../../src/teachers/cloud/robot/words';
 import { documentsOf } from '../../src/teachers/home/lesson/document';
@@ -68,16 +69,26 @@ const end = (more: object = {}): LessonEventV1 => ({
 
 const hasCloud = (cloud: boolean) => void Object.assign(SCHOOL, { cloud });
 const blankBytes = new Uint8Array(readFileSync('src/teachers/cloud/assets/novo.docx'));
+/** The figures that the internet has of something, and what was asked of it. */
+let figures: FiguresFoundV1 = { state: 'off' };
+let looked: string[] = [];
+const web = (address: string, body: string) => {
+  looked.push(body === 'undefined' ? new URL(address, 'https://a.example').search : body);
+  return body === 'undefined' ? new Response('x') : Response.json(figures);
+};
 /** What went to the school, and a hand on what comes of it. */
 let asked: LessonAskV1[] = [];
 let tell: (...events: (LessonEventV1 | 'close' | 'fail')[]) => Promise<void>;
 beforeEach(() => {
   localStorage.clear();
   asked = [];
+  [figures, looked] = [{ state: 'off' }, []];
+  SCHOOL.figures = false;
   NUVEM.clear();
   // Only what is of the Nuvem goes there.
   hasCloud(false);
   vi.stubGlobal('fetch', async (address: string, { body, signal }: RequestInit = {}) => {
+    if (address.includes('/teachers-figures')) return web(address, String(body));
     if (!address.includes('folha=1'))
       return address.includes('novo')
         ? new Response(blankBytes)
@@ -400,9 +411,9 @@ describe('the page of the sheet', () => {
     const does = (name: string) => user.click(screen.getByRole('button', { name }));
     const wide = () => figure.closest('figure')!.querySelector('output')!.textContent;
     await does('Deixar a figura menor');
-    expect(wide()).toBe('6,4 cm');
+    expect(wide()).toBe('7,4 cm');
     await does('Deixar a figura maior');
-    expect(wide()).toBe('8 cm');
+    expect(wide()).toBe('9,3 cm');
     const caption = screen.getByRole('textbox', { name: 'Legenda da figura' });
     fireEvent.change(caption, { target: { value: 'Figura 1' } });
     fireEvent.blur(caption);
@@ -416,6 +427,52 @@ describe('the page of the sheet', () => {
     expect(screen.getAllByRole('img', { name: 'ciclo da agua' })).toHaveLength(1);
     await does('Desfazer a última mudança da folha');
     expect(screen.getAllByRole('img', { name: 'ciclo da agua' })).toHaveLength(2);
+  });
+  it('has a figure of the internet that the teacher chose, with where it came from', async () => {
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:figura' }));
+    SCHOOL.figures = true;
+    const user = await opened();
+    await user.click(screen.getByRole('button', { name: 'Pôr figura na questão 2' }));
+    const field = await screen.findByRole('textbox', { name: 'Procurar na internet' });
+    expect(looked).toEqual([]);
+    await user.type(field, 'vulcão{Enter}');
+    expect(await screen.findByText('A busca na internet ainda não está ligada.')).toBeTruthy();
+    figures = { state: 'over', until: 'day' };
+    await user.click(screen.getByRole('button', { name: 'Procurar' }));
+    expect(await screen.findByText(/^As buscas de figura de hoje acabaram/u)).toBeTruthy();
+    const all = Array.from({ length: 8 }, (_, at) => ({
+      pass: `p${at}`,
+      title: `Vulcão ${at}`,
+      page: `https://www.aula.example/vulcao-${at}`,
+    }));
+    figures = { state: 'found', figures: all };
+    await user.click(screen.getByRole('button', { name: 'Procurar' }));
+    const list = await screen.findByRole('list', { name: 'Figuras encontradas' });
+    expect(within(list).getAllByRole('button')).toHaveLength(6);
+    await user.click(screen.getByRole('button', { name: 'Ver outras' }));
+    await user.click(screen.getByRole('button', { name: 'Figura 2: Vulcão 7' }));
+    const source = await screen.findByRole('link', { name: 'aula.example/vulcao-7', hidden: true });
+    expect([source.getAttribute('href'), source.getAttribute('rel')]).toEqual([
+      'https://www.aula.example/vulcao-7',
+      'noopener noreferrer',
+    ]);
+    expect(looked.at(-1)).toMatch(/[?&]passe=p7$/u);
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(screen.getByRole('button', { name: 'Esconder de onde veio' }));
+    expect(screen.queryByRole('link', { name: /aula/u })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Mostrar de onde veio' }));
+    expect(screen.getByRole('link', { name: /aula/u })).toBeTruthy();
+  });
+  it('asks for the figures of what was written, one after the other, once it is whole', async () => {
+    SCHOOL.figures = true;
+    const { lesson, ask } = open();
+    const came = ask('uma prova com figura', NEW);
+    await tell(TITLE, put(2, question('Um?')));
+    await tell({ do: 'find', text: 'vulcão desenho', beside: 2, at: 'in' });
+    expect(lesson().picking).toBeNull();
+    await tell(put(3, question('Dois?')), end(), 'close');
+    await came;
+    expect(lesson().picking).toEqual({ beside: 2, at: 'in', find: 'vulcão desenho' });
   });
   it('is written on, and asks by the number that is seen', async () => {
     await written();

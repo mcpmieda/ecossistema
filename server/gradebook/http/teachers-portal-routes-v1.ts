@@ -2,6 +2,7 @@ import type { z } from 'zod';
 import { ALOUD_PATH_V1 } from '../../../shared/teachers/robot-voice-v1';
 import { SPOKEN_PATH_V1 } from '../../../shared/teachers/assistant-v1';
 import type { GrowingV1 } from '../../../shared/teachers/grows-v1';
+import { FIGURES_PATH_V1 } from '../../../shared/teachers/figures-v1';
 import { PAPER_BYTES_V1, PAPER_PATH_V1 } from '../../../shared/teachers/paper-v1';
 import {
   TEACHER_PHOTO_PATH_V1,
@@ -39,6 +40,7 @@ import {
   type TellGrowsV1,
 } from '../application/teachers/assistant-v1';
 import { readClassHistoryV1 } from '../application/teachers/class-history-v1';
+import { figureV1, figureWordsSchemaV1, findFiguresV1 } from '../application/teachers/figures-v1';
 import {
   paperPhotoSchemaV1,
   PHOTO_MOST_V1,
@@ -115,11 +117,30 @@ async function photoAnswerV1(
     headers: { ...KEPT_A_DAY, 'Content-Type': photo.type },
   });
 }
+/** One of the figures that were found, as it came or smaller: a picture that nothing in the page runs, whatever it is. */
+async function figureAnswerV1(
+  { SESSION_SECRET: secret }: RuntimeEnv,
+  person: PortalPersonV1,
+  asked: URLSearchParams,
+): Promise<Response> {
+  const pass = asked.get('passe') ?? '';
+  const figure = await figureV1(secret, person, pass, asked.get('como') === 'pequena');
+  if (!figure) return new Response(null, { status: 404, headers: NO_STORE_HEADERS_V1 });
+  return new Response(figure.bytes, {
+    headers: {
+      'Cache-Control': 'private, max-age=3600',
+      'Content-Type': figure.type,
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'; sandbox",
+    },
+  });
+}
 /** Something of one class or of all of them or, when neither is asked for, the portal. */
 async function readOfV1(
   database: DatabaseV1,
   person: PortalPersonV1,
   asked: URLSearchParams,
+  { BRAVE_SEARCH_API_KEY: key }: RuntimeEnv,
 ): Promise<unknown> {
   for (const [name, readOf] of Object.entries(OF_A_CLASS_V1)) {
     if (!asked.has(name)) continue;
@@ -128,7 +149,8 @@ async function readOfV1(
     return readOf(database, person, id.data);
   }
   const all = Object.entries(OF_ALL_V1).find(([name]) => asked.has(name));
-  return (all?.[1] ?? readTeachersPortalV1)(database, person);
+  if (all) return all[1](database, person);
+  return { ...(await readTeachersPortalV1(database, person)), figures: Boolean(key) };
 }
 /** What was sent, in the form it has to have. */
 async function sentV1<Form extends z.ZodType>(
@@ -194,6 +216,7 @@ const PATHS_V1 = new Set<string>([
   SPOKEN_PATH_V1,
   ALOUD_PATH_V1,
   PAPER_PATH_V1,
+  FIGURES_PATH_V1,
 ]);
 const databaseOf = (env: RuntimeEnv) =>
   requireTransactionDatabaseV1(env.GRADEBOOK_DATABASE as GradebookPostgresWritePortV1);
@@ -243,7 +266,13 @@ export async function handleTeachersPortalRequestV1(
     const person = personOf(await requireAuth(request, env), url.searchParams);
     // Asked by a page that is open: whoever gets here is still in, also with the database out of reach.
     if (url.searchParams.has('presente')) return answer({ state: 'in' });
+    if (url.pathname === FIGURES_PATH_V1 && request.method === 'GET')
+      return await figureAnswerV1(env, person, url.searchParams);
     const database = databaseOf(env);
+    if (url.pathname === FIGURES_PATH_V1) {
+      const words = await sentV1(request, figureWordsSchemaV1, 1024);
+      return answer(await findFiguresV1(database, env, person, words));
+    }
     if (url.searchParams.has('registro')) return await keepOfV1(request, env, database, person);
     if (url.pathname === TEACHER_PHOTO_PATH_V1) return await photoAnswerV1(env, database, person);
     if (url.pathname === SPOKEN_PATH_V1) {
@@ -260,7 +289,8 @@ export async function handleTeachersPortalRequestV1(
       const photo = await sentV1(request, paperPhotoSchemaV1, PHOTO_MOST_V1);
       return answer(await readPhotoV1(database, env.ANTHROPIC_API_KEY, person, photo));
     }
-    if (request.method === 'GET') return answer(await readOfV1(database, person, url.searchParams));
+    if (request.method === 'GET')
+      return answer(await readOfV1(database, person, url.searchParams, env));
     // What is begun by somebody in a year only goes on there, with them.
     const of = JSON.stringify([person, asksTestYearV1(request)]);
     /** Little by little, when the page knows how to read it so. */

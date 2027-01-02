@@ -143,6 +143,7 @@ async function ask(more: Partial<LessonAskV1> = {}, key?: string) {
   for (const event of events)
     if (event.do === 'put' || event.do === 'drop') sheet = withChangeV1(sheet, event);
   return {
+    events,
     sheet,
     texts: sheet.map(({ piece }) => piece.text),
     said: events.flatMap((event) => (event.do === 'say' ? event.line : [])),
@@ -390,6 +391,28 @@ describe('a sheet that is changed', () => {
     );
     const broken = { ...figure, mark: '../segredo' };
     expect((await begin({ sheet: [{ id: 1, piece: broken }] })).response.status).toBe(400);
+  });
+  it('asks for a figure by what to look for, beside the piece it was written after', async () => {
+    const figure = (busca: string, more: object = {}) => ({ t: 'figura', busca, ...more });
+    back = [
+      lines(
+        { ...TITLE, questoes: 1 },
+        { t: 'texto', x: 'Leia.' },
+        figure('rio'),
+        OPEN,
+        figure('mar'),
+      ),
+    ];
+    const finds = (events: LessonEventV1[]) =>
+      events.flatMap((one) => (one.do === 'find' ? [[one.text, one.beside, one.at]] : []));
+    const { events, sheet, end } = await ask({ text: 'com duas figuras' });
+    expect(finds(events)).toEqual([
+      ['rio', sheet[1]!.id, undefined],
+      ['mar', sheet[2]!.id, 'in'],
+    ]);
+    expect([sheet.length, end]).toMatchObject([3, { isWhole: true }]);
+    back = [lines(figure('pizza', { depois: 3 }))];
+    expect(finds((await ask({ sheet: SHEET })).events)).toEqual([['pizza', SHEET[2]!.id, 'in']]);
   });
   it('asks again for what is of no piece', async () => {
     back = [lines({ t: 'fora', n: 8 }), lines({ t: 'fora', n: 5 })];

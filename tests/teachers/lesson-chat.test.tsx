@@ -280,7 +280,10 @@ describe('what the robot writes for a lesson', () => {
     expect(last().is).toBe('question');
     await ask('põe uma figura depois da dois', put({ at: 'after' }));
     expect(answer().line).toBe('Escolha a figura.');
-    expect(lesson().picking).toEqual({ beside: lesson().sheet[2]!.id, at: 'under' });
+    const beside = lesson().sheet[2]!.id;
+    expect(lesson().picking).toEqual({ beside, at: 'under' });
+    await ask('põe um vulcão na dois', put({ find: 'vulcão desenho' }));
+    expect(lesson().picking).toEqual({ beside, at: 'in', find: 'vulcão desenho' });
     expect(lesson().sheet).toHaveLength(3);
     lendHand(null);
   });

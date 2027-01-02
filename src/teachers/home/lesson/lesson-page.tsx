@@ -568,7 +568,7 @@ export function LessonPage({
       {lesson.picking ? (
         <Suspense fallback={null}>
           <FigureWindow
-            key={`${lesson.picking.beside} ${lesson.picking.at}`}
+            key={`${lesson.picking.beside} ${lesson.picking.at} ${lesson.picking.find}`}
             lesson={lesson}
             picking={lesson.picking}
           />

@@ -1,6 +1,12 @@
-import { Button } from '@heroui/react';
-import { Camera, ChevronRight, Cloud, Image } from 'lucide-react';
+import { Button, Input } from '@heroui/react';
+import { Camera, ChevronRight, Cloud, Image, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import {
+  FIGURE_WORDS_V1,
+  FIGURES_SHOWN_V1,
+  type FigureFoundV1,
+  type FiguresFoundV1,
+} from '../../../../shared/teachers/figures-v1';
 import type { CloudItemV1, CloudTrailV1 } from '../../../../shared/teachers/cloud-v1';
 import type { FigureV1 } from '../../../../shared/teachers/lesson-sheet-v1';
 import { TOP, under, WHY, whyOf } from '../../cloud/cloud-server';
@@ -8,8 +14,9 @@ import { Steps, Window } from '../../cloud/dialogs';
 import { countText, KindPicture, kindOf } from '../../cloud/kinds';
 import { pictureOf, sorted, useFolder, usePictures } from '../../cloud/use-cloud';
 import { SCHOOL } from '../../school';
+import { findFigures, smallFigure } from '../../server';
 import { bringInSight } from '../moves';
-import { altOf, figureFrom, figureInCloud, NoFigure } from './figure-store';
+import { altOf, figureFrom, figureInCloud, figureOfWeb, NoFigure } from './figure-store';
 import { calledIn } from './story';
 import type { Lesson, Picking } from './use-lesson';
 import '../../cloud/cloud.css';
@@ -87,10 +94,128 @@ function whereIs({ sheet }: Lesson, { beside, at = 'under' }: Picking): string {
   const name = beside === null ? undefined : calledIn(sheet).get(beside);
   return name ? BEFORE[at] + name : 'No fim da folha';
 }
+const OVER = {
+  day: 'As buscas de figura de hoje acabaram. Amanhã tem mais. Do aparelho e da Nuvem continua.',
+  month: 'As buscas de figura da escola acabaram neste mês. Do aparelho e da Nuvem continua.',
+} as const;
+type Found = FiguresFoundV1 | { state: 'offline' };
+/** Why there is none to choose from. */
+function whyNone(found: Found): string | null {
+  if (found.state === 'found')
+    return found.figures.length ? null : 'Não achei figura disso. Tente com outras palavras.';
+  if (found.state === 'over') return OVER[found.until];
+  if (found.state === 'off') return 'A busca na internet ainda não está ligada.';
+  return found.state === 'offline'
+    ? 'Sem conexão. Tente de novo.'
+    : 'A busca não respondeu agora. Tente de novo.';
+}
+/** Looks for figures on the internet: some of them at a time, and none goes in by itself. */
+function InWeb({
+  find,
+  isBusy,
+  onFigure,
+  onLook,
+}: Readonly<{
+  /** What to look for to begin with. */
+  find: string;
+  isBusy: boolean;
+  onFigure: (figure: FigureFoundV1) => void;
+  /** Whether there are some to choose from, or on their way. */
+  onLook: (isAny: boolean) => void;
+}>) {
+  const [words, setWords] = useState(find);
+  const [found, setFound] = useState<readonly FigureFoundV1[]>([]);
+  const [from, setFrom] = useState(0);
+  const [isLooking, setLooking] = useState(false);
+  const [told, setTold] = useState<string | null>(null);
+  const call = useRef<AbortController | null>(null);
+  const look = async (text: string) => {
+    if (!text.trim()) return;
+    call.current?.abort();
+    const own = new AbortController();
+    call.current = own;
+    setLooking(true);
+    setTold(null);
+    onLook(true);
+    const came = await findFigures(text.trim(), own.signal);
+    if (own.signal.aborted) return;
+    const figures = came.state === 'found' ? came.figures : [];
+    setLooking(false);
+    setFound(figures);
+    setFrom(0);
+    setTold(whyNone(came));
+    onLook(figures.length > 0);
+  };
+  useEffect(() => {
+    void look(find);
+    return () => call.current?.abort();
+  }, []);
+  const shown = isLooking ? [] : found.slice(from, from + FIGURES_SHOWN_V1);
+  const next = from + FIGURES_SHOWN_V1 < found.length ? from + FIGURES_SHOWN_V1 : 0;
+  return (
+    <>
+      <div className="nv-name">
+        <Input
+          aria-label="Procurar na internet"
+          placeholder="Procurar na internet"
+          value={words}
+          maxLength={FIGURE_WORDS_V1}
+          enterKeyHint="search"
+          onChange={({ target }) => setWords(target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            void look(words);
+          }}
+        />
+        <Button isIconOnly aria-label="Procurar" onPress={() => void look(words)}>
+          <Search size={18} aria-hidden="true" />
+        </Button>
+      </div>
+      <output className="ls-told">{told}</output>
+      {isLooking ? (
+        // In the place of what is on its way.
+        <ul className="ls-found" aria-label="Procurando">
+          {Array.from({ length: FIGURES_SHOWN_V1 }, (_, at) => (
+            <li key={at} />
+          ))}
+        </ul>
+      ) : null}
+      {shown.length ? (
+        <ul className="ls-found" aria-label="Figuras encontradas">
+          {shown.map((figure, at) => (
+            <li key={figure.pass}>
+              <button
+                type="button"
+                disabled={isBusy}
+                aria-label={`Figura ${at + 1}: ${figure.title}`}
+                onClick={() => onFigure(figure)}
+              >
+                <img
+                  src={smallFigure(figure.pass)}
+                  alt=""
+                  // One that does not come is none to choose.
+                  onError={() => setFound((all) => all.filter((one) => one !== figure))}
+                />
+                <small>{new URL(figure.page).hostname.replace(/^www\./u, '')}</small>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {shown.length && found.length > FIGURES_SHOWN_V1 ? (
+        <Button variant="secondary" size="sm" isDisabled={isBusy} onPress={() => setFrom(next)}>
+          Ver outras
+        </Button>
+      ) : null}
+    </>
+  );
+}
 const hasCamera = 'capture' in HTMLInputElement.prototype;
-/** Where a figure comes from: the camera, this device or the teacher's own Nuvem. */
+/** Where a figure comes from: the internet, the camera, this device or the teacher's own Nuvem. */
 export function FigureWindow({ lesson, picking }: Readonly<{ lesson: Lesson; picking: Picking }>) {
   const [isCloud, setCloud] = useState(false);
+  const [hasFound, setHasFound] = useState(false);
   const [isBusy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -127,7 +252,21 @@ export function FigureWindow({ lesson, picking }: Readonly<{ lesson: Lesson; pic
     >
       {isCloud ? (
         <InCloud onPicture={(item, from) => void take(() => figureInCloud({ item, from }))} />
-      ) : (
+      ) : null}
+      {SCHOOL.figures && !isCloud ? (
+        <InWeb
+          find={picking.find ?? ''}
+          isBusy={isBusy}
+          onFigure={(figure) => void take(() => figureOfWeb(figure))}
+          onLook={setHasFound}
+        />
+      ) : null}
+      {hasFound && !isCloud ? (
+        <Button variant="ghost" size="sm" onPress={() => setHasFound(false)}>
+          Usar uma minha
+        </Button>
+      ) : null}
+      {isCloud || hasFound ? null : (
         <div className="ls-ways">
           {hasCamera ? way('Tirar foto', Camera, () => choose(true)) : null}
           {way('Deste aparelho', Image, () => choose(false))}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   besideV1,
+  repicturedV1,
   withChangeV1,
   type FigurePlaceV1,
   type FigureV1,
@@ -130,6 +131,8 @@ export type Picking = {
   readonly beside: number | null;
   readonly at?: FigurePlaceV1;
   readonly instead?: number;
+  /** What to look for on the internet, to begin with. */
+  readonly find?: string;
 };
 /** The sheet the robot writes for a lesson, and what the teacher does to it. It stays on this device until they close
  * it. */
@@ -342,8 +345,7 @@ export function useLesson() {
       setPicks(picks.slice(1));
       const old = latest.current.sheet.find(({ id }) => id === instead)?.piece;
       if (old?.is !== 'figure') return add(beside, { ...figure, at });
-      const { mark, tall, alt } = figure;
-      write(instead!, { ...old, mark, tall, alt });
+      write(instead!, repicturedV1(old, figure));
       return instead!;
     },
     isWriting,
@@ -391,12 +393,18 @@ export function useLesson() {
       setChanged(null);
       setIsWriting(true);
       let line = '';
+      const finds: Picking[] = [];
       const end = await writeLesson(
         { text, isSpoken, about: start.about, sheet: start.sheet, before: earlier },
         (event) => {
           if (call.current !== own) return;
           if (event.do === 'say') {
             line = event.line;
+            return;
+          }
+          if (event.do === 'find') {
+            const { text: find, beside, at } = event;
+            finds.push({ beside, at, find });
             return;
           }
           if (waiting.current) {
@@ -419,6 +427,7 @@ export function useLesson() {
         // With nothing of the new one, what was there comes back.
         if (waiting.current) turn(waiting.current);
         leave();
+        setPicks(finds);
       }
       const isDone = end.state === 'written';
       const { id, isOut } = latest.current;

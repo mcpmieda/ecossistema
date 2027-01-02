@@ -158,6 +158,18 @@ describe('the robot', () => {
     expect(placeOf(after({ n: 4, is, after: 2 }), 4)).toEqual(['1 2 4 3 5', undefined]);
     expect(idsOf(after({ n: 3, after: 5 }))).toEqual([1, 2, 5, 3, 4]);
   });
+  it('hides where it came from, and tells it', () => {
+    const page = 'https://www.aula.example/rio';
+    const sheet = SHEET.map((one) =>
+      one.id === 4 ? { id: 4, piece: figure({ at: 'in', source: { page } }) } : one,
+    );
+    expect(toldLesson(sheet, true)[0]).toContain('fonte aula.example/rio, [mostra:');
+    const put = [{ ...NEW, n: 4, is: 'figure' as const, figure: { source: 'hide' as const } }];
+    const hidden = sheetAfter(sheet, { title: '', drop: [], put });
+    const now = 'sheet' in hidden ? hidden.sheet : [];
+    expect(pieceOf(now, 4)).toMatchObject({ source: { page, isHidden: true } });
+    expect(toldLesson(now, true)[0]).toContain('fonte aula.example/rio, escondida');
+  });
   it('puts the same one in another question, also in one that it just put', () => {
     const is = 'figure';
     const again = after({ is, after: 5, figure: { same: 4, at: 'after', wide: 5 } });
@@ -232,6 +244,23 @@ describe('in the Word', () => {
     expect(numbers).toEqual(['5', '7']);
     expect([...parts.keys()].filter((name) => name.includes('media/figura'))).toHaveLength(1);
   });
+  it('it says where it came from, as small as the school wants, and a touch opens it', async () => {
+    const page = 'https://www.aula.example/rio?a=1&b="2"';
+    const from = (isHidden: boolean) =>
+      wordOf(
+        SHEET.map((one) =>
+          one.id === 4 ? { id: 4, piece: figure({ at: 'in', source: { page, isHidden } }) } : one,
+        ),
+      );
+    const shown = await from(false);
+    expect(shown.xml).toMatch(
+      /<w:hyperlink r:id="fonte-4"><w:r><w:rPr>.*?<w:sz w:val="10"\/><\/w:rPr><w:t xml:space="preserve">aula\.example<\/w:t>/u,
+    );
+    expect(await shown.text('word/_rels/document.xml.rels')).toContain(
+      'Id="fonte-4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://www.aula.example/rio?a=1&amp;b=&quot;2&quot;" TargetMode="External"',
+    );
+    expect((await from(true)).xml).not.toContain('aula.example');
+  });
   it('it fits in the column, and is never taller than the page', async () => {
     const large = [...SHEET.slice(0, 3), { id: 4, piece: figure({ at: 'in', wide: 20 }) }];
     const wideOf = async (columns: 1 | 2) => {
@@ -254,10 +283,10 @@ describe('the pictures', () => {
   it('are drawn again on the device, and begin at a size that fits a question', async () => {
     const { figureFrom } = await open();
     const made = await figureFrom(new Blob(['x']), 'rio');
-    expect(made).toMatchObject({ is: 'figure', text: '', alt: 'rio', tall: 0.5, wide: 8 });
+    expect(made).toMatchObject({ is: 'figure', text: '', alt: 'rio', tall: 0.5, wide: 9.2 });
     expect(made.mark).toMatch(/^[\da-f]{32}$/u);
     drawn.bytes = jpeg(400, 800);
-    expect((await figureFrom(new Blob(['x']), '')).wide).toBe(3.5);
+    expect((await figureFrom(new Blob(['x']), '')).wide).toBe(4.5);
   });
   it('are refused when the browser does not open them, and say why', async () => {
     const { figureFrom } = await open();

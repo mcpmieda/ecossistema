@@ -236,13 +236,16 @@ export type SheetPieceV1 = {
   /** Of a question, in points; under zero takes it off. */
   worth?: number;
   /** Where it goes at the piece it is `after`, how wide it is, in centimetres, what is seen in it and which picture it is:
-   * a `file`, by its number in the list of the teacher's, or the `same` as another figure of the sheet, by its place. */
+   * a `file`, by its number in the list of the teacher's, the `same` as another figure of the sheet, by its place, or one
+   * that the teacher chooses among what the internet has for some words (`find`). And whether where it came from shows. */
   figure?: {
     at?: '' | 'before' | 'inside' | 'after';
     wide?: number;
     alt?: string;
     file?: number;
     same?: number;
+    find?: string;
+    source?: '' | 'show' | 'hide';
   };
 };
 export type ActionV1<Do extends AssistantActionV1['do']> = Extract<AssistantActionV1, { do: Do }>;

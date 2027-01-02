@@ -4987,4 +4987,7 @@ interessante." "Inclua gráficos, mapas. Tirinhas podem ser pesquisadas na inter
 - **A figura de uma questão é dela:** anda, duplica e sai junto, e o papel nunca separa as duas.
 - **Igual na tela, no Word e na impressão,** em centímetros, sem passar da coluna.
 - **Foto do professor sai limpa do aparelho:** sem lugar, sem data e sem dizer de que celular é. Ela não vai à IA: vão só a legenda e a descrição.
-- **Publicada até aqui:** a figura do professor. As outras três entram aqui quando forem ao ar.
+- **A da internet vem de toda ela,** com o filtro de conteúdo adulto sempre no máximo. Aparecem seis, o professor toca na que quer, e nada entra sozinho.
+- **Embaixo dela, de onde veio,** "bem pequena, tipo 5": "acho até legal para o aluno ir na fonte ver". O professor pode esconder na folha dele.
+- **Nome de aluno não vai à busca,** e há um teto por dia e por mês, dentro do que é grátis.
+- **Falta:** o desenho feito pelo Claude, e os gráficos e mapas.

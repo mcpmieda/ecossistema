@@ -5,6 +5,7 @@ import {
   LESSON_LINES_V1,
   LESSON_PIECES_V1,
   LESSON_TEXT_V1,
+  repicturedV1,
   withChangeV1,
   withItsV1,
   type FigurePlaceV1,
@@ -14,6 +15,7 @@ import {
   type LessonSheetV1,
 } from '../../../../shared/teachers/lesson-sheet-v1';
 
+import { typedAddressV1 } from '../../../../shared/teachers/figures-v1';
 import { plainV1 } from '../../../../shared/teachers/names-v1';
 import { asWords } from '../wordings';
 import type { Filed } from './filing';
@@ -44,7 +46,9 @@ const centimetres = (wide: number) => `${wide.toLocaleString('pt-BR')} cm de lar
 function wordsOf(piece: LessonPieceV1): string {
   if (piece.is === 'figure') {
     const caption = piece.text ? `legenda “${piece.text}”` : 'sem legenda';
-    return [centimetres(piece.wide), caption, piece.alt && `[mostra: ${piece.alt}]`]
+    const { page, isHidden } = piece.source ?? {};
+    const source = page && `fonte ${typedAddressV1(page)}${isHidden ? ', escondida' : ''}`;
+    return [centimetres(piece.wide), caption, source, piece.alt && `[mostra: ${piece.alt}]`]
       .filter(Boolean)
       .join(', ');
   }
@@ -175,13 +179,15 @@ function figureOf({ text, figure = {} }: SheetPieceV1, old: FigureV1): FigureV1 
     text: OFF.test(said) ? '' : said || old.text,
     alt: figure.alt?.trim() || old.alt,
     wide: widthOf(figure.wide || old.wide),
+    ...(figure.source &&
+      old.source && { source: { ...old.source, isHidden: figure.source === 'hide' } }),
   };
 }
 /** The pictures that came for the figures that were asked for. */
 export type Brought = ReadonlyMap<SheetPieceV1, FigureV1>;
-/** A figure with another picture: it has to come before it goes in the sheet. */
+/** A figure with another picture: it has to come, or to be chosen, before it goes in the sheet. */
 export const isToBring = ({ is, n, figure }: SheetPieceV1) =>
-  is === 'figure' && !figure?.same && (!n || Boolean(figure?.file));
+  is === 'figure' && !figure?.same && (!n || Boolean(figure?.file || figure?.find));
 /** The piece as it is to be, or why it cannot be. */
 function pieceOf(
   given: SheetPieceV1,
@@ -192,8 +198,7 @@ function pieceOf(
   const { text, options, lines, answer, worth, figure } = given;
   const picture = brought ?? (old?.is === 'figure' ? old : null);
   if (picture) {
-    const { mark, tall, alt } = picture;
-    return figureOf(given, old?.is === 'figure' ? { ...old, mark, tall, alt } : picture);
+    return figureOf(given, old?.is === 'figure' ? repicturedV1(old, picture) : picture);
   }
   // Only its place was said.
   if (old && !text && !options.length && !lines && !answer && !worth && !figure) return old;

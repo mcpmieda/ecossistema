@@ -46,6 +46,7 @@ function partsOf(was: LessonPieceV1, now: LessonPieceV1): (string | false)[] {
       was.at !== now.at && 'lugar',
       was.text !== now.text && 'legenda',
       was.alt !== now.alt && 'descrição',
+      was.source?.isHidden !== now.source?.isHidden && 'fonte',
     ];
   if (was.is !== 'question' || now.is !== 'question') return [];
   return [

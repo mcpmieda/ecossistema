@@ -188,6 +188,8 @@ export type TeachersPortalV1 = {
   } & Pick<RobotVoiceV1, 'pace' | 'brief'>;
   /** Whether the teacher has their files here, in the Nuvem. */
   cloud: boolean;
+  /** Whether figures are looked for on the internet. */
+  figures?: boolean;
   /** What this person may still ask of Claude; nothing while the assistant is off. */
   asks?: AsksLeftV1;
 };
