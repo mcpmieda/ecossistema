@@ -76,14 +76,16 @@ const OF_LESSON = [
   /\b(?:cham\w+|escolh\w+|sortei\w+|separ\w+|junt\w+|convid\w+) \d+ \w+/gu,
 ];
 /** "8A", "9º ano", "a 1ª avaliação": what has a number in it and is no number. */
-const CALLED =
-  /\b\d ?[ºª°]? ?[a-h]\b|\b\d ?[ºª°] ?(?:ano|tri\w*|unidade|bim\w*|avaliac\w*|aula|prova)?/gu;
+const CALLED = [
+  /\b\d ?[ºª°]? ?[a-h]\b/gu,
+  /\b\d ?[ºª°] ?(?:ano|trimestre|tri|unidade|avaliacao|aula|prova)?/gu,
+];
 const NUMBER = /(?<![\d.,])(\d+(?:[.,]\d+)?) ?(%|por cento|de \d+(?:[.,]\d+)?(?: \w+)?|\w+)?/gu;
 const numberOf = (text: string) => Number(text.replace(',', '.'));
 
 /** The numbers of a sentence that is in digits (`inNumbers`). */
 export function claimsIn(plain: string): Claim[] {
-  const left = [...OF_LESSON, CALLED].reduce((text, form) => text.replace(form, ' '), plain);
+  const left = [...OF_LESSON, ...CALLED].reduce((text, form) => text.replace(form, ' '), plain);
   return [...left.matchAll(NUMBER)].flatMap(({ 1: number = '', 2: next = '', index }) => {
     const before = left.slice(0, index);
     const [, whole, word = ''] = /^de (\d+(?:[.,]\d+)?)(?: (\w+))?/u.exec(next) ?? [];
@@ -106,16 +108,22 @@ export function claimsIn(plain: string): Claim[] {
 /** What no number is checked in, and says how much all the same. */
 export const isLoose = (plain: string) =>
   /\b(?:metade|terco|dobro|triplo|duzia|dezenas?|centenas?)\b/u.test(plain);
+/** Words that begin in one of these ways and end in one of those. */
+const wordsOf = (starts: string, ends: string) =>
+  `\\b(?:${starts.split(' ').join('|')})(?:${ends.split(' ').join('|')})`;
+const ORDER = wordsOf('primeir segund terceir quart quint ultim', 'o a');
+const AMONG = 'do da no na lugar melhor pior maior menor colocado colocada'.split(' ').join('|');
+const PLACE = new RegExp(`(?:\\b\\d ?[ºª°]|${ORDER}) (?:${AMONG})\\b`, 'u');
 /** The place somebody has among others, which nobody counted. */
-export const isPlace = (plain: string) =>
-  /(?:\b\d ?[ºª°]|\b(?:primeir|segund|terceir|quart|quint|ultim)[oa]) (?:d[ao]|n[ao]|lugar|melhor|pior|maior|menor|colocad)/u.test(
-    plain,
-  );
+export const isPlace = (plain: string) => PLACE.test(plain);
 /** Of the students, the classes and how they are: there a number has to be somebody's. */
 const ABOUT = [
   /\b(?:alun|estudant|menin|turma|falt|pontos?\b|notas?\b|medias?\b|minimo|abaixo|acima)/u,
   /\b(?:aprov|reprov|recuper|aproveit)/u,
-  /\b(?:fic|pass|sub|ca|cresc|melhor|pior|tir|entreg|precis|perd|ganh|dev)(?:ou|aram|iu|iram|eu|eram|am|em)\b/u,
+  new RegExp(
+    `${wordsOf('fic pass sub ca cresc melhor pior tir entreg precis perd ganh dev', 'ou aram iu iram eu eram am em')}\\b`,
+    'u',
+  ),
   /\b(?:fez|fizeram|tem|estao) \d|\d ?(?:%|por cento)/u,
   // "São 25."
   /\b(?:sao|eram|foram|faltam|restam|sobram|ha|so|apenas) \d+(?:,\d+)?(?:[.!?,;]|$)/u,

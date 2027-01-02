@@ -144,8 +144,9 @@ function headsOf(sets: readonly Drawn[]): readonly string[] {
     ({ set, series }: Drawn) => [set.name, series.noun].filter(Boolean).join(', '),
     ({ set, series }: Drawn) => [set.name || series.noun, series.during].filter(Boolean).join(', '),
   ];
-  const own = ways.find((way) => new Set(sets.map(way)).size === sets.length);
-  return sets.map(own ?? (({ series }) => series.source));
+  const named = ways.map((way) => sets.map((one) => way(one)));
+  const own = named.find((names) => new Set(names).size === sets.length);
+  return own ?? sets.map(({ series }) => series.source);
 }
 const Legend = ({ sets }: Readonly<{ sets: readonly Drawn[] }>) =>
   sets.length > 1 ? (
@@ -206,6 +207,8 @@ function Columns({ box, sets }: Of) {
     </>
   );
 }
+/** The last one that there is a grade in. */
+const lastOf = ({ rows }: SetOf) => [...rows].reverse().find(({ value }) => value !== null);
 const WIDE = 300;
 const TALL = 120;
 /** From one to the next, a line of each set. */
@@ -261,7 +264,7 @@ function Lines({ sets }: Of) {
             <li key={set.id} data-set={order % 5}>
               {set.who ? <Face student={set.who.student} /> : null}
               {headsOf(sets)[order]}
-              <b>{set.rows.filter(({ value }) => value !== null).at(-1)?.text}</b>
+              <b>{lastOf(set)?.text}</b>
             </li>
           ))}
         </ul>
@@ -419,9 +422,8 @@ function Cross({ box, sets }: Of) {
   const [across, up] = sets;
   const dots = across!.set.rows.flatMap((row, index) => {
     const other = up!.set.rows.find(({ id }) => id === row.id);
-    return row.value === null || !other || other.value === null
-      ? []
-      : [{ row, other, isLit: isLit(box.lit, row, index + 1) }];
+    const isKnown = row.value !== null && typeof other?.value === 'number';
+    return isKnown ? [{ row, other, isLit: isLit(box.lit, row, index + 1) }] : [];
   });
   const isOfSome = dots.some((one) => one.isLit);
   return (
@@ -551,10 +553,8 @@ const peopleOf = (sets: readonly Drawn[]) =>
     .flatMap(({ set }): readonly Row[] => {
       const { who } = set;
       if (!who) return set.rows;
-      return set.rows
-        .filter(({ value }) => value !== null)
-        .slice(-1)
-        .map((row) => ({ ...row, id: set.id, name: set.name, beside: row.name, who }));
+      const last = lastOf(set);
+      return last ? [{ ...last, id: set.id, name: set.name, beside: last.name, who }] : [];
     })
     .filter((row) => row.who !== undefined);
 /** Who they are, each photo with what they have. */
@@ -645,6 +645,11 @@ function School({ box, sets, stage }: Of) {
     </div>
   );
 }
+/** Before the lesson, in it or after it. */
+const whenIn = (share: number) => {
+  if (!share) return 'ahead';
+  return share < 1 ? 'now' : 'past';
+};
 /** The lessons one after the other, and where the hour is. */
 function Day({ box, sets }: Of) {
   return (
@@ -653,7 +658,7 @@ function Day({ box, sets }: Of) {
         set.rows.map((row, index) => (
           <li
             key={row.id}
-            data-when={row.share > 0 ? (row.share < 1 ? 'now' : 'past') : 'ahead'}
+            data-when={whenIn(row.share)}
             data-lit={isLit(box.lit, row, index + 1)}
             style={at(row.share, { '--at': index })}
           >

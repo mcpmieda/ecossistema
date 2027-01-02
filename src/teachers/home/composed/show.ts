@@ -21,7 +21,7 @@ type Page = {
   from: From;
   isGrowing?: boolean;
   /** How the year ended, as it was read for it. */
-  finals?: Known['finals'];
+  finals?: NonNullable<Known['finals']> | null;
 };
 const pages = new Map<number, Page>();
 const pageNow = () => pages.get(stepNow());
@@ -66,7 +66,7 @@ function toldOf({ data, page, lost }: Composed, shown: ShownV1): string {
       });
       const more = set.rows.length > ROWS ? '…' : '';
       const whose = set.who ? refOf(set.who) : set.name;
-      return `${whose && `${whose}: `}${rows.join('; ')}${more}`;
+      return [whose, rows.join('; ') + more].filter(Boolean).join(': ');
     });
     return `${name} (${series.source}), ${series.many} de ${series.all}: ${each.join(' / ')}`;
   });

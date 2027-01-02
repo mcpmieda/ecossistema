@@ -150,7 +150,7 @@ export function truthOf(
   const whyNot = (
     { who, group, unit, text }: Said,
     after: string,
-    { students, classes }: { students: readonly Who[]; classes: readonly string[] },
+    { students, classes }: Named,
     way: number,
   ): string | null => {
     const [claim] = claimsIn(inNumbers(`1${after}`));
@@ -163,37 +163,37 @@ export function truthOf(
     const isWrongWay = (way > 0 && text.startsWith('−')) || (way < 0 && text.startsWith('+'));
     return isWrongWay ? `${text} foi para o outro lado` : null;
   };
+  /** Why a sentence may not be shown, by what it says with no reference; nothing when it may. */
+  const whyNotSaid = (words: string, { isOwn, of, way }: Spoken & { isOwn: boolean }) => {
+    const plain = inNumbers(words);
+    if (isNamed(words)) return 'aluno se escreve {8A:4}, e não pelo nome';
+    if (of.students.length && isOwn && isPlace(plain))
+      return 'o lugar que um aluno tem na turma ninguém contou';
+    if (!of.students.length && !of.classes.length && !isAbout(plain)) return null;
+    if (isLoose(plain)) return 'conta de cabeça: use {a.n}, {a.all} e {a.mean}';
+    const wrong = claimsIn(plain).find((claim) => !facts.isTrue(claim, of, way));
+    if (!wrong) return null;
+    const whose = of.students.length ? 'desse aluno' : 'de nada que se contou';
+    return `${String(wrong.value).replace('.', ',')} não é ${whose}: use a referência, como {a.1.v}`;
+  };
   /** One sentence, and who it was of: the next may go on about them. */
-  const saysOne = (sentence: string, before: Spoken): { said: readonly Said[]; of: Spoken } => {
+  const saysOne = (sentence: string, before: Named): { said: readonly Said[]; of: Named } => {
+    const pieces = piecesOf(sentence);
     const loses = (why: string) => {
       lost.push({ text: sentence.trim(), why });
       return { said: [], of: before };
     };
-    const pieces = piecesOf(sentence);
     if (typeof pieces === 'string') return loses(pieces);
     const words = sentence.replace(TOKEN, ' ').replaceAll('**', '');
-    const plain = inNumbers(words);
     const own = spokenIn(pieces, words);
     const isOwn = own.students.length + own.classes.length > 0;
     const of = isOwn ? own : before;
-    const way = wayOf(plain);
-    if (isNamed(words)) return loses('aluno se escreve {8A:4}, e não pelo nome');
-    if (of.students.length && isOwn && isPlace(plain))
-      return loses('o lugar que um aluno tem na turma ninguém contou');
-    for (const [at, piece] of pieces.entries()) {
-      if (!piece.unit) continue;
-      const why = whyNot(piece, pieces[at + 1]?.text ?? '', of, way);
-      if (why) return loses(why);
-    }
-    if (!isOwn && !before.students.length && !before.classes.length && !isAbout(plain))
-      return { said: agreed(pieces), of };
-    if (isLoose(plain)) return loses('conta de cabeça: use {a.n}, {a.all} e {a.mean}');
-    const wrong = claimsIn(plain).find((claim) => !facts.isTrue(claim, of, way));
-    if (wrong)
-      return loses(
-        `${String(wrong.value).replace('.', ',')} não é ${of.students.length ? 'desse aluno' : 'de nada que se contou'}: use a referência, como {a.1.v}`,
-      );
-    return { said: agreed(way ? pieces.map(unsigned) : pieces), of };
+    const way = wayOf(inNumbers(words));
+    const wrong = pieces.flatMap((piece, at) =>
+      piece.unit ? (whyNot(piece, pieces[at + 1]?.text ?? '', of, way) ?? []) : [],
+    );
+    const why = wrong[0] ?? whyNotSaid(words, { isOwn, of, way });
+    return why ? loses(why) : { said: agreed(way ? pieces.map(unsigned) : pieces), of };
   };
   /** Read once, whoever asks for it again. */
   const kept = new Map<string, readonly Said[]>();
@@ -201,7 +201,7 @@ export function truthOf(
     const key = `${who ? idOf(who) : (group?.label ?? '')}\n${text}`;
     const found = kept.get(key);
     if (found) return found;
-    let of: Spoken = { students: who ? [who] : [], classes: group ? [group.label] : [] };
+    let of: Named = { students: who ? [who] : [], classes: group ? [group.label] : [] };
     const all = sentencesIn(text).flatMap((sentence) => {
       const one = saysOne(sentence, of);
       of = one.of;
@@ -212,11 +212,13 @@ export function truthOf(
   };
   return { lost, says };
 }
-type Spoken = { students: readonly Who[]; classes: readonly string[] };
+/** Who a sentence is of, and which way it says that they went. */
+type Named = { students: readonly Who[]; classes: readonly string[] };
+type Spoken = { of: Named; way: number };
 const idOf = ({ group, student }: Who) => `${group.label} ${student.number}`;
 const isSame = (one: Who, other: Who) => idOf(one) === idOf(other);
 /** Who and which classes a sentence names. */
-function spokenIn(pieces: readonly Said[], words: string): Spoken {
+function spokenIn(pieces: readonly Said[], words: string): Named {
   const named = pieces.filter(({ is, unit }) => is !== 'number' && !unit);
   const said = [...words.matchAll(/(?<![\p{L}\d])([6-9])\s?º?\s?([A-H])(?!\p{L})/gu)];
   return {

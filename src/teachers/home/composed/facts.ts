@@ -144,6 +144,29 @@ export function factsIn(
         // What went up is not told as what went down, and a share is not how much it changed.
         (unit !== '%' || (way ? fact.isChange && Math.sign(fact.value) === way : true)),
     );
+  /** Of the classes that are spoken of: a number of one of them or, of more, only how many they are. */
+  const isOfClasses = (claim: Claim, classes: readonly string[], way: number) => {
+    const [label = '', ...others] = classes;
+    if (others.length) return claim.unit === 'turma' && claim.value === classes.length;
+    const isOfIt = (one: Series) => rowsIn(one).every(({ group }) => group?.label === label);
+    const own = remember(label, () => {
+      const groups = SCHOOL.classes.filter((group) => group.label === label);
+      return [
+        ...groups.flatMap((group) => ofClass(group, known)),
+        ...series.filter(isOfIt).flatMap(ofSeries),
+      ];
+    });
+    return has(own, claim, way) || (claim.unit === 'dia' && has(any, claim, 0));
+  };
+  /** As many as there are in sight, or what a trimester is worth: whoever it is said of. */
+  const isInSight = (claim: Claim, hasStudents: boolean) => {
+    const { isRule, isPointed, isOfThings, unit, value } = claim;
+    const isOfSchool =
+      (isRule || (isPointed && !unit)) && has(school, { ...claim, unit: unit ?? 'ponto' }, 0);
+    // "Estes cinco"; and "três jeitos de dividir o 8A", with the three of them under it.
+    const isSeen = (isPointed && unit === 'aluno') || (isOfThings && !hasStudents);
+    return isOfSchool || (isSeen && inSight.has(value));
+  };
   return {
     /** Whether a number is of the students that are spoken of, of the classes or, with neither, of anything that is known. */
     isTrue(
@@ -151,44 +174,17 @@ export function factsIn(
       { students, classes }: { students: readonly Who[]; classes: readonly string[] },
       way: number,
     ): boolean {
-      if (claim.isRule && has(school, { ...claim, unit: claim.unit ?? 'ponto' }, 0)) return true;
-      if (claim.isPointed && claim.unit === 'aluno' && inSight.has(claim.value)) return true;
-      // "Três jeitos de dividir o 8A", with the three of them under it.
-      if (claim.isOfThings && !students.length && inSight.has(claim.value)) return true;
-      // "A linha dos 18".
-      if (claim.isPointed && !claim.unit && has(school, { ...claim, unit: 'ponto' }, 0))
-        return true;
       const [one, ...others] = students;
-      const isOfPeople = claim.unit === 'aluno' || claim.unit === 'turma';
-      if (one && !isOfPeople) {
+      if (isInSight(claim, one !== undefined)) return true;
+      if (one && claim.unit !== 'aluno' && claim.unit !== 'turma') {
         if (claim.isNumber) return students.some(({ student }) => student.number === claim.value);
+        const own = remember(idOf(one), () => ofStudent(one, known));
         // Of two of them, whose it is only the page can say.
-        return (
-          !others.length &&
-          has(
-            remember(idOf(one), () => ofStudent(one, known)),
-            claim,
-            way,
-          )
-        );
+        return !others.length && has(own, claim, way);
       }
-      if (classes.length) {
-        const own = classes.flatMap((label) =>
-          remember(label, () => [
-            ...SCHOOL.classes
-              .filter((group) => group.label === label)
-              .flatMap((group) => ofClass(group, known)),
-            ...series
-              .filter((some) => rowsIn(some).every(({ group }) => group?.label === label))
-              .flatMap(ofSeries),
-          ]),
-        );
-        return classes.length === 1
-          ? has(own, claim, way) || (claim.unit === 'dia' && has(any, claim, 0))
-          : claim.unit === 'turma' && claim.value === classes.length;
-      }
-      if (claim.isPointed && inSight.has(claim.value)) return true;
-      return has(any, claim, way) || wanted.has(claim.value);
+      if (classes.length) return isOfClasses(claim, classes, way);
+      const isSeen = claim.isPointed && inSight.has(claim.value);
+      return isSeen || has(any, claim, way) || wanted.has(claim.value);
     },
   };
 }

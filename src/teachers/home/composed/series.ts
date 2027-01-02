@@ -333,7 +333,8 @@ function ofStudents(given: CountedV1, known: Known): Counted {
   const groups = groupsOf(asked.classes, known);
   // The absences are of the student, and not of a subject.
   const isOfRooms = [asked, ...where].every((look) => look.of === 'absences');
-  const everybody = named.length ? named : everybodyIn(isOfRooms ? roomsOf(groups) : groups, known);
+  const rooms = isOfRooms ? roomsOf(groups) : groups;
+  const everybody = named.length ? named : everybodyIn(rooms, known);
   const fits = fitsIn(everybody, asked, period, known)
     .map((one) => ({ ...one, value: valueIn(one, asked, period, known) }))
     .filter(({ value }) => value !== null || named.length > 0);
