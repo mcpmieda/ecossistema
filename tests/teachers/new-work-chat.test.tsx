@@ -176,11 +176,9 @@ it('saves it when Claude understands that it is the yes', async () => {
   expect(sent).toEqual([CAED]);
 });
 it('has what was not said over the card, and each answer goes in its place', async () => {
-  // Of a column with nothing said Claude is told once to ask which it is.
-  then = claudeSays(ACTIVITY);
+  // One that was called a column is that one.
   await puts('cria uma coluna de nota', {});
-  expect(went[0]!.came[0]!.told).toMatch(/^Não abri o cartão.*Pergunte com ask/u);
-  then = { state: 'away' };
+  expect(went).toEqual([]);
   expect(balloon()).toBe('Qual é o nome, quanto vale e que dia é?');
   await puts('kaedi', { name: 'CAED' });
   expect(balloon()).toBe('Quanto vale e que dia é?');
@@ -191,6 +189,12 @@ it('has what was not said over the card, and each answer goes in its place', asy
   await puts('não, é dia 15, e também no 8A', { classes: ['6A', '8A'], from: '2027-03-15' });
   await say('pode gravar');
   expect(sent).toEqual([{ ...CAED, also: ['2'], from: '2027-03-15' }]);
+});
+it('has Claude ask once which it is, when nothing of a column was said', async () => {
+  then = claudeSays(ACTIVITY);
+  await puts('cria uma atividade', {});
+  expect(went[0]!.came[0]!.told).toMatch(/^Não abri o cartão.*Pergunte com ask/u);
+  then = { state: 'away' };
 });
 it('asks before a weekend, and a yes in any words is one', async () => {
   await begins({ from: '2027-03-13' });
