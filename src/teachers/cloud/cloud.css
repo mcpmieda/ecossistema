@@ -1465,7 +1465,6 @@ body:has(.ta-answer[data-on='true']) .ne-panel {
   background: #fff;
   color: inherit;
   font: inherit;
-  /* Under 16 a phone brings the page closer. */
   font-size: 16px;
   line-height: 1.45;
   outline: none;
@@ -1637,9 +1636,6 @@ body:has(.ta-answer[data-on='true']) .ne-panel {
   .nv-search .search-field__group {
     height: 42px;
   }
-  .nv-search input {
-    font-size: var(--typed);
-  }
   .nv-make {
     grid-area: 1 / 2;
   }
@@ -1763,9 +1759,6 @@ body:has(.ta-answer[data-on='true']) .ne-panel {
   }
   :is(.nv-folders, .nv-people) {
     height: 40dvh;
-  }
-  .nv-window input {
-    font-size: var(--typed);
   }
 }
 @media (prefers-reduced-motion: reduce) {

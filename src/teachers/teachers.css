@@ -74,6 +74,13 @@
   touch-action: manipulation;
   -webkit-text-size-adjust: 100%;
 }
+/* Under 16px on the glass an iPhone brings the page closer when a field is touched: of any page, over the size it has for
+   a mouse. What is written on the sheet of a lesson has the size of the paper. */
+@media (max-width: 759px), (pointer: coarse) {
+  :root body :is(input, textarea, .tp-field):where(:not(.ls-words > *)) {
+    font-size: var(--typed);
+  }
+}
 @media (hover: hover) {
   @supports (zoom: 0.9) {
     :root {
