@@ -124,6 +124,11 @@ it('tells in plain words what is another in a sheet, whoever changed it', () => 
   expect(now([title, longer, second])).toBe('Mudou a questão 1 (linhas, resposta)');
   const many = [11, 12, 13, 14].map((id) => ({ ...first, id }));
   expect(now([...SHEET, ...many])).toBe('Peças novas: 4');
+  const worth = many.map(({ id, piece }) => ({ id, piece: { ...piece, worth: 2 } }));
+  const look = USUAL;
+  expect(storyOf({ sheet: [title, ...many], look }, { sheet: [title, ...worth], look })).toBe(
+    'Mudou valor em 4 questões',
+  );
 });
 it('adds up what each question is worth, and says what does not close', () => {
   const [title, first] = SHEET as [LessonSheetV1[0], LessonSheetV1[0]];
