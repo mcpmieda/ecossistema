@@ -69,7 +69,6 @@
   outline: none;
   resize: none;
   scrollbar-width: none;
-  transition: box-shadow 0.2s;
 }
 .ta textarea:focus {
   box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.7);
@@ -130,6 +129,7 @@
   transform-origin: 74% 88%;
   transition:
     background-color 0.2s,
+    opacity 0.2s,
     scale 0.3s cubic-bezier(0.3, 1.25, 0.4, 1),
     translate 0.25s ease;
   user-select: none;
@@ -158,6 +158,11 @@
   background: var(--crimson, #d32f3e);
   color: #fff;
   animation: tr-pulse 1.6s infinite;
+}
+/* What was said is being written down, or read: it is there, and waits. */
+.ta-mic[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.45;
 }
 .ta-hold {
   position: relative;

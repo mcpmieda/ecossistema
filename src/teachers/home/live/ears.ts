@@ -37,6 +37,8 @@ export type LiveEars = {
     /** Somebody speaks. */
     voice: () => void;
     heard: (heard: Heard) => void;
+    /** What was heard is of nobody who speaks to it: nothing comes of it. */
+    nothing?: () => void;
     lost: (why: Lost) => void;
   }) => void;
 };
