@@ -129,6 +129,39 @@ function titleOf({ instead, isRedrawn }: Picking): string {
   if (isRedrawn) return 'Mudar o desenho';
   return instead ? 'Trocar a figura' : 'Pôr figura';
 }
+/** A figure that there is already: on the internet, or one of the teacher's own. */
+function Ready({
+  asked,
+  isBusy,
+  bring,
+  onCloud,
+}: Readonly<{
+  asked: { text: string } | null;
+  isBusy: boolean;
+  bring: (figure: () => Promise<FigureV1>) => void;
+  onCloud: () => void;
+}>) {
+  const [hasFound, setHasFound] = useState(false);
+  return (
+    <>
+      {SCHOOL.figures ? (
+        <InWeb
+          asked={asked}
+          isBusy={isBusy}
+          onFigure={(figure) => bring(() => figureOfWeb(figure))}
+          onLook={setHasFound}
+        />
+      ) : null}
+      {hasFound ? (
+        <Button variant="ghost" size="sm" onPress={() => setHasFound(false)}>
+          Usar uma minha
+        </Button>
+      ) : (
+        <Mine isBusy={isBusy} onPicture={bring} onCloud={onCloud} />
+      )}
+    </>
+  );
+}
 /** Where a figure comes from: the internet, a drawing of Claude's, the camera, this device or the teacher's own Nuvem. */
 export function FigureWindow(props: Props) {
   const { lesson, picking } = props;
@@ -136,7 +169,6 @@ export function FigureWindow(props: Props) {
   const [words, setWords] = useState(wish || find);
   const [asked, setAsked] = useState(find ? { text: find } : null);
   const [isCloud, setCloud] = useState(false);
-  const [hasFound, setHasFound] = useState(false);
   const { going, take, draw, start } = useComing(props);
   const { doing, problem, advice } = going;
   const isBusy = doing !== null;
@@ -171,21 +203,8 @@ export function FigureWindow(props: Props) {
             onDraw={SCHOOL.assistant.on ? (text) => void draws(text) : null}
           />
           {advice ? <output className="ls-told">{advice}</output> : null}
-          {isFound ? (
-            <InWeb
-              asked={asked}
-              isBusy={isBusy}
-              onFigure={(figure) => bring(() => figureOfWeb(figure))}
-              onLook={setHasFound}
-            />
-          ) : null}
-          {hasFound ? (
-            <Button variant="ghost" size="sm" onPress={() => setHasFound(false)}>
-              Usar uma minha
-            </Button>
-          ) : null}
-          {hasFound || isRedrawn ? null : (
-            <Mine isBusy={isBusy} onPicture={bring} onCloud={() => setCloud(true)} />
+          {isRedrawn ? null : (
+            <Ready asked={asked} isBusy={isBusy} bring={bring} onCloud={() => setCloud(true)} />
           )}
         </>
       )}
