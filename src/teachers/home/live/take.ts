@@ -5,9 +5,8 @@ import { setOf } from '../wordings';
 
 /** What is done with something that was heard while it is live. All of it is for the robot (BN-DEC-206). */
 export type Taken =
-  /** To be obeyed, with what was said right before it when it only goes on from it; `isInstead` of what was done before
-   * the request was over. */
-  | { do: 'ask'; text: string; isInstead?: boolean }
+  /** To be obeyed, with what was said right before it when it only goes on from it. */
+  | { do: 'ask'; text: string }
   /** "Não", alone, throws no grade away. */
   | { do: 'keep' }
   | { do: 'hold' | 'end' | 'stop' | 'nothing' };
@@ -20,8 +19,6 @@ type Now = {
   sinceLast: number;
   /** What was taken a moment before. */
   before: string | null;
-  /** What was done already of this same request, which went on. */
-  instead: string | null;
 };
 /** A yes, which answers what is asked and, with nothing asked, asks for nothing. */
 const YES = setOf(
@@ -47,16 +44,7 @@ function shortOf(said: string, { isAsked, isWaiting, sinceLast }: Now): Taken | 
   }
   return THANKS_ALONE.test(said) && sinceLast > SOON_MS ? { do: 'nothing' } : null;
 }
-/** What went on after it was done: what was said after that, as a request of its own, or all of it in the place of what was
- * done. */
-function wentOn(said: string, instead: string, now: Now): Taken {
-  const isSame = said.toLowerCase().startsWith(instead.toLowerCase());
-  const more = isSame ? said.slice(instead.length).trim() : '';
-  if (more && !goesOn(more)) return takenOf(more, { ...now, before: instead, instead: null });
-  return { do: 'ask', text: asAsked(said), isInstead: true };
-}
 export function takenOf(said: string, now: Now): Taken {
-  if (now.instead) return wentOn(said, now.instead, now);
   const short = shortOf(said, now);
   if (short) return short;
   // "No 7C", right after something else, is of it.

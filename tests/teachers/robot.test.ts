@@ -10,7 +10,7 @@ import {
   type Mood,
   type Pose,
 } from '../../src/teachers/home/robot/moods';
-import { NOTHING, type Reading } from '../../src/teachers/home/understand';
+import { NOTHING, type Reading } from '../../src/teachers/home/reading';
 
 const MOODS = Object.keys(WAYS) as Mood[];
 const poses = (acts: readonly ((seconds: number, luck: number) => Partial<Pose>)[]) =>

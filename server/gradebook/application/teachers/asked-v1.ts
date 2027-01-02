@@ -108,27 +108,24 @@ export const askedSchemaV1 = z
       .unknown()
       .optional()
       .transform((around) => momentSchemaV1.safeParse(around).data ?? null),
-    instead: askedIdSchemaV1.nullable().default(null),
   })
-  .strict() satisfies z.ZodType<AskedV1>;
+  // What a page that was open from before still sends, and is no more, is left out.
+  .strip() satisfies z.ZodType<AskedV1>;
 
-/** Keeps a request, unless the school does not: by what number, when it did. One that went on after it was done takes the
- * place of what was kept of it a moment before, which was of the same person, with what that cost. */
+/** Keeps a request, unless the school does not: by what number, when it did. */
 export const keepAskedV1 = (
   database: GradebookPostgresTransactionalPortV1,
   person: PortalPersonV1,
-  { from, ears, text: asked, said, by, did, where, cost, moment, instead, ...times }: AskedV1,
+  { from, ears, text: asked, said, by, did, where, cost, moment, ...times }: AskedV1,
   path: string | null = null,
 ): Promise<string | null> =>
   database.transaction(async (tx) => {
     await enterPortalV1(tx, person);
     const around = fitMomentV1(moment);
     const [kept] = await tx.query<{ id: string }>(
-      `WITH before AS (DELETE FROM gradebook.assistente_pedido
-        WHERE id=$16::bigint AND oid=$1::uuid AND arquivo IS NULL AND em>now()-interval '5 minutes' RETURNING custo_micros)
-      INSERT INTO gradebook.assistente_pedido(oid,origem,texto,resposta,entendeu,acao,onde,custo_micros,abriu_ms,falou_ms,escreveu_ms,respondeu_ms,ouvinte,arquivo,retrato)
+      `INSERT INTO gradebook.assistente_pedido(oid,origem,texto,resposta,entendeu,acao,onde,custo_micros,abriu_ms,falou_ms,escreveu_ms,respondeu_ms,ouvinte,arquivo,retrato)
       SELECT $1::uuid,$2,$3,$4,$5,$6::text::jsonb,$7,
-        $8::integer+COALESCE((SELECT custo_micros FROM before),0),$9::integer,$10::integer,$11::integer,$12::integer,$13,$14,$15::text::jsonb
+        $8::integer,$9::integer,$10::integer,$11::integer,$12::integer,$13,$14,$15::text::jsonb
       FROM gradebook.painel_professores WHERE assistente AND assistente_registro RETURNING id::text AS id`,
       [
         person.oid,
@@ -146,7 +143,6 @@ export const keepAskedV1 = (
         ears && EARS_NAMES_V1[ears],
         path,
         around && JSON.stringify(around),
-        instead,
       ],
     );
     return kept?.id ?? null;

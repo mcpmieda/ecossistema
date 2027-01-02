@@ -331,7 +331,7 @@ function isWorth({ of, first }: ActionV1<'students'>, value: number): boolean {
   return !isCounted || first === 'least' || value > 0;
 }
 /** "Quem está abaixo", asked as a measure: it is a condition. */
-export function asCondition(action: ActionV1<'students'>): ActionV1<'students'> {
+function asCondition(action: ActionV1<'students'>): ActionV1<'students'> {
   if (!isEither(action)) return action;
   const { of, where, first } = action;
   const isMet = first === 'most';
@@ -701,7 +701,6 @@ export function askWho(
       const one = `${group.label}:${student.number}`;
       return {
         label: `{${one}} (${nameOf(group)})`,
-        who: `{${one}}`,
         action: JSON.parse(JSON.stringify(action).replaceAll(name, one)) as typeof action,
       };
     }),

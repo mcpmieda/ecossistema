@@ -16,17 +16,11 @@ export const claudeSays = (
 });
 /** A hand on the files that knows only what it is given. */
 export const inventedHand = (own: Partial<FilesHand> = {}): FilesHand => ({
-  ask: async () => null,
   does: async () => ({ line: '', told: '', read: [], by: 'claude', cost: 0 }),
   ends: async () => null,
   told: () => [],
-  isOfFiles: () => true,
-  mayBeOfFiles: () => true,
-  isAtOnce: () => false,
-  hasOpen: () => false,
   notice: () => null,
   review: () => null,
   folder: () => null,
-  drop: () => undefined,
   ...own,
 });

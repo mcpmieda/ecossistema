@@ -2,7 +2,7 @@ import { invented, NOW } from './invented-school';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ActionV1 } from '../../shared/teachers/assistant-v1';
 import { classesTold, studentsTold, type Known } from '../../src/teachers/home/answers';
-import { guideOf, isOfIt, wantsMore } from '../../src/teachers/home/living/guide';
+import { guideOf, isOfIt } from '../../src/teachers/home/living/guide';
 import { detailsOf, piecesOf, shownOf, type Chart } from '../../src/teachers/home/living/pieces';
 import { partToType } from '../../src/teachers/home/standing';
 import { classTerm, openSchool, SCHOOL, type Grades } from '../../src/teachers/school';
@@ -227,23 +227,4 @@ describe('what Claude wrote of an answer', () => {
     expect(isOfIt('Isso é com a secretaria.', 'quem faltou hoje?', there)).toBe(false);
     expect(isOfIt('O prazo é 14 de maio.', 'até quando vai o trimestre?', there)).toBe(false);
   });
-});
-
-describe('more of the answer in sight', () => {
-  it.each([
-    'fale sobre eles',
-    'mais detalhes',
-    'mostra isso na página',
-    'quero ver mais detalhes de cada um',
-    'me explica melhor isso',
-    'detalha',
-  ])('is asked with "%s"', (said) => expect(wantsMore(said)).toBe(true));
-  it.each([
-    'fale sobre a prova',
-    'mostra a turma 8A',
-    'abre a página de notas',
-    'o que eu faço com eles',
-    'mostra o mapa',
-    'quem são eles',
-  ])('is not "%s", which is of something else', (said) => expect(wantsMore(said)).toBe(false));
 });

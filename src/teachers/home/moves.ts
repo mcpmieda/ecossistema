@@ -4,7 +4,7 @@ import { reducedMotion } from './device';
 /*
  * The page goes where Claude says, as it does with a finger: down, up, to an end of it or to the page before.
  */
-export type Move = ActionV1<'move'>;
+type Move = ActionV1<'move'>;
 
 /** What is seen goes by but for some lines of it, for nobody to lose their place. */
 const MOST = 0.7;

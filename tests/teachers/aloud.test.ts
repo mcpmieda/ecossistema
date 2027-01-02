@@ -20,11 +20,9 @@ import { aloudOrderIn, type Voice } from '../../src/teachers/home/aloud/orders';
 import { phraseOf, type OnPage } from '../../src/teachers/home/aloud/say';
 import { toldSaid } from '../../src/teachers/home/aloud/told';
 import type { Heard, LiveEars } from '../../src/teachers/home/live/ears';
+import { answerIn } from '../../src/teachers/home/yes-or-no';
 import { orderIn } from '../../src/teachers/home/live/orders';
-import { moveIn } from '../../src/teachers/home/moves';
 import type { Draft } from '../../src/teachers/home/new-work/draft';
-import { replyIn } from '../../src/teachers/home/new-work/replies';
-import { agreedIn } from '../../src/teachers/home/replies';
 import { openSchool, SCHOOL } from '../../src/teachers/school';
 
 beforeAll(() => openSchool(invented()));
@@ -233,8 +231,6 @@ describe('a phrase', () => {
     const texts = [false, true].flatMap((isBrief) =>
       PHRASES.flatMap((phrase) => everyWay(phrase, isBrief)),
     );
-    // "É", alone, is also the letter of a class.
-    const isLetter = (piece: string) => /^[eé]\P{L}*$/iu.test(piece);
     const obeyed = [...new Set(texts)].flatMap((one) => {
       const words = one.split(' ');
       const pieces = words.flatMap((_, from) =>
@@ -242,11 +238,8 @@ describe('a phrase', () => {
       );
       return pieces.filter(
         (piece) =>
-          (!isLetter(piece) &&
-            agreedIn([piece], { line: 'Posso?', cards: [{ label: 'Sim' }] }) !== null) ||
-          replyIn(piece) !== null ||
+          answerIn(piece) !== null ||
           ['hold', 'stop', 'end'].includes(orderIn(piece) ?? '') ||
-          moveIn(piece.toLowerCase().replace(/[.,]/gu, '')) !== null ||
           (['off', 'on', 'speaking'] as const).some((voice) => aloudOrderIn(piece, voice, true)),
       );
     });

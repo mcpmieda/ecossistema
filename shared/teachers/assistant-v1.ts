@@ -344,8 +344,6 @@ export type AskedV1 = {
   answered: number;
   /** What there was around it. */
   moment: MomentV1 | null;
-  /** By what number it was kept before it was all said: said live, it may be done early, and again with the rest. */
-  instead: string | null;
 };
 /** How each of them did with what was said out loud: how many requests and, in milliseconds, until the microphone was open
  * and until the words came. */
@@ -356,7 +354,7 @@ export type EarsTriedV1 = {
   written: number;
 };
 /** `at` is ISO, and `file` is how the name of what was sent ends, when it is kept. */
-export type AskedLineV1 = Omit<AskedV1, 'did' | 'moment' | 'instead'> & {
+export type AskedLineV1 = Omit<AskedV1, 'did' | 'moment'> & {
   id: string;
   at: string;
   file: PaperEndV1 | null;

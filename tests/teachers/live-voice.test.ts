@@ -34,20 +34,18 @@ beforeAll(() => {
     partOf: ({ id }) => termOf(id).parts[1],
   };
 });
-const heard = (text: string) => hear([text], 'heard', known, { last: null });
 const waits = (text: string, its: Partial<Parameters<typeof waitsFor>[0]> = {}, pace = 1) =>
-  waitsFor({ text, hearing: heard(text), isFree: false, isOver: false, ...its }, pace);
-const after = (text: string, pace = 1) => waits(text, {}, pace).ends;
+  waitsFor({ text, heard: hear(text, true, known), isOver: false, ...its }, pace);
+const after = (text: string, pace = 1) => waits(text, {}, pace);
 
 describe('the silence that ends a request', () => {
   it.each([
-    'quem está abaixo da média',
     'quem está abaixo da média no sexto a',
     'quem mais faltou no 7B?',
     'quem tá abaixo no 7B né',
     'espera aí',
     'pode parar',
-  ])('is short after what is whole: %s', (text) => {
+  ])('is short after the class, and after an order: %s', (text) => {
     expect(after(text)).toBe(1000);
   });
 
@@ -62,26 +60,16 @@ describe('the silence that ends a request', () => {
     expect(after(text)).toBe(2600);
   });
 
-  it('is longer while it is not understood, and when a grade may go on', () => {
+  it('is longer where it is not known to be all', () => {
     expect(after('quem é que')).toBe(2600);
     expect(after('me mostra os alunos')).toBe(1600);
-    expect(after('notas')).toBe(1400);
-    expect(after('o Davi tirou 7')).toBe(1400);
-  });
-
-  it('is not waited for by what changes nothing, unless it cannot end there', () => {
-    expect(waits('abre o 7B', { isFree: true })).toEqual({ acts: 200, ends: 1000 });
-    expect(waits('quem está abaixo da média', { isFree: true }).acts).toBe(400);
-    expect(waits('notas', { isFree: true })).toEqual({ acts: 650, ends: 1400 });
-    expect(waits('quem está abaixo da média no', { isFree: true }).acts).toBe(2600);
-    // What puts a grade in waits for all of it.
-    expect(waits('o Davi tirou 7').acts).toBe(1400);
+    expect(after('o Davi tirou 7')).toBe(1600);
   });
 
   it('is short once the browser says that the sentence is over, and not in a list of grades', () => {
-    expect(waits('quem está abaixo da média', { isOver: true }).ends).toBe(300);
-    expect(waits('me mostra os alunos', { isOver: true }).ends).toBe(900);
-    expect(waits('o 1 tirou 8, o 2 tirou 7', { isOver: true }).ends).toBe(3500);
+    expect(waits('pode parar', { isOver: true })).toBe(300);
+    expect(waits('me mostra os alunos', { isOver: true })).toBe(900);
+    expect(waits('o 1 tirou 8, o 2 tirou 7', { isOver: true })).toBe(3500);
   });
 
   it('is the longest while grades are read from a paper, and not for the whole class', () => {
@@ -91,7 +79,7 @@ describe('the silence that ends a request', () => {
   });
 
   it('is short after an answer to the robot', () => {
-    expect(waits('não, o outro', { hearing: null }).ends).toBe(1000);
+    expect(waits('não', { heard: null })).toBe(1000);
   });
 });
 
@@ -134,7 +122,7 @@ describe('the pace of who speaks', () => {
   });
 
   it('changes the silence, which never goes over five seconds', () => {
-    expect(after('quem está abaixo da média', 1.4)).toBe(1400);
+    expect(after('quem está abaixo no 7B', 1.4)).toBe(1400);
     expect(after('o 1 tirou 8, o 2 tirou 7', 2)).toBe(5000);
   });
 });

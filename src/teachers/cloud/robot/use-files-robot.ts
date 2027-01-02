@@ -14,7 +14,7 @@ import {
 import { above, askReview, isMine, readContent, search, under, whyOf } from '../cloud-server';
 import { canEditHere, type Paper } from '../editor/paper';
 import { countText, sizeText, whenText } from '../kinds';
-import { keepPast, lastPast, seePasts, undoPast, type Undone } from '../past';
+import { keepPast, seePasts } from '../past';
 import { bringFolder, knownFolder, sorted, type Place, type Sort } from '../use-cloud';
 import { inTurn } from './arranging';
 import { lendHand, type FilesAnswer, type FilesHand, type How } from './hand';
@@ -113,15 +113,8 @@ function queued(steps: readonly FilesOrderV1[]): Queued[] {
   doing.later.push(...all.slice(reads).filter(({ order }) => order.do !== 'read'));
   return all.filter(({ order }, at) => at < reads || order.do === 'read');
 }
-/** Goes back on the last thing that was done; null when there is nothing since then. */
-async function goBack(since: number): Promise<Undone | null> {
-  const last = lastPast();
-  return last && last.at >= since ? undoPast(last.id) : null;
-}
 /** The robot's hand on the files: what Claude says to do is done by the same requests as a press. */
 export function filesRobot(now: { readonly current: Files }): FilesHand {
-  /** When the last request was taken. */
-  let began = 0;
   const why = (cause: unknown) =>
     cause instanceof NotReadable ? `${cause.message}.` : whyOf(cause);
 
@@ -231,7 +224,7 @@ export function filesRobot(now: { readonly current: Files }): FilesHand {
     holding(() =>
       runSteps(
         { queue: [queued], by: 'page', cost: 0 },
-        toolsFor({ isInstead: false, signal: new AbortController().signal, onStep }),
+        toolsFor({ signal: new AbortController().signal, onStep }),
       ),
     );
   async function runs(queue: Queued[], how: How, find: About['find'] = null) {
@@ -252,11 +245,7 @@ export function filesRobot(now: { readonly current: Files }): FilesHand {
   }
   const hand: FilesHand = {
     async does(steps, how) {
-      if (doing.signal !== how.signal) {
-        if (how.isInstead) await goBack(began);
-        began = Date.now();
-        doing = { signal: how.signal, later: [], read: [] };
-      }
+      if (doing.signal !== how.signal) doing = { signal: how.signal, later: [], read: [] };
       // What is only looked for is for the teacher to see.
       const { done, ...came } = await runs(queued(steps), how, how.isLast ? null : findFor);
       const isOver = came.isFailed === true || came.ways !== undefined;

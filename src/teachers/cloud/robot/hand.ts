@@ -29,8 +29,6 @@ export type OpenFolder = {
   readonly names: readonly string[];
 };
 export type How = {
-  /** Of what was already done of this same request, which went on. */
-  readonly isInstead: boolean;
   /** Of one request, whatever it takes to do it. */
   readonly signal: AbortSignal;
   /** What is being done now, step after step. */

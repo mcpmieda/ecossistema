@@ -22,8 +22,6 @@ const nameOf = (button: Element | null) =>
 type Where = { page: string; class: string | null; student: string | null };
 export function useAfter({ page, class: label, student }: Where) {
   const now = useRef<Watch | null>(null);
-  /** By what number the same request was kept before, when it went on after it was done. */
-  const same = useRef<Promise<string | null> | null>(null);
   /** When something out of the robot was last touched. */
   const touched = useRef(-Infinity);
   const note = (did: AfterV1['did'], to: AfterV1['to'] = null) => {
@@ -37,7 +35,7 @@ export function useAfter({ page, class: label, student }: Where) {
   const end = (did?: AfterV1['did']) => {
     if (did) note(did);
     const { current: watch } = now;
-    [now.current, same.current] = [null, null];
+    now.current = null;
     if (!watch) return;
     watch.stop();
     const { after, kept } = watch;
@@ -52,15 +50,8 @@ export function useAfter({ page, class: label, student }: Where) {
     note('went', { page, class: label, student: student !== null });
   }, [page, label, student]);
   useEffect(() => () => end(), []);
-  /** What comes is the same request, whole: what was told of it is no more. */
-  const goesOn = () => {
-    const { current: watch } = now;
-    now.current = null;
-    watch?.stop();
-  };
-  /** `tell` tells the school of the request, in the place of what it was `before`. */
-  const begin = (tell: (before: typeof same.current) => Promise<string | null>) => {
-    goesOn();
+  /** The request that the school is being told of is over: `kept` is by what number it keeps it. */
+  const begin = (kept: Promise<string | null>) => {
     touched.current = -Infinity;
     const touch = ({ target }: Event) => {
       const at = target as Element;
@@ -81,8 +72,7 @@ export function useAfter({ page, class: label, student }: Where) {
       document.removeEventListener('visibilitychange', left);
       clearTimeout(timer);
     };
-    same.current = tell(same.current);
-    now.current = { kept: same.current, from: performance.now(), after: null, stop };
+    now.current = { kept, from: performance.now(), after: null, stop };
   };
-  return { begin, end, goesOn };
+  return { begin, end };
 }

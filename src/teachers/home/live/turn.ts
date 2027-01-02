@@ -41,11 +41,14 @@ const IS_OVER = setOf('ne hein sabe entendeu');
 /** "Pra turma toda" is many grades said at once. */
 const ALL = asWords('todos|todas|todo mundo|turma toda|resto|outros|demais');
 const wordsIn = (text: string): string[] => plainV1(text).match(/[a-z\d]+/gu) ?? [];
+/** "O 12", who is called by the number. */
+const CALLED = /(?<!\p{L})(?:[oa]|n[úu]mero)\s\d{1,2}(?![\d.,]*\d)/giu;
 /** Whether grades are being read one by one: whoever they are of, and the numbers. */
 function isDictated(said: string, { masked }: Heard): boolean {
-  const names = [...masked.matchAll(NAMED)];
-  const numbers = [...masked.matchAll(/(?<![\d:,.])\d+(?![\d}])/gu)];
-  return !ALL.test(said) && names.length > 0 && names.length + numbers.length > 2;
+  const text = masked.replace(NAMED, 'o 1');
+  const who = text.match(CALLED)?.length ?? 0;
+  const marks = text.replace(CALLED, '').match(/\d+(?:[.,]\d+)?/gu)?.length ?? 0;
+  return !ALL.test(said) && who > 0 && marks > 0 && who + marks > 2;
 }
 /** How what was said so far ends. */
 function endingOf(text: string, heard: Heard): Ending {

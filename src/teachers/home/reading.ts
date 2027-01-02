@@ -40,8 +40,6 @@ export type Card = {
   says?: string;
   /** What is done before it with the grades that wait. */
   first?: 'save' | 'drop';
-  /** Whom it is of, as "{6A:4}". */
-  who?: string;
   /** Does it, when it is no request. */
   act?: () => Promise<Came>;
 };
@@ -93,8 +91,7 @@ export type Reading = {
   many?: Plan;
   /** The class as it sits and as it would sit, for the teacher to say yes to. */
   plan?: { from: Arrangement; to: Arrangement };
-  /** What was said and is not understood. Then nothing of the request is taken: half of it could be the
-   * grade of somebody else. */
+  /** What was said and Claude is in doubt of. Then no grade goes in: half of it could be of somebody else. */
   unread: string | null;
 };
 export const NOTHING: Reading = {

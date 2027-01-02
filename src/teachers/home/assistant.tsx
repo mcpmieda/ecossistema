@@ -167,6 +167,7 @@ import {
 } from './voice';
 import './assistant.css';
 import { asWords, setOf } from './wordings';
+import { answerIn, bare } from './yes-or-no';
 
 /** A grade over the most or, of a paper, what is written there and the grades it may be. */
 export type Wrong = number | Pick<Unsure, 'text' | 'marks'>;
@@ -393,12 +394,6 @@ function useHeight(field: RefObject<HTMLTextAreaElement | null>, { text, isFixed
 }
 const count = (many: number, one = 'nota') => `${many} ${one}${many === 1 ? '' : 's'}`;
 
-/** What the page takes by itself, when it is all that is said: the yes and the no to what waits on it, and to go back on what
- * was just done (BN-DEC-232). Everything else is for Claude. */
-const YES =
-  /^(?:sim|ok|certo|ta(?: bom)?|beleza|isso(?: mesmo)?|(?:sim )?(?:quero|pode)(?: sim)?|confirm\w*|(?:sim |ok |pode )?(?:grav|salv)(?:a|ar|e))$/u;
-const NO = /^(?:nao(?: grav\w*| salv\w*)?|cancel\w*|deixa(?: pra la)?|descart\w*)$/u;
-const UNDOES = /^(?:desfa\w*|volta atras)(?: tudo| isso)?$/u;
 const NOT_HEARD = 'Não ouvi um pedido. Pode repetir?';
 /** Of something to tell whoever takes care of the portal: what is asked is kept (BN-DEC-210). */
 const NOTED = 'Anotei, e quem cuida do portal vai ler.';
@@ -414,12 +409,6 @@ const LIVE_WORDS = setOf(
 );
 const goesLive = (said: string) =>
   / ao vivo /u.test(` ${said} `) && said.split(' ').every((word) => LIVE_WORDS.has(word));
-/** Only the words. */
-const bare = (text: string) =>
-  plain(fluent(text))
-    .replace(/[^a-z\d]+/gu, ' ')
-    .trim();
-
 /** The most of a request that is said back whole. */
 const SHORT = 60;
 const HOW = 'Diga o nome ou o número e a nota: “Davi tirou 7,5, o 4 tirou 8”.';
@@ -509,8 +498,6 @@ type Made = Pick<Card, 'act' | 'first'> & {
   action?: AssistantActionV1;
   spoken?: Spoken;
   isCard?: boolean;
-  /** It takes the place of the one before, which went on. */
-  isInstead?: boolean;
   /** The piece of the page that is to be seen, and the class it is of, when it was said. */
   brings?: string | null;
   of?: SchoolClass | null;
@@ -598,8 +585,6 @@ type Doing = {
   asked: Asked;
   screen: readonly Touchable[];
   isLast: boolean;
-  /** The same request as the one before, which went on. */
-  isInstead?: boolean;
   /** What came of each thing that was done for it, as Claude was told. */
   toldNow?: readonly string[];
   /** What Claude says of it, once it is done, and what of it may be said out loud. */
@@ -1019,12 +1004,9 @@ export function useAssistant({
   /** All that was said until now, whoever understood it: only Claude is told of it. */
   const [chatBefore] = useState(chatKept<AssistantRequestV1['before'][number]>);
   const chat = useRef(chatBefore);
-  /** As it was before the last request: one that takes its place goes on from there. */
-  const eve = useRef({ talk: talk.current, chat: chat.current, asks });
-  const asksOf = (isInstead = false) => (isInstead ? eve.current.asks : asks);
   /** A no to the grades that wait. Asked whose one is, it is of that one, and the others go on waiting. */
-  const decline = ({ doubts }: Shown, wanted: string) => {
-    if (!doubts.length || wanted.startsWith('descart')) return drop();
+  const decline = ({ doubts }: Shown, text: string) => {
+    if (!doubts.length || /^descart/iu.test(text)) return drop();
     choose([]);
     rest();
   };
@@ -1180,34 +1162,25 @@ export function useAssistant({
     return { ...own, isSaved: true };
   };
   const after = useAfter({ page, class: inSight ? nameOf(group) : null, student });
-  /** How the page was when the request that is being made began. */
-  const begun = useRef<MomentV1 | null>(null);
-  /** When a request began, and how the page was then. What goes on after it was done began with what was done. */
-  const beginning = ({
-    spoken,
-    isInstead = false,
-  }: Pick<Made, 'spoken' | 'isInstead'> = {}): Begun => {
-    const isAsked = (answer.cards?.length ?? 0) > 0 && answer.line.endsWith('?');
-    const folder = filesHand()?.folder() ?? null;
-    const now = momentNow(
+  /** How the page is as a request begins, before the request changes anything of it. */
+  const beginning = ({ spoken }: Pick<Made, 'spoken'> = {}): Begun => ({
+    at: performance.now(),
+    moment: momentNow(
       {
         known,
         page,
         student,
-        folder,
+        folder: filesHand()?.folder() ?? null,
         waits: [
           ['grades', waits(latest.current)],
           ['activity', work.draft !== null],
           ['seats', answer.plan !== undefined],
-          ['question', isAsked],
+          ['question', asks !== null],
         ],
       },
       spoken,
-    );
-    const first = isInstead ? begun.current : null;
-    begun.current = { ...now, at: first?.at ?? now.at };
-    return { moment: begun.current, at: performance.now() };
-  };
+    ),
+  });
   const remember = (asked: string, did: AssistantActionV1 | null, said: string) => {
     const now = { asked: asked.slice(0, LONGEST), did, said: said.slice(0, LONGEST) };
     talk.current = [...talk.current.slice(-2), now];
@@ -1501,7 +1474,7 @@ export function useAssistant({
   };
   /** Does what a card says, or what Claude makes of a request: what came of it, or nothing when it was given up on. */
   const take = async (text: string, made: Made): Promise<Came | null> => {
-    const { action, of = null, spoken, isInstead, brings } = made;
+    const { action, of = null, spoken, brings } = made;
     call.current?.abort();
     if (!text.trim()) return null;
     if (!action && !bare(text)) return fail(NOT_HEARD);
@@ -1526,7 +1499,7 @@ export function useAssistant({
     try {
       const came = await (action
         ? byCard(action)
-        : withClaude(text, heard, { others: spoken?.others ?? [], isInstead }, signal));
+        : withClaude(text, heard, spoken?.others ?? [], signal));
       if (brings && came) bringInSight(brings);
       return came;
     } catch (cause) {
@@ -1688,7 +1661,7 @@ export function useAssistant({
   const withClaude = async (
     text: string,
     heard: Heard,
-    { others, isInstead }: Pick<Made, 'isInstead'> & { others: readonly string[] },
+    others: readonly string[],
     signal: AbortSignal,
   ): Promise<Came | null> => {
     const now = { ...known, waiting: toFix() };
@@ -1699,8 +1672,7 @@ export function useAssistant({
       { known: now, page, part: aimAt(target, known).part },
       chat.current,
     );
-    const asked = asksOf(isInstead);
-    if (asked) request.now = [...request.now, asked];
+    if (asks) request.now = [...request.now, asks];
     let did: AssistantActionV1 | null = null;
     let came: Came | null = null;
     /** What it took to write for a lesson. */
@@ -1709,7 +1681,7 @@ export function useAssistant({
     let way: Answer['action'];
     const control = call.current!;
     const toldNow = [...request.now];
-    const doing = { isInstead, text, isSpoken, asked: DONE, toldNow };
+    const doing = { text, isSpoken, asked: DONE, toldNow };
     /** What waits is of when it was asked: for the yes, the no and the way back, the page is as it was then. */
     const own = does;
     const hand = async (
@@ -1767,7 +1739,7 @@ export function useAssistant({
     if (!ended) return null;
     const { last, cost } = ended;
     // What was asked along with a reading, and nothing else had to be changed for.
-    const left = await endsFiles({ isInstead: false, signal, onStep: () => undefined });
+    const left = await endsFiles({ signal, onStep: () => undefined });
     if (left) {
       came = landFiles(text, left);
       way = answerNow.current.action ?? way;
@@ -1959,7 +1931,7 @@ export function useAssistant({
     };
   };
   /** And the no; null when nothing waits for it. */
-  const refused = (wanted: string): Coming | null => {
+  const refused = (text: string): Coming | null => {
     const no = isTold && answer.cards?.find(({ label }) => /^n[ãa]o(?!\p{L})/iu.test(label));
     if (no) return takeCard(no).then((came) => came ?? cameOf('', UNREAD, true));
     // What the robot asks with no such way is for Claude to hear the answer of.
@@ -1968,25 +1940,28 @@ export function useAssistant({
     if (work.draft) {
       work.drop();
       rest();
-    } else if (waits(current)) decline(current, wanted);
+    } else if (waits(current)) decline(current, text);
     else return null;
     return cameOf('', UNREAD, true);
   };
   /** "Sim", "não" and "desfaz", with nothing else said, are of what is on the page; null of anything else, which is for
    * Claude. */
   const replied = (text: string): Coming | null => {
-    const wanted = bare(text);
-    if (UNDOES.test(wanted)) {
-      if (work.isOpen()) return fail(WORK_FIRST);
-      return Promise.resolve(goBack()).then(() => cameOf('', UNREAD, true));
+    switch (answerIn(text)) {
+      case 'undo':
+        if (work.isOpen()) return fail(WORK_FIRST);
+        return Promise.resolve(goBack()).then(() => cameOf('', UNREAD, true));
+      case 'yes':
+        // With something else asked, a yes saves nothing that waits.
+        return asks !== null && !yesCard() ? null : (awaited()?.() ?? null);
+      case 'no':
+        return refused(text);
+      default:
+        return null;
     }
-    // The same: with something else asked, a yes saves nothing that waits.
-    if (YES.test(wanted)) return asks !== null && !yesCard() ? null : (awaited()?.() ?? null);
-    return NO.test(wanted) ? refused(wanted) : null;
   };
-  const isShort = (text: string) => [YES, NO, UNDOES].some((one) => one.test(bare(text)));
   /** Whether it may be the answer to what is asked, for whoever speaks over the robot. */
-  const isAnswer = (text: string) => asks !== null && isShort(text);
+  const isAnswer = (text: string) => asks !== null && answerIn(text) !== null;
   /** Claude understood the same of other words. Only over a "não", as in "não precisa perguntar", it is asked. */
   const confirmed = async (text: string, read: Read): Promise<Came> => {
     const now = awaited();
@@ -2034,7 +2009,7 @@ export function useAssistant({
   };
   /** What is known of what is being heard, for its end to be known too; null of what the page takes by itself. */
   const readLive = (text: string): Heard | null => {
-    if (isShort(text)) return null;
+    if (answerIn(text)) return null;
     const heard = hear(text, true, known);
     if (heard.named && heard.named.id !== group.id) onNear(heard.named);
     return heard;
@@ -2064,10 +2039,7 @@ export function useAssistant({
       written,
       answered: Math.round(performance.now() - at),
     } as const;
-    after.begin(async (before) => {
-      const told = { ...kept, moment, instead: before && (await before) };
-      return tellAsked(told, isForeign ? undefined : file);
-    });
+    after.begin(tellAsked({ ...kept, moment }, isForeign ? undefined : file));
   };
   /** What came of a request in the Nuvem, whose page has the files at hand. */
   const landFiles = (asked: string, answer: FilesAnswer): Came => {
@@ -2441,7 +2413,7 @@ export function useAssistant({
   /** What Claude does with the files, from any page: what opens or changes something is done in the Nuvem. */
   const filesAsked = async (
     action: ActionV1<'files'>,
-    { text, isInstead = false, isLast }: Doing,
+    { text, isLast }: Doing,
     signal: AbortSignal,
   ): Promise<Told> => {
     const not = (told: string): Told => ({ ...cameOf('', UNREAD, false), told });
@@ -2460,7 +2432,7 @@ export function useAssistant({
     }
     if (!hand) return not('A Nuvem não abriu agora.');
     const does = hand.does;
-    const came = await filesIn((how) => does(steps, { ...how, isLast }), isInstead, signal);
+    const came = await filesIn((how) => does(steps, { ...how, isLast }), signal);
     if (!came || signal.aborted) return cameOf('', UNREAD, false);
     const { told, read } = came;
     // What is only for Claude to know leaves the page as it is.
@@ -2470,20 +2442,18 @@ export function useAssistant({
   };
   /** The request of the files that is being done. */
   const filesNow = useRef<Promise<FilesAnswer | null> | null>(null);
-  /** Another one may still be being done: this one is next, and both are told. Only who goes on with the same request
-   * leaves it behind. */
+  /** Another one may still be being done: this one is next, and both are told. */
   const filesIn = async <Answer extends FilesAnswer>(
     asks: (how: FilesHow) => Promise<Answer | null>,
-    isInstead: boolean,
     signal: AbortSignal,
   ): Promise<Answer | null> => {
-    const before = isInstead ? null : filesNow.current;
+    const before = filesNow.current;
     const work = (async () => {
       const first = await before?.catch(() => null);
       if (signal.aborted) return null;
       setAnswer({ kind: 'reading', line: 'Vendo', of: 'seus arquivos' });
       const onStep = (line: string) => setAnswer({ kind: 'reading', line });
-      const told = await asks({ isInstead, signal, onStep });
+      const told = await asks({ signal, onStep });
       // What came of the first one was there for no time.
       return told && first ? { ...told, line: `${first.line} ${told.line}` } : told;
     })();
@@ -2495,12 +2465,8 @@ export function useAssistant({
   /** Whether it was understood: the grades of a request, an answer or what it asks for. */
   const ask = async (text: string, made: Made = {}): Promise<boolean> => {
     const from = beginning(made);
-    const isWrong = UNDOES.test(bare(text)) || rightIn(text) === '';
-    if (made.isInstead) after.goesOn();
-    else after.end(isWrong ? 'undid' : undefined);
-    const past = eve.current;
-    if (made.isInstead) [talk.current, chat.current] = [past.talk, past.chat];
-    else eve.current = { talk: talk.current, chat: chat.current, asks };
+    const isWrong = answerIn(text) === 'undo' || rightIn(text) === '';
+    after.end(isWrong ? 'undid' : undefined);
     // A button that was touched is no request to be understood.
     const isSaid = !made.action && !made.isCard && !made.act;
     const came =
@@ -3577,12 +3543,11 @@ export function AssistantBar({
         (shown?.doubts.length ?? 0) > 0 ||
         shown?.undone !== undefined;
       const taken = takenOf(left, { ...now, isWaiting, isAsked });
-      const ask = (request: string, isInstead = false) => {
+      const ask = (request: string) => {
         const heard = { ears, cost, quiet, dropped, others: others.map((one) => asAsked(one)) };
         before.current = answer;
         return assistant.ask(request, {
           spoken: { ...heard, opened: 0, spoken, written: 0 },
-          isInstead,
         });
       };
       switch (taken.do) {
@@ -3606,7 +3571,7 @@ export function AssistantBar({
           note('As notas continuam aqui. Para descartar, diga “descarta as notas”.', 'ask');
           return false;
         case 'ask':
-          await ask(taken.text, taken.isInstead);
+          await ask(taken.text);
           return true;
       }
     },
