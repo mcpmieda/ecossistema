@@ -68,11 +68,17 @@ export function lessonIn(text: string, isInCloud = false): 'sheet' | 'doubt' | n
   if (what.startsWith('trabalh') || WORTH.test(said)) return null;
   return OF_ITSELF.test(what) || isOf ? 'sheet' : null;
 }
-/** Questions, which with a sheet open go in it: "escreve aí a questão número 1". */
-export function isForSheet(text: string): boolean {
+/** Questions, which with a sheet open go in it: "escreve aí a questão número 1"; so does a text in one with its title
+ * alone (`isBare`). A test or an activity is always a new one. */
+export function isForSheet(text: string, isBare: boolean): boolean {
   const what = ORDER.exec(wordsOf(text))?.groups?.what ?? '';
-  return /^(?:quest|pergunt|exerc)/u.test(what);
+  return /^(?:quest|pergunt|exerc)/u.test(what) || (isBare && what.startsWith('text'));
 }
+/** "A prova", "nessa folha": what is asked is of a sheet, wherever it is asked. */
+export const isOfSheet = (text: string): boolean =>
+  /\b(?:n?[ao]|d?ess[ae]|ness[ae]|minha|aquela) (?:folha|prova|provinha|atividade|avaliacao|simulado|plano de aula)\b/u.test(
+    plainV1(text),
+  );
 const TAKES =
   'apaga|apague|apagar|tira|tire|tirar|exclui|exclua|excluir|deleta|delete|deletar|remove|remova|remover|cancela|cancele|cancelar';
 const JUST_DONE = 'isso|isto|aquilo|o que (?:voce )?(?:fez|criou|escreveu|colocou|botou)';

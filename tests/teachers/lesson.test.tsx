@@ -11,6 +11,7 @@ import type {
   LessonPieceV1,
   LessonSheetV1,
 } from '../../shared/teachers/lesson-sheet-v1';
+import { change } from '../../src/teachers/cloud/cloud-server';
 import { readWords } from '../../src/teachers/cloud/robot/words';
 import { documentsOf } from '../../src/teachers/home/lesson/document';
 import { LessonPage } from '../../src/teachers/home/lesson/lesson-page';
@@ -291,6 +292,40 @@ describe('the sheet', () => {
     await vi.waitFor(() => expect(lesson().filing.state).toBe('there'));
     expect(NUVEM.asked).toEqual(['write Frações.docx', 'send', 'send']);
   });
+  it('does not come back once it is in the Nuvem, but to the page it was open on', async () => {
+    hasCloud(true);
+    const { lesson, unmount } = await written();
+    await vi.waitFor(() => expect(lesson().filing.state).toBe('there'));
+    unmount();
+    history.replaceState(null, '', '#folha');
+    const again = open();
+    expect(textsOf(again.lesson().sheet)[0]).toBe('Frações');
+    again.unmount();
+    history.replaceState(null, '', '#hoje');
+    const other = open();
+    expect(other.lesson().sheet).toEqual([]);
+    other.unmount();
+    // Nor later: it is not on this device any more.
+    history.replaceState(null, '', '#folha');
+    expect(open().lesson().sheet).toEqual([]);
+    history.replaceState(null, '', '#hoje');
+  });
+  it('goes with its file, or the folder of it, when that is deleted in the Nuvem', async () => {
+    hasCloud(true);
+    for (const what of ['file', 'folder']) {
+      const { lesson, unmount } = await written();
+      await vi.waitFor(() => expect(lesson().filing.state).toBe('there'));
+      const { at, papers } = lesson().filed!;
+      act(() => lesson().write(2, question('Um, outro?')));
+      const ids = what === 'file' ? [...at.ids, papers[0]!.item.id] : at.ids;
+      await act(async () => void (await change({ operation: 'drop', items: [{ ...at, ids }] })));
+      expect(lesson().sheet).toEqual([]);
+      NUVEM.asked.length = 0;
+      await new Promise((done) => setTimeout(done, 2700));
+      expect(NUVEM.asked).toEqual([]);
+      unmount();
+    }
+  }, 12_000);
   it('is changed by hand, a question with the other and not with what is between them', async () => {
     const { lesson } = await written();
     act(() => lesson().write(2, question('Um, outro?')));

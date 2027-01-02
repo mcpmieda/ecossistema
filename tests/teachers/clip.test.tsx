@@ -11,6 +11,7 @@ const rules = readFileSync('src/teachers/teachers.css', 'utf8').match(
   /\.dropdown__popover[^{}]*\{[^{}]*\}/gu,
 );
 const onLive = vi.fn();
+const onWrite = vi.fn();
 const aloud = { voice: 'off', speak: vi.fn(), quiet: vi.fn() } as unknown as Aloud;
 beforeEach(() => {
   onLive.mockClear();
@@ -18,7 +19,9 @@ beforeEach(() => {
   const style = document.createElement('style');
   style.textContent = rules?.join('\n') ?? '';
   document.head.appendChild(style);
-  render(<Clip isDisabled={false} aloud={aloud} onLive={onLive} onFile={vi.fn()} />);
+  render(
+    <Clip isDisabled={false} aloud={aloud} onLive={onLive} onWrite={onWrite} onFile={vi.fn()} />,
+  );
 });
 afterEach(() => {
   cleanup();
@@ -66,11 +69,11 @@ describe('the menu of the clip', () => {
     end(first);
     expect(onLive).toHaveBeenCalledOnce();
   });
-  it('opens the sheet', async () => {
+  it('begins a new sheet', async () => {
     await begin();
     const item = screen.getByRole('menuitem', { name: 'Criar prova ou atividade' });
     item.closest('.dropdown__popover')!.setAttribute('data-placement', 'top');
     end(item);
-    await vi.waitFor(() => expect(location.hash).toBe('#folha'));
+    expect(onWrite).toHaveBeenCalledOnce();
   });
 });
