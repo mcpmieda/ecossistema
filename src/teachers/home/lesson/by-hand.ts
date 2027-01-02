@@ -10,6 +10,7 @@ import {
 
 import { plainV1 } from '../../../../shared/teachers/names-v1';
 import { asWords } from '../wordings';
+import type { Look } from './paper';
 import { titled as titledAs } from './titles';
 
 /*
@@ -134,6 +135,12 @@ const drops = (sheet: LessonSheetV1, all: readonly number[]): Change[] =>
       ? 'O título não se apaga: mude em title.'
       : { do: 'drop', id: old.id };
   });
+/** How it is to be on paper, of what was said: to fit in less of it, as many columns as that takes. */
+export const lookAsked = ({ columns, space }: ActionV1<'sheet'>): Partial<Look> => ({
+  ...((columns === 1 || columns === 2) && { columns }),
+  ...(space === 'tight' && !columns && { columns: null }),
+  ...(space && { space }),
+});
 /** The sheet as it is to be, or why it cannot be so. The places that are said are of the sheet as it is now. */
 export function sheetAfter(
   sheet: LessonSheetV1,

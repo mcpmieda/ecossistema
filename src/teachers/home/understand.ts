@@ -93,6 +93,8 @@ export type Reading = {
     class: string | null;
     gives: boolean;
   } | null;
+  /** What is asked is only for the teacher to say, and a touch says it: which of two students, or of two activities. */
+  isOfOne?: boolean;
   /** A new activity, or what changes in the one that waits in its card. */
   work?: ActionV1<'activity'>;
   /** To answer out loud from now on, or only here. */

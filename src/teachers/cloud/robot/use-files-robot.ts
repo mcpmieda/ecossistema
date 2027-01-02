@@ -116,6 +116,9 @@ const PUT_RIGHT_MS = 2 * 60_000;
 const where = (name: string, trail: CloudTrailV1, way: readonly { readonly name: string }[]) =>
   [isMine(trail) ? name : 'Compartilhados', ...way.map((step) => step.name)] as const;
 
+const OF_BEFORE = /\b(?:antes|anterior|d?aquel[ea]s?|outr[oa]s?|tambem|mesm[oa]s?)\b/u;
+/** A question at the end of what was said, with the ways to answer after it. */
+const IS_ASKED = /\?(?: \([^()]*\))?$/u;
 /** The robot's hand on the files: it understands, does what is simple, asks before the rest, and does it by the same
  * requests as a press. */
 export function useFilesRobot(files: Files): void {
@@ -415,13 +418,6 @@ export function useFilesRobot(files: Files): void {
           return { do: 'say', line: found.line };
         case 'sum':
           return { do: 'say', line: sumLine(open) };
-        case 'ask':
-          expected = (answer) => {
-            const next = understood(open, found.begins + answer);
-            const isAnswered = next && ['edit', 'arrange', 'tell'].includes(next.do);
-            return isAnswered ? { order: ofDocument(next, seen)!, seen } : null;
-          };
-          return { do: 'ask', line: found.line, choices: [] };
         case 'open':
           void open.open();
           return { do: 'say', line: 'O que eu mudo? Você também pode tocar na linha.' };
@@ -465,6 +461,8 @@ export function useFilesRobot(files: Files): void {
       const order = orderIn(text, list, atHand(seen));
       return order && byPage({ order, seen });
     }
+    /** The last thing that was said here was a question, and is still to be answered. */
+    const isAsked = () => IS_ASKED.test(talk.current.at(-1)?.said.trim() ?? '');
     /** What the page understands by itself, or what Claude says to do. */
     async function planOf(
       text: string,
@@ -476,7 +474,10 @@ export function useFilesRobot(files: Files): void {
       const answered = isWaited?.(text);
       if (answered) return byPage(answered);
       const seen = await look();
-      const own = await ownPlan(text, seen, onStep);
+      // What answers a question, or speaks of what was there before, is for who heard it all.
+      const isOfTalk =
+        choiceIn(text, offered) === null && (isAsked() || OF_BEFORE.test(plainV1(text)));
+      const own = isOfTalk ? null : await ownPlan(text, seen, onStep);
       if (own) return own;
       const sought = await inOtherFolders(text).catch(() => null);
       if (sought?.n) return byPage({ order: { do: 'open', n: sought.n }, seen: sought.found });

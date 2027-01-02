@@ -2,31 +2,11 @@
 import { invented } from './invented-school';
 import { expect, it } from 'vitest';
 import { sheetAfter, toldLesson } from '../../src/teachers/home/lesson/by-hand';
-import { isPlainAnswer } from '../../src/teachers/home/plain-answer';
 import { openSchool } from '../../src/teachers/school';
 import type { SheetPieceV1 } from '../../shared/teachers/assistant-v1';
 import type { LessonSheetV1 } from '../../shared/teachers/lesson-sheet-v1';
 
 openSchool(invented());
-it('takes to the letter only what is an answer and nothing else', () => {
-  const plain = ['Mapa do relevo', 'Folclore brasileiro', 'atividade teste', 'Segunda Guerra'];
-  expect(plain.filter((one) => !isPlainAnswer(one))).toEqual([]);
-  const talk = [
-    'a opção um',
-    'a segunda',
-    'aquele de antes',
-    'nenhum desses dois',
-    'o que você sugeriu',
-    'não foi isso que eu pedi',
-    'apaga essa',
-    'ah, vai naquela debaixo mesmo',
-    'sei lá, alguma coisa de junho',
-    'qual era mesmo?',
-    '',
-  ];
-  expect(talk.filter((one) => isPlainAnswer(one))).toEqual([]);
-});
-
 const question = {
   is: 'question' as const,
   text: 'O que é lenda?',

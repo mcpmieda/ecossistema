@@ -20,7 +20,27 @@ const A_DAY = asWords('segunda|terca|quarta|quinta|sexta|sabado|hoje|amanha|dia|
 const ASKS =
   /^(?:\S+ ){0,2}(?:tem|ha|existe|quando|qual|quais|quem|quanto|quantos|quantas|sera)\b/u;
 
-export function isWhole(text: string, { alone: { reading } }: Pick<Hearing, 'alone'>): boolean {
+type Alone = Pick<Hearing['alone'], 'reading' | 'did'>;
+/** What is there, or was said: who "ela" is, which one is "a segunda" and what goes "também" is known by who sees the page
+ * and heard it all. "No segundo trimestre" is a name by itself. */
+const ORDER = '(?:primeir|segund|terceir|quart|quint|ultim|penultim)[oa]s?';
+const POINTS = asWords(
+  [
+    '[dn]?el[ea]s?|[dn]?ess[ea]s?|[dn]?isso|[dn]?est[ea]s?|[dn]?isto|[dn]?aquel[ea]s?|[dn]?aquilo',
+    'outr[oa]s?|tambem|mesm[oa]s?|debaixo|de (?:baixo|cima|antes|novo)|anterior|antes|sobr(?:ou|aram)',
+    `${ORDER}(?! (?:trimestre|tri|unidade|ano|feira|aula))(?<!(?:na|da|de|a|pra|para) (?:segunda|quarta|quinta))`,
+  ].join('|'),
+);
+export const pointsAway = (text: string): boolean => POINTS.test(plainV1(text));
+/** To do it something would have to be asked. The page asks nothing by itself: only whose grade it is, which only the
+ * teacher knows, and the yes to what is ready. */
+export const asksByItself = ({ did, reading }: Alone): boolean => {
+  if (did?.do === 'ask') return true;
+  if (!reading || typeof reading === 'string' || reading.isOfOne) return false;
+  return reading.cards.length > 0 && reading.line.trim().endsWith('?');
+};
+
+export function isWhole(text: string, { reading }: Alone): boolean {
   const said = plainV1(text)
     .replace(/[^a-z\d]+/gu, ' ')
     .trim();

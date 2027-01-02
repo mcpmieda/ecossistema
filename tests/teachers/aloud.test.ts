@@ -23,7 +23,7 @@ import type { Heard, LiveEars } from '../../src/teachers/home/live/ears';
 import { orderIn } from '../../src/teachers/home/live/orders';
 import { moveIn } from '../../src/teachers/home/moves';
 import type { Draft } from '../../src/teachers/home/new-work/draft';
-import { replyIn } from '../../src/teachers/home/new-work/reading';
+import { replyIn } from '../../src/teachers/home/new-work/replies';
 import { agreedIn } from '../../src/teachers/home/replies';
 import { openSchool, SCHOOL } from '../../src/teachers/school';
 
@@ -244,7 +244,7 @@ describe('a phrase', () => {
         (piece) =>
           (!isLetter(piece) &&
             agreedIn([piece], { line: 'Posso?', cards: [{ label: 'Sim' }] }) !== null) ||
-          replyIn(piece, {} as never, draft()) !== null ||
+          replyIn(piece) !== null ||
           ['hold', 'stop', 'end'].includes(orderIn(piece) ?? '') ||
           moveIn(piece.toLowerCase().replace(/[.,]/gu, '')) !== null ||
           (['off', 'on', 'speaking'] as const).some((voice) => aloudOrderIn(piece, voice, true)),

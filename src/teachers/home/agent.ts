@@ -70,6 +70,7 @@ const DOING: Readonly<Partial<Record<AssistantActionV1['do'], string>>> = {
   lesson: 'Escrevendo',
   sheet: 'Mexendo na folha',
   choose: 'Abrindo a opção',
+  files: 'Vendo seus arquivos',
   open: 'Abrindo a página',
   touch: 'Mexendo na tela',
   grade: 'Preparando as notas',

@@ -136,9 +136,12 @@ const KINDS = {
   }),
   lesson: z.object({
     do: z.literal('lesson'),
-    of: or(z.enum(['', ...LESSON_KINDS_V1, 'doubt']), '' as const),
+    // Until the page asked no more which of the two it was, a `doubt` was told too.
+    of: or(z.enum(['', ...LESSON_KINDS_V1]), '' as const).catch(''),
     title: or(z.string(), undefined),
     wish: or(z.string(), undefined),
+    classes: or(z.array(z.string()), undefined),
+    empty: or(z.boolean(), undefined),
   }),
   sheet: z.object({
     do: z.literal('sheet'),
@@ -155,7 +158,11 @@ const KINDS = {
       }),
     ),
     drop: list(z.number()),
+    columns: or(z.number(), undefined),
+    space: or(z.enum(['', 'tight', 'usual', 'wide']), undefined),
+    key: or(z.enum(['', 'show', 'hide']), undefined),
   }),
+  files: z.object({ do: z.literal('files'), wish: words }),
   choose: z.object({ do: z.literal('choose'), n: z.number() }),
   seat: z.object({
     do: z.literal('seat'),
@@ -228,16 +235,22 @@ const ABOUT: Readonly<Record<Exclude<KindV1, 'say'>, string>> = {
 - A prova, o simulado e a paralela já existem e não se criam. Uma atividade que já existe se muda em Notas, em "Mudar a atividade", com touch.
 - "Cria uma atividade" com valor, data ou nome dito é aqui, mesmo com assunto. Sem nada disso, com o assunto ou o número de questões, é lesson.`,
   lesson: `Inventa o que vai para a aula, numa folha que aparece na tela e vai para a Nuvem dele: questões novas, um texto, um plano, ou mudanças que pedem criar ("mais difícil", "troca a 3 por outra", "põe mais duas"). Quem escreve é outra IA, que recebe a conversa: não escreva as questões nem pergunte o assunto ou quantas são.
-- of: test (prova, simulado), activity (atividade, lista, exercícios, questões), plan (plano de aula) ou text (texto de leitura) começam uma folha nova. Com uma folha aberta, mudar ou continuar o que está nela é of vazio. Se não dá para saber se é a folha ou a coluna de nota ("cria uma atividade de arte"), doubt, e a página pergunta.
+- of: test (prova, simulado), activity (atividade, lista, exercícios, questões), plan (plano de aula) ou text (texto de leitura) começam uma folha nova. Com uma folha aberta, mudar ou continuar o que está nela é of vazio.
+- Folha aberta só com o título está esperando o conteúdo: "monta uma atividade de...", "faz uma prova sobre...", "dez questões de..." é para escrever nela, com of vazio e o título que ela tem. Não pergunte o título, nem comece outra.
+- Folha ou coluna de nota? No papel, com assunto ou questões, é aqui; com valor e dia, é activity. Olhe a tela e a conversa; só se nada disser, pergunte com ask.
+- classes: as turmas de que ele falou, como na lista dele; um ano ("pro nono") são todas as dele daquele ano. Vazio, a da tela.
+- empty: true quando ele quer só o papel com o título, sem conteúdo, ou respondeu só o título de uma folha em branco.
 - Querer de volta o que já estava é undo, e nunca aqui.
 - wish: o pedido inteiro do que escrever, com as palavras dele, quando a última fala sozinha não diz tudo: ele respondeu ao título, falou "aquilo de antes", mudou de ideia. Senão, vazio.
-- title: só o nome, limpo, quando ele disse um ou escolheu uma das opções (copie a opção). Vazio, a página pergunta se for prova ou atividade.
+- title: só o nome, limpo, quando ele disse um, agora ou antes, ou escolheu uma das opções (copie a opção). Se não disse, mande vazio: a página conta quais são os títulos da escola, e você usa o que o pedido já deixa claro ou pergunta com ask.
 - Recado ou bilhete, só quando ele dita o que escrever, e é text; sem isso, e também relatório sobre um aluno, é com a secretaria.`,
   sheet: `Escreve na folha o que ele ditou, com as palavras dele, ou arruma o que já está nela, pelo número da peça em "A folha". Sem folha aberta, começa uma. Tudo tem Desfazer.
 - "Digita aí: questão 1, o que é...", "escreve no quadro", "põe um texto antes", "muda a b para...", "apaga essa questão" são aqui. O que é para inventar é lesson.
 - title: o título novo, só o nome, sem o resto da frase. Título se muda, e não se apaga.
 - put: cada peça. n é o número da que muda, e 0 é uma nova; after, a peça depois da qual ela entra, e 0 é no fim. is: question, section (um subtítulo), text ou item. text, sem o número da questão, que a página põe. Numa questão de marcar, options são as quatro alternativas, sem a letra, e answer é a letra certa: se ele não disse, resolva. Nas outras, lines são as linhas para responder. Na peça que muda, o que fica vazio continua como está.
+- columns é 1 ou 2; space é tight (caber em menos papel), usual ou wide (mais espaço); key, show ou hide, mostra ou esconde o gabarito. Vazio fica como está.
 - drop: os números das peças que saem. "Apaga isso" logo depois de algo que você fez é undo, e não a folha.`,
+  files: `Faz o que é dos arquivos dele, na Nuvem: procurar, abrir, mudar de nome ou de pasta, ler, mudar o que está escrito num arquivo, baixar, mandar para os colegas. wish é o pedido inteiro, com as palavras dele e com o que "esse" e "aquele" querem dizer. Abre a Nuvem: se ele está numa folha e só quer achar algo para pôr nela, use next "see", e depois volte para a folha.`,
   choose: `Escolhe uma das opções que você está oferecendo agora ("Você está perguntando a ele"), pelo número dela, quando a resposta dele quer dizer aquela, com as palavras que forem. Não serve para o sim de gravar, que é save.`,
   seat: `Prepara a mudança de alunos de carteira, ou diz quem senta onde. A sala tem 6 filas (a 1ª é a da porta) de 6 carteiras (a 1ª é a da frente). A página mostra no mapa e só grava com o sim dele.
 - moves, uma mudança de cada vez: who é quem muda; to é swap (troca de lugar com of), beside, ahead ou behind (ao lado, na frente ou atrás de of), desk (a carteira desk da fila line; 0 é a que ele não disse), front, back, free (a carteira vazia mais perto) ou alphabetical (a turma toda, com who vazio).

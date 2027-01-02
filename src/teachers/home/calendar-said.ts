@@ -16,7 +16,6 @@ import {
   type DayMark,
 } from '../school';
 import { together } from './measures';
-import { nearDay } from './new-work/pieces';
 import { tabNow } from './pages';
 import type { Reading } from './understand';
 import { asWords } from './wordings';
@@ -91,6 +90,20 @@ const OF_CLASS = /\b\d{1,2}(?:[a-np-z]| [a-df-np-z])\b(?! \d)/u;
 const isKnown = (words: string) =>
   !OF_CLASS.test(words) && (words.match(/[a-z]+|\d{4}/gu) ?? []).every(isOfCalendar);
 
+/** As many days gone by as a day of this month may be and still be meant. */
+const JUST_GONE = -7;
+/** "Dia 15": of this month or, when that one is long gone, of the next; of what was done, the last one. */
+function nearDay(day: number, said: string): Date | null {
+  const { date } = SCHOOL.today;
+  const isPast = /\b(?:foi|passad[oa])\b/u.test(said);
+  const isIt = (one: Date) => {
+    const away = Math.round((one.getTime() - date.getTime()) / 86_400_000);
+    return one.getDate() === day && (isPast ? away <= 0 : away >= JUST_GONE);
+  };
+  const months = (isPast ? [1, 0] : [1, 2]).map((month) => date.getMonth() + month - 1);
+  const days = months.map((month) => new Date(date.getFullYear(), month, day));
+  return days.find((one) => one.getFullYear() === SCHOOL.year && isIt(one)) ?? null;
+}
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const today = () => isoOf(SCHOOL.today.date);
 const after = (days: number, from = SCHOOL.today.date) =>
@@ -138,7 +151,7 @@ function dayIn(words: string): string | null {
   }
   const [, alone] = /\bdia (\d{1,2})\b/u.exec(words) ?? [];
   if (alone) {
-    const found = nearDay(Number(alone), words, null);
+    const found = nearDay(Number(alone), words);
     return found && isoOf(found);
   }
   const weekday = WEEKDAYS.findIndex((name) => asWords(name).test(words));

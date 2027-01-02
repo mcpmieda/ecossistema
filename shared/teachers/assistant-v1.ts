@@ -171,11 +171,29 @@ export type AssistantActionV1 =
   /** A button that only opens or shows something, by its name. */
   | { do: 'press'; button: 'historico' | 'sorteio' | 'umporum' | 'avisos' }
   /** What was asked is to be written for a lesson, of this kind; without one, it changes the sheet that is there. The
-   * `doubt` is whether it is that or the column of a grade: the page asks. The `wish` is all that is to be written, when
-   * it takes more than the last words to know it, and the `title` the one it is to have. */
-  | { do: 'lesson'; of: '' | LessonKindV1 | 'doubt'; title?: string; wish?: string }
-  /** What was dictated to go in the sheet, or changes in it: each piece by its place, from 1. */
-  | { do: 'sheet'; title: string; put: readonly SheetPieceV1[]; drop: readonly number[] }
+   * `wish` is all that is to be written, when it takes more than the last words to know it, the `title` the one it is to
+   * have, and the `classes` whom it is for. With `empty` only the paper is wanted, for the teacher to write on. */
+  | {
+      do: 'lesson';
+      of: '' | LessonKindV1;
+      title?: string;
+      wish?: string;
+      classes?: string[];
+      empty?: boolean;
+    }
+  /** What was dictated to go in the sheet, or changes in it: each piece by its place, from 1. And how it is to be on paper,
+   * and whether the answers show. */
+  | {
+      do: 'sheet';
+      title: string;
+      put: readonly SheetPieceV1[];
+      drop: readonly number[];
+      columns?: number;
+      space?: '' | 'tight' | 'usual' | 'wide';
+      key?: '' | 'show' | 'hide';
+    }
+  /** What is of the teacher's files: whoever knows them does it, in the Nuvem. */
+  | { do: 'files'; wish: string }
   /** One of the ways that the robot is offering, by its place, from 1. */
   | { do: 'choose'; n: number }
   /** The yes to what waits for it on the page, and the no. */

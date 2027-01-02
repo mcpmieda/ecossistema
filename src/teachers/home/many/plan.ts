@@ -29,7 +29,7 @@ export type Plan = {
   blanks: GradeAll | null;
 };
 /** To be asked, or told, before there is anything to save. */
-export type Asked = { line: string; cards: readonly Card[] };
+export type Asked = { line: string; cards: readonly Card[]; isOfOne?: boolean };
 
 const wordsOf = (text: string) => plainV1(text).match(/[a-z\d]+/gu) ?? [];
 /** An activity is called by a piece of its name too, and "jogo" is of the "Jogos". A word of a letter or two is whole. */
@@ -67,6 +67,7 @@ function askWhich(action: GradeAll, all: readonly Of[]): Asked | null {
   if (names.size < 2) return null;
   return {
     line: `Há mais de uma com esse nome: ${together.format([...names.values()])}. Qual delas?`,
+    isOfOne: true,
     cards: [...names.values()].map((name) => ({
       label: name,
       action: { ...action, part: name, exact: true },
