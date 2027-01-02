@@ -252,6 +252,11 @@ function readerV1(
     sheet = withChangeV1(sheet, one);
     tell(one);
   };
+  /** The title is changed, and never taken out: without it the sheet has no name. */
+  const leaves = (old: LessonSheetV1[number] | undefined): boolean => {
+    if (old && old.piece.is !== 'title') change({ do: 'drop', id: old.id });
+    return old !== undefined;
+  };
   /** False when it is of no piece there is, or has no right answer. */
   const take = (line: LineV1): boolean => {
     if (line.t === 'fala') {
@@ -261,12 +266,7 @@ function readerV1(
     // With nothing on the page there is no number to speak of: whatever comes is new.
     const old = shown.length && line.n ? shown[line.n - 1] : undefined;
     if (shown.length && line.n && !old) return false;
-    if (line.t === 'fora') {
-      // The title is changed, and never taken out: without it the sheet has no name.
-      if (old?.piece.is === 'title') return true;
-      if (old) change({ do: 'drop', id: old.id });
-      return old !== undefined;
-    }
+    if (line.t === 'fora') return leaves(old);
     const found = pieceV1(line, old?.piece);
     if (!found) return false;
     if (line.t === 'titulo' && !shown.length) questions = line.questoes;

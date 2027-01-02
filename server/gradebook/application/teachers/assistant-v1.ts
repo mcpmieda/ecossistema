@@ -467,6 +467,7 @@ const REFUSED = {
   after: 'Não foi feito, porque o de antes não deu certo ou já encerrou o pedido.',
 };
 const SCREEN = 'A tela agora';
+const inPlace = (way: string, at: number) => `${at + 1}) ${way};`;
 /** What goes in a sheet has each name as it is written there, and not as the school calls the student. */
 const asSpeltV1 = (action: AssistantActionV1, spelt: ThreadV1['spelt']): AssistantActionV1 =>
   action.do === 'sheet' || action.do === 'lesson'
@@ -494,7 +495,7 @@ type AskedOfV1 = {
   secret: string | undefined;
 };
 /** The sentence that Claude made for the voice, after its last words. */
-const VOICE = /^\s*VOZ:(.*)$/imu;
+const VOICE = /^ {0,3}VOZ:(.*)$/imu;
 /** What comes next in a request: what the page is to do now, or the last words. */
 async function goesOnV1(
   { database, apiKey, person, of, turn, secret }: AskedOfV1,
@@ -620,8 +621,7 @@ export async function askAssistantV1(
         `Antes, o professor disse: ${earlier[at]}`,
         did && `Você fez: ${mask(JSON.stringify(did))}`,
         `A resposta foi: ${mask(answered)}`,
-        ways.length &&
-          `E você ofereceu: ${ways.map((way, index) => `${index + 1}) ${mask(way)}`).join('; ')}`,
+        ways.length && ['E você ofereceu:', ...ways.map(inPlace)].map(mask).join(' '),
       ]
         .filter(Boolean)
         .join('\n'),

@@ -659,6 +659,7 @@ const WAS_RIGHT = /era outra\?$/iu;
 const TALKED = 12;
 const waysOf = ({ cards = [] }: Answer): string[] => cards.map(({ label }) => label);
 const inOrder = (ways: readonly string[]) => ways.map((way, at) => `${at + 1}) ${way}`).join('; ');
+type Coming = Came | Promise<Came>;
 type Told = Came & { told?: string };
 /** How one thing of a request is done: the request it is of, and what there is after it. */
 type Doing = {
@@ -1399,7 +1400,7 @@ export function useAssistant({
     return cameOf(line, read, true);
   };
   /** Does what was read of a request, or says why it cannot. */
-  const settle = (text: string, { aim, heard }: Hearing, read: Read): Came | Promise<Came> => {
+  const settle = (text: string, { aim, heard }: Hearing, read: Read): Coming => {
     const { target, said } = heard;
     const { reading, did, asked } = read;
     // Only the class to open was said.
@@ -1506,7 +1507,7 @@ export function useAssistant({
   };
   /** Who sits where is seen in the map of the class. One or two who change their seats are there at once, and go back as
    * easily; the whole class is seen as it would be, and asked before. */
-  const seatsOf = (text: string, its: Reading, read: Read): Came | Promise<Came> | null => {
+  const seatsOf = (text: string, its: Reading, read: Read): Coming | null => {
     const { target, found, plan } = its;
     const { did } = read;
     if (did?.do !== 'seat' || !target || !found.length) return null;
@@ -1801,7 +1802,7 @@ export function useAssistant({
     hearing: Hearing,
     asked: Asked,
     how: Parameters<typeof doAlone>[3],
-  ): Came | Promise<Came> => {
+  ): Coming => {
     const { is, heard, alone } = hearing;
     if (is !== 'sure') {
       const { reading, did } = alone;
@@ -2112,7 +2113,7 @@ export function useAssistant({
     return cameOf('', UNREAD, true);
   };
   /** What waits for a yes, and what the yes does: the new activity, over the page; the grades; or what was just asked. */
-  const awaited = (): (Waited & { save: () => Came | Promise<Came> }) | null => {
+  const awaited = (): (Waited & { save: () => Coming }) | null => {
     const { current } = latest;
     if (work.draft) {
       const { classes, name } = work.draft;
@@ -2169,7 +2170,7 @@ export function useAssistant({
     return cameOf(line, read, true);
   };
   /** What Claude does to the page itself, or to what waits in it; null when it is another thing. */
-  const obeyed = (text: string, read: Read, isSpoken: boolean): Came | Promise<Came> | null => {
+  const obeyed = (text: string, read: Read, isSpoken: boolean): Coming | null => {
     const { did } = read;
     switch (did?.do) {
       case 'save':
@@ -2792,7 +2793,7 @@ export function useAssistant({
     const { of, title = '', wish = '' } = read.did;
     const waiting = untitled.current;
     const all = withNames(wish, grades).trim().slice(0, LONGEST) || waiting?.text || text;
-    const write = (): Came | Promise<Came> => {
+    const write = (): Coming => {
       if (of === 'doubt') return askWhich(all, isSpoken);
       if (waiting && title && (!of || of === waiting.kind))
         return writeLesson(all, { ...waiting.how, title: titleAs(title, waiting.of) });
@@ -2871,7 +2872,7 @@ export function useAssistant({
     return writeLesson(waiting.text, { ...waiting.how, title: reply.title });
   };
   /** Something new to be written or, with a title alone on the page, what goes under it; null when it is neither. */
-  const newSheet = (text: string, isSpoken: boolean): Came | Promise<Came> | null => {
+  const newSheet = (text: string, isSpoken: boolean): Coming | null => {
     const asked = lessonIn(text, page === 'nuvem');
     if (!asked) return null;
     const many = page === 'folha' ? lesson.now().sheet.length : 0;

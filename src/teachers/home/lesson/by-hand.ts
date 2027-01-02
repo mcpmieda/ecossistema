@@ -122,6 +122,6 @@ export function sheetAfter(
   const why = changes.find((one) => typeof one === 'string');
   if (why) return { why };
   if (!changes.length) return { why: 'Nada mudou na folha.' };
-  const next = (changes as LessonChangeV1[]).reduce(withChangeV1, sheet);
+  const next = (changes as LessonChangeV1[]).reduce((now, one) => withChangeV1(now, one), sheet);
   return next.length > LESSON_PIECES_V1 ? { why: 'A folha já está cheia.' } : { sheet: next };
 }

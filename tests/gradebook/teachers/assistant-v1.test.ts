@@ -224,7 +224,7 @@ describe('a request that Claude reads', () => {
     await ask('o segundo que você falou', { before });
     const [, request] = sentOf().messages[0]!.content;
     expect(request!.text).toContain('o professor disse: como vai a {6A:1}?');
-    expect(request!.text).toContain('E você ofereceu: 1) Abre a {6A:1}; 2) Abre o 6A');
+    expect(request!.text).toContain('E você ofereceu: 1) Abre a {6A:1}; 2) Abre o 6A;');
     // Named twelve requests ago, it is not hers.
     out.length = 0;
     const all = [
