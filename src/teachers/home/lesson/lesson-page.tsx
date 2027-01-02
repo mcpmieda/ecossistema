@@ -32,6 +32,7 @@ import {
 import { SCHOOL } from '../../school';
 import { subjectName } from '../../subjects';
 import { goToFile } from '../../cloud/viewed';
+import { pointsIn, Worth } from '../activity';
 import { bringInSight } from '../moves';
 import { AsPrinted } from './as-printed';
 import { NEW } from './by-hand';
@@ -41,6 +42,7 @@ import { StoryDrawer } from './story-drawer';
 import { isOfSchool, titled } from './titles';
 import './lesson.css';
 import type { Lesson } from './use-lesson';
+import { pointsOf, split, summed, weighed, weightsOf } from './worth';
 
 /** Something written on the sheet, which is changed by writing over it. */
 function Words({
@@ -80,6 +82,33 @@ function Words({
         }}
       />
     </div>
+  );
+}
+
+/** What the sheet, or a question of it, is worth; nothing typed takes it off. */
+function Points({
+  label,
+  worth,
+  onWorth,
+}: Readonly<{
+  label: string;
+  worth: number | undefined;
+  onWorth: (next: number | undefined) => void;
+}>) {
+  const [typed, setTyped] = useState<string | null>(null);
+  return (
+    <Worth
+      label={label}
+      value={typed ?? (worth ? pointsOf(worth) : '')}
+      isWrong={false}
+      onChange={setTyped}
+      onEnd={() => {
+        if (typed === null) return;
+        setTyped(null);
+        const next = pointsIn(typed) ?? undefined;
+        if (next !== worth && (next || !typed)) onWorth(next);
+      }}
+    />
   );
 }
 
@@ -127,6 +156,7 @@ function QuestionOn({
   question,
   number,
   hasKey,
+  hasWorth,
   onChange,
   onWay,
 }: Readonly<{
@@ -135,6 +165,8 @@ function QuestionOn({
   number: number;
   /** The answers show. */
   hasKey: boolean;
+  /** Something in the sheet is worth points. */
+  hasWorth: boolean;
   onChange: (next: Question) => void;
   onWay: (way: string) => void;
 }>) {
@@ -187,6 +219,15 @@ function QuestionOn({
               label={`Por que, na questão ${number}`}
               mayBeEmpty
               onText={(next) => write({ why: next })}
+            />
+          </div>
+        ) : null}
+        {hasWorth ? (
+          <div className="ls-worth">
+            <Points
+              label={`Valor da questão ${number}`}
+              worth={question.worth}
+              onWorth={(worth) => write({ worth })}
             />
           </div>
         ) : null}
@@ -285,6 +326,32 @@ function Main({ lesson }: Readonly<{ lesson: Lesson }>) {
   );
 }
 
+/** What the sheet is worth, what its questions add up to, and a touch to share it between them. */
+function Weights({ lesson }: Readonly<{ lesson: Lesson }>) {
+  const { sheet, isWriting } = lesson;
+  const { all, many } = weightsOf(sheet);
+  const sums = summed(sheet);
+  return (
+    <div className="ls-worth">
+      <Points
+        label="Quanto vale"
+        worth={all}
+        onWorth={(worth) => lesson.edit(weighed(sheet, worth))}
+      />
+      {sums ? <output data-right={sums.isRight}>{sums.line}</output> : null}
+      {all && many && !sums?.isRight ? (
+        <Button
+          size="sm"
+          variant="secondary"
+          isDisabled={isWriting}
+          onPress={() => lesson.edit(split(sheet, all))}
+        >
+          Dividir igual
+        </Button>
+      ) : null}
+    </div>
+  );
+}
 /** The title is a field: what the robot called it, the teacher writes over. */
 function Heading({
   id,
@@ -314,6 +381,7 @@ function Heading({
           Usar o título da escola
         </Button>
       ) : null}
+      {isGraded ? <Weights lesson={lesson} /> : null}
     </div>
   );
 }
@@ -341,6 +409,7 @@ function Paper({
   useEffect(() => {
     if (changed !== null) bringInSight(`[data-piece="${changed}"]`);
   }, [changed]);
+  const { all, sum } = weightsOf(sheet);
   let number = 0;
   return (
     <article className="ls-paper" aria-busy={isWriting}>
@@ -367,6 +436,7 @@ function Paper({
             question={piece}
             number={its}
             hasKey={hasKey}
+            hasWorth={Boolean(all || sum)}
             onChange={(next) => lesson.write(id, next)}
             onWay={(way) => doWay(id, its, piece, way)}
           />
@@ -380,6 +450,62 @@ function Paper({
       ) : null}
       {isWriting ? <output className="ls-writing">Escrevendo</output> : null}
     </article>
+  );
+}
+
+/** What is done with the whole of it. */
+function Tools({
+  lesson,
+  onStory,
+  onClose,
+}: Readonly<{ lesson: Lesson; onStory: () => void; onClose: () => void }>) {
+  const { sheet, isWriting, hasKey } = lesson;
+  return (
+    <div className="ls-tools">
+      {hasAnswers(sheet) ? (
+        <Button
+          variant="secondary"
+          className="ls-eye"
+          aria-label={hasKey ? 'Esconder gabarito' : 'Mostrar gabarito'}
+          onPress={() => lesson.showKey(!hasKey)}
+        >
+          {hasKey ? <EyeOff size={17} /> : <Eye size={17} />}
+          <span>{hasKey ? 'Esconder gabarito' : 'Mostrar gabarito'}</span>
+        </Button>
+      ) : null}
+      <Button
+        isIconOnly
+        variant="secondary"
+        aria-label="Histórico da folha"
+        isDisabled={!sheet.length}
+        onPress={onStory}
+      >
+        <History size={18} />
+      </Button>
+      <Button
+        isIconOnly
+        variant="secondary"
+        aria-label="Desfazer a última mudança da folha"
+        isDisabled={!lesson.canUndo}
+        onPress={() => void lesson.undo()}
+      >
+        <Undo2 size={18} />
+      </Button>
+      <Button
+        isIconOnly={SCHOOL.cloud}
+        variant={SCHOOL.cloud ? 'secondary' : 'primary'}
+        aria-label="Baixar em Word"
+        isDisabled={isWriting || !sheet.length}
+        onPress={() => void download(lesson)}
+      >
+        <Download size={17} aria-hidden="true" />
+        {SCHOOL.cloud ? null : 'Baixar'}
+      </Button>
+      {SCHOOL.cloud ? <Main lesson={lesson} /> : null}
+      <Button isIconOnly variant="secondary" aria-label="Fechar a folha" onPress={onClose}>
+        <X size={18} />
+      </Button>
+    </div>
   );
 }
 
@@ -398,13 +524,12 @@ export function LessonPage({
   onUsual: () => Promise<string>;
   onClose: () => void;
 }>) {
-  const { sheet, about, isWriting, hasKey } = lesson;
+  const { sheet, about } = lesson;
   const [view, setView] = useState<View>('build');
   const [hasStory, setHasStory] = useState(false);
   const isWide = useWide();
   const title = sheet.find(({ piece }) => piece.is === 'title')?.piece;
   const kind = title?.is === 'title' ? KINDS[title.of] : 'Folha';
-  const withKey = hasAnswers(sheet);
   return (
     <section className="th-page ls" aria-label={kind}>
       <header className="ls-top">
@@ -413,51 +538,7 @@ export function LessonPage({
           <p>{[sheet.length ? kind : null, classOfIt(about)].filter(Boolean).join(' · ')}</p>
           <output className="ls-filed">{filingLine(lesson)}</output>
         </div>
-        <div className="ls-tools">
-          {withKey ? (
-            <Button
-              variant="secondary"
-              className="ls-eye"
-              aria-label={hasKey ? 'Esconder gabarito' : 'Mostrar gabarito'}
-              onPress={() => lesson.showKey(!hasKey)}
-            >
-              {hasKey ? <EyeOff size={17} /> : <Eye size={17} />}
-              <span>{hasKey ? 'Esconder gabarito' : 'Mostrar gabarito'}</span>
-            </Button>
-          ) : null}
-          <Button
-            isIconOnly
-            variant="secondary"
-            aria-label="Histórico da folha"
-            isDisabled={!sheet.length}
-            onPress={() => setHasStory(true)}
-          >
-            <History size={18} />
-          </Button>
-          <Button
-            isIconOnly
-            variant="secondary"
-            aria-label="Desfazer a última mudança da folha"
-            isDisabled={!lesson.canUndo}
-            onPress={() => void lesson.undo()}
-          >
-            <Undo2 size={18} />
-          </Button>
-          <Button
-            isIconOnly={SCHOOL.cloud}
-            variant={SCHOOL.cloud ? 'secondary' : 'primary'}
-            aria-label="Baixar em Word"
-            isDisabled={isWriting || !sheet.length}
-            onPress={() => void download(lesson)}
-          >
-            <Download size={17} aria-hidden="true" />
-            {SCHOOL.cloud ? null : 'Baixar'}
-          </Button>
-          {SCHOOL.cloud ? <Main lesson={lesson} /> : null}
-          <Button isIconOnly variant="secondary" aria-label="Fechar a folha" onPress={onClose}>
-            <X size={18} />
-          </Button>
-        </div>
+        <Tools lesson={lesson} onStory={() => setHasStory(true)} onClose={onClose} />
       </header>
       {SCHOOL.cloud && sheet.length ? (
         <ToggleButtonGroup

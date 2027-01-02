@@ -553,6 +553,7 @@ O servidor:
 - **Laboratório** (BN-DEC-230) é o nome da tela (`lesson-page.tsx`).
   - **Como fica** (`as-printed.tsx`): as páginas do próprio arquivo que está na Nuvem, desenhadas pela Microsoft, com quantos lados dá, colunas, espaço e o gabarito. Não é uma imitação do papel. Com a folha mudada, as páginas de antes ficam até as novas chegarem. No computador largo, ao lado de onde se escreve; nos outros, na chave "Montar" e "Como fica". Sem a Nuvem ligada, não aparece.
   - **Título** num campo à vista, com "Usar o título da escola" quando é outro (`isOfSchool`, `usualTitle`).
+  - **Valor** (`worth.ts`, BN-DEC-231): o da folha fica na peça do título, e o de cada questão nela. A soma é feita aqui, e nunca pela IA; o que não fecha aparece, sem travar nada. No papel, vai no campo VALOR, em cada questão e no gabarito.
   - **Histórico** (`story.ts`, `story-drawer.tsx`): o que mudou é lido da folha de antes e da de depois, e não dito por quem mudou; fica quem foi e a hora. "Voltar para aqui" também é uma mudança, e por isso nada se perde. Vai com a folha no aparelho, até 400 mil letras, e volta ao recarregar.
   - **O que a mão faz, o robô faz:** `sheet` com `back` volta a um ponto do histórico, que vai no pedido (`toldStory`).
 - **Cada peça tem um número só dela,** que não muda quando ela sai do lugar. O Claude fala da peça pela posição, e vê ao lado o número da questão: "tira a dois" é a questão 2, e não a segunda peça.

@@ -4930,4 +4930,14 @@ colocar histórico de mudanças no laboratório, para o professor ver o que mudo
 - **Cada questão tem o que dá para fazer com ela:** trocar, mais fácil, mais difícil, passar de marcar para escrever e de volta, linhas,
   subir, descer, duplicar, pôr outra abaixo e tirar.
 - **O que a mão faz, o robô faz,** também voltar a um ponto do histórico.
-- **Ainda sem fazer:** valor em cada questão, com a soma que avisa quando não fecha, e imagem na folha.
+- **Ainda sem fazer:** imagem na folha.
+
+## BN-DEC-231 - Laboratório: quanto vale a folha, e cada questão
+
+Completa a BN-DEC-230, no pedido de 02/01/2027 de "um verdadeiro laboratório completo".
+
+- **O professor diz quanto vale a folha, e ela se reparte igual entre as questões.** Cada uma muda depois, com o dedo ou falando.
+- **Quem soma é a página,** e avisa em vermelho quando falta ou passa, com "Dividir igual" a um toque. Não impede de salvar nem de imprimir.
+- **Sai no papel:** no campo VALOR do cabeçalho, em cada questão, como "(2,0)", e no gabarito. Sem o total dito, o campo leva a soma, quando todas têm
+  valor. Sem valor nenhum, fica em branco para escrever à mão, como era.
+- **Não lança nota nem cria a coluna:** isso continua em Notas.

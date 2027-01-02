@@ -4,6 +4,7 @@ import { expect, it } from 'vitest';
 import { sheetAfter, toldLesson, toldStory } from '../../src/teachers/home/lesson/by-hand';
 import { USUAL, type Look } from '../../src/teachers/home/lesson/paper';
 import { storyOf } from '../../src/teachers/home/lesson/story';
+import { split, summed, weighed, worthOf } from '../../src/teachers/home/lesson/worth';
 import { openSchool } from '../../src/teachers/school';
 import type { SheetPieceV1 } from '../../shared/teachers/assistant-v1';
 import type { LessonSheetV1 } from '../../shared/teachers/lesson-sheet-v1';
@@ -123,6 +124,56 @@ it('tells in plain words what is another in a sheet, whoever changed it', () => 
   expect(now([title, longer, second])).toBe('Mudou a questão 1 (linhas, resposta)');
   const many = [11, 12, 13, 14].map((id) => ({ ...first, id }));
   expect(now([...SHEET, ...many])).toBe('Peças novas: 4');
+});
+it('adds up what each question is worth, and says what does not close', () => {
+  const [title, first] = SHEET as [LessonSheetV1[0], LessonSheetV1[0]];
+  const three = [title, ...[4, 5, 6].map((id) => ({ ...first, id }))];
+  const each = (sheet: LessonSheetV1) =>
+    sheet.flatMap(({ piece }) => (piece.is === 'question' ? [piece.worth] : []));
+  // Nothing was said: nothing is told, nor printed.
+  expect([summed(three), worthOf(three)]).toEqual([null, undefined]);
+  const ten = weighed(three, 10);
+  expect(each(ten)).toEqual([3.4, 3.3, 3.3]);
+  expect([summed(ten), worthOf(ten)]).toEqual([
+    { line: 'As questões somam 10,0 pontos.', isRight: true },
+    10,
+  ]);
+  expect(each(split(three, 0.25))).toEqual([0.09, 0.08, 0.08]);
+  // With a worth of their own they stay, and it is said what there is between them and the whole.
+  const eight = weighed(ten, 8);
+  expect(each(eight)).toEqual([3.4, 3.3, 3.3]);
+  expect(summed(eight)!.line).toBe('As questões somam 10,0 pontos: passam 2,0.');
+  expect(summed(weighed(ten, 10.5))!.line).toBe('As questões somam 10,0 pontos: faltam 0,5.');
+  expect(summed([...ten, { ...first, id: 9 }])).toEqual({
+    line: 'As questões somam 10,0 pontos, e 1 de 4 sem valor.',
+    isRight: false,
+  });
+  // Without the whole, it is what they add up to.
+  const own = weighed(ten, undefined);
+  expect([summed(own)!.isRight, worthOf(own)]).toEqual([true, 10]);
+  expect(storyOf({ sheet: three, look: USUAL }, { sheet: ten, look: USUAL })).toBe(
+    'Vale 10,0; mudou a questão 1 (valor); mudou a questão 2 (valor); mudou a questão 3 (valor)',
+  );
+});
+it('takes the worth that Claude says, keeps it with the rest, and takes it off', () => {
+  const after = (sheet: LessonSheetV1, worth?: number, ...all: Partial<SheetPieceV1>[]) => {
+    const given = all.map((one) => ({ ...NEW, ...one }));
+    const now = sheetAfter(sheet, { title: '', drop: [], put: given, worth });
+    return 'sheet' in now ? now.sheet : [];
+  };
+  const five = after(SHEET, 5, { n: 2, worth: 3 }, { n: 3, worth: 2 });
+  expect(toldLesson(five, true)[0]!.split('\n').slice(1)).toEqual([
+    expect.stringMatching(/^1\. título \(vale 5,0\): “Lendas”/u),
+    expect.stringMatching(/^2\. questão 1 \(vale 3,0\): “O que é lenda\?”/u),
+    expect.stringMatching(/^3\. questão 2 \(vale 2,0\): “Qual é do mar\?”/u),
+  ]);
+  // Another text, and the same worth.
+  expect(after(five, undefined, { n: 2, text: 'O que é um mito?' })[1]!.piece).toMatchObject({
+    text: 'O que é um mito?',
+    worth: 3,
+  });
+  const none = after(five, -1, { n: 2, worth: -1 }, { n: 3, worth: -1 });
+  expect([summed(none), worthOf(none)]).toEqual([null, undefined]);
 });
 it('has each point of the story with its number, for Claude to go back to', () => {
   const at = new Date(2027, 0, 2, 9, 41).getTime();

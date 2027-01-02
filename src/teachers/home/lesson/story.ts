@@ -1,5 +1,6 @@
 import type { LessonPieceV1, LessonSheetV1 } from '../../../../shared/teachers/lesson-sheet-v1';
 import type { Look } from './paper';
+import { pointsOf } from './worth';
 
 /*
  * What was done to a sheet, each thing in plain words, for the teacher to see and to go back to (BN-DEC-230). It is read of
@@ -34,6 +35,7 @@ function changedOf(was: LessonPieceV1, now: LessonPieceV1): string | null {
     was.options.join('\n') !== now.options.join('\n') && 'alternativas',
     was.lines !== now.lines && 'linhas',
     (was.answer !== now.answer || was.why !== now.why) && 'resposta',
+    was.worth !== now.worth && 'valor',
   ].filter((one) => one !== false);
   return parts.length ? parts.join(', ') : null;
 }
@@ -52,6 +54,10 @@ const FEW = 3;
 const many = (names: readonly string[], what: string, all: string) =>
   names.length > FEW ? [`${all}: ${names.length}`] : names.map((name) => `${what} ${name}`);
 
+function worthTold(was: LessonPieceV1 | undefined, now: LessonPieceV1 | undefined): string[] {
+  if (was?.is !== 'title' || now?.is !== 'title' || was.worth === now.worth) return [];
+  return [now.worth ? `vale ${pointsOf(now.worth)}` : 'ficou sem valor'];
+}
 /** What is another in it, in a line; nothing when it is the same. */
 export function storyOf(was: Told, now: Told): string | null {
   const [before, after] = [calledIn(was.sheet), calledIn(now.sheet)];
@@ -71,6 +77,7 @@ export function storyOf(was: Told, now: Told): string | null {
   const isMoved = stays(was.sheet, after) !== stays(now.sheet, before);
   const lines = [
     ...(title && wasTitle && title.text !== wasTitle.text ? [`título “${title.text}”`] : []),
+    ...worthTold(wasTitle, title),
     ...many(fresh, 'entrou', 'peças novas'),
     ...many(gone, 'saiu', 'peças que saíram'),
     ...many(changed, 'mudou', 'peças mudadas'),

@@ -130,13 +130,14 @@ function pieceV1(
   if (line.t === 'titulo') {
     const before = old?.is === 'title' ? old : { of: 'text' as const, worth: undefined };
     const of = line.de ? KINDS[line.de] : before.of;
-    return { is: 'title', text: line.x, of, worth: line.vale ?? before.worth };
+    return { is: 'title', text: line.x, of, worth: line.vale || before.worth };
   }
   if (line.t !== 'questao') return { is: PLAIN[line.t], text: line.x };
   const { x: text, op: options, linhas: lines, por: why } = line;
   // "B", "b)" and "b" are the same.
   const answer = options.length ? line.r.toLowerCase().replace(/\)$/u, '') : line.r;
-  const own = line.vale ?? (old?.is === 'question' ? old.worth : undefined);
+  // Not said again is as it was: taking it off is of the `sheet`.
+  const own = line.vale || (old?.is === 'question' ? old.worth : undefined);
   const found = { is: 'question' as const, text, options, lines, answer, why, worth: own };
   return isRight(found) ? found : null;
 }

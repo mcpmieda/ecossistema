@@ -261,7 +261,7 @@
   gap: 6px 12px;
 }
 .ls-worth [data-slot='textfield'] {
-  display: flex;
+  flex-direction: row;
   align-items: center;
   gap: 8px;
 }
@@ -279,7 +279,7 @@
   text-align: center;
 }
 .ls-worth > output[data-right='false'] {
-  color: var(--bad);
+  color: #c5283a;
   font-weight: 650;
 }
 .ls-heading > .ls-title {

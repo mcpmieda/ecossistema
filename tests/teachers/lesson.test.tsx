@@ -308,6 +308,24 @@ describe('the page of the sheet', () => {
     expect(title).toHaveProperty('value', SCHOOLS);
     expect(screen.queryByRole('button', { name: 'Usar o título da escola' })).toBeNull();
   });
+  it('shares what it is worth between its questions, and says when it does not close', async () => {
+    const user = await opened();
+    const field = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
+    const type = async (name: string, text: string) => {
+      await user.clear(field(name));
+      await user.type(field(name), `${text}{Enter}`);
+    };
+    const each = () => [1, 2].map((number) => field(`Valor da questão ${number}`).value);
+    expect(screen.queryByRole('textbox', { name: 'Valor da questão 1' })).toBeNull();
+    await type('Quanto vale', '5');
+    expect(each()).toEqual(['2,5', '2,5']);
+    expect(screen.getByText('As questões somam 5,0 pontos.')).toBeTruthy();
+    await type('Valor da questão 1', '1,5');
+    expect(screen.getByText('As questões somam 4,0 pontos: faltam 1,0.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Dividir igual' }));
+    expect(each()).toEqual(['2,5', '2,5']);
+    expect(screen.queryByRole('button', { name: 'Dividir igual' })).toBeNull();
+  });
   it('does by a touch what fits the question, with nothing asked of the robot', async () => {
     const onAsk = vi.fn();
     const user = await opened(onAsk);
@@ -430,6 +448,20 @@ describe('the Word documents', () => {
       '1. A – 1 em 2.',
       '2. Resposta pessoal',
     ]);
+  });
+  it('say what it is worth, over the sheet, in each question and in the answers', async () => {
+    const [first, ...questions] = SHEET;
+    const worth = [
+      first!,
+      ...questions.map((one, at) => ({ ...one, piece: { ...one.piece, worth: at + 1.5 } })),
+    ];
+    const [sheet, answers] = await documentsOf(blank, worth, about, USUAL);
+    const lines = (await linesOf(sheet!.body)).join('\n');
+    // Nobody said the whole of it: it is what they add up to.
+    expect(lines).toContain('VALOR » 4,0');
+    expect(lines).toMatch(/^1\. \(1,5\) Qual é < 1\?$/mu);
+    expect(lines).toMatch(/^2\. \(2,5\) Explique\./mu);
+    expect((await linesOf(answers!.body))[1]).toBe('1. (1,5) A – 1 em 2.');
   });
   it('say the class when it is for only one, and keep whose it is in one line', async () => {
     const firstOf = async (more: object) => {
