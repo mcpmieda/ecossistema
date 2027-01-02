@@ -14,7 +14,7 @@ function Point({
     <li data-now={isNow}>
       <i aria-hidden="true">{by === 'robot' ? <Bot size={17} /> : <UserRound size={16} />}</i>
       <div>
-        <b>{line}</b>
+        <strong>{line}</strong>
         <small>
           {[by && (by === 'robot' ? 'Robô' : 'Você'), timeOf(at)].filter(Boolean).join(', ')}
         </small>

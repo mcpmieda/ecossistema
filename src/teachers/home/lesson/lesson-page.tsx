@@ -379,6 +379,7 @@ export function LessonPage({
       {SCHOOL.cloud && sheet.length ? (
         <ToggleButtonGroup
           className="ls-views"
+          fullWidth
           aria-label="Ver a folha"
           selectionMode="single"
           disallowEmptySelection
@@ -407,6 +408,7 @@ export function LessonPage({
                     <Button
                       size="sm"
                       variant="secondary"
+                      className="ls-usual"
                       isDisabled={isWriting}
                       onPress={() =>
                         void onUsual().then((text) => lesson.write(id, titled(piece, text)))
