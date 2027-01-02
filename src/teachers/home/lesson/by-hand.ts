@@ -12,6 +12,7 @@ import { plainV1 } from '../../../../shared/teachers/names-v1';
 import { asWords } from '../wordings';
 import type { Filed } from './filing';
 import type { Look } from './paper';
+import type { Done } from './use-lesson';
 import { titled as titledAs } from './titles';
 
 /*
@@ -74,6 +75,17 @@ export function toldPast(sheet: LessonSheetV1, past: readonly LessonSheetV1[]): 
   const were = gone.map(({ piece }) => wordsOf(piece).slice(0, PIECE_MOST));
   const before = were.length ? ['Antes da última mudança havia:', ...were] : [];
   return [[kept, ...before].join('\n').slice(0, LINE_MOST)];
+}
+/** What was done to it, each thing with its number: to any of them it may go back. */
+export function toldStory(all: readonly Done[]): string[] {
+  if (all.length < 2) return [];
+  const lines = all.map(({ at, by, line }, index) => {
+    const when = new Date(at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    const who = by && (by === 'robot' ? 'você' : 'o professor');
+    return `${index + 1}) ${[when, who].filter(Boolean).join(', ')}: ${line}`;
+  });
+  const told = `Histórico da folha, e back em sheet volta a qualquer ponto:\n${lines.join('\n')}`;
+  return [told.slice(0, LINE_MOST)];
 }
 /** "Aquela de antes era melhor, volta ela": what was there is wanted again, and nothing new. */
 const WANTS_PAST = asWords(

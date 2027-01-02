@@ -33,6 +33,9 @@ export function titleOf({ kind, number, term }: Made, { group, term: now, rooms 
   const which = rooms ? ` ${rooms}` : '';
   return `${begins} DE ${subject} DO ${roman(term ?? now)} TRIMESTRE – ${group.label[0]}º ANO${which}`;
 }
+/** Whether it is written as the school writes one. */
+export const isOfSchool = (title: string) =>
+  /^(?:[IVX]+ )?(?:ATIVIDADE|AVALIAÇÃO) DE .+ DO [IVX]+ TRIMESTRE – \dº ANO/u.test(title);
 const ofYear = ({ subject, label }: SchoolClass) =>
   SCHOOL.classes.filter((one) => one.subject === subject && one.label.startsWith(label[0]!));
 /** What a title says that it is of, however it is written: "II ATIVIDADE", "Primeira atividade", "Prova de maio". */

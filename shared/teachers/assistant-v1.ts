@@ -196,6 +196,8 @@ export type AssistantActionV1 =
       columns?: number;
       space?: '' | 'tight' | 'usual' | 'wide';
       key?: '' | 'show' | 'hide';
+      /** Back to how it was right after this point of its story, from 1. */
+      back?: number;
     }
   /** What is done with the teacher's files, one step after the other: each thing by its place in the list that was told
    * last (BN-DEC-229). */

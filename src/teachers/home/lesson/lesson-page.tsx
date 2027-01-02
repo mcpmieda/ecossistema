@@ -1,30 +1,39 @@
-import { Button, Dropdown, Label } from '@heroui/react';
+import { Button, Dropdown, Label, ToggleButton, ToggleButtonGroup } from '@heroui/react';
 import {
   ArrowDown,
   ArrowUp,
   CloudUpload,
+  Copy,
   Download,
   EllipsisVertical,
   Eye,
   EyeOff,
   FileText,
   Gauge,
+  History,
   Leaf,
+  ListChecks,
+  ListMinus,
+  ListPlus,
+  PenLine,
+  Plus,
   RefreshCw,
   Trash2,
   Undo2,
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { LessonKindV1, LessonPieceV1 } from '../../../../shared/teachers/lesson-sheet-v1';
 import { SCHOOL } from '../../school';
 import { subjectName } from '../../subjects';
 import { goToFile } from '../../cloud/viewed';
 import { bringInSight } from '../moves';
+import { AsPrinted } from './as-printed';
 import { hasAnswers } from './document';
 import { papersOf } from './filing';
-import { titled } from './titles';
+import { StoryDrawer } from './story-drawer';
+import { isOfSchool, titled } from './titles';
 import './lesson.css';
 import type { Lesson } from './use-lesson';
 
@@ -71,20 +80,47 @@ function Words({
 
 type Question = Extract<LessonPieceV1, { is: 'question' }>;
 const LETTERS = ['a', 'b', 'c', 'd'];
-type Way = { id: string; label: string; icon: LucideIcon };
+type Way = {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  /** Only of the ones that are answered by a mark, or in writing. */
+  of?: 'marked' | 'written';
+};
 const WAYS: readonly Way[] = [
   { id: 'other', label: 'Trocar por outra', icon: RefreshCw },
   { id: 'easier', label: 'Mais fácil', icon: Leaf },
   { id: 'harder', label: 'Mais difícil', icon: Gauge },
+  { id: 'write', label: 'Passar para escrever', icon: PenLine, of: 'marked' },
+  { id: 'mark', label: 'Passar para marcar', icon: ListChecks, of: 'written' },
+  { id: 'more', label: 'Mais uma linha', icon: ListPlus, of: 'written' },
+  { id: 'less', label: 'Menos uma linha', icon: ListMinus, of: 'written' },
   { id: 'up', label: 'Subir', icon: ArrowUp },
   { id: 'down', label: 'Descer', icon: ArrowDown },
+  { id: 'copy', label: 'Duplicar', icon: Copy },
+  { id: 'new', label: 'Pôr outra abaixo', icon: Plus },
   { id: 'drop', label: 'Tirar', icon: Trash2 },
 ];
+const waysOf = ({ options, lines }: Question) =>
+  WAYS.filter(({ id, of }) => {
+    if (id === 'less') return !options.length && lines > 1;
+    return !of || (of === 'marked') === options.length > 0;
+  });
 /** What is asked of the robot by a touch, as it would be said. */
 const ASKED: Readonly<Record<string, (number: number) => string>> = {
   other: (number) => `troca a questão ${number} por outra do mesmo assunto`,
   easier: (number) => `deixa a questão ${number} mais fácil`,
   harder: (number) => `deixa a questão ${number} mais difícil`,
+  write: (number) => `transforma a questão ${number} em questão de escrever, sem alternativas`,
+  mark: (number) => `transforma a questão ${number} em questão de marcar, com quatro alternativas`,
+};
+const BLANK: Question = {
+  is: 'question',
+  text: 'Escreva aqui a questão.',
+  options: [],
+  lines: 4,
+  answer: '',
+  why: '',
 };
 function QuestionOn({
   id,
@@ -170,7 +206,7 @@ function QuestionOn({
             aria-label={`Mudar a questão ${number}`}
             onAction={(way) => onWay(String(way))}
           >
-            {WAYS.map(({ id, label, icon: Icon }) => (
+            {waysOf(question).map(({ id, label, icon: Icon }) => (
               <Dropdown.Item key={id} id={id} textValue={label}>
                 <Icon size={18} aria-hidden="true" />
                 <Label>{label}</Label>
@@ -189,7 +225,16 @@ const KINDS: Readonly<Record<LessonKindV1, string>> = {
   plan: 'Plano de aula',
   text: 'Texto',
 };
-const PLAIN = { title: 'Título', section: 'Parte', text: 'Texto', item: 'Item' } as const;
+const PLAIN = { section: 'Parte', text: 'Texto', item: 'Item' } as const;
+/** To build it, or how it is on paper: side by side where there is room for both. */
+type View = 'build' | 'paper';
+const WIDE = '(width >= 1180px)';
+const hearWide = (onChange: () => void) => {
+  const media = matchMedia(WIDE);
+  media.addEventListener('change', onChange);
+  return () => media.removeEventListener('change', onChange);
+};
+const useWide = () => useSyncExternalStore(hearWide, () => matchMedia(WIDE).matches);
 /** "7º B · Matemática", of the class it is for. */
 function classOfIt(about: string | null): string | null {
   const group = SCHOOL.classes.find(({ id }) => id === about);
@@ -243,18 +288,35 @@ function Main({ lesson }: Readonly<{ lesson: Lesson }>) {
 /** What the robot writes for a lesson, as it comes, on a sheet of paper that the teacher writes on too. */
 export function LessonPage({
   lesson,
+  phone,
   onAsk,
+  onUsual,
   onClose,
-}: Readonly<{ lesson: Lesson; onAsk: (text: string) => void; onClose: () => void }>) {
+}: Readonly<{
+  lesson: Lesson;
+  phone: boolean;
+  onAsk: (text: string) => void;
+  /** The title the school would give it. */
+  onUsual: () => Promise<string>;
+  onClose: () => void;
+}>) {
   const { sheet, about, isWriting, hasKey, changed } = lesson;
+  const [view, setView] = useState<View>('build');
+  const [hasStory, setHasStory] = useState(false);
+  const isWide = useWide();
   const title = sheet.find(({ piece }) => piece.is === 'title')?.piece;
   const kind = title?.is === 'title' ? KINDS[title.of] : 'Folha';
   const withKey = hasAnswers(sheet);
-  const doWay = (id: number, number: number, way: string) => {
+  const doWay = (id: number, number: number, question: Question, way: string) => {
     if (way === 'drop') lesson.drop(id);
     else if (way === 'up' || way === 'down') lesson.move(id, way === 'up' ? -1 : 1);
+    else if (way === 'copy') lesson.add(id, question);
+    else if (way === 'new') lesson.add(id, BLANK);
+    else if (way === 'more' || way === 'less')
+      lesson.write(id, { ...question, lines: question.lines + (way === 'more' ? 1 : -1) });
     else onAsk(ASKED[way]!(number));
   };
+  const isGraded = title?.is === 'title' && (title.of === 'test' || title.of === 'activity');
   // What changed comes into sight.
   useEffect(() => {
     if (changed !== null) bringInSight(`[data-piece="${changed}"]`);
@@ -264,8 +326,8 @@ export function LessonPage({
     <section className="th-page ls" aria-label={kind}>
       <header className="ls-top">
         <div>
-          <h2>{kind}</h2>
-          <p>{classOfIt(about)}</p>
+          <h2>Laboratório</h2>
+          <p>{[sheet.length ? kind : null, classOfIt(about)].filter(Boolean).join(' · ')}</p>
           <output className="ls-filed">{filingLine(lesson)}</output>
         </div>
         <div className="ls-tools">
@@ -280,6 +342,15 @@ export function LessonPage({
               <span>{hasKey ? 'Esconder gabarito' : 'Mostrar gabarito'}</span>
             </Button>
           ) : null}
+          <Button
+            isIconOnly
+            variant="secondary"
+            aria-label="Histórico da folha"
+            isDisabled={!sheet.length}
+            onPress={() => setHasStory(true)}
+          >
+            <History size={18} />
+          </Button>
           <Button
             isIconOnly
             variant="secondary"
@@ -305,43 +376,87 @@ export function LessonPage({
           </Button>
         </div>
       </header>
-      <article className="ls-paper" aria-busy={isWriting} data-kind={title?.is}>
-        {sheet.map(({ id, piece }) => {
-          if (piece.is !== 'question')
+      {SCHOOL.cloud && sheet.length ? (
+        <ToggleButtonGroup
+          className="ls-views"
+          aria-label="Ver a folha"
+          selectionMode="single"
+          disallowEmptySelection
+          selectedKeys={[view]}
+          onSelectionChange={(keys) => setView(([...keys] as View[])[0] ?? view)}
+        >
+          <ToggleButton id="build">Montar</ToggleButton>
+          <ToggleButton id="paper">Como fica</ToggleButton>
+        </ToggleButtonGroup>
+      ) : null}
+      <div className="ls-bench" data-view={view}>
+        <article className="ls-paper" aria-busy={isWriting} data-kind={title?.is}>
+          {sheet.map(({ id, piece }) => {
+            if (piece.is === 'title')
+              return (
+                <div key={id} className="ls-heading">
+                  <span aria-hidden="true">Título</span>
+                  <Words
+                    id={id}
+                    text={piece.text}
+                    label="Título"
+                    className="ls-title"
+                    onText={(text) => lesson.write(id, titled(piece, text))}
+                  />
+                  {isGraded && !isOfSchool(piece.text) ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      isDisabled={isWriting}
+                      onPress={() =>
+                        void onUsual().then((text) => lesson.write(id, titled(piece, text)))
+                      }
+                    >
+                      Usar o título da escola
+                    </Button>
+                  ) : null}
+                </div>
+              );
+            if (piece.is !== 'question')
+              return (
+                <Words
+                  key={id}
+                  id={id}
+                  text={piece.text}
+                  label={PLAIN[piece.is]}
+                  className={`ls-${piece.is}`}
+                  onText={(text) => lesson.write(id, { ...piece, text })}
+                />
+              );
+            number += 1;
+            const its = number;
             return (
-              <Words
+              <QuestionOn
                 key={id}
                 id={id}
-                text={piece.text}
-                label={PLAIN[piece.is]}
-                className={`ls-${piece.is}`}
-                onText={(text) =>
-                  lesson.write(id, piece.is === 'title' ? titled(piece, text) : { ...piece, text })
-                }
+                question={piece}
+                number={its}
+                hasKey={hasKey}
+                onChange={(next) => lesson.write(id, next)}
+                onWay={(way) => doWay(id, its, piece, way)}
               />
             );
-          number += 1;
-          const its = number;
-          return (
-            <QuestionOn
-              key={id}
-              id={id}
-              question={piece}
-              number={its}
-              hasKey={hasKey}
-              onChange={(next) => lesson.write(id, next)}
-              onWay={(way) => doWay(id, its, way)}
-            />
-          );
-        })}
-        {!sheet.length && !isWriting ? (
-          <p className="ls-empty">
-            Peça ao robô uma atividade, uma prova, um plano de aula ou um texto: “uma atividade
-            sobre frações, cinco questões, para casa”.
-          </p>
+          })}
+          {!sheet.length && !isWriting ? (
+            <p className="ls-empty">
+              Peça ao robô uma atividade, uma prova, um plano de aula ou um texto: “uma atividade
+              sobre frações, cinco questões, para casa”.
+            </p>
+          ) : null}
+          {isWriting ? <output className="ls-writing">Escrevendo</output> : null}
+        </article>
+        {SCHOOL.cloud && sheet.length && (view === 'paper' || isWide) ? (
+          <AsPrinted lesson={lesson} />
         ) : null}
-        {isWriting ? <output className="ls-writing">Escrevendo</output> : null}
-      </article>
+      </div>
+      {hasStory ? (
+        <StoryDrawer lesson={lesson} phone={phone} onClose={() => setHasStory(false)} />
+      ) : null}
     </section>
   );
 }
