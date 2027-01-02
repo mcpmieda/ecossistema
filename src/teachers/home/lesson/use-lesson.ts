@@ -265,6 +265,8 @@ export function useLesson() {
     filed: filed.current.get(kept.id) ?? null,
     showKey: setHasKey,
     canUndo: isWriting || before.current.length > 0,
+    /** As it was before each change that may be taken back, the last of them at the end. */
+    past: (): readonly LessonSheetV1[] => before.current.map(({ sheet }) => sheet),
     isOpen: () => latest.current.sheet.length > 0,
     /** As it is now, for what comes before the page is drawn again. */
     now: () => ({ ...latest.current, filed: filed.current.get(latest.current.id) ?? null }),

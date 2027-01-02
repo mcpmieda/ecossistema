@@ -125,7 +125,7 @@ import { isInFront, Pointing, usePointing } from './pointing';
 import { headlineOf, type Draws } from './living/drawn';
 import { isOfIt, wantsMore } from './living/guide';
 import { actionNow, openAnswer, shownNow, tellBesides, useAnswer } from './living/steps';
-import { sheetAfter, toldLesson } from './lesson/by-hand';
+import { sheetAfter, toldLesson, toldPast, wantsPast } from './lesson/by-hand';
 import { nextIn } from './lesson/folder';
 import { laidOut, passesOne, type Look } from './lesson/paper';
 import { isBlank, isForSheet, isOfSheet, isToForget, keyIn, lessonIn, lookIn } from './lesson/said';
@@ -444,6 +444,9 @@ const UNDO = 'Desfazer';
 const WORK_FIRST = 'Antes, grave ou cancele a atividade nova.';
 const NO_GRADES = 'A escola desligou o lançamento de notas por aqui.';
 const BACK = [/^(desfa\w*|volta atras)( tudo| isso)?$/u, AS_IT_WAS];
+/** "Não é isso, desfaz", with why before it. "Não desfaz" is not to. */
+const COMPLAINT =
+  /^(?:(?:nao (?:e|era|foi) (?:isso|ess[ea]|assim)|nada disso|(?:ta |esta |ficou )?(?:errad[oa]|ruim|pior)) )+(?=desfa|volta atras)/u;
 const REDO = [/^(refaz|refac[ao]|refazer)( isso)?$/u];
 /** "Fecha isso", "fecha a ficha dele". */
 const OF_IT = 'isso|ai|el[ea]|del[ea]|daqui|d?[ao]|ess[ea]|resposta|tela|pagina|ficha';
@@ -483,7 +486,8 @@ const FIRST = {
 const bare = (text: string) =>
   plain(text)
     .replace(/[^a-z\d]+/gu, ' ')
-    .trim();
+    .trim()
+    .replace(COMPLAINT, '');
 
 /** Which of what comes first is meant, and none when the teacher gives up on what they asked for: the grades go on
  * waiting. Null when it is another request. */
@@ -663,7 +667,10 @@ const TALKED = 12;
 const waysOf = ({ cards = [] }: Answer): string[] => cards.map(({ label }) => label);
 const inOrder = (ways: readonly string[]) => ways.map((way, at) => `${at + 1}) ${way}`).join('; ');
 type Coming = Came | Promise<Came>;
-type Told = Came & { told?: string };
+type Told = Came & Pick<DoneOne, 'isAgain'> & { told?: string };
+/** What was there before is kept, and is never written again. */
+const USE_UNDO =
+  'Não escrevi nada: ele quer o que já estava na folha, e isso está guardado. Use undo, uma vez para cada mudança. Só chame lesson de novo se ele pediu também algo novo.';
 /** How one thing of a request is done: the request it is of, and what there is after it. */
 type Doing = {
   text: string;
@@ -1167,6 +1174,7 @@ export function useAssistant({
     // Nor what is only asked: nothing else is undone for it.
     if (isTold && answer.line.endsWith('Gravo?'))
       return setAnswer({ kind: 'said', line: 'Certo: não gravei nada.', mood: 'back' });
+    if (page === 'folha' && takesBack('desfaz')) return;
     if (page !== 'mapa' || !onSeatsBack) return undo();
     onSeatsBack();
     setAnswer({
@@ -1736,6 +1744,15 @@ export function useAssistant({
     const opened = { ...did, open: true };
     return { ...read, did: opened, reading: readAction(opened, known) };
   };
+  /** The request that was told once to take back, and not to write: told again, Claude knows what it is doing. */
+  const sentBack = useRef('');
+  const isOfPast = (action: AssistantActionV1, text: string): boolean => {
+    const isSent = sentBack.current === text;
+    const isIt =
+      action.do === 'lesson' && !action.of && !isSent && lesson.canUndo && wantsPast(text);
+    sentBack.current = isIt ? text : '';
+    return isIt;
+  };
   /** What Claude wants to read: the page as it is now, or the grades. */
   const readFor = async (
     action: ActionV1<'look' | 'study'>,
@@ -1784,6 +1801,8 @@ export function useAssistant({
     const [other] = action.do === 'ask' ? notHis(action.choices) : [];
     if (other)
       return { ...cameOf('', read, false), told: `Não perguntei: o ${other} não é turma dele.` };
+    if (isOfPast(action, text))
+      return { ...cameOf('', read, false), told: USE_UNDO, isAgain: true };
     const meantRead = { ...read, reading, did: meant };
     // What is shut or given up on by it is not the request that asks for it.
     call.current = null;
@@ -1797,7 +1816,10 @@ export function useAssistant({
   latestOf.current = {
     does,
     sight: () => sightOfPage({ ...known, waiting: toFix() }, page, part),
-    sheet: () => toldLesson(lesson.now().sheet, page === 'folha'),
+    sheet: () => {
+      const { sheet } = lesson.now();
+      return [...toldLesson(sheet, page === 'folha'), ...toldPast(sheet, lesson.past())];
+    },
   };
   /** Without Claude, what the page may have understood is told as such, for the teacher to say. */
   const guessed = (
@@ -1866,7 +1888,7 @@ export function useAssistant({
       const does = isOfThen ? own : latestOf.current.does;
       isDoing.current = true;
       try {
-        const { told, ...one } = await does(action, { ...doing, ...how }, signal);
+        const { told, isAgain, ...one } = await does(action, { ...doing, ...how }, signal);
         came = one;
         written += one.cost;
         if (!READS.has(action.do)) did = action;
@@ -1884,7 +1906,7 @@ export function useAssistant({
           setAnswer({ kind: 'reading', line: 'Continuando', of: '' });
           await settled();
         }
-        return { isDone: one.isDone, told: told ?? one.said, asks };
+        return { isDone: one.isDone, told: told ?? one.said, asks, isAgain };
       } finally {
         isDoing.current = false;
       }
@@ -2189,7 +2211,7 @@ export function useAssistant({
         setAnswer({ kind: 'said', line: NOTED, mood: 'cheer', read: true });
         return cameOf(NOTED, read, true);
       case 'undo':
-        if (page !== 'folha' || !takesBack('desfaz')) goBack();
+        goBack();
         return cameOf('', read, true);
       case 'drop':
         if (work.draft) work.drop();

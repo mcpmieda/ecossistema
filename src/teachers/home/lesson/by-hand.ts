@@ -8,6 +8,9 @@ import {
   type LessonSheetV1,
 } from '../../../../shared/teachers/lesson-sheet-v1';
 
+import { plainV1 } from '../../../../shared/teachers/names-v1';
+import { asWords } from '../wordings';
+
 /*
  * The sheet of a lesson as Claude is told of it, and what it writes there by itself: what the teacher dictated, and what
  * is put right (BN-DEC-213). What has to be made up is of who writes the lessons.
@@ -41,6 +44,22 @@ export function toldLesson(sheet: LessonSheetV1, isInSight: boolean): string[] {
   }
   return lines;
 }
+
+/** What there was before the last change, which is still kept: each piece that is another now, or is not there any more. */
+export function toldPast(sheet: LessonSheetV1, past: readonly LessonSheetV1[]): string[] {
+  const last = past.at(-1);
+  if (!last) return [];
+  const now = new Set(sheet.map(({ piece }) => JSON.stringify(piece)));
+  const gone = last.filter(({ piece }) => !now.has(JSON.stringify(piece)));
+  const kept = `Está guardado como a folha era antes de cada mudança (${past.length}), e undo volta uma.`;
+  const were = gone.map(({ piece }) => wordsOf(piece).slice(0, PIECE_MOST)).join('\n');
+  return [`${kept}${were && `\nAntes da última mudança havia:\n${were}`}`.slice(0, LINE_MOST)];
+}
+/** "Aquela de antes era melhor, volta ela": what was there is wanted again, and nothing new. */
+const WANTS_PAST = asWords(
+  'desfa(?:z|ca|zer)|volt(?:a|ar|e)|retorn(?:a|ar|e)|restaur(?:a|ar|e)|(?:de|d?a) (?:antes|anterior)|como (?:era|estava|tava)',
+);
+export const wantsPast = (text: string): boolean => WANTS_PAST.test(plainV1(text));
 
 /** What is not a question that can be answered, for Claude to put right. */
 function wrongIn({ options, answer }: Question): string | null {

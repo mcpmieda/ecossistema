@@ -334,6 +334,37 @@ describe('what the robot writes for a lesson', () => {
     await ask('ih, ficou tudo errado isso que você botou aí agora');
     expect(lesson().sheet).toEqual(before);
   });
+  it('has what was there before exactly as it was, one change at a time, and never writes another', async () => {
+    const { ask, lesson } = robot('folha');
+    await ask('faz a avaliação do trimestre, uma questão');
+    const first = lesson().sheet;
+    meant = dictated([{ text: 'O que é uma lenda?' }]);
+    await ask('põe aí, o que é uma lenda');
+    const second = lesson().sheet;
+    meant = dictated([{ n: 2, text: 'O que é um mito?' }]);
+    await ask('troca essa por, o que é um mito');
+    expect(lesson().sheet).not.toEqual(second);
+    // Even when Claude takes it for something to be written, nobody writes it.
+    meant = { do: 'lesson', of: '' };
+    after = [claudeSays({ do: 'undo' })];
+    await ask('olha, a de antes estava bem melhor, volta pra ela');
+    expect(went[0]!.came[0]).toMatchObject({ isDone: false });
+    expect(went[0]!.came[0]!.told).toMatch(/Use undo/u);
+    expect(told.at(-1)!.seen.join('\n')).toMatch(
+      /antes de cada mudança \(3\), e undo volta uma\.\nAntes da última mudança havia:\n“O que é uma lenda\?”/u,
+    );
+    expect(lesson().sheet).toEqual(second);
+    // Said again, it goes back one more; and "desfaz", however it is said, is of the page.
+    meant = { do: 'undo' };
+    await ask('ainda não, mais uma pra trás');
+    expect(lesson().sheet).toEqual(first);
+    const many = told.length;
+    meant = dictated([{ text: 'Outra?' }]);
+    await ask('põe aí, outra');
+    await ask('não é isso, desfaz');
+    expect(lesson().sheet).toEqual(first);
+    expect([told.length, asked.length]).toEqual([many + 1, 1]);
+  });
   it('begins a sheet with what is dictated, when there is none', async () => {
     meant = dictated([{ text: 'O que é uma lenda?' }], { title: 'Lendas' });
     const { ask, title, lesson } = robot();

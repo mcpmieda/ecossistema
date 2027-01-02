@@ -220,6 +220,7 @@ const ABOUT: Readonly<Record<Exclude<KindV1, 'say'>, string>> = {
 - "Cria uma atividade" com valor, data ou nome dito é aqui, mesmo com assunto. Sem nada disso, com o assunto ou o número de questões, é lesson.`,
   lesson: `Inventa o que vai para a aula, numa folha que aparece na tela e vai para a Nuvem dele: questões novas, um texto, um plano, ou mudanças que pedem criar ("mais difícil", "troca a 3 por outra", "põe mais duas"). Quem escreve é outra IA, que recebe a conversa: não escreva as questões nem pergunte o assunto ou quantas são.
 - of: test (prova, simulado), activity (atividade, lista, exercícios, questões), plan (plano de aula) ou text (texto de leitura) começam uma folha nova. Com uma folha aberta, mudar ou continuar o que está nela é of vazio. Se não dá para saber se é a folha ou a coluna de nota ("cria uma atividade de arte"), doubt, e a página pergunta.
+- Querer de volta o que já estava é undo, e nunca aqui.
 - wish: o pedido inteiro do que escrever, com as palavras dele, quando a última fala sozinha não diz tudo: ele respondeu ao título, falou "aquilo de antes", mudou de ideia. Senão, vazio.
 - title: só o nome, limpo, quando ele disse um ou escolheu uma das opções (copie a opção). Vazio, a página pergunta se for prova ou atividade.
 - Recado ou bilhete, só quando ele dita o que escrever, e é text; sem isso, e também relatório sobre um aluno, é com a secretaria.`,
@@ -235,7 +236,7 @@ const ABOUT: Readonly<Record<Exclude<KindV1, 'say'>, string>> = {
   book: 'Prepara a reserva de projetor ou sala de vídeo numa aula dele, ou devolve uma (gives true). wish é o id do recurso, ou "projetor" para qualquer um. day de 1 (segunda) a 7; 0 é o que ele não disse.',
   save: 'O sim ao que já esperava por ele na tela quando ele falou: notas, cartão da atividade, reserva ou lugares. Pedir para gravar já é o sim, com as palavras que for. Nunca para o que você preparou agora, nem com "não", "espera" ou "depois".',
   drop: 'O não ao que espera na tela: as notas, o cartão ou a pergunta. Some, e dá para voltar atrás.',
-  undo: 'Volta atrás na última coisa que foi feita, seja qual for.',
+  undo: 'Volta atrás na última coisa que foi feita, seja qual for. Com a folha aberta, ela fica exatamente como era antes da última mudança, e uma de cada vez: "aquela de antes era melhor", "volta ela", "ficou pior", "não é isso, desfaz". O texto de antes está guardado: nunca diga que não tem, e nunca escreva outro no lugar.',
   note: 'Guarda um recado para quem cuida do portal: uma reclamação, uma sugestão, um defeito, um pedido de coisa nova, "fala para os agentes que…". text é o que ele disse, inteiro, sem resumir. A página guarda e responde a ele.',
   aloud:
     'Passa a responder em voz alta (on true) ou só na tela (false), quando ele pede isso a você. Só com "Voz alta: ligada" um "silêncio" é para você; sem ela, é para a turma.',

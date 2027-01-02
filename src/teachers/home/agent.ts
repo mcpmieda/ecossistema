@@ -15,7 +15,13 @@ import { inPieces, readNow, toldTouch, touchablesNow, type Touchable } from './t
  * request is done. What ends it is a last thing that the page saw done, or the last words of Claude.
  */
 /** What came of one thing: as Claude is told, and whether the teacher is asked something there, so that the rest waits. */
-export type DoneOne = { isDone: boolean; told: string; asks?: boolean };
+export type DoneOne = {
+  isDone: boolean;
+  told: string;
+  asks?: boolean;
+  /** It was not done because there is a right way to do it, which is told: the request goes on, whatever it was. */
+  isAgain?: boolean;
+};
 export type Hands = {
   /** Does it. With nothing after it (`isLast`) what it shows is the answer, told with this `line` when there is one;
    * without, it is only for Claude to know. */
@@ -133,8 +139,8 @@ class Run {
     const came: Step['came'][number][] = [];
     for (const [at, call] of calls.entries()) {
       const isLast = call.ends && at === calls.length - 1 && this.answers < 2;
-      const { isDone, told, asks } = await this.doesOne(call, isLast, aloud);
-      const isFinal = NO_OTHER_WAY.has(call.action.do) && told !== NOT_YET;
+      const { isDone, told, asks, isAgain } = await this.doesOne(call, isLast, aloud);
+      const isFinal = NO_OTHER_WAY.has(call.action.do) && !isAgain;
       const isOver = isLast && (isDone || isFinal);
       if (this.signal.aborted || asks || isOver) return null;
       came.push({ id: call.id, told: told.slice(0, TOLD_MOST_V1), isDone });
@@ -150,7 +156,7 @@ class Run {
     const { hands, screen } = this;
     const touched = action.do === 'touch' ? screen[action.n - 1] : undefined;
     if (this.isPrepared && (action.do === 'save' || (touched && putsIn(touched))))
-      return { isDone: false, told: NOT_YET };
+      return { isDone: false, told: NOT_YET, isAgain: true };
     hands.onStep(DOING[action.do] ?? THINKS);
     const done = await hands.does(action, { screen, isLast, line, ...(isLast && { aloud }) });
     this.isPrepared ||= done.isDone && PREPARES.has(action.do);
