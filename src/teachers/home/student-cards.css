@@ -9,7 +9,7 @@
   flex: 1;
   flex-direction: column;
   /* For the two behind. */
-  padding-top: 24px;
+  padding-top: 36px;
   container-type: inline-size;
   gap: 10px;
 }
@@ -386,25 +386,25 @@
   font-weight: 500;
   white-space: nowrap;
 }
-.tr-marks i,
-.tr-marks i::before {
+.tr-marks li > i,
+.tr-marks li > i::before {
   position: absolute;
   border-radius: inherit;
   box-shadow: inset 0 -4px rgb(24 29 98 / 0.1);
   inset: 0;
   pointer-events: none;
 }
-.tr-marks i {
+.tr-marks li > i {
   /* Begun and not full, it ends where the foot is straight. */
   --end: calc(18px + var(--share) * (100% - 36px));
 }
-.tr-marks i::before {
+.tr-marks li > i::before {
   box-shadow: inset 0 -4px var(--lit);
   clip-path: inset(0 calc(100% - var(--end) + 2px) 0 0);
   content: '';
 }
 /* Its round end. */
-.tr-marks i::after {
+.tr-marks li > i::after {
   position: absolute;
   background: radial-gradient(
     circle at calc(var(--end) - 2px) calc(100% - 2px),
@@ -414,12 +414,12 @@
   content: '';
   inset: 0;
 }
-.tr-marks [data-full='true'] i::before {
+.tr-marks [data-full='true'] > i::before {
   clip-path: none;
 }
-.tr-marks [data-full='true'] i::after,
-.tr-marks [data-full='none'] i::before,
-.tr-marks [data-full='none'] i::after {
+.tr-marks [data-full='true'] > i::after,
+.tr-marks [data-full='none'] > i::before,
+.tr-marks [data-full='none'] > i::after {
   display: none;
 }
 .tr-marks .tp-answer {
@@ -643,9 +643,9 @@
 .tr-drawer .drawer__handle > * {
   background: rgb(255 255 255 / 0.6);
 }
-/* From the top of the phone to the buttons, whoever it is of. */
+/* As high for whoever it is of, with the page seen over it, for the pile to be seen as one. */
 .tr-drawer[data-placement='bottom'] {
-  height: calc(100% - var(--over));
+  height: min(100% - var(--over), 84%);
   max-height: none;
   padding-top: 5px;
 }

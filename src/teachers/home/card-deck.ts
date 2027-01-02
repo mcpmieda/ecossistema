@@ -7,7 +7,7 @@ const FAR = 1.3;
 /** The cards of the pile that are drawn: two went by, one is in front, two are seen behind it and one waits its turn. */
 const DRAWN = [-2, 3] as const;
 /** How much higher and narrower each one behind is; the third is not seen. */
-const HIGHER = 11;
+const HIGHER = 16;
 const NARROWER = 0.05;
 const SEEN = 2;
 
