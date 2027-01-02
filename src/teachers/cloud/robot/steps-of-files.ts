@@ -127,7 +127,8 @@ const toBin = (...items: readonly CloudTrailV1[]): Way => ({
 /** What stayed of what was over a question that went out. */
 function leftLine(left: readonly string[], textAt: (at: string) => string): string {
   const text = left.map(textAt).find((one) => one.trim());
-  return `Ficou na folha o que estava antes: ${text ? `“${beginsWith(text)}”` : 'uma figura'}.`;
+  const what = text ? `“${beginsWith(text)}”` : 'uma figura';
+  return `Ficou na folha o que estava antes: ${what}.`;
 }
 /** To whom it was just sent: each of them is taken back by its own number. */
 async function sendingsOf(item: string, to: readonly string[]): Promise<Way[]> {

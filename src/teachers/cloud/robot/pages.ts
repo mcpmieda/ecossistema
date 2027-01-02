@@ -325,35 +325,44 @@ export const placesOf = (pages: readonly Page[]): Map<string, Element> =>
   );
 /** Whether it is a place at the top or at the foot of the pages. */
 export const isOfHead = (at: string) => /^(?:head|foot)er/u.test(at);
-/** Changes these paragraphs, or tells what does not let them be: one is not there, or it is an equation. Each new one is
- * called by the one over it: '12+1' is the first under '12'. */
+/** Puts some lines under one, each called by it: '12+1' is the first under '12'. */
+function writeUnder(places: Map<string, Element>, at: string, lines: readonly string[]): void {
+  const own = places.get(at)!;
+  for (const one of bothOf(own)) {
+    let last = one;
+    for (const [nth, text] of lines.entries()) {
+      last = under(last, text);
+      const name = `${at}+${nth + 1}`;
+      if (one === own && !places.has(name)) places.set(name, last);
+    }
+  }
+}
+/** Has a line say this or, with null, go out, unless its place keeps one; whether it could be. */
+function writeOver(paragraph: Element, text: string | null): boolean {
+  if (text !== null || mustStay(paragraph)) return rewrite(paragraph, text ?? '');
+  paragraph.remove();
+  return true;
+}
+/** Changes these paragraphs, or tells what does not let them be: one is not there, or it is an equation. */
 export function writeIn(
   places: Map<string, Element>,
   edits: readonly CloudEditV1[],
 ): PageProblem | null {
   if (!edits.every(({ at }) => places.get(at)?.isConnected)) return 'gone';
-  /** The last one put under each: the next goes under it. */
-  const last = new Map<Element, Element>();
-  const counts = new Map<string, number>();
-  const gone: Element[] = [];
-  for (const { at, text, after } of edits) {
-    const own = places.get(at)!;
-    if (after) counts.set(at, (counts.get(at) ?? 0) + 1);
-    for (const one of bothOf(own)) {
-      if (after) {
-        const next = under(last.get(one) ?? one, text ?? '');
-        last.set(one, next);
-        const name = `${at}+${counts.get(at)}`;
-        if (one === own && !places.has(name)) places.set(name, next);
-      } else if (text === null) gone.push(one);
-      else if (!rewrite(one, text)) return 'equation';
-    }
-  }
-  for (const paragraph of gone) {
-    if (!mustStay(paragraph)) paragraph.remove();
-    else if (!rewrite(paragraph, '')) return 'equation';
-  }
-  return null;
+  const fresh = edits.filter(({ after }) => after);
+  for (const at of new Set(fresh.map((one) => one.at)))
+    writeUnder(
+      places,
+      at,
+      fresh.filter((one) => one.at === at).map(({ text }) => text ?? ''),
+    );
+  const changed = edits.filter(({ after }) => !after);
+  // What goes out is the last: whether its place keeps a line is of the ones that stay.
+  const isDone = [
+    ...changed.filter(({ text }) => text !== null),
+    ...changed.filter(({ text }) => text === null),
+  ].every(({ at, text }) => bothOf(places.get(at)!).every((one) => writeOver(one, text)));
+  return isDone ? null : 'equation';
 }
 /** The file with these paragraphs changed. */
 export async function editPages(
