@@ -2331,6 +2331,15 @@ export function useAssistant({
   };
   /** What waits for its title, while that is asked. */
   const untitled = useRef<Untitled | null>(null);
+  /** The folder that is open in the Nuvem, for what is new to go in, and the trimester it is of. At the top no folder was
+   * chosen, and in one of everybody a test is seen by all. */
+  const folderNow = () => {
+    const folder = page === 'nuvem' ? filesHand()?.folder() : null;
+    if (!folder) return { into: null, ofFolder: null };
+    const isInto = folder.isOwn && folder.trail.ids.length > 0;
+    const into = isInto ? { at: folder.trail, place: folder.place } : null;
+    return { into, ofFolder: termOfPlace(folder.place) };
+  };
   /** A new one. A test or an activity has the title that the teacher says: the one of the school's files, or any other. */
   const beginLesson = async (
     text: string,
@@ -2344,12 +2353,8 @@ export function useAssistant({
     const isOf =
       named ?? SCHOOL.classes.find(({ label }) => label === labels[0]) ?? (inSight ? group : there);
     const its = isOf ?? group;
-    // At the top of the Nuvem no folder was chosen, and in one of everybody a test is seen by all.
-    const folder = page === 'nuvem' ? filesHand()?.folder() : null;
-    const isInto = folder && folder.isOwn && folder.trail.ids.length > 0;
-    const into = isInto ? { at: folder.trail, place: folder.place } : null;
     // The folder of a trimester says which one it is, and the activities in it are counted.
-    const ofFolder = folder ? termOfPlace(folder.place) : null;
+    const { into, ofFolder } = folderNow();
     const term = ofFolder ?? termOf(group.id).id;
     const of = { group: its, term, rooms: roomsOf(labels, its) };
     const room = labels.length === 1 ? labels[0]! : null;
@@ -2394,8 +2399,14 @@ export function useAssistant({
       // First the one of what was asked.
       const [cards, titles] =
         kind === 'test'
-          ? [[test, activity], [ofTest, ofNext]]
-          : [[activity, test], [ofNext, ofTest]];
+          ? [
+              [test, activity],
+              [ofTest, ofNext],
+            ]
+          : [
+              [activity, test],
+              [ofNext, ofTest],
+            ];
       own.titles = titles;
       return asked(WHICH_TITLE, cards);
     };
@@ -2485,15 +2496,31 @@ export function useAssistant({
     if (key) lesson.showKey(key === 'show');
     return key !== null;
   };
+  /** "Desfaz". What is in sight is undone first: the sheet out of the Nuvem. */
+  const takesBack = (wanted: string): boolean => {
+    if (!says(BACK, wanted)) return false;
+    if (answer.action?.label === UNDO) {
+      answer.action.act();
+      return true;
+    }
+    if (!lesson.canUndo) return false;
+    note('Desfiz.', 'back');
+    void lesson.undo().then((why) => why && note(`Desfiz, mas na Nuvem ficou. ${why}`, 'back'));
+    return true;
+  };
   /** "Apaga isso" is of what was just written: the sheet is never emptied for it. */
-  const forget = () => {
-    if (!lesson.canUndo)
-      return note('O que eu apago: uma questão, o título ou a folha toda?', 'ask');
+  const forgets = (wanted: string): boolean => {
+    if (!isToForget(wanted)) return false;
+    if (!lesson.canUndo) {
+      note('O que eu apago: uma questão, o título ou a folha toda?', 'ask');
+      return true;
+    }
     const { id } = lesson.now();
     const undone = lesson.undo();
     const isNew = lesson.now().id !== id;
     note(isNew ? 'Tirei a folha que acabei de fazer.' : 'Desfiz a última mudança.', 'back');
     void undone.then((why) => why && note(`Tirei daqui, mas na Nuvem ficou. ${why}`, 'back'));
+    return true;
   };
   /** A request to write for a lesson or, with the sheet open, to change it; null when it is of something else. */
   const ofLesson = async (text: string, made: Made): Promise<Came | null> => {
@@ -2505,15 +2532,9 @@ export function useAssistant({
     if (page !== 'folha' || !lesson.isOpen()) return null;
     const wanted = bare(fluent(text));
     const look = lookIn(text);
-    if (showsKey(text)) return cameOf('', UNREAD, true);
+    if (showsKey(text) || forgets(wanted) || takesBack(wanted)) return cameOf('', UNREAD, true);
     if (look) return layOut(look);
-    if (isToForget(wanted)) forget();
-    // What is in sight is undone first: the sheet out of the Nuvem.
-    else if (says(BACK, wanted) && answer.action?.label === UNDO) answer.action.act();
-    else if (says(BACK, wanted) && lesson.canUndo) {
-      note('Desfiz.', 'back');
-      void lesson.undo().then((why) => why && note(`Desfiz, mas na Nuvem ficou. ${why}`, 'back'));
-    } else if (says(SHUT, wanted)) pageBack();
+    if (says(SHUT, wanted)) pageBack();
     else if (says([...HELLO, ...THANKS], wanted) || readLive(text).isClear) return null;
     else return writeLesson(text, { isSpoken, isNew: false });
     return cameOf('', UNREAD, true);
