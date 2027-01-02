@@ -27,6 +27,7 @@ import { canEditHere, type Paper } from '../editor/paper';
 import { countText, sizeText, whenText } from '../kinds';
 import { keepPast, lastPast, seePasts, undoPast, type Undone } from '../past';
 import { bringFolder, knownFolder, sorted, type Place, type Sort } from '../use-cloud';
+import { inTurn } from './arranging';
 import { lendHand, type FilesAnswer, type FilesHand } from './hand';
 import {
   amountText,
@@ -105,6 +106,9 @@ const NOT_SO = new RegExp(
   )}`,
   'u',
 );
+/** What the page understands of a document that was read already. */
+const understood = ({ seen, questions }: Paper, text: string, isPending = false) =>
+  inDocument(text, seen, { isPending, questions });
 /** How long a file takes to be over the page. */
 const [OPENS_MS, SOON_MS] = [1500, 50];
 /** For so long after it, what was done is what is put right. */
@@ -177,9 +181,9 @@ export function useFilesRobot(files: Files): void {
       if (!open || !canRead(open.item)) return [];
       const { item, trail } = open;
       if (!canEditHere(item)) return [await readWords(item, () => readContent(trail, 'file'))];
-      const lines = await open.lines();
+      const { lines, questions } = await open.reads();
       const about = { name: item.name, isCells: isCells(item) };
-      const part = partOf(text, lines);
+      const part = partOf(text, lines, questions);
       if (part) return [{ ...about, ...fitting(part, CLOUD_TEXT_V1), isPart: true }];
       return [{ ...about, ...fitting(lines, CLOUD_TEXT_V1) }];
     }
@@ -216,7 +220,8 @@ export function useFilesRobot(files: Files): void {
         read,
       });
       if (answer.state !== 'read') throw new NotAnswered(AT_MOST[answer.state]);
-      const { orders, more, cost, isWhole } = answer;
+      const { more, cost, isWhole } = answer;
+      const orders = inTurn(answer.orders);
       const isOnly = orders.filter((order) => order.do === 'write').length === 1;
       const after = read.length ? read.map(({ name }) => name) : undefined;
       return {
@@ -404,14 +409,16 @@ export function useFilesRobot(files: Files): void {
       switch (found.do) {
         case 'edit':
           return { do: 'write', n, edits: [...found.edits], line: found.line };
+        case 'arrange':
+          return { do: 'arrange', n, orders: [...found.orders], ends: [], line: found.line };
         case 'tell':
           return { do: 'say', line: found.line };
         case 'sum':
           return { do: 'say', line: sumLine(open) };
         case 'ask':
           expected = (answer) => {
-            const next = inDocument(found.begins + answer, open.seen);
-            const isAnswered = next?.do === 'edit' || next?.do === 'tell';
+            const next = understood(open, found.begins + answer);
+            const isAnswered = next && ['edit', 'arrange', 'tell'].includes(next.do);
             return isAnswered ? { order: ofDocument(next, seen)!, seen } : null;
           };
           return { do: 'ask', line: found.line, choices: [] };
@@ -442,7 +449,8 @@ export function useFilesRobot(files: Files): void {
       if (chosen) return byPage({ order: chosen, seen });
       const { open } = now.current;
       if (open && canEditHere(open.item) && mayBeOfDocument(text)) {
-        const found = inDocument(text, await open.lines(), { isPending: open.isPending });
+        await open.reads();
+        const found = understood(open, text, open.isPending);
         if (found?.do === 'forget') {
           const { line } = (await goBack(0)) ?? { line: 'Nada mudou.' };
           return byPage({ order: { do: 'say', line }, seen });
@@ -522,6 +530,8 @@ export function useFilesRobot(files: Files): void {
         onStep?: Tools['onStep'];
       },
     ): Promise<FilesAnswer | null> {
+      const { open } = now.current;
+      open?.holds(true);
       try {
         if (isInstead) await goBack(began);
         began = Date.now();
@@ -538,6 +548,8 @@ export function useFilesRobot(files: Files): void {
       } catch (cause) {
         if (signal?.aborted) return null;
         return { line: why(cause), isFailed: true, ...FREE };
+      } finally {
+        open?.holds(false);
       }
     }
     /** "Não, na outra": what was just done is taken back before the right thing is done. */
@@ -601,7 +613,7 @@ export function useFilesRobot(files: Files): void {
             atHand(seen),
           ) ||
           (open !== null && isOfDocument(text)) ||
-          (open !== null && inDocument(text, open.seen, { isPending }) !== null)
+          (open !== null && understood(open, text, isPending) !== null)
         );
       },
       hasOpen: () => now.current.open !== null,
@@ -619,7 +631,7 @@ export function useFilesRobot(files: Files): void {
       isAtOnce: (text) => {
         if (expected?.(text)) return true;
         const { open } = now.current;
-        const found = open && canEditHere(open.item) && inDocument(text, open.seen);
+        const found = open && canEditHere(open.item) && understood(open, text);
         return found ? ['edit', 'tell', 'open'].includes(found.do) : false;
       },
       mayBeOfFiles: (text) => {

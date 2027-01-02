@@ -31,6 +31,8 @@ export type DriveChangeV1 =
   | { readonly kind: 'change'; id: string; tag: string; name?: string; into?: string }
   | { readonly kind: 'copy'; id: string; into: string }
   | { readonly kind: 'remove'; id: string; tag: string }
+  /** Out of the drive at once, without going to any bin: only for what the portal itself made. */
+  | { readonly kind: 'erase'; id: string }
   | { readonly kind: 'version'; id: string; version: string };
 export type DriveResultV1 =
   | {
@@ -441,6 +443,8 @@ export function graphDriveV1(app: GraphAppEnvV1, siteId: string): TeachersDriveV
                 url: to(change.id),
                 headers: { 'If-Match': change.tag },
               };
+            case 'erase':
+              return { method: 'POST', url: `${to(change.id)}/permanentDelete` };
             case 'version':
               return {
                 method: 'POST',

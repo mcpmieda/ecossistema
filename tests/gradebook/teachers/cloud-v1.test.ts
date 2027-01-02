@@ -1,7 +1,10 @@
 // @vitest-environment node
 import type { PGlite } from '@electric-sql/pglite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { emptyOldBinsV1 } from '../../../server/gradebook/application/teachers/cloud/bin-v1';
+import {
+  CLOUD_BIN_V1,
+  emptyOldBinsV1,
+} from '../../../server/gradebook/application/teachers/cloud/bin-v1';
 import {
   memoryDriveV1,
   type MemoryDriveV1,
@@ -13,6 +16,7 @@ import {
 import {
   CLOUD_MINE_V1,
   CLOUD_PART_BYTES_V1,
+  CLOUD_PDF_BYTES_V1,
   TEACHERS_CLOUD_FILE_PATH_V1,
   TEACHERS_CLOUD_PANEL_PATH_V1,
   TEACHERS_CLOUD_PATH_V1,
@@ -533,6 +537,69 @@ describe('what a teacher changes', () => {
     ]).toEqual([206, `bytes 0-9/${whole.length}`, 'video/mp4']);
   }, 30_000);
 
+  it('takes back whole what was changed in a large file', async () => {
+    const [exam] = (await open(IS.helena, mine(at.tests, at.term))).items;
+    const large = new Uint8Array(CLOUD_PART_BYTES_V1 + 3).fill(7);
+    const query = `${queryOf(mine(at.tests, at.term, at.exam))}&versao=${exam!.version}`;
+    const answer = (await (await put(IS.helena, query, large)).json()) as CloudAnswerV1;
+    expect(reasons(answer)).toEqual(['done']);
+    expect(drive.things.get(at.exam)!.bytes).toHaveLength(large.length);
+  });
+  it('shows a large one out of a copy that is nowhere afterwards, whatever comes of it', async () => {
+    const before = drive.things.size;
+    const pages = vi.spyOn(drive, 'asPdf');
+    const seen: string[] = [];
+    pages.mockImplementation(async (id) => {
+      const copy = drive.things.get(id)!;
+      const way = [copy, drive.things.get(copy.parent!)!];
+      seen.push([...way, drive.things.get(way[1]!.parent!)!].map(({ name }) => name).join(' < '));
+      return new Response(copy.bytes);
+    });
+    const show = (who: Who, trail: CloudTrailV1, bytes = text('leve')) =>
+      put(who, `${queryOf(trail)}&como=leve`, bytes);
+    const exam = mine(at.tests, at.term, at.exam);
+    const shown = await show(IS.helena, exam);
+    expect([shown.status, await shown.text()]).toEqual([200, 'leve']);
+    expect(seen).toEqual([`${at.exam}.docx < PARA MOSTRAR < ${CLOUD_BIN_V1}`]);
+    // Only the two folders stay, and the file of the teacher is as it was.
+    expect(drive.things.size).toBe(before + 2);
+    expect(await (await content(IS.helena, exam)).text()).toBe('a prova');
+
+    // Of nobody else, and no larger than Microsoft takes.
+    expect((await show(IS.paulo, exam)).status).toBe(409);
+    const large = new Uint8Array(CLOUD_PDF_BYTES_V1 + 1);
+    expect((await show(IS.helena, exam, large)).status).toBe(413);
+    expect(await (await show(IS.helena, exam, text(''))).json()).toMatchObject({ reason: 'empty' });
+    expect(seen).toHaveLength(1);
+
+    // When Microsoft does not draw it, and where it does not let it be erased at once.
+    pages.mockRejectedValueOnce(new GraphError(406, 'x'));
+    expect((await show(IS.helena, exam)).status).toBe(503);
+    expect(drive.things.size).toBe(before + 2);
+    const change = drive.change.bind(drive);
+    vi.spyOn(drive, 'change').mockImplementation((all) =>
+      all[0]!.kind === 'erase'
+        ? Promise.resolve(all.map(() => ({ done: false, reason: 'away' })))
+        : change(all),
+    );
+    expect((await show(IS.helena, exam)).status).toBe(200);
+    expect(drive.things.size).toBe(before + 2);
+
+    // When it arrives, and only the answer does not.
+    const sends = drive.sendPart.bind(drive);
+    vi.spyOn(drive, 'sendPart').mockImplementationOnce(async (...part) => {
+      await sends(...part);
+      throw new GraphError(503, 'x');
+    });
+    expect((await show(IS.helena, exam)).status).toBe(503);
+    expect(drive.things.size).toBe(before + 2);
+
+    // What one that was cut short left there goes with the next.
+    const place = [...drive.things.values()].find(({ name }) => name === 'PARA MOSTRAR')!;
+    drive.add(place.id, 'OUTRA.docx', { bytes: text('x'), changedAt: '2027-01-01T00:00:00Z' });
+    expect((await show(IS.helena, exam)).status).toBe(200);
+    expect(drive.things.size).toBe(before + 2);
+  });
   it('only shows what cannot run: a page or a drawing with a script comes as a download', async () => {
     const page = drive.add(at.helena, "Aviso d'Ávila.html", { bytes: text('<script>') });
     const drawing = drive.add(at.helena, 'a.svg', { bytes: text('<svg onload>') });

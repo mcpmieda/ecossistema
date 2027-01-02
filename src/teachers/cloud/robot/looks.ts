@@ -1,3 +1,4 @@
+import type { WordLooksV1 } from '../../../../shared/teachers/cloud-v1';
 import { drawnIn } from './drawn';
 import { all, around, inside, made, own, putFirst, putIn, valueOf } from './nodes';
 import { bothOf, piecesOf, replace, textOf } from './pages';
@@ -6,24 +7,6 @@ import { bothOf, piecesOf, replace, textOf } from './pages';
  * How the words of a document look: of some lines, or only of some words in them. What was not asked for stays as it was,
  * and so does how the rest of the line looks.
  */
-export type Looks = {
-  readonly bold?: boolean;
-  readonly italic?: boolean;
-  readonly underline?: boolean;
-  /** In points, or so many more than each word has. */
-  readonly size?: number;
-  readonly larger?: number;
-  /** As in "FF0000"; null is the one of the document. */
-  readonly color?: string | null;
-  readonly align?: 'left' | 'center' | 'right' | 'both';
-  /** In points, over and under the line; and how many times as tall as its letters it is. */
-  readonly over?: number;
-  readonly under?: number;
-  readonly tall?: number;
-  /** It begins on another page. */
-  readonly isOnNewPage?: boolean;
-};
-
 /** In the order Word asks for, which it takes for broken when it is another. */
 const OF_WORDS = (
   'rStyle rFonts b bCs i iCs caps smallCaps strike dstrike outline shadow emboss imprint noProof snapToGrid vanish ' +
@@ -134,7 +117,7 @@ const ON = {};
 const OFF = { val: '0' };
 type Values = Readonly<Record<string, string>>;
 /** What is told of some words, each by its name; nothing of what was not asked. */
-function toldOf({ bold, italic, underline, color, size, larger }: Looks, was: number) {
+function toldOf({ bold, italic, underline, color, size, larger }: WordLooksV1, was: number) {
   const isOn = (one: boolean | undefined) =>
     one === undefined ? undefined : { ...(one ? ON : OFF) };
   const next = size ?? (larger === undefined ? undefined : Math.max(was + larger, 1));
@@ -151,15 +134,18 @@ function toldOf({ bold, italic, underline, color, size, larger }: Looks, was: nu
   } satisfies Record<string, Values | undefined>;
 }
 /** Tells how some words look. */
-function write(looks: Element, asked: Looks, size: number): void {
+function write(looks: Element, asked: WordLooksV1, size: number): void {
   for (const [name, values] of Object.entries(toldOf(asked, size)))
     if (values) tell(looks, name, values);
 }
-const isOfWords = ({ bold, italic, underline, size, larger, color }: Looks) =>
+const isOfWords = ({ bold, italic, underline, size, larger, color }: WordLooksV1) =>
   [bold, italic, underline, size, larger, color].some((one) => one !== undefined);
 const TWENTIETHS = 20;
 /** Tells how a line goes in its page. */
-function writeLine(paragraph: Element, { align, over, under, tall, isOnNewPage }: Looks): void {
+function writeLine(
+  paragraph: Element,
+  { align, over, under, tall, isOnNewPage }: WordLooksV1,
+): void {
   const looks = looksOf(paragraph);
   if (align) tell(looks, 'jc', { val: align });
   if (isOnNewPage !== undefined) tell(looks, 'pageBreakBefore', isOnNewPage ? ON : null);
@@ -191,7 +177,7 @@ function dropBreak(paragraph: Element): void {
   const first = all(paragraph, 'br').find(isPage);
   if (first && !piecesOf(paragraph)[0]?.text.trim()) first.remove();
 }
-const isOfLine = ({ align, over, under, tall, isOnNewPage }: Looks) =>
+const isOfLine = ({ align, over, under, tall, isOnNewPage }: WordLooksV1) =>
   [align, over, under, tall, isOnNewPage].some((one) => one !== undefined);
 
 /** Where some words are, whatever their capitals. */
@@ -212,7 +198,7 @@ function placesOf(text: string, words: string): (readonly [start: number, stop: 
 /** Has the words of a line look like this, from some letters to others. */
 function dressWords(
   paragraph: Element,
-  asked: Looks,
+  asked: WordLooksV1,
   places: readonly (readonly [start: number, stop: number])[],
   sizes: Sizes,
 ): void {
@@ -220,7 +206,7 @@ function dressWords(
     for (const run of runsAt(paragraph, start, stop)) write(looksOf(run), asked, sizes(run));
 }
 /** The number that Word draws looks as the end of its line. */
-function dressMark(paragraph: Element, asked: Looks, sizes: Sizes): void {
+function dressMark(paragraph: Element, asked: WordLooksV1, sizes: Sizes): void {
   const line = looksOf(paragraph);
   if (!inside(line, 'rPr')) tell(line, 'rPr', {});
   write(inside(line, 'rPr')!, asked, sizes(paragraph));
@@ -228,7 +214,7 @@ function dressMark(paragraph: Element, asked: Looks, sizes: Sizes): void {
 /** Has some lines look like this or, with `words`, only these ones in them; whether there was something to change. */
 export function dress(
   lines: readonly Element[],
-  asked: Looks,
+  asked: WordLooksV1,
   words: string | undefined,
   sizes: Sizes,
 ): boolean {

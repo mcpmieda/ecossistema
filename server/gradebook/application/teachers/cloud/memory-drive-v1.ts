@@ -199,6 +199,10 @@ export function memoryDriveV1(
             removeAll(one.id);
             return yes(null);
           }
+          case 'erase':
+            if (!things.has(change.id)) return no('gone');
+            removeAll(change.id);
+            return yes(null);
           case 'version':
             return backTo(change.id, change.version);
         }

@@ -1,14 +1,9 @@
 import { useEffect, useState } from 'react';
-import type {
-  CloudChangeV1,
-  CloudItemV1,
-  CloudOutcomeV1,
-  CloudTrailV1,
-} from '../../../shared/teachers/cloud-v1';
+import type { CloudChangeV1, CloudItemV1, CloudTrailV1 } from '../../../shared/teachers/cloud-v1';
 import { change, CloudError, WHY, whyOf } from './cloud-server';
-import { copiesIn } from './copies';
+import { copyInto, must } from './copies';
 import { keepPast, undoPast, type Made } from './past';
-import { bringFolder, trailOf, type FolderState } from './use-cloud';
+import { trailOf, type FolderState } from './use-cloud';
 
 /** What was just done, and the way back from it. */
 export type Done = { readonly line: string; readonly undo?: () => Promise<void> };
@@ -18,12 +13,6 @@ const COPY_MS = [1_200, 4_000];
 
 export const many = (items: readonly CloudItemV1[]) =>
   items.length === 1 ? items[0]!.name : `${items.length} itens`;
-/** What came of a change that is of one thing alone, or why it did not. */
-export function must(outcomes: readonly CloudOutcomeV1[]): readonly CloudOutcomeV1[] {
-  const failed = outcomes.find((one) => !one.done);
-  if (failed && !failed.done) throw new CloudError(failed.reason);
-  return outcomes;
-}
 
 /** Changes what is in a folder: it shows at once, and what the school does not take comes back, with why. */
 export function useDoing({
@@ -55,24 +44,30 @@ export function useDoing({
       }),
     });
   const did = (made: Made) => tell(made.line, keepPast(made, 'o que você fez nos arquivos'));
-  const act = async (
-    request: CloudChangeV1,
-    about: readonly CloudItemV1[],
-    made: Made,
-    before: Promise<readonly CloudItemV1[]> = Promise.resolve([]),
-  ) => {
-    const isCopy = request.operation === 'copy';
-    if (!isCopy) {
-      const gone = new Set(about.map(({ id }) => id));
-      patch((was) => was.filter(({ id }) => !gone.has(id)));
-    }
+  const act = async (request: CloudChangeV1, about: readonly CloudItemV1[], made: Made) => {
+    const gone = new Set(about.map(({ id }) => id));
+    patch((was) => was.filter(({ id }) => !gone.has(id)));
     try {
-      const old = await before;
       must(await change(request));
-      did(isCopy ? { ...made, ways: copiesIn(request.into, old, about) } : made);
-      if (isCopy) for (const wait of COPY_MS) setTimeout(() => void read(), wait);
+      did(made);
     } catch (cause) {
       onTell(`${many(about)}: ${whyOf(cause)}`);
+    }
+    void read();
+  };
+  const copy = async (
+    some: readonly CloudItemV1[],
+    from: CloudTrailV1,
+    into: CloudTrailV1,
+  ): Promise<void> => {
+    try {
+      const all = some.map((item) => ({ item, at: trailOf(from, item) }));
+      const { ways, told } = await copyInto(all, into);
+      const line = `${many(some)}: copiado${some.length > 1 ? 's' : ''}.${told}`;
+      did({ line, undone: 'a cópia foi para a lixeira', ways });
+      for (const wait of COPY_MS) setTimeout(() => void read(), wait);
+    } catch (cause) {
+      onTell(`${many(some)}: ${whyOf(cause)}`);
     }
     void read();
   };
@@ -95,18 +90,12 @@ export function useDoing({
       some: readonly CloudItemV1[],
       into: CloudTrailV1,
     ) => {
-      const isMove = way === 'move';
-      const before = isMove ? undefined : bringFolder(into, true).then(({ items }) => items);
-      const made = {
-        line: `${many(some)}: ${isMove ? 'movido' : 'copiado'}${some.length > 1 ? 's' : ''}.`,
-        undone: isMove
-          ? `${many(some)} voltou para o lugar de antes`
-          : 'a cópia foi para a lixeira',
-        ways: isMove
-          ? [{ change: { operation: way, items: trails(some, into), into: from } } as const]
-          : [],
-      };
-      return act({ operation: way, items: trails(some, from), into }, some, made, before);
+      if (way === 'copy') return copy(some, from, into);
+      return act({ operation: way, items: trails(some, from), into }, some, {
+        line: `${many(some)}: movido${some.length > 1 ? 's' : ''}.`,
+        undone: `${many(some)} voltou para o lugar de antes`,
+        ways: [{ change: { operation: way, items: trails(some, into), into: from } }],
+      });
     },
     /** Why something else could not be done. */
     tellWhy: (cause: unknown) =>

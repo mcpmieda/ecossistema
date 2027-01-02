@@ -403,7 +403,7 @@ describe('what the page sees to be wrong in a test', () => {
 });
 
 describe('what was changed and was not saved', () => {
-  const pages: Written = { kind: 'pages', lines: EXAM.slice(0, 3) };
+  const pages: Written = { kind: 'pages', lines: EXAM.slice(0, 3), heads: [], exam: null };
   const change = (at: string, text: string | null, after = false) => ({ at, text, after });
   it('goes on from what was changed before, also in a line that is new', () => {
     const first = withEdits(pages, new Map(), [

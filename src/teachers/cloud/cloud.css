@@ -1517,6 +1517,11 @@ body:has(.ta-answer[data-on='true']) .ne-panel {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+.nv-text p {
+  margin: 0 0 16px;
+  color: #5b5f80;
+  font-size: 13.5px;
+}
 .nv-nothere {
   display: grid;
   gap: 18px;

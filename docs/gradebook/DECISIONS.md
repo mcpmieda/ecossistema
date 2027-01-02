@@ -4713,6 +4713,9 @@ imagem para lá, digite alguma coisa no cabeçalho." O que o professor faz com o
   sobrando.
 - **O que não foi pedido não muda,** e a volta é exata.
 - **Por entregas:** primeiro a questão e os números; depois cabeçalho, nome de aluno escondido, figura, formato e tabela.
+- **A cópia sai sem o nome do aluno:** para outra pasta, para todos ou com outro nome. O arquivo do professor fica como está. Mandar a um colega é
+  o mesmo arquivo para os dois: o robô não o limpa, e avisa que há um nome nele.
+- **Prova acima de 2 MB abre na tela** por uma cópia leve, que é apagada logo depois; o arquivo do professor não muda.
 
 ## BN-DEC-218 - A voz responde com as próprias palavras
 
