@@ -20,6 +20,24 @@ O que fica fora do repositório, feito em 29/12/2026:
 3. **Cloudflare › Regras › Redirecionamento:** quando `(http.host eq "professor.escolaieda.com") or (http.host eq "pro.escolaieda.com" and http.request.uri.path eq "/")`, ir para `https://pro.escolaieda.com/professores`, 302.
 4. **Entra › app `Ecossistema Escolar - Web` › Autenticação:** somar o retorno `https://pro.escolaieda.com/auth/callback`. A auditoria do Entra (`scripts/entra/operations-audit.ts`) confere os dois.
 
+## Como aplicativo no celular
+
+O portal se instala pelo navegador e abre sem a barra de endereço, com o brasão no azul do portal. O Centro tem o manifesto dele, e o Portal do Aluno não tem: os três não se misturam, porque o do portal só vale de `/professores` para dentro (`scope`).
+
+| | Android e computador (Chrome, Edge) | iPhone (Safari) |
+|---|---|---|
+| Instalar | menu do navegador › **Instalar aplicativo** | **Compartilhar** › **Adicionar à Tela de Início** |
+| Segurar o ícone | Falar com o robô, Lançar nota, Minha semana e Nuvem | não existe |
+
+- **Onde fica:** `public/portal-do-professor/` (`manifest.webmanifest`, os ícones e os dos atalhos). O brasão ocupa 74% do quadro, para o Android recortar em círculo sem cortar o nome da escola; o do iPhone (`icon-180.png`), 82%.
+- **O Android mostra só os três primeiros atalhos;** o computador, todos. Por isso a Nuvem é a última. Mudou a ordem ou um nome? O celular leva até um dia para trocar.
+- **Cada atalho é um endereço da página** (`/professores#notas`): com o portal aberto, só a tela troca, e nada do que foi digitado se perde. Página nova com atalho entra no manifesto e em `tests/teachers/as-app.test.tsx`.
+- **"Falar com o robô"** (`#robo`) abre Hoje com o robô dizendo como pedir. O microfone não liga sozinho: quem liga é o dedo.
+- **Quem ainda precisa entrar** vai, depois da Microsoft, para a tela que pediu. Ela fica no aparelho por 10 minutos, o tempo que a escola espera a entrada (`session.ts`). Vale também para quem abre um endereço do portal com a sessão vencida.
+- **Sem service worker:** o Chrome não pede um para instalar, e página guardada mostraria versão velha. Sem internet, o aplicativo não abre.
+- **O alto da tela:** `--over` é o espaço do relógio do telefone, como `--under` é o do pé. O iPhone fica com a barra do relógio à parte, na cor do portal (`theme_color`); `black-translucent` não, porque no iOS 26 e no 27 ele deixa faixas na tela.
+- **Conferir instalado:** na prévia, pelo Chrome ou pelo Edge, que instalam também de `127.0.0.1`.
+
 ## A ficha do professor (BN-DEC-191)
 
 Tocar num professor, em Painel › Professores, ou em alguém de Assistente › "Quem usou" abre a ficha na aba lateral (`record.tsx`), no desenho da do aluno: as mesmas classes de `account-detail-v1.css`, sem estilo próprio.
@@ -152,6 +170,7 @@ Desenho aprovado pelo responsável em 29/12/2026: parede azul com branco e verme
   - **Cabe na memória de vídeo do celular** (01/01/2027): eram 193 camadas com o cartão aberto, e o cartão ficava branco no primeiro movimento do dedo. Com ele por cima de tudo, a página de baixo não é desenhada nem se mexe (`data-covered`), cada cartão é uma camada só, e os que não se veem não são desenhados. Dentro dele, nada leva `will-change` nem animação com `both`.
   - **Só mostra o que a página já leu:** as faltas do ano aparecem ao lado das do mês depois que o "Ano" daquela turma foi aberto. "Na turma" é o mesmo desenho da página viva (`Line`). Com até quatro avaliações, ou sem nota no trimestre, entram também o ano até ali e a turma no último trimestre com nota (`inClassOf`): as caixas das notas nunca esticam.
   - **Com o teclado do celular aberto** (`data-keyboard`), ficam só a faixa do alto e as notas.
+- **A barra do robô sobe com o teclado do celular** (`keyboard.ts`, `--over-keyboard`). O navegador nem sempre rola a tela para mostrar o campo, e ela ficava embaixo. O que é fixo no pé da tela usa essa medida, que desconta o que o navegador já tiver rolado.
   - **No celular, o robô pequeno fica no pé do cartão** (`isInCorner`, o mesmo de um arquivo aberto na Nuvem), para se ver a resposta do ao vivo. O cartão é uma janela da biblioteca, que prende o foco e o toque: `data-react-aria-top-layer` a faz deixar o robô de fora.
   - **Com movimento reduzido**, troca sem efeito. O leitor de tela ouve o nome e a posição. Cada campo de nota diz de qual avaliação é, porque ali não há cabeçalho de coluna.
 - **Nota a gravar, na tabela ou na sala (BN-DEC-188):** mais de cinco vão para a tabela, onde um número se compara com o outro; até cinco, para a sala, onde se vê de quem é. Quem já está numa das duas continua nela, e o cartão tem "Ver na tabela" ou "Ver na sala" (`pageFor`, em `assistant.tsx`).
@@ -253,6 +272,7 @@ O robô começa calado. "Fale em voz alta" ou o menu do clipe liga a voz; "silê
   - Depois da frase, só o fim dela pode chegar atrasado ("na tela"). O que escolhe um dos botões da pergunta vale sempre (`isAnswer`).
   - O pedido que ele está respondendo volta do Android escrito de novo, às vezes diferente ("o 7 D"): não conta como fala por cima.
   - O que foi tomado por eco vai no retrato do pedido seguinte (`voice.dropped`) e aparece em "O que melhorar".
+- **No iPhone, a voz do navegador é liberada no primeiro toque na página** (`free`, em `mouth.ts`), com uma fala vazia, antes de alguém a pedir: quem pede falando já soltou o microfone quando a resposta chega. Nos outros aparelhos nada é pedido ao navegador.
 - **Nenhum som dura para sempre:** passado o tempo da frase mais 1 s, o robô dá a fala por encerrada, mesmo que o navegador não avise. Sem isso ele ficava surdo até fechar a página.
 - **Microfone fechado por mais de 0,6 s** aparece como "Abrindo…", e o que não abre em 4 s é aberto de novo. Enquanto o robô fala, o campo diz "Falando…".
 - **Só o celular de verdade prova:** se o microfone ouve "silêncio" por cima da voz dele; se o Android abaixa o som enquanto ouve; se o iPhone deixa falar e ouvir ao mesmo tempo.
@@ -619,6 +639,8 @@ O que se faz num `.docx` além de trocar palavras. São funções puras: entra o
 **Como ele chega à folha** (`Paper.shape`, em `editor/paper.ts`): a mudança é salva na hora, junto com o que ainda faltava salvar, e as páginas vêm de novo da Microsoft. A questão que sai aparece riscada enquanto isso. Quem desfaz é a versão do OneDrive, como em toda mudança de texto. Os lugares das linhas e os números das figuras são sempre os que foram lidos: o que ainda não foi salvo entra no motor como a primeira ordem (`write`), e ele sabe onde cada linha está. Nada é salvo sozinho enquanto o robô pensa (`holds`); se o professor salvar nesse meio, a resposta não vale mais, e o robô pede para repetir. Cada coisa espera a anterior (`queued`). Com "salva com outro nome" no mesmo pedido, só o arquivo novo muda.
 
 **Prova acima de 2 MB** (`drawn-pages.ts`, `cloud-light-v1.ts`): a página faz a cópia leve, o servidor a põe na pasta `PARA MOSTRAR`, ao lado das lixeiras dos professores e de nenhum deles, pede o PDF e a apaga de vez (`permanentDelete`), também quando a conversão falha. Onde a Microsoft não deixar, ela vai para a lixeira que só a escola abre; o que um pedido cortado no meio deixar sai com o próximo. Cada pedido tem a sua cópia, com um nome só dela: duas pessoas vendo a mesma prova não apagam a uma da outra. O PDF fica na memória da página enquanto a versão é a mesma, e reabrir é na hora. Sem folha, aparece o texto. Salvar por cima aceita até 12 MB de uma vez.
+
+**PDF comprido** (`pdf-page.tsx`, `pdf-pages.ts`): só ficam desenhadas as páginas a até 800 px do que se vê; a que sai é esvaziada, e o desenho que não acabou, parado. Medido em 01/01/2027 com um PDF inventado de 80 páginas, no tamanho de um iPhone: de 81 telas ao mesmo tempo (684 MB) para 7 (54 MB), sem página em branco à vista.
 
 ### O robô na Nuvem
 

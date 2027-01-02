@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import { ALOUD_PATH_V1 } from '../../../shared/teachers/aloud-v1';
+import { ALOUD_PATH_V1 } from '../../../shared/teachers/robot-voice-v1';
 import { SPOKEN_PATH_V1 } from '../../../shared/teachers/assistant-v1';
 import { PAPER_BYTES_V1, PAPER_PATH_V1 } from '../../../shared/teachers/paper-v1';
 import {
