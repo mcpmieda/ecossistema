@@ -11,15 +11,16 @@ import { classTerm, isMissing, markOf, openSchool, SCHOOL } from '../../src/teac
 let known: Known;
 beforeAll(() => {
   const school = invented();
-  const games = (id: string) => ({
-    ...school.classes[0]!.parts[0]!,
-    id: `${id}17`,
-    name: 'Jogos',
-  });
+  const more = (id: string) =>
+    ['Jogos', 'Atividade 2', 'Atividade 3', 'Lista 4'].map((name, at) => ({
+      ...school.classes[0]!.parts[0]!,
+      id: `${id}1${at + 7}`,
+      name,
+    }));
   openSchool({
     ...school,
     classes: school.classes.map((one) =>
-      one.id === '3' ? one : { ...one, parts: [...one.parts, games(one.id)] },
+      one.id === '3' ? one : { ...one, parts: [...one.parts, ...more(one.id)] },
     ),
   });
   const termOf = (id: string) =>
@@ -58,6 +59,15 @@ describe('one grade for everybody, as it is said', () => {
       'quero dar 2 pontos e meio no caderno pra todos os meus alunos',
       ['caderno', 2.5, true, 'todas'],
     ],
+    // The number of an activity is not the grade, whichever is said first.
+    ['na atividade 2 coloca 3 pra todo mundo em todas as turmas', ['2', 3, true, 'todas']],
+    ['coloca 3 na atividade 2 pra todo mundo em todas as turmas', ['2', 3, true, 'todas']],
+    ['na lista 4 coloca 2 pra turma toda em todas', ['lista 4', 2, true, 'todas']],
+    // Of the class that was said, and not of all.
+    ['coloca 3 nos jogos pra todos os meus alunos do 6A', ['jogos', 3, true, '6A']],
+    ['coloca 3 nos jogos em todas as turmas do sexto ano', ['jogos', 3, true, '6A']],
+    ['coloca 3 nos jogos em todas as turmas, no 6A e no 8A', ['jogos', 3, true, '6A 8A']],
+    ['coloca 3 nos jogos pra todo mundo nas 2 turmas', ['jogos', 3, true, 'todas']],
   ])('%s', (text, wanted) => {
     expect(read(text)).toEqual(wanted);
   });
@@ -73,6 +83,16 @@ describe('one grade for everybody, as it is said', () => {
     // With no name of an activity, nobody here knows where it goes.
     'põe 3 pra todo mundo',
     'coloca 3 pra todo mundo na atividade dos hinos',
+    // Some of them, and the page does not know who.
+    'coloca 3 pra todas as meninas nos jogos em todas as turmas',
+    'coloca 3 pra todas as minhas alunas nos jogos',
+    'coloca 3 pras alunas que não fizeram os jogos em todas as turmas',
+    'coloca 3 pra todo mundo que fez os jogos em todas as turmas',
+    'coloca 3 pra todos os alunos que fizeram os jogos no 6A e no 8A',
+    'coloca 3 pra todo mundo que já ganhou nota nos jogos em todas as turmas',
+    // The Caderno is in three classes, and two activities are no classes.
+    'coloca 3 no caderno pra todo mundo nas duas turmas',
+    'coloca 3 pra todo mundo nas duas atividades de jogos',
   ])('is another request: %s', (text) => {
     expect(read(text)).toBeNull();
   });
@@ -113,6 +133,18 @@ describe('where it goes', () => {
     return { ...known, grades, termOf, group: SCHOOL.classes[0]! };
   };
   type Group = ReturnType<typeof invented>['classes'][number];
+
+  it('is not of all the classes when one of two subjects is said', () => {
+    const now = open(() => 0.5);
+    for (const inSight of [true, false]) {
+      const seen = { ...now, inSight };
+      const all = 'coloca 2 nos jogos pra todas as minhas turmas';
+      expect(manyIn(listener(seen, true).listen(all).said, seen)?.classes).toEqual(['todas']);
+      const some = [`${all} de português`, 'coloca 2 nos jogos pro 6A e pro 8A de português'];
+      for (const text of some)
+        expect(manyIn(listener(seen, true).listen(text).said, seen), text).toBeNull();
+    }
+  });
 
   it('is to each student of the classes that were said, in the one activity of that name there', () => {
     let many = 0;

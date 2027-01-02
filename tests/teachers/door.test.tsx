@@ -9,7 +9,14 @@ vi.mock('../../src/features/student-photos/photo-store-v1', () => ({
   openPhotoStoreV1: open,
   forgetPhotoStoreV1: forget,
 }));
-vi.mock('../../src/teachers/home/portal', () => ({ HomePortal: () => <p>Dentro</p> }));
+/** What the browser says of the pages when it does not open them. */
+let unread: Error | null = null;
+vi.mock('../../src/teachers/home/portal', () => ({
+  get HomePortal() {
+    if (unread) throw unread;
+    return () => <p>Dentro</p>;
+  },
+}));
 vi.mock('../../src/teachers/home/robot/scene', () => ({ mountRobot: () => ({}) }));
 vi.mock('../../src/teachers/home/robot/robot', () => ({ Robot: () => null }));
 
@@ -31,6 +38,7 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   vi.clearAllMocks();
+  unread = null;
   window.matchMedia = () => ({ matches: true, addEventListener: vi.fn() }) as never;
 });
 afterEach(() => {
@@ -59,6 +67,17 @@ it('knocks again while the school does not answer, and tells only after that', a
   await enter(school as unknown as typeof fetch);
   await act(() => vi.advanceTimersByTimeAsync(3400));
   expect(screen.getByText(/Não deu para abrir/u)).toBeTruthy();
+});
+it('blames the phone, and not the internet, when it is too old to read the pages', async () => {
+  unread = new SyntaxError('Invalid regular expression: invalid group specifier name');
+  await enter(Response.json(invented()));
+  await screen.findByText(/Ajustes › Geral › Atualização de Software/u);
+  expect(screen.queryByText(/internet/u)).toBeNull();
+  cleanup();
+  // As Safari says that the pages did not come.
+  unread = new TypeError('Importing a module script failed.');
+  await enter(Response.json(invented()));
+  await screen.findByText(/Confira a internet/u);
 });
 it('keeps no photo for a teacher whose place the administration takes', async () => {
   history.replaceState(null, '', '/professores?professor=outra-pessoa');
@@ -182,4 +201,34 @@ it('comes back from the sign-in to the place of the same teacher', async () => {
   history.replaceState(null, '', '/professores');
   backInPlace();
   expect(location.search).toBe('');
+});
+it('goes, after the sign-in, to the page that was asked for before it', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  const { backInPlace, signIn } = await import('../../src/teachers/session');
+  const assign = vi.fn();
+  const askedFor = async (hash: string) => {
+    vi.stubGlobal('location', { search: '', hash, assign });
+    await signIn();
+    vi.unstubAllGlobals();
+    expect(assign).toHaveBeenLastCalledWith('/auth/login?para=professores');
+    // The tab is another one by then: an Android closed it to make room for the sign-in.
+    sessionStorage.clear();
+  };
+  const back = (address: string) => {
+    history.replaceState(null, '', address);
+    backInPlace();
+    return location.pathname + location.search + location.hash;
+  };
+  await askedFor('#notas');
+  expect(back('/professores')).toBe('/professores#notas');
+  // Once: opened again, it is the portal's first page.
+  expect(back('/professores')).toBe('/professores');
+  await askedFor('#robo');
+  expect(back('/professores?authError=1')).toBe('/professores?authError=1#robo');
+  // Another was asked for meanwhile, or the sign-in was left halfway some time ago.
+  await askedFor('#notas');
+  expect(back('/professores#semana')).toBe('/professores#semana');
+  await askedFor('#notas');
+  vi.advanceTimersByTime(11 * 60_000);
+  expect(back('/professores')).toBe('/professores');
 });

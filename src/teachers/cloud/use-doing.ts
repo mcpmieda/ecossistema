@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { CloudChangeV1, CloudItemV1, CloudTrailV1 } from '../../../shared/teachers/cloud-v1';
 import { change, CloudError, WHY, whyOf } from './cloud-server';
-import { copyInto, must } from './copies';
+import { copyInto } from './copies';
 import { keepPast, undoPast, type Made } from './past';
 import { trailOf, type FolderState } from './use-cloud';
 
@@ -13,6 +13,7 @@ const COPY_MS = [1_200, 4_000];
 
 export const many = (items: readonly CloudItemV1[]) =>
   items.length === 1 ? items[0]!.name : `${items.length} itens`;
+const cameBack = ({ length }: readonly CloudItemV1[]) => (length > 1 ? 'voltaram' : 'voltou');
 
 /** Changes what is in a folder: it shows at once, and what the school does not take comes back, with why. */
 export function useDoing({
@@ -44,12 +45,20 @@ export function useDoing({
       }),
     });
   const did = (made: Made) => tell(made.line, keepPast(made, 'o que você fez nos arquivos'));
-  const act = async (request: CloudChangeV1, about: readonly CloudItemV1[], made: Made) => {
+  const act = async (
+    request: CloudChangeV1,
+    about: readonly CloudItemV1[],
+    madeOf: (some: readonly CloudItemV1[]) => Made,
+  ) => {
     const gone = new Set(about.map(({ id }) => id));
     patch((was) => was.filter(({ id }) => !gone.has(id)));
     try {
-      must(await change(request));
-      did(made);
+      const outcomes = await change(request);
+      const went = about.filter((_, at) => outcomes[at]?.done);
+      const stayed = about.filter((_, at) => !outcomes[at]?.done);
+      if (went.length) did(madeOf(went));
+      const failed = outcomes.find((one) => !one.done);
+      if (failed && !failed.done) onTell(`${many(stayed)}: ${WHY[failed.reason]}`);
     } catch (cause) {
       onTell(`${many(about)}: ${whyOf(cause)}`);
     }
@@ -79,11 +88,11 @@ export function useDoing({
     tell,
     did,
     drop: (some: readonly CloudItemV1[], from = trail!) =>
-      act({ operation: 'drop', items: trails(some, from) }, some, {
-        line: `${many(some)} ${some.length > 1 ? 'foram' : 'foi'} para a lixeira.`,
-        undone: `${many(some)} voltou da lixeira`,
-        ways: [{ change: { operation: 'restore', ids: some.map(({ id }) => id) } }],
-      }),
+      act({ operation: 'drop', items: trails(some, from) }, some, (went) => ({
+        line: `${many(went)} ${went.length > 1 ? 'foram' : 'foi'} para a lixeira.`,
+        undone: `${many(went)} ${cameBack(went)} da lixeira`,
+        ways: [{ change: { operation: 'restore', ids: went.map(({ id }) => id) } }],
+      })),
     place: (
       way: 'move' | 'copy',
       from: CloudTrailV1,
@@ -91,11 +100,11 @@ export function useDoing({
       into: CloudTrailV1,
     ) => {
       if (way === 'copy') return copy(some, from, into);
-      return act({ operation: way, items: trails(some, from), into }, some, {
-        line: `${many(some)}: movido${some.length > 1 ? 's' : ''}.`,
-        undone: `${many(some)} voltou para o lugar de antes`,
-        ways: [{ change: { operation: way, items: trails(some, into), into: from } }],
-      });
+      return act({ operation: way, items: trails(some, from), into }, some, (went) => ({
+        line: `${many(went)}: movido${went.length > 1 ? 's' : ''}.`,
+        undone: `${many(went)} ${cameBack(went)} para o lugar de antes`,
+        ways: [{ change: { operation: way, items: trails(went, into), into: from } }],
+      }));
     },
     /** Why something else could not be done. */
     tellWhy: (cause: unknown) =>

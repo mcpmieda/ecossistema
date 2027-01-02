@@ -186,6 +186,16 @@ describe('under the marks of a card', () => {
   it('has the class as it was, while there is no grade', async () => {
     expect(await titles(without(2), /^2º/u)).toEqual(['No ano', 'Na turma, no 1º trimestre']);
   });
+  it('says to who hears the page of which assessment each grade is', async () => {
+    await titles(inSecond(), /^2º/u);
+    const card = document.querySelector('.sc-card[data-at="now"]')!;
+    const parts = [...card.querySelectorAll('.tr-marks li > span')].map((one) => one.textContent);
+    const name = card.querySelector('h2')!.textContent;
+    const said = [...card.querySelectorAll('.tp-field')].map((one) =>
+      one.getAttribute('aria-label'),
+    );
+    expect(said).toEqual(parts.map((part) => `${part}, nota de ${name}`));
+  });
   it('has nothing at the beginning of the year, and is lower', async () => {
     expect(await titles(without(1, 2), /^1º/u)).toEqual([]);
     expect(document.querySelector('.sc')!.getAttribute('data-low')).toBe('true');

@@ -137,9 +137,15 @@ function inTexts(item: string, next: (text: TextWas) => TextWas): void {
 /** What waited was saved in one go: each of its changes goes back from there. */
 export const textsSaved = (item: string, saved: NonNullable<TextWas['saved']>): void =>
   inTexts(item, (text) => (text.saved ? text : { ...text, saved }));
-/** Something was undone, and it was saved: what came before it goes back from that one. */
-export const textsNow = (item: string, over: string): void =>
-  inTexts(item, (text) => (text.saved ? { ...text, saved: { ...text.saved, over } } : text));
+/** Something was undone, and it was saved as `over`: what came just before it, or was saved with it, goes back from that
+ * one. With what somebody else saved in between, going back further would take theirs too. */
+export const textsNow = (item: string, was: NonNullable<TextWas['saved']>, over: string): void =>
+  inTexts(item, (text) => {
+    const { saved } = text;
+    const isNext =
+      saved?.over === was.base || (saved?.base === was.base && saved.over === was.over);
+    return saved && isNext ? { ...text, saved: { ...saved, over } } : text;
+  });
 /** What was not saved was let go of. */
 export function dropTexts(item: string): void {
   const isGone = (way: Way) => 'text' in way && way.text.item.id === item && !way.text.saved;
@@ -154,16 +160,47 @@ export function dropTexts(item: string): void {
 const joined = (lines: readonly string[]) =>
   lines.length < 2 ? lines.join('') : `${lines.slice(0, -1).join('; ')}; e ${lines.at(-1)}`;
 const withoutStop = (line: string) => (line.endsWith('.') ? line.slice(0, -1) : line);
-async function goBack(way: Way): Promise<void> {
-  if ('text' in way) return (await import('./editor/paper')).backTo(way.text);
-  const { change: request } = way;
-  const failed = (await change(request)).find((one) => !one.done);
-  if (failed && !failed.done) throw new CloudError(failed.reason);
-  if (request.operation === 'rename') sees?.onNamed(request.at.ids.at(-1)!, request.name);
+/** The same request, of only some of its things. */
+function onlyOf(request: CloudChangeV1, isIn: (at: number) => boolean): CloudChangeV1 {
+  const some = <Thing>(all: readonly Thing[]) => all.filter((_, at) => isIn(at));
+  if ('items' in request) return { ...request, items: some(request.items) };
+  return 'ids' in request ? { ...request, ids: some(request.ids) } : request;
+}
+/** Goes back on it; what of it could not go back, and why, when some of it did not. */
+async function goBack(way: Way): Promise<{ way: Way; why: CloudError } | null> {
+  if ('text' in way) {
+    await (await import('./editor/paper')).backTo(way.text);
+    return null;
+  }
+  const outcomes = await change(way.change);
+  const isLeft = (at: number) => outcomes[at]?.done === false;
+  const request = onlyOf(way.change, (at) => !isLeft(at));
+  const failed = outcomes.find((one) => !one.done);
+  if (request.operation === 'rename' && !failed)
+    sees?.onNamed(request.at.ids.at(-1)!, request.name);
   if (request.operation === 'move')
     for (const { ids } of request.items) sees?.onThere(ids.at(-1)!, request.into);
   if (request.operation === 'drop')
     for (const { ids } of request.items) sees?.onThere(ids.at(-1)!, null);
+  if (!failed || failed.done) return null;
+  return { way: { change: onlyOf(way.change, isLeft) }, why: new CloudError(failed.reason) };
+}
+/** Goes back on a step, one way after the other: what went back is not there to be asked again. */
+async function stepBack(id: string, { ways }: PastStep): Promise<void> {
+  let left = ways;
+  while (left.length) {
+    const failed = await goBack(left[0]!);
+    // Of a text, going back on one changes what the others go back from.
+    const steps = pastOf(id)?.steps ?? [];
+    const rest = steps.at(-1)?.ways.slice(1) ?? [];
+    left = failed ? [failed.way, ...rest] : rest;
+    if (failed || left.length)
+      put(
+        id,
+        steps.map((one, at) => (at === steps.length - 1 ? { ...one, ways: left } : one)),
+      );
+    if (failed) throw failed.why;
+  }
 }
 /** The last step of it, with what is being saved saved by now. */
 async function lastOf(id: string): Promise<PastStep | undefined> {
@@ -191,7 +228,7 @@ async function undoes(id: string): Promise<Undone> {
       .join(' ');
   try {
     for (let step = await lastOf(id); step; step = await lastOf(id)) {
-      for (const way of step.ways) await goBack(way);
+      await stepBack(id, step);
       if (step.ways.length) lines.push(step.undone ?? 'voltou ao que era');
       else left.push(withoutStop(step.line));
       put(id, pastOf(id)?.steps.slice(0, -1) ?? []);

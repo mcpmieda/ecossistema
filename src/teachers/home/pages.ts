@@ -17,6 +17,9 @@ export const tabsHere = () => TABS.filter(([id]) => id !== 'nuvem' || SCHOOL.clo
 /** The school seen from above, the calendar of the year, the answers that are drawn (`living/`) and the sheet of a
  * lesson (`lesson/`) are pages too, so the phone's own back leaves them, but none of the bar's. */
 export type Tab = (typeof TABS)[number][0] | 'escola' | 'calendario' | 'resposta' | 'folha';
+/** The address of the robot, from the icon of the portal on a phone (`manifest.webmanifest`): the first page, where it
+ * says how to ask. */
+export const ROBOT = '#robo';
 /** The page in the address; an unknown one, or none, is the first. */
 export const tabNow = (): Tab => {
   // The Nuvem goes on with the way down to the folder that is open (`#nuvem/…`).

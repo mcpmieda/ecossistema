@@ -839,6 +839,10 @@
     bottom: calc(70px + var(--under));
     width: calc(100 * var(--vw) - 16px);
   }
+  /* Over the keyboard, and not under it with the bar of the pages. */
+  [data-keyboard] .ta {
+    bottom: calc(var(--over-keyboard) / var(--zoom) + 8px);
+  }
   .ta-field {
     border-radius: 22px;
   }
