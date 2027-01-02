@@ -674,7 +674,7 @@
 }
 /* With the keyboard open it is over it, and out of the way of whoever types a grade. */
 [data-keyboard] .ta[data-corner='true'][data-react-aria-top-layer] {
-  bottom: calc(var(--keyboard) + 14px);
+  bottom: calc(var(--over-keyboard) + 14px);
 }
 [data-keyboard] .ta[data-corner='true'][data-react-aria-top-layer]:not([data-writing='true']) {
   visibility: hidden;
