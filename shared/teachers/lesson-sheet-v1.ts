@@ -1,4 +1,5 @@
 import type { AsksLeftV1 } from './assistant-v1';
+import type { DrawingV1 } from './drawing-v1';
 
 /*
  * What the robot writes for a lesson (BN-DEC-200): an activity, a test, a lesson plan or a text, piece by piece, as it
@@ -15,10 +16,45 @@ export const LESSON_TEXT_V1 = 6000;
 export const LESSON_LINES_V1 = 40;
 /** Points that a sheet, or a question of it, is worth at most. */
 export const LESSON_WORTH_V1 = 100;
+/** How wide a figure may be, in centimetres: to the sides of the paper. */
+export const FIGURE_WIDE_V1 = { least: 2, most: 20 } as const;
+/** In the question it is of: over what is asked, between that and the answers, or under them. */
+export const FIGURE_PLACES_V1 = ['over', 'in', 'under'] as const;
+export type FigurePlaceV1 = (typeof FIGURE_PLACES_V1)[number];
+/** What a figure is made of when the page draws it: it is drawn again when it changes. */
+export type MadeV1 = { is: 'drawing' } & DrawingV1;
+/** A picture on the sheet (BN-DEC-234). Its bytes are kept apart, by their `mark`: the sheet goes to the robot and to the
+ * story of what was done to it, and they never do. */
+export type FigureV1 = {
+  is: 'figure';
+  /** What is written under it, or nothing. */
+  text: string;
+  /** What is seen in it, for whoever does not see it. */
+  alt: string;
+  mark: string;
+  /** How tall it is for each centimetre of its width. */
+  tall: number;
+  /** In centimetres: what does not fit in the column is made smaller there. */
+  wide: number;
+  /** In which place of the question beside it; without one it is of no question. */
+  at?: FigurePlaceV1;
+  /** The page of the internet it came from, which is written under it unless the teacher hides it. */
+  source?: { page: string; isHidden?: boolean };
+  made?: MadeV1;
+};
+/** A figure with the picture of another one, in its own place and size, and as open about where it came from. */
+export function repicturedV1(
+  figure: FigureV1,
+  { mark, tall, alt, source, made }: FigureV1,
+): FigureV1 {
+  const isHidden = figure.source?.isHidden;
+  return { ...figure, mark, tall, alt, source: source && { ...source, isHidden }, made };
+}
 export type LessonPieceV1 =
   /** `worth`: what all of it is worth, in points, when that was said. */
   | { is: 'title'; text: string; of: LessonKindV1; worth?: number }
   | { is: 'section' | 'text' | 'item'; text: string }
+  | FigureV1
   | {
       is: 'question';
       text: string;
@@ -52,6 +88,9 @@ export type LessonChangeV1 =
 /** What comes of it, a line each. The `end` is the last of them. */
 export type LessonEventV1 =
   | LessonChangeV1
+  /** A figure goes there: for the teacher to choose among the ones that are found with these words or, with `isDrawn`, as
+   * they say that it is to be drawn. */
+  | { do: 'find'; text: string; isDrawn: boolean; beside: number | null; at?: FigurePlaceV1 }
   | { do: 'say'; line: string }
   /** `away` is when it stopped on the way: what came is good. It is not `isWhole` when a part of it did not come. What
    * it `cost` is in millionths of a dollar. */
@@ -65,12 +104,52 @@ export type LessonEventV1 =
   | { do: 'end'; state: 'over'; left: AsksLeftV1 }
   | { do: 'end'; state: 'off' };
 
+const isOverV1 = (piece: LessonPieceV1) => piece.is === 'figure' && piece.at === 'over';
+/** The sheet in what is never parted, on paper or when it is moved: a question with its figures, or a piece alone. */
+export function blocksV1(sheet: LessonSheetV1): LessonSheetV1[] {
+  const blocks: LessonSheetV1[number][][] = [];
+  for (const one of sheet) {
+    const { piece } = one;
+    const at = piece.is === 'figure' ? piece.at : undefined;
+    const last = blocks.at(-1) ?? [];
+    const isAsked = last.some((its) => its.piece.is === 'question');
+    const isOver = last.length > 0 && last.every((its) => isOverV1(its.piece));
+    const goesOn = isOver && (piece.is === 'question' || at === 'over');
+    if (goesOn || (isAsked && (at === 'in' || at === 'under'))) last.push(one);
+    else blocks.push([one]);
+  }
+  return blocks;
+}
+/** With some more in it: beside a piece or, without it, at the end. What is not of a question goes after all of it. */
+export function besideV1(
+  sheet: LessonSheetV1,
+  beside: number | null,
+  some: LessonSheetV1,
+): LessonSheetV1 {
+  const isOver = some.every(({ piece }) => isOverV1(piece));
+  const all = blocksV1(sheet).flatMap((block) => {
+    if (!block.some(({ id }) => id === beside)) return block;
+    // Right before the question, and after the ones that are already over it.
+    const asked = isOver ? block.findIndex(({ piece }) => piece.is === 'question') : -1;
+    const to = asked < 0 ? block.length : asked;
+    return [...block.slice(0, to), ...some, ...block.slice(to)];
+  });
+  return all.length > sheet.length ? all : [...all, ...some];
+}
+/** What goes with a piece: with a question, its figures. */
+export function withItsV1(sheet: LessonSheetV1, id: number): LessonSheetV1 {
+  const block = blocksV1(sheet).find((some) => some.some((one) => one.id === id)) ?? [];
+  const own = block.filter((one) => one.id === id);
+  return own[0]?.piece.is === 'question' ? block : own;
+}
 /** The sheet after one more of what comes. */
 export function withChangeV1(sheet: LessonSheetV1, change: LessonChangeV1): LessonSheetV1 {
-  if (change.do === 'drop') return sheet.filter(({ id }) => id !== change.id);
+  if (change.do === 'drop') {
+    const gone = new Set(withItsV1(sheet, change.id).map(({ id }) => id));
+    return sheet.filter(({ id }) => !gone.has(id));
+  }
   const { id, after, piece } = change;
-  if (sheet.some((one) => one.id === id))
-    return sheet.map((one) => (one.id === id ? { id, piece } : one));
-  const at = sheet.findIndex((one) => one.id === after) + 1 || sheet.length;
-  return [...sheet.slice(0, at), { id, piece }, ...sheet.slice(at)];
+  return sheet.some((one) => one.id === id)
+    ? sheet.map((one) => (one.id === id ? { id, piece } : one))
+    : besideV1(sheet, after, [{ id, piece }]);
 }

@@ -143,6 +143,7 @@ async function ask(more: Partial<LessonAskV1> = {}, key?: string) {
   for (const event of events)
     if (event.do === 'put' || event.do === 'drop') sheet = withChangeV1(sheet, event);
   return {
+    events,
     sheet,
     texts: sheet.map(({ piece }) => piece.text),
     said: events.flatMap((event) => (event.do === 'say' ? event.line : [])),
@@ -362,6 +363,65 @@ describe('a sheet that is changed', () => {
     const next = await ask({ text: 'troca por outra', sheet });
     expect(sentOf(1).text).toMatch(/"x":"Frações na cozinha","vale":5\}[^]*"vale":5\}/u);
     expect([next.texts[1], ...worthIn(next.sheet)]).toEqual(['Outra?', 5, 5]);
+  });
+  it('is told what a figure shows and where it is, and only takes it out', async () => {
+    const figure: LessonPieceV1 = {
+      is: 'figure',
+      text: 'Figura 1',
+      alt: 'Uma pizza em oito pedaços',
+      mark: 'ab'.repeat(16),
+      tall: 1,
+      wide: 6,
+      at: 'in',
+    };
+    const sheet = [...SHEET.slice(0, 3), { id: 20, piece: figure }, ...SHEET.slice(3)];
+    // Over it, a line of text has no place: it is asked for again.
+    back = [lines({ t: 'texto', x: 'Por cima.', n: 4 }), lines({ t: 'fora', n: 4 })];
+    const { sheet: after } = await ask({ sheet });
+    expect(sentOf().text).toContain(
+      '4. {"t":"figura","x":"Figura 1","mostra":"Uma pizza em oito pedaços","onde":"dentro da questão 1"}\n5. (questão 2)',
+    );
+    expect(out.join('')).not.toContain('ababab');
+    expect(after.map(({ id }) => id)).toEqual(SHEET.map(({ id }) => id));
+    // With its question, it goes too.
+    back = [lines({ t: 'fora', n: 3 })];
+    const gone = await ask({ sheet });
+    expect(gone.sheet.map(({ id }) => id)).toEqual(
+      [...SHEET.slice(0, 2), ...SHEET.slice(3)].map(({ id }) => id),
+    );
+    const broken = { ...figure, mark: '../segredo' };
+    expect((await begin({ sheet: [{ id: 1, piece: broken }] })).response.status).toBe(400);
+  });
+  it('asks for a figure by what to look for, beside the piece it was written after', async () => {
+    const figure = (busca: string, more: object = {}) => ({ t: 'figura', busca, ...more });
+    back = [
+      lines(
+        { ...TITLE, questoes: 1 },
+        { t: 'texto', x: 'Leia.' },
+        figure('rio'),
+        OPEN,
+        figure('mar'),
+      ),
+    ];
+    const finds = (events: LessonEventV1[]) =>
+      events.flatMap((one) => (one.do === 'find' ? [[one.text, one.beside, one.at]] : []));
+    const { events, sheet, end } = await ask({ text: 'com duas figuras' });
+    expect(finds(events)).toEqual([
+      ['rio', sheet[1]!.id, undefined],
+      ['mar', sheet[2]!.id, 'in'],
+    ]);
+    expect([sheet.length, end]).toMatchObject([3, { isWhole: true }]);
+    back = [lines(figure('pizza', { depois: 3 }))];
+    expect(finds((await ask({ sheet: SHEET })).events)).toEqual([['pizza', SHEET[2]!.id, 'in']]);
+    // What is drawn is as it was described, and one that says nothing is asked for again.
+    back = [lines({ t: 'figura', desenho: 'um cubo' }, { t: 'figura' }), lines(figure('cubo'))];
+    const drawn = (await ask({ sheet: SHEET })).events.flatMap((one) =>
+      one.do === 'find' ? [[one.text, one.isDrawn]] : [],
+    );
+    expect(drawn).toEqual([
+      ['um cubo', true],
+      ['cubo', false],
+    ]);
   });
   it('asks again for what is of no piece', async () => {
     back = [lines({ t: 'fora', n: 8 }), lines({ t: 'fora', n: 5 })];

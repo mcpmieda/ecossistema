@@ -221,3 +221,7 @@ Aditiva: nada muda nos cinco esquemas da escola. **Aplicar antes** do deploy, de
 ## 0057 — Quem entende o robô (02/01/2027)
 
 `0057_assistant_way_v1.sql` (BN-DEC-226) acrescenta a `painel_professores` o `assistente_caminho`: `so-ia`, o padrão, ou `gratis-ia`. Quando há uma cópia do ano de teste, ela ganha a mesma coluna, com escolha própria e sem mais nada dela mudar; com uma cópia pela metade, a migration para sem mudar nada. `gradebook_app` tem a tabela inteira nas duas, e por isso a coluna não pede permissão. Aditiva. **Aplicar antes** do deploy, depois da `0056`: o portal e o Painel leem a coluna, e o código anterior segue funcionando. **Desde a BN-DEC-232 ninguém lê nem escreve a coluna;** ela pode sair numa migration futura, aplicada depois do deploy.
+
+## 0058 — As buscas de figura (02/01/2027)
+
+`0058_lesson_figures_v1.sql` (BN-DEC-234) acrescenta a `assistente_uso` a coluna `figuras`: quantas vezes cada pessoa procurou figura na internet em cada dia. O que foi procurado não é guardado. O teto do mês é o que o serviço dá de graça, e a conta é uma só: o ano de teste conta na tabela da escola, como já faz com o que o Claude custa. Quando há uma cópia do ano de teste, ela ganha a mesma coluna, sem mais nada mudar; com uma cópia pela metade, a migration para sem mudar nada. Aditiva. **Aplicar antes** do deploy, depois da `0057`: só a busca lê a coluna, e o código anterior segue funcionando.

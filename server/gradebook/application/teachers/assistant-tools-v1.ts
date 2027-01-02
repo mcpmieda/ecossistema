@@ -153,12 +153,25 @@ const KINDS = {
       z.object({
         n: whole,
         after: whole,
-        is: or(z.enum(['section', 'text', 'item', 'question']), 'question' as const),
+        is: or(z.enum(['section', 'text', 'item', 'question', 'figure']), 'question' as const),
         text: words,
         options: list(z.string()),
         lines: whole,
         answer: words,
         worth: or(z.number(), undefined),
+        figure: or(
+          z.object({
+            at: or(z.enum(['', 'before', 'inside', 'after']), undefined),
+            wide: or(z.number(), undefined),
+            alt: or(z.string(), undefined),
+            file: or(z.number(), undefined),
+            same: or(z.number(), undefined),
+            find: or(z.string(), undefined),
+            draw: or(z.string(), undefined),
+            source: or(z.enum(['', 'show', 'hide']), undefined),
+          }),
+          undefined,
+        ),
       }),
     ),
     drop: list(z.number()),
@@ -256,6 +269,8 @@ const ABOUT: Readonly<Record<Exclude<KindV1, 'say'>, string>> = {
 - "Digita aí: questão 1, o que é...", "escreve no quadro", "põe um texto antes", "muda a b para...", "apaga essa questão" são aqui. O que é para inventar é lesson.
 - title: o título novo, só o nome, sem o resto da frase. Título se muda, e não se apaga. "Salva com o nome X" é aqui: o arquivo tem sempre o nome do título, e vai sozinho para a Nuvem.
 - put: cada peça. n é o número da que muda, e 0 é uma nova. after é a peça depois da qual ela fica: numa nova, 0 é no fim; numa que já existe, muda ela de lugar, e 0 a deixa onde está. Para só mudar de lugar, mande n e after, sem mais nada: "põe a 5 no começo" é ela depois do título, e trocar duas de lugar são as duas. Duplicar é uma nova, depois da primeira. is: question, section (um subtítulo), text ou item. text, sem o número da questão, que a página põe. Numa questão de marcar, options são as quatro alternativas, sem a letra, e answer é a letra certa: se ele não disse, resolva. Nas outras, lines são as linhas para responder. Na peça que muda, o que fica vazio continua como está.
+- Figura é uma peça como as outras, com is figure: sai com drop, e vai junto quando a questão dela anda ou sai. O lugar dela são dois campos: after, a peça de referência (numa questão, 0 é a última, também a que você pôs nesta chamada), e figure.at, onde ela fica ali: inside, entre o enunciado e a resposta, que é o normal; before, antes da peça; after, depois dela. Mudar de lugar é n com esses dois. figure.wide é a largura em centímetros ("menor" é uns 3/4 da que está lá, e "maior", 4/3), até a da coluna. text é a legenda, e "apagar" a tira. figure.alt é o que ela mostra, só se ele disse.
+- Qual é a figura, numa nova ou numa que troca a que está lá (n): figure.file, o número da imagem em "Arquivos" (ele falou de uma que está na Nuvem? find antes, com next see); figure.same, o número da peça que já tem essa figura, para repetir; figure.draw, o que desenhar; ou figure.find, as palavras para procurar na internet, como se procura ("ciclo da água desenho", "tirinha da Mafalda sobre leitura", "mapa do relevo da Bahia"), sem nome de aluno: a página mostra seis, e ele toca na que quer. Ele só disse "uma figura"? O draw ou o find sai do que a questão ou a folha diz. draw é para o que se faz com formas simples (figura geométrica com as medidas, reta numérica, linha do tempo, esquema, ciclo, objeto, bicho de traço): diga tudo o que o desenho tem de mostrar, e o que fica em branco para o aluno. Quem desenha é outra IA, em uns segundos. Numa figura que já é desenho seu (n), draw é só o que muda nela: "aumenta o triângulo", "escreve base embaixo", "muda a cor do sol". Foto, pessoa, lugar, obra, tirinha e mapa de verdade são find. Quer uma foto dele, ou não há de onde tirar o assunto? Mande sem nenhum, e a página abre para ele escolher, do aparelho ou da Nuvem. É uma vez para cada figura: não pergunte. figure.source: hide esconde de onde a figura veio, e show mostra. Você não a vê: se ele pergunta o que há nela, responda pelo que está escrito, e diga isso.
 - columns é 1 ou 2; space é tight (caber em menos papel), usual ou wide (mais espaço); key, show ou hide, mostra ou esconde o gabarito. Vazio fica como está.
 - worth: quanto vale a folha toda, em pontos; dentro de put, quanto vale aquela questão. -1 tira o valor; o que você não manda fica como está. A página escreve o valor no papel, no cabeçalho e em cada questão, e soma: não o escreva em text. Com o total dito, mande também o de cada questão, e a soma tem de dar o total.
 - back: o número de um ponto do "Histórico da folha", quando ele quer a folha como era ali ("volta como estava antes de eu mexer no título"). Para a última mudança só, é undo.

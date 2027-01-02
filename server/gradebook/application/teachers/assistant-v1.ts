@@ -151,7 +151,7 @@ type SchoolV1 = {
 /** In the place of the class of who only studied here in other years. */
 const FORMER = 'ex';
 /** Everybody in the school in the year, and how many there are now; and who was there only in others. */
-async function peopleV1(tx: TxV1, year: number) {
+export async function peopleV1(tx: TxV1, year: number) {
   const everyone = await tx.query<Row>(
     `SELECT t.id,t.codigo,v.numero,a.nome,(${IN_CLASSROOM_SQL_V1})::int AS here FROM gradebook.turma t
     JOIN gradebook.vinculo v ON v.turma_id=t.id JOIN gradebook.aluno a ON a.id=v.aluno_id WHERE t.ano=$1

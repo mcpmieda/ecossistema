@@ -12,6 +12,8 @@ import type { LessonAskV1, LessonEventV1 } from '../../shared/teachers/lesson-sh
 import { SCHOOL_LETTERHEAD_PATH_V1 } from '../../shared/school-letterhead-v1';
 import type { GrowingV1 } from '../../shared/teachers/grows-v1';
 import type { AfterV1 } from '../../shared/teachers/moment-v1';
+import type { DrawAskV1, DrawnV1 } from '../../shared/teachers/drawing-v1';
+import { FIGURES_PATH_V1, type FiguresFoundV1 } from '../../shared/teachers/figures-v1';
 import { PAPER_PATH_V1, type PaperPhotoV1, type PaperReadV1 } from '../../shared/teachers/paper-v1';
 import { ALOUD_PATH_V1 } from '../../shared/teachers/robot-voice-v1';
 import {
@@ -218,6 +220,25 @@ export const stepClaude = (step: AssistantStepV1, signal: AbortSignal, onGrows?:
 /** What is written in the photo of a paper. */
 export const readPhoto = (photo: PaperPhotoV1, signal: AbortSignal) =>
   reading<PaperReadV1>(address({}, PAPER_PATH_V1), photo, signal);
+
+/** Figures of the internet about something. */
+export const findFigures = (text: string, signal: AbortSignal) =>
+  reading<FiguresFoundV1>(address({}, FIGURES_PATH_V1), { text }, signal);
+/** Where the page has one of them from, smaller, for it to be chosen. */
+export const smallFigure = (pass: string) =>
+  address({ passe: pass, como: 'pequena' }, FIGURES_PATH_V1);
+/** One of them as it is there; null when it does not come. */
+export const bringFigure = (pass: string): Promise<Blob | null> =>
+  fetch(address({ passe: pass }, FIGURES_PATH_V1), {
+    credentials: 'same-origin',
+    signal: AbortSignal.timeout(READING_MS),
+  })
+    .then((response) => (response.ok ? response.blob() : null))
+    .catch(() => null);
+
+/** A drawing of Claude's, for the sheet of a lesson. */
+export const askDrawing = (asked: DrawAskV1, signal: AbortSignal) =>
+  reading<DrawnV1>(address({ desenho: '1' }), asked, signal);
 
 /** The school's letterhead, for what is printed; null when there is none, or it could not be read. */
 export const readLetterhead = () =>

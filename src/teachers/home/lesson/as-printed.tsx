@@ -1,7 +1,7 @@
 import { Button, Label, ToggleButton, ToggleButtonGroup } from '@heroui/react';
 import { useEffect, useRef, useState } from 'react';
 import type { CloudItemV1, CloudTrailV1 } from '../../../../shared/teachers/cloud-v1';
-import { readContent, under, whyOf } from '../../cloud/cloud-server';
+import { under, whyOf } from '../../cloud/cloud-server';
 import { PdfPage } from '../../cloud/pdf-page';
 import type { Pdf } from '../../cloud/pdf-pages';
 import type { Look } from './paper';
@@ -27,7 +27,9 @@ function usePages(at: CloudTrailV1 | null, item: CloudItemV1 | undefined) {
       try {
         const [{ openPages }, bytes] = await Promise.all([
           import('../../cloud/pdf-pages'),
-          readContent(under(at, item.id), 'pdf', control.signal),
+          import('../../cloud/drawn-pages').then(({ pagesOf }) =>
+            pagesOf(under(at, item.id), item, null, control.signal),
+          ),
         ]);
         const pdf = await openPages(bytes);
         if (control.signal.aborted) return pdf.close();

@@ -13,6 +13,7 @@ import type {
   AssistantStepV1,
   SheetPieceV1,
 } from '../../shared/teachers/assistant-v1';
+import type { DrawAskV1, DrawnV1 } from '../../shared/teachers/drawing-v1';
 import type { LessonAskV1 } from '../../shared/teachers/lesson-sheet-v1';
 import { lendHand } from '../../src/teachers/cloud/robot/hand';
 import { useAssistant } from '../../src/teachers/home/assistant';
@@ -20,11 +21,22 @@ import { useLesson } from '../../src/teachers/home/lesson/use-lesson';
 import { useNotebook } from '../../src/teachers/home/notebook';
 import { classTerm, SCHOOL } from '../../src/teachers/school';
 import { subjectName } from '../../src/teachers/subjects';
+import { jpeg } from '../support/jpeg-v1';
 import { NUVEM } from '../support/nuvem-v1';
 
 vi.mock('../../src/teachers/cloud/cloud-server', async (original) =>
   (await import('../support/nuvem-v1')).NUVEM.instead(original as never),
 );
+/** The browser of the test draws no picture. */
+vi.mock('../../src/teachers/cloud/robot/light', () => ({
+  openPicture: async () => ({ draw: async () => jpeg(800, 400), close: () => undefined }),
+}));
+vi.mock('../../src/teachers/home/lesson/drawing', () => ({
+  drawnOn: (canvas: HTMLCanvasElement) => {
+    canvas.toDataURL = () =>
+      `data:image/jpeg;base64,${Buffer.from(jpeg(1600, 800)).toString('base64')}`;
+  },
+}));
 const blank = new Uint8Array(readFileSync('src/teachers/cloud/assets/novo.docx'));
 
 const [group] = SCHOOL.classes as [(typeof SCHOOL.classes)[number]];
@@ -64,8 +76,10 @@ let told: AssistantRequestV1[] = [];
 /** What it says next, each time that it hears what came of the step before, and what it heard. */
 let after: AssistantAnswerV1[] = [];
 let went: AssistantStepV1[] = [];
-/** What was asked to be written. */
+/** What was asked to be written, and to be drawn, with what comes of it. */
 let asked: LessonAskV1[] = [];
+let drew: DrawAskV1[] = [];
+let drawn: DrawnV1 = { state: 'away' };
 beforeEach(() => {
   localStorage.clear();
   location.hash = '#notas';
@@ -87,6 +101,10 @@ beforeEach(() => {
     if (address.includes('passo=1')) {
       went.push(JSON.parse(String(options!.body)) as AssistantStepV1);
       return Response.json(after.shift() ?? { state: 'away' });
+    }
+    if (address.includes('desenho=1')) {
+      drew.push(JSON.parse(String(options!.body)) as DrawAskV1);
+      return Response.json(drawn);
     }
     // What else is told to the school.
     if (!address.includes('folha=1')) return Response.json({});
@@ -250,6 +268,62 @@ describe('what the robot writes for a lesson', () => {
     await ask('não quero ela aqui não');
     expect(title()).toBe(`AVALIAÇÃO ${ENDS}`);
     expect(lesson().sheet.length).toBeGreaterThan(1);
+  });
+  it('puts a figure of the Nuvem by its number, and lets the teacher choose when nobody said which', async () => {
+    questions = 2;
+    const { ask, answer, lesson } = robot('folha');
+    await ask('faz a avaliação do trimestre, duas questões', TEST);
+    const body = new Blob(['mapa']);
+    const item = { id: NUVEM.add('top', 'mapa-do-brasil.png', body), name: 'mapa-do-brasil.png' };
+    const thing = { item: { ...item, size: body.size }, from: { from: 'meus', ids: [] } } as never;
+    lendHand(inventedHand({ thing: (n) => (n === 3 ? thing : null) }));
+    const put = (figure: SheetPieceV1['figure'], after = 3) =>
+      dictated([{ is: 'figure', after, figure }]);
+    await ask('põe na dois o mapa que está na nuvem', put({ file: 3, wide: 6 }));
+    const last = () => lesson().sheet.at(-1)!.piece;
+    expect(last()).toMatchObject({ is: 'figure', alt: 'mapa do brasil', at: 'in', wide: 6 });
+    expect(answer().line).toBe('Escrevi na folha.');
+    await ask('desfaz');
+    expect(last().is).toBe('question');
+    // Claude is told of one that is not in the list, and nothing changes.
+    after = [claudeSays({ do: 'say', line: 'Não achei essa imagem.' })];
+    await ask('põe a outra', put({ file: 8 }));
+    expect(went[0]!.came[0]).toMatchObject({ isDone: false });
+    expect(went[0]!.came[0]!.told).toMatch(/não está na lista/u);
+    expect(last().is).toBe('question');
+    await ask('põe uma figura depois da dois', put({ at: 'after' }));
+    expect(answer().line).toBe('Escolha a figura.');
+    const beside = lesson().sheet[2]!.id;
+    expect(lesson().picking).toMatchObject({ beside, at: 'under' });
+    await ask('põe um vulcão na dois, com 5 cm', put({ find: 'vulcão desenho', wide: 5 }));
+    const { as, ...asked } = lesson().picking!;
+    expect(asked).toMatchObject({ beside, at: 'in', find: 'vulcão desenho' });
+    expect(as!(last() as never)).toMatchObject({ wide: 5 });
+    expect(lesson().sheet).toHaveLength(3);
+    lendHand(null);
+  });
+  it('has a figure drawn, and changed, and is told when it is better with a photo', async () => {
+    questions = 1;
+    drew = [];
+    const { ask, answer, lesson } = robot('folha');
+    await ask('faz a avaliação do trimestre, uma questão', TEST);
+    const figure = (more: object) => dictated([{ is: 'figure', ...more }]);
+    const drawing = { w: 1000, h: 500, shapes: [] };
+    drawn = { state: 'drawn', drawing, alt: 'Um cubo', line: 'Confira as arestas.', cost: 1 };
+    await ask('desenha um cubo na 1', figure({ after: 2, figure: { draw: 'um cubo', wide: 5 } }));
+    const last = () => lesson().sheet.at(-1)!.piece;
+    expect(last()).toMatchObject({ alt: 'Um cubo', at: 'in', wide: 5, made: { is: 'drawing' } });
+    expect(answer()).toMatchObject({ kind: 'said', line: 'Confira as arestas.' });
+    expect(drew[0]).toMatchObject({ beside: 'Explique com as suas palavras.', drawing: null });
+    drawn = { ...drawn, alt: 'Um cubo maior', line: 'Aumentei.' };
+    await ask('aumenta o cubo', figure({ n: 3, figure: { draw: 'aumenta o cubo' } }));
+    expect(drew[1]).toMatchObject({ text: 'aumenta o cubo', drawing });
+    expect([lesson().sheet.length, last()]).toMatchObject([3, { alt: 'Um cubo maior', wide: 5 }]);
+    drawn = { state: 'photo', find: 'Zumbi dos Palmares', line: 'É uma pessoa.', cost: 1 };
+    after = [claudeSays({ do: 'say', line: 'Procuro uma figura?' })];
+    await ask('desenha o Zumbi', figure({ figure: { draw: 'Zumbi' } }));
+    expect(went[0]!.came[0]!.told).toContain('figure.find: “Zumbi dos Palmares”');
+    expect(lesson().sheet).toHaveLength(3);
   });
   it('goes back to a point of its story when Claude says which, and tells it all of them', async () => {
     questions = 2;

@@ -19,9 +19,10 @@ import type {
   AssistantActionV1,
   AssistantRequestV1,
   SeatMoveV1,
+  SheetPieceV1,
   WhenV1,
 } from '../../../shared/teachers/assistant-v1';
-import type { LessonKindV1 } from '../../../shared/teachers/lesson-sheet-v1';
+import type { FigureV1, LessonKindV1 } from '../../../shared/teachers/lesson-sheet-v1';
 import type { AloudOwnV1, AloudV1 } from '../../../shared/teachers/aloud-v1';
 import type { MomentV1 } from '../../../shared/teachers/moment-v1';
 import { plainV1 as plain } from '../../../shared/teachers/names-v1';
@@ -33,10 +34,12 @@ import {
   DeskStatV1,
 } from '../../shared/ui/desk-v1';
 import { goToHashV1 } from '../../platform/back-closes-overlay-v1';
+import { whyOf } from '../cloud/cloud-server';
 import {
   bringAfar,
   comingHand,
   endsFiles,
+  fileAsked,
   filesHand,
   filesTold,
   type FilesAnswer,
@@ -107,14 +110,20 @@ import { headlineOf, type Draws } from './living/drawn';
 import { isOfIt } from './living/guide';
 import { actionNow, openAnswer, shownNow, tellBesides, useAnswer } from './living/steps';
 import {
+  asSaid,
+  isToBring,
   lookAsked,
   sheetAfter,
   sheetTold,
+  spotAt,
   toldLesson,
   toldPast,
   toldStory,
   wantsPast,
+  type Brought,
 } from './lesson/by-hand';
+import { BetterPhoto, drawFor } from './lesson/draws';
+import { figureInCloud, NoFigure } from './lesson/figure-store';
 import { nextIn } from './lesson/folder';
 import { laidOut, passesOne, type Look } from './lesson/paper';
 import {
@@ -563,6 +572,9 @@ const briefOf = (action: AssistantActionV1): AssistantActionV1 => {
 /** What was there before is kept, and is never written again. */
 const USE_UNDO =
   'Não escrevi nada: ele quer o que já estava na folha, e isso está guardado. Use undo, uma vez para cada mudança. Só chame lesson de novo se ele pediu também algo novo.';
+const PICK = 'Escolha a figura.';
+/** What the robot draws goes on to the end. */
+const NEVER = new AbortController().signal;
 const USE_LESSON =
   'Não abri o cartão: ele não disse valor nem dia, e isto é a coluna onde a nota entra. Falou em nota ou coluna? Chame activity de novo. Disse o que o aluno vai ler, responder ou fazer no papel? É lesson, com o assunto. Não disse nem uma coisa nem outra? Pergunte com ask se é a coluna de atividade ou uma atividade de sala, no Laboratório.';
 const IS_DONE =
@@ -1993,7 +2005,7 @@ export function useAssistant({
       case 'lesson':
         return sentToSheet(text, { ...read, did }, isSpoken);
       case 'sheet':
-        return inSheet(text, { ...read, did });
+        return inSheet(text, { ...read, did }, isSpoken);
       case 'note':
         if (!SCHOOL.assistant.keeps) return fail(NOT_KEPT, read, true);
         setAnswer({ kind: 'said', line: NOTED, mood: 'cheer', read: true });
@@ -2318,18 +2330,77 @@ export function useAssistant({
     if (Object.keys(look).length) return { ...layOut(look), did: read.did };
     return key ? cameOf('', read, true) : null;
   };
-  /** What was dictated goes in the sheet as it is, and what is wrong there is put right, with the way back. */
-  const inSheet = async (text: string, read: Read & { did: ActionV1<'sheet'> }): Promise<Came> => {
+  /** The figures that Claude said which are, out of the Nuvem, and the ones it is to draw; and what there is to say of
+   * them. */
+  const bringFigures = async (put: ActionV1<'sheet'>['put'], isSpoken: boolean) => {
+    const { sheet, about } = lesson.now();
+    const told: string[] = [];
+    let cost = 0;
+    const bring = async (given: SheetPieceV1): Promise<[SheetPieceV1, FigureV1]> => {
+      const { n, after, figure } = given;
+      if (figure?.file) {
+        setAnswer({ kind: 'reading', line: 'Buscando', of: 'a figura na Nuvem' });
+        const thing = fileAsked(figure.file);
+        if (!thing) throw new NoFigure('Essa imagem não está na lista. Procure de novo.');
+        return [given, await figureInCloud(thing)];
+      }
+      setAnswer({ kind: 'reading', line: 'Desenhando', of: 'na folha' });
+      const { beside } = spotAt(sheet, after, figure?.at);
+      const place = { beside, instead: sheet[n - 1]?.id };
+      const text = figure!.draw!;
+      const drawn = await drawFor({ sheet, about }, place, { text, isSpoken }, NEVER);
+      told.push(drawn.line);
+      cost += drawn.cost;
+      return [given, drawn.figure];
+    };
+    const some = put.filter(({ is, figure }) => is === 'figure' && (figure?.file || figure?.draw));
+    const brought: Brought = new Map(await Promise.all(some.map(bring)));
+    return { brought, told: told.filter(Boolean).join(' '), cost };
+  };
+  /** What was dictated goes in the sheet as it is, and what is wrong there is put right, with the way back. A figure that
+   * nobody said which is, the teacher chooses. */
+  const inSheet = async (
+    text: string,
+    read: Read & { did: ActionV1<'sheet'> },
+    isSpoken: boolean,
+  ): Promise<Came> => {
     const looked = backInStory(read) ?? onlyLooks(read);
     if (looked) return looked;
-    const { title, put, drop, worth } = read.did;
+    const { title, drop, worth } = read.did;
+    const isToPick = (one: SheetPieceV1) =>
+      isToBring(one) && !one.figure?.file && !one.figure?.draw;
+    const put = read.did.put.filter((one) => !isToPick(one));
+    const came = await bringFigures(put, isSpoken).catch((cause: unknown) => {
+      if (cause instanceof BetterPhoto)
+        return `${cause.message} (procure com figure.find: “${cause.find}”)`;
+      return cause instanceof NoFigure ? cause.message : whyOf(cause);
+    });
+    if (typeof came === 'string') return fail(came, read, true);
+    const { brought } = came;
     const { sheet, about, term } = lesson.now();
     const isNew = !sheet.length;
+    const waits = read.did.put.filter(isToPick);
+    const choose = () => {
+      goToHashV1('#folha');
+      // Of the last question when it says no piece: also of one that was just written.
+      const now = lesson.now().sheet;
+      const spotOf = (one: SheetPieceV1) => {
+        const { n, after, figure } = one;
+        const more = { find: figure?.find, as: asSaid(one) };
+        if (n) return { beside: null, instead: sheet[n - 1]?.id, ...more };
+        return { ...spotAt(after ? sheet : now, after, figure?.at), ...more };
+      };
+      lesson.pick(waits.map(spotOf));
+      note(PICK, 'show');
+      return cameOf(PICK, read, true);
+    };
+    if (waits.length && !isNew && !title && !worth && !put.length && !drop.length) return choose();
     const place = isNew ? placeFor() : null;
     const its = SCHOOL.classes.find(({ id }) => id === about) ?? group;
     const named = title && titleAs(title, place?.of ?? { group: its, term });
-    const after = sheetAfter(sheet, { title: named, put, drop, worth });
-    if ('why' in after && !(isNew && named && !put.length)) return fail(after.why, read, true);
+    const after = sheetAfter(sheet, { title: named, put, drop, worth }, brought);
+    const isBare = isNew && !put.length && (named || waits.length > 0);
+    if ('why' in after && !isBare) return fail(after.why, read, true);
     goToHashV1('#folha');
     const pieces = 'sheet' in after ? after.sheet : [];
     const going = place
@@ -2349,11 +2420,13 @@ export function useAssistant({
         return { line: why ? `Desfiz, mas na Nuvem ficou. ${why}` : 'Desfiz.' };
       },
     });
-    const line = put.length ? 'Escrevi na folha.' : 'Mudei a folha.';
+    if (waits.length) return choose();
+    const done = put.length ? 'Escrevi na folha.' : 'Mudei a folha.';
+    const line = came.told || done;
     setAnswer({ kind: 'said', line, mood: 'show', action: undoing(entry) });
     rememberWritten(text, line, isNew);
     if (going) void tellFiled(going, line);
-    return cameOf(line, read, true);
+    return cameOf(line, { ...read, cost: read.cost + came.cost }, true);
   };
   /** One of the ways that are offered, which Claude took the answer for. What saves, or has no way back, is for a yes. */
   const chosen = (n: number): Card | string => {
@@ -2754,6 +2827,8 @@ export function useAssistant({
     rest,
     choose,
     /** A change in the sheet of a lesson, by a touch on it. */
+    /** What there is to say of what the teacher did with a finger. */
+    tellLine: (line: string) => note(line, 'show', true),
     askLesson: (text: string) =>
       void ask(text, {
         act: () => writeLesson(text, { isSpoken: false, isNew: false }),
