@@ -1,5 +1,5 @@
 import { Surface } from '@heroui/react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { DeskChoiceV1 } from '../../shared/ui/desk-v1';
 import { GradesPhone } from '../grades';
 import {
@@ -131,6 +131,8 @@ export function ClassroomPage({
   lens,
   lensNow,
   onLens,
+  sought,
+  onFound,
   shown,
   review,
 }: ClassPageProps &
@@ -140,12 +142,20 @@ export function ClassroomPage({
     /** What the room is seen by at this moment: nothing is lit while the camera flies. */
     lensNow: Lens;
     onLens: (lens: Lens) => void;
+    /** Who the room was opened to show, until the next touch. */
+    sought: string | null;
+    onFound: () => void;
     shown: Shown | null;
     /** The grades that wait, one by one, in place of how the class is. */
     review: ReactNode;
   }>) {
   /** Whose name the mouse is over in the panel. */
   const [pointed, setPointed] = useState<string | null>(null);
+  useEffect(() => {
+    if (!sought) return;
+    document.addEventListener('click', onFound, { capture: true, once: true });
+    return () => document.removeEventListener('click', onFound, { capture: true });
+  }, [sought]);
   /** Of the paper whose grades wait: it is beside them, and not the room. */
   const pictures = (review && shown?.pictures) || [];
   let side = studentPanel;
@@ -216,7 +226,7 @@ export function ClassroomPage({
             lens={lensNow}
             part={part}
             chosen={studentId}
-            pointed={pointed}
+            pointed={pointed ?? sought}
             onStudent={onStudent}
             phone={phone}
             shown={shown}

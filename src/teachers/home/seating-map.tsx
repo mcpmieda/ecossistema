@@ -13,7 +13,7 @@ import { subjectName } from '../subjects';
 import { Face } from '../ui';
 import { RoomPicture, RoomScreen, useStage } from './room';
 import star from './assets/estrela-xerife.webp';
-import { planOf, seatsFor, type Point } from './plans';
+import { besideSeats, roomOn, seatsFor, type Point } from './plans';
 import {
   arranges,
   freeDesks,
@@ -30,13 +30,6 @@ import { nameIn } from './standing';
 
 /** From this many px a press on a student is a drag. */
 const DRAG_FROM = 6;
-/** Seats and rows each arrow goes. */
-const ARROWS: Record<string, readonly [seats: number, rows: number]> = {
-  ArrowLeft: [-1, 0],
-  ArrowRight: [1, 0],
-  ArrowUp: [0, -1],
-  ArrowDown: [0, 1],
-};
 type Drag = { student: string; at: Point; over: number | null };
 
 /** The seat nearest to a point of the stage, both in %; none well outside the room. */
@@ -60,7 +53,8 @@ function sharedTold([first, ...more]: readonly (readonly string[])[]): string {
  * Where each student sits, arranged by the godparents of the class: dragged with the finger or the mouse, or
  * by choosing a student and then a seat, which also works from the keyboard. On a seat with somebody both stay, and
  * the floor is yellow until one of them goes to another. Every other teacher only looks at it. The room is the class's
- * own, and whoever enrols shows up on a free seat. No grade is shown here.
+ * own, seen from its door as in the Sala (owner request of 01/01/2027), and whoever enrols shows up on a free seat. No
+ * grade is shown here.
  */
 export function SeatingMap({
   group,
@@ -86,10 +80,11 @@ export function SeatingMap({
 }>) {
   const isMine = arranges(group);
   const { across, sheriff } = desks;
-  const view = planOf(group.room, 'above');
+  const view = roomOn(phone, group.room);
   const { seats: seating } = arrangement;
   const seats = seatsFor(view, seating.length);
   const kept = seats[sheriff]!;
+  const { right, down } = besideSeats(seats);
   const { stage, scale } = useStage(phone ? 0.39 : 0.9);
   /** The student chosen to change places. */
   const [held, setHeld] = useState<string | null>(null);
@@ -164,13 +159,18 @@ export function SeatingMap({
       setDrag(null);
       return;
     }
-    const step = ARROWS[event.key];
+    const arrows: Record<string, number> = {
+      ArrowLeft: -right.step,
+      ArrowRight: right.step,
+      ArrowUp: -down.step,
+      ArrowDown: down.step,
+    };
+    const step = arrows[event.key];
     if (!step) return;
     event.preventDefault();
-    const [seat, row] = step;
-    const next = reached + seat + row * across;
-    // Left and right stop at the end of the row.
-    if (seat && Math.floor(next / across) !== Math.floor(reached / across)) return;
+    const next = reached + step;
+    // From seat to seat of a row, it stops at the end of it.
+    if (Math.abs(step) === 1 && Math.floor(next / across) !== Math.floor(reached / across)) return;
     event.currentTarget.closest('ol')?.querySelectorAll('button')[next]?.focus();
   };
 
@@ -199,7 +199,7 @@ export function SeatingMap({
           </h1>
           <div className="tr-about">
             <strong>Mapa de Sala</strong>
-            <p>visto do fundo da sala</p>
+            {group.room ? <p>Sala {group.room}</p> : null}
           </div>
           {isMine ? (
             <div className="tm-actions">
@@ -242,8 +242,8 @@ export function SeatingMap({
               aspectRatio: `${view.width} / ${view.height}`,
               '--scale': scale,
               '--ratio': view.width / view.height,
-              /** From one row to the next, where they are closest. */
-              '--row': seats[across]![1] - seats[0]![1],
+              '--near-x': right.near,
+              '--near-y': down.near,
             } as CSSProperties
           }
         >
@@ -303,7 +303,7 @@ export function SeatingMap({
                 <li
                   key={there[0]!.id}
                   className="tm-together"
-                  style={{ left: `${x}%`, top: `${y}%`, zIndex: seating.length }}
+                  style={{ left: `${x}%`, top: `${y}%`, zIndex: 101 }}
                 >
                   {/* There is no room for the names, which are said under the room. */}
                   <span>{there.length} alunos</span>
@@ -326,7 +326,13 @@ export function SeatingMap({
                   data-moving={isMoving}
                   data-dragged={dragged}
                   data-shares={there.length > 1 && !dragged}
-                  style={{ left: `${x}%`, top: `${y}%`, zIndex: isMoving ? 50 : seat, ...among }}
+                  style={{
+                    left: `${x}%`,
+                    top: `${y}%`,
+                    // Who is nearer is over who is behind.
+                    zIndex: isMoving ? 102 : Math.round(y),
+                    ...among,
+                  }}
                 >
                   <Face student={student} size="sm" />
                   <span>{nameOf(student)}</span>

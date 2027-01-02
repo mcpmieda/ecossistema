@@ -555,10 +555,6 @@
   opacity: 0;
   transition: none;
 }
-/* From above, the board is right under the top of the wall. */
-.tm-stage {
-  --up: -12px;
-}
 .tr-school {
   position: absolute;
   z-index: -1;
