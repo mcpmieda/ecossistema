@@ -445,8 +445,12 @@ const WORK_FIRST = 'Antes, grave ou cancele a atividade nova.';
 const NO_GRADES = 'A escola desligou o lançamento de notas por aqui.';
 const BACK = [/^(desfa\w*|volta atras)( tudo| isso)?$/u, AS_IT_WAS];
 /** "Não é isso, desfaz", with why before it. "Não desfaz" is not to. */
-const COMPLAINT =
-  /^(?:(?:nao (?:e|era|foi) (?:isso|ess[ea]|assim)|nada disso|(?:ta |esta |ficou )?(?:errad[oa]|ruim|pior)) )+(?=desfa|volta atras)/u;
+const WRONG = [
+  'nao (?:e|era|foi) (?:isso|ess[ea]|assim)',
+  'nada disso',
+  '(?:(?:ta|esta|ficou) )?(?:errad[oa]|ruim|pior)',
+].join('|');
+const COMPLAINT = new RegExp(`^(?:(?:${WRONG}) )+(?=desfa|volta atras)`, 'u');
 const REDO = [/^(refaz|refac[ao]|refazer)( isso)?$/u];
 /** "Fecha isso", "fecha a ficha dele". */
 const OF_IT = 'isso|ai|el[ea]|del[ea]|daqui|d?[ao]|ess[ea]|resposta|tela|pagina|ficha';
