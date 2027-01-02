@@ -8,6 +8,7 @@ import {
 import { PACES_V1, type PaceV1 } from '../../../../shared/teachers/robot-voice-v1';
 import { firstWord, SCHOOL } from '../../school';
 import { sayAloud } from '../../server';
+import { isApplePhone } from '../device';
 import { echoOf, type Echo } from './echo';
 import { wordsIn, type AloudOrder } from './orders';
 import { play, soundIn, type Playing } from './sound';
@@ -34,6 +35,9 @@ export type Mouth = {
   isAnswer: (text: string) => boolean;
   /** To be called at a touch: no browser lets a page speak before one. */
   wake: () => void;
+  /** To be called at every touch until it tells that the browser's voice is free: an iPhone keeps it until something is
+   * said within a touch, and what the robot says comes later. */
+  free: () => boolean;
   say: (phrase: AloudV1) => void;
   /** Asks for the sound of what is about to be said, while the page is still being drawn. */
   bring: (phrase: AloudV1 | undefined) => void;
@@ -107,6 +111,7 @@ export function mouthOf(): Mouth {
   let echo: Echo | null = null;
   let isSpeaking = false;
   let away = -AWAY_MS;
+  let isFree = !isApplePhone() || !('speechSynthesis' in window);
   /** Until when it takes to say it, and then until the room is quiet. */
   let timer = 0;
   let late = 0;
@@ -214,6 +219,14 @@ export function mouthOf(): Mouth {
     wake: () => {
       context ??= new AudioContext();
       if (context.state === 'suspended') void context.resume();
+    },
+    free: () => {
+      if (isFree) return true;
+      // Nothing to be said never gets to the voice: it ends at once, and only when the touch was a good one.
+      const nothing = new SpeechSynthesisUtterance('');
+      nothing.onend = () => (isFree = true);
+      speechSynthesis.speak(nothing);
+      return isFree;
     },
     bring(phrase) {
       if (!phrase || !this.isOn) return;
