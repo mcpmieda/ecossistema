@@ -121,8 +121,8 @@ it('does at once what changes nothing, and again when more of it is said', async
   say('as notas');
   await wait(450);
   expect(taken()).toEqual(['as notas']);
-  // It may go on: nothing is over yet, nor is the field seen to fill, as it is not between two words.
-  expect([live.current.look.step, ears.next.mock.calls.length]).toEqual(['hearing', 0]);
+  // It may go on: nothing is over yet.
+  expect([live.current.look.step, ears.next.mock.calls.length]).toEqual(['writing', 0]);
   say('as notas dele');
   await wait(300);
   expect([live.current.look.step, live.current.look.text]).toEqual(['hearing', 'as notas dele']);

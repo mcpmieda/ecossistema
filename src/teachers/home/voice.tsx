@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import type { AssistantEarsV1 } from '../../../shared/teachers/assistant-v1';
 import type { Dictation } from './dictation';
 import { asAsked } from './question-mark';
-import { checksFor, drawn, heldLook, SEEN_MS, UNSEEN, useLook, type SpokenLook } from './spoken';
+import { checkedAt, drawn, heldLook, SEEN_MS, UNSEEN, useLook, type SpokenLook } from './spoken';
 
 /** Less than this is a touch and not a held button. With nothing said, it still is one for as long again: nobody
  * touches a phone that fast. */
@@ -166,7 +166,7 @@ export function useVoice(dictation: Dictation | null, told: Told) {
       if (times !== seen.current.times) return;
       if (!isDone) return see(UNSEEN);
       go('answered');
-      const left = from + checksFor(dictation.ears, text) - performance.now();
+      const left = checkedAt(dictation.ears, text, from) - performance.now();
       seen.current.leaves = window.setTimeout(() => {
         go('gone');
         seen.current.leaves = window.setTimeout(() => see(UNSEEN), SEEN_MS);

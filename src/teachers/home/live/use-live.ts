@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AssistantEarsV1 } from '../../../../shared/teachers/assistant-v1';
-import { checksFor, drawn, liveLook, SEEN_MS, UNSEEN, useLook } from '../spoken';
+import { checkedAt, drawn, liveLook, SEEN_MS, UNSEEN, useLook } from '../spoken';
 import { chime } from './chime';
 import type { Heard, LiveEars, Lost } from './ears';
 import type { LiveRead } from './take';
@@ -72,7 +72,7 @@ export function useLive(ears: LiveEars | null, told: Told) {
     /** Something was said, and it was neither taken nor found to be nothing. */
     isOwed: false,
     /** What was taken is there to be checked, until it was answered and for a while: of when somebody last spoke. */
-    said: null as { text: string; voice: number; leaves: number } | null,
+    said: null as { text: string; voice: number; after: number; leaves: number } | null,
     /** Since when the microphone is closed. */
     closed: Infinity,
   });
@@ -102,10 +102,11 @@ export function useLive(ears: LiveEars | null, told: Told) {
     const before = taken.text && began - taken.at < SAME_MS ? taken.text : null;
     const sinceLast = began - now.current.asked;
     now.current.done = heard;
-    const own = { text: said, voice, leaves: Infinity };
+    const from = performance.now();
+    const after = from - voice;
+    const own = { text: said, voice, after, leaves: Infinity };
     now.current.said = own;
     now.current.isOwed = false;
-    const checked = performance.now() + checksFor(ears!.ears, said);
     setStep('listening');
     const spoken = {
       ears: ears!.ears,
@@ -113,7 +114,7 @@ export function useLive(ears: LiveEars | null, told: Told) {
       others,
       dropped,
       spoken: Math.round(voice - began),
-      quiet: Math.round(performance.now() - voice),
+      quiet: Math.round(after),
     };
     const instead = done?.text ?? null;
     const take = async () => {
@@ -126,7 +127,7 @@ export function useLive(ears: LiveEars | null, told: Told) {
       take()
         .catch((cause: unknown) => console.error(cause))
         .finally(() => {
-          own.leaves = Math.max(checked, performance.now());
+          own.leaves = checkedAt(ears!.ears, said, from);
         });
     queue.current = queue.current.then(() => Promise.race([next(), late()]));
   };
@@ -173,6 +174,7 @@ export function useLive(ears: LiveEars | null, told: Told) {
         said: now.current.said && {
           text: said!.text,
           isLast: said!.voice === voice,
+          after: said!.after,
           left: said!.leaves - at,
         },
       }),

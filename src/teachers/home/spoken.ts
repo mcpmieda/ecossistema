@@ -41,9 +41,13 @@ export const FILLS_MS = 450;
 const RESTS_MS: Record<AssistantEarsV1, number> = { browser: 500, cloudflare: PAUSE_MS };
 /** Two frames of a slow phone. */
 const DRAWN_MS = 40;
-/** How long what was said takes to be checked. In the browser it was read as it came. */
-export const checksFor = (ears: AssistantEarsV1, text: string): number =>
-  ears === 'browser' ? 1200 : Math.min(3000, 1000 + 45 * text.length);
+/** And what was said stays for this long beside its answer. */
+const STAYS_MS = 800;
+/** When what was said `from` then on, and is answered now, was checked. In the browser it was read as it came. */
+export const checkedAt = (ears: AssistantEarsV1, text: string, from: number): number => {
+  const reads = ears === 'browser' ? 1200 : Math.min(3000, 1000 + 45 * text.length);
+  return Math.max(from + reads, performance.now() + STAYS_MS);
+};
 
 const TAKEN: ReadonlySet<SpokenLook['step']> = new Set(['said', 'answered', 'gone']);
 /** What came all at once is there to be read before the page goes on to answer it, which may take the whole of the phone. */
@@ -77,22 +81,21 @@ type Live = {
   text: string;
   acts: number;
   /** What was taken and is still there, if it is what was last said, and for how much longer: until it is answered
-   * nobody knows. */
-  said: { text: string; isLast: boolean; left: number } | null;
+   * nobody knows. It was taken after this much silence (`after`). */
+  said: { text: string; isLast: boolean; after: number; left: number } | null;
 };
-/** Live: what was taken at once goes on being seen as what comes later does, heard, then going and then gone. */
+/** Live: the field fills up in the silence that there is until what was said is taken and, when it is taken sooner, as it
+ * is. */
 export function liveLook({ ears, step, isOwed, quiet, text, acts, said }: Live): SpokenLook {
   const seen = { text: '', fillsIn: 0, isVoice: ears === 'cloudflare' };
   if (step === 'off' || step === 'opening' || step === 'paused') return { ...seen, step };
   const rests = RESTS_MS[ears];
-  if (isOwed || said?.isLast) {
-    // Who speaks again before the answer sees both: what was said, and the voice.
-    if (quiet < rests) return { ...seen, step: 'hearing', text: text || (said?.text ?? '') };
-    if (isOwed || quiet < rests + FILLS_MS) {
-      const fillsIn = Math.max(FILLS_MS, acts - rests);
-      return { ...seen, step: 'writing', text: isOwed ? text : said!.text, fillsIn };
-    }
-  }
+  // Who speaks again before the answer sees both: what was said, and the voice.
+  if (isOwed && quiet < rests)
+    return { ...seen, step: 'hearing', text: text || (said?.text ?? '') };
+  if (isOwed) return { ...seen, step: 'writing', text, fillsIn: Math.max(FILLS_MS, acts - rests) };
+  if (said?.isLast && quiet < Math.min(said.after, rests) + FILLS_MS)
+    return { ...seen, step: 'writing', text: said.text, fillsIn: FILLS_MS };
   if (said) {
     const answered = said.left > 0 ? 'answered' : 'gone';
     return { ...seen, step: said.left === Infinity ? 'said' : answered, text: said.text };

@@ -193,7 +193,7 @@ Como o do WhatsApp: segurar grava, soltar envia, arrastar para a esquerda cancel
 |---|---|
 | Toque rápido | ensina a segurar, e onde fica a voz ao vivo (abaixo) |
 | Solta no meio da última palavra | ouve mais 0,3 s antes de parar |
-| Pausa longa, no Android | o navegador para sozinho; o botão fica branco até ele voltar a ouvir |
+| Pausa longa, no Android | o navegador para sozinho; se não voltar a ouvir em 0,6 s, o botão fica branco até voltar |
 | Arrasta para a esquerda até o fim | cancela na hora, sem esperar o navegador |
 | Arrasta para a esquerda, até a metade, e solta | não envia: o que foi dito fica na caixa |
 | O celular tira o dedo (aviso, gesto) | trava, em vez de enviar; no caminho de cancelar, fica na caixa |
@@ -204,6 +204,23 @@ Como o do WhatsApp: segurar grava, soltar envia, arrastar para a esquerda cancel
 | Primeira vez | o toque só pede a permissão, e a gravação começa no seguinte |
 | O navegador demora a começar e não perguntou nada (iPhone) | começa travada, porque não se sabe se o dedo ainda está lá |
 | "Bloquear" no aviso do navegador | só o professor libera, no próprio navegador: nenhum site pode perguntar de novo |
+
+### O que a caixa mostra da fala (BN-DEC-224)
+
+Decidido num lugar só, `spoken.ts`, para o botão de segurar e para o ao vivo, a partir de quem escreve (`ears`). O desenho está em `spoken-field.tsx` e `spoken.css`.
+
+| Passo (`step`) | Cloudflare | Navegador |
+|---|---|---|
+| `hearing`, alguém fala | onda pelo volume da voz, sem texto | as palavras, conforme chegam |
+| `writing`, calou | o vermelho enche e fica: "Escrevendo…" | o vermelho enche por baixo do texto |
+| `said`, foi pedido | o texto entra inteiro | o mesmo texto fica |
+| `answered`, há resposta | fica de 1 a 3 s, conforme o tamanho, e some devagar | fica 1,2 s, e some devagar |
+
+- **Quem mostra não manda.** A fala é pedida no mesmo instante de antes (`turn.ts`); o vermelho e o texto seguem o próprio tempo. Não ponha espera de tela no caminho do pedido.
+- **Nada aparece por menos de 0,25 s** (`useLook`): o que muda antes disso espera, e só o último vale. Tocar, desligar, pausar e a resposta não esperam.
+- **O texto que chega inteiro é desenhado 0,04 s antes de a página responder** (`drawn`): entender a primeira pergunta pode prender um celular fraco, e sem isso o texto só aparecia junto com a resposta.
+- **Falar de novo enquanto a anterior é escrita** mostra a onda; o que já foi escrito fica atrás dela.
+- **O volume não passa pelo React:** `onVolume` (`recording.ts`) muda só a altura da onda, sem redesenhar nada. Com movimento reduzido não há onda, e a caixa diz "Ouvindo…".
 
 ### A voz ao vivo (BN-DEC-193 e BN-DEC-205)
 
@@ -217,7 +234,7 @@ No menu do clipe, "Voz ao vivo" abre a conversa contínua: o professor fala um p
 | `take.ts` | o que se faz com cada fala |
 | `chime.ts` | o som único de quando liga |
 | `use-live.ts` | o relógio: uma fala por vez, na ordem, sem esperar pela que foi à IA; o pedido que continua é refeito no lugar do que já saiu (`instead`); 2 minutos sem pedido encerram, com aviso aos 90 segundos |
-| `live-field.tsx` | o vermelho que enche o campo enquanto o silêncio corre e termina junto com a ação, e os botões Pausar e Desligar |
+| `live-field.tsx` | os botões Pausar e Desligar; o que se vê no campo está em `spoken.ts`, acima |
 
 - **A página decide se entendeu** com as mesmas regras de sempre (`readLive`, em `assistant.tsx`), sem fazer nada. O que ela entende, obedece; o que não entende vai à IA. Enquanto a pessoa ainda fala, as imagens da sala da turma que ela disse já vêm (`bringRoom`, em `plans.ts`); as notas de todas as turmas já estão na página.
 - **Pergunta sobre a tela,** em três lugares:
