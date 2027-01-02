@@ -1,7 +1,9 @@
 /* The Mapa de Sala: the seats over the picture of the room, and the students over the seats. */
 .tm-stage {
+  /* From a seat to the one beside it and to the one under it, where they are closest. */
+  --side: calc(10px * var(--near-x) * var(--scale));
+  --row: calc(10px * var(--near-y) * var(--scale) / var(--ratio));
   --face: clamp(24px, 34px * var(--scale), 32px);
-  --desk: calc(106px * var(--scale));
 }
 .tm-actions {
   display: flex;
@@ -30,9 +32,10 @@
 }
 .tm-seats button {
   position: absolute;
-  width: var(--desk);
-  height: calc(58px * var(--scale));
-  border-radius: 16px;
+  /* No larger: over the name of who is behind, it would take the finger. */
+  width: calc(var(--side) * 0.94);
+  height: calc(var(--row) * 0.94);
+  border-radius: 14px;
   cursor: pointer;
   translate: -50% -46%;
   transition:
@@ -83,7 +86,7 @@
 }
 /* Side by side, all of them over their own desk, and their names together under them. */
 .tm-students li[data-shares='true'] {
-  --room: calc(var(--desk) / var(--among));
+  --room: calc(var(--side) / var(--among));
   --head: min(var(--face), var(--room));
 
   translate: calc(min(var(--room), var(--face) * 1.15) * var(--from-middle)) 0;
@@ -122,6 +125,11 @@
 }
 .tm-students .avatar__fallback {
   font-size: min(12px, var(--head) * 0.42);
+}
+.tm-students li > span + span {
+  max-width: calc(var(--side) + 14px);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .tm-students li > span + span,
 .tm-students .tm-together > span {
@@ -168,26 +176,15 @@
   .tm-actions .button {
     min-height: 40px;
   }
-  /* As high as from one row to the next: over the name of who is behind, it would take the finger. */
-  .tm-seats button {
-    width: var(--desk);
-    height: calc(10px * var(--row) * var(--scale) / var(--ratio));
-    border-radius: 12px;
-    translate: -50% -41%;
-  }
-  /* A face and its name take what there is from one row to the next. */
+  /* A face and its name take what there is from one seat to the next. */
   .tm-stage {
-    --face: clamp(16px, 6.6px * var(--row) * var(--scale) / var(--ratio), 25px);
-    --desk: calc(138px * var(--scale));
+    --face: clamp(16px, min(var(--row) * 0.66, var(--side) * 0.74), 25px);
   }
   .tm-students li > span + span,
   .tm-students .tm-together > span {
-    max-width: 58px;
-    overflow: hidden;
-    padding: 0 5px;
+    padding: 0 3px;
     margin-top: -5px;
-    font-size: clamp(8.5px, var(--face) * 0.42, 10px);
-    text-overflow: ellipsis;
+    font-size: clamp(8.5px, var(--side) * 0.26, 10px);
   }
   .tm-students .tm-together > span {
     margin-top: calc(var(--face) * 0.38 - 5px);

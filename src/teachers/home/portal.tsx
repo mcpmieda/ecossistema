@@ -338,6 +338,8 @@ export function HomePortal({
   const bars = useBarsHeight();
   /** The student who opens with the page the teacher is going to. */
   const coming = useRef<string | null>(null);
+  /** The student the room was opened to show: the light is on them, and no card is over it. */
+  const [sought, setSought] = useState<string | null>(null);
   const group = classOf(classId);
   const here = termOf(classId);
   const left = marks.gone[classId]!;
@@ -536,6 +538,7 @@ export function HomePortal({
     // What the robot said was of the class that was there.
     assistant.close();
     setStudentId(null);
+    setSought(null);
     if (lens === 'regua') setLens('todos');
     showClass(id);
   };
@@ -688,7 +691,10 @@ export function HomePortal({
       const next = tabNow();
       setTab(next);
       if (location.hash === ROBOT) setCalls((before) => before + 1);
-      if (next !== 'sala') stopFlight.current();
+      if (next !== 'sala') {
+        stopFlight.current();
+        setSought(null);
+      }
       setStudentId(coming.current);
       coming.current = null;
       setOneByOne(null);
@@ -745,8 +751,10 @@ export function HomePortal({
             onOpen={(id, page, who, of) => {
               pickClass(id);
               if (of) pickTerm(SCHOOL.terms.find((one) => one.id === of));
-              setStudentId(who);
-              coming.current = who;
+              const isSought = phone && page === 'sala';
+              coming.current = isSought ? null : who;
+              setStudentId(coming.current);
+              if (isSought) setSought(who);
               go(page);
             }}
           />
@@ -761,6 +769,8 @@ export function HomePortal({
             onLens={pickLens}
             onMark={setPartId}
             onStudent={pickStudent}
+            sought={sought}
+            onFound={() => setSought(null)}
             shown={shownHere}
             review={
               shownHere && shownHere.marks.size + shownHere.wrong.size > 0 ? (
