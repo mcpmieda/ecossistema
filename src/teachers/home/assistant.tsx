@@ -2866,7 +2866,8 @@ export function useAssistant({
     if (!SCHOOL.cloud)
       return { ...cameOf('', UNREAD, false), told: 'A Nuvem ainda não está ligada.' };
     call.current = null;
-    goToHashV1('#nuvem');
+    // Open already, it stays in the folder where it is.
+    if (!filesHand()) goToHashV1('#nuvem');
     const hand = filesHand() ?? (await comingHand());
     const asks = { isSpoken: how === 'heard', isInstead, by: 'claude' } as const;
     const told = hand && (await filesIn(withNames(wish, grades), asks, hand, signal));

@@ -305,7 +305,10 @@ export function useFilesRobot(files: Files): void {
           expect: (next) => {
             expected = next;
           },
-          choose: (label) => take(label, { isSpoken: false, by: 'claude' }),
+          // The words of the page itself: it knows them nearly always.
+          choose: async (label) =>
+            (await take(label, { isSpoken: false, by: 'page' })) ??
+            take(label, { isSpoken: false, by: 'claude' }),
           opensToEdit,
           arrives: (trail) => {
             there = trail;

@@ -33,6 +33,8 @@ const day = or(z.string().refine(isDay), '').catch('');
 const dayIfAny = or(z.string().refine(isDay), undefined).catch(undefined);
 const measure = { of: z.enum(MEASURES_V1), part: words };
 
+/** Until the page asked no more which of the two it was, a `doubt` was told too. */
+const written = or(z.enum(['', ...LESSON_KINDS_V1]), '' as const).catch('');
 const KINDS = {
   students: z.object({
     do: z.literal('students'),
@@ -136,8 +138,7 @@ const KINDS = {
   }),
   lesson: z.object({
     do: z.literal('lesson'),
-    // Until the page asked no more which of the two it was, a `doubt` was told too.
-    of: or(z.enum(['', ...LESSON_KINDS_V1]), '' as const).catch(''),
+    of: written,
     title: or(z.string(), undefined),
     wish: or(z.string(), undefined),
     classes: or(z.array(z.string()), undefined),

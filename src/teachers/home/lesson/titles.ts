@@ -87,7 +87,7 @@ export const termIn = (title: string): number | null => {
 export const termOfPlace = (place: string): number | null =>
   place.split(' › ').reduceRight<number | null>((found, name) => found ?? termIn(name), null);
 const SHORT = new RegExp(
-  String.raw`^(?:(${ORDINAL}) )?(atividade|avaliacao) d[eo] (${ORDINAL}) trimestre$`,
+  `^(?:(${ORDINAL}) )?(atividade|avaliacao) d[eo] (${ORDINAL}) trimestre$`,
   'u',
 );
 /** "II atividade do I trimestre", as it is on a button, is the school's own title; any other is as it was said. */
