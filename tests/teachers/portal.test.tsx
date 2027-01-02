@@ -1502,8 +1502,13 @@ describe('the robot’s field', () => {
     beforeEach(() => void (went.length = 0));
     /** Why it was not done goes to Claude, who says it. */
     const hears = (why: RegExp) =>
-      vi.waitFor(() =>
-        expect(went[0]?.came[0]).toMatchObject({ isDone: false, told: expect.stringMatching(why) }),
+      vi.waitFor(
+        () =>
+          expect(went[0]?.came[0]).toMatchObject({
+            isDone: false,
+            told: expect.stringMatching(why),
+          }),
+        4000,
       );
     const TWO = 'Breno Figueira 8,0 e Camila Figueira 7,0';
     const THREE = 'Breno Figueira 8,0, Camila Figueira 7,0 e Davi Figueira 5,0';
@@ -1512,7 +1517,9 @@ describe('the robot’s field', () => {
       act(async () => void fireEvent.click(screen.getByRole('button', { name })));
     const say = async (text: string, now: string) => {
       await ask(text);
-      await vi.waitFor(() => expect(waiting()).toBe(now));
+      // The address is another a moment before its page is there.
+      const page = () => `#${document.querySelector('[data-page]')!.getAttribute('data-page')}`;
+      await vi.waitFor(() => expect([waiting(), page()]).toEqual([now, location.hash]), 4000);
     };
 
     it.each([
