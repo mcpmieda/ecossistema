@@ -37,7 +37,7 @@ export function useClearOfKeyboard(): void {
       const hidden = bottom + UNDER - (glass.offsetTop + glass.height);
       if (hidden > 0) scrollBy({ top: hidden, behavior: 'instant' });
     };
-    const moved = () => page.hasAttribute('data-keyboard') && place();
+    const moved = () => page.dataset.keyboard !== undefined && place();
     glass.addEventListener('resize', clear);
     glass.addEventListener('scroll', moved);
     document.addEventListener('focusin', clear);
