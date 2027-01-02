@@ -1,0 +1,4 @@
+html, body { margin: 0; height: 100%; background: #14161c; }
+main { position: fixed; inset: 0; margin: auto; max-width: 100vw; max-height: 100vh; }
+main.wide { aspect-ratio: 16 / 9; width: min(100vw, 177.78vh); }
+main.tall { aspect-ratio: 9 / 16; width: min(100vw, 56.25vh); }

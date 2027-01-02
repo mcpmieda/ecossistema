@@ -1,0 +1,61 @@
+<svg viewBox="0 0 1600 900" role="img" aria-label="Trabalhadores puxam um bloco por uma rampa de inclinação regulável">
+  <style>
+    text{font-family:"Trebuchet MS",Verdana,sans-serif;fill:#3b1f14}
+    .titulo{font-family:Georgia,"Noto Serif",serif;font-weight:700}
+    .forte{font-weight:700}
+  </style>
+  <defs>
+    <linearGradient id="ceu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdeecb"/><stop offset="1" stop-color="#f2bd6c"/></linearGradient>
+    <pattern id="tijolo" width="92" height="48" patternUnits="userSpaceOnUse"><rect width="92" height="48" fill="#cf8b45"/><path d="M0 0H92M0 24H92M24 0V24M70 24V48" stroke="#9a5a2a" stroke-width="3" fill="none"/></pattern>
+    <g id="gente">
+      <circle cx="24" cy="-92" r="16" fill="#7a3f22"/>
+      <path d="M6 -96 Q24 -122 43 -96 L45 -78 L35 -88 Z" fill="#fdf6e3"/>
+      <path d="M-8 -36 L20 -76" stroke="#7a3f22" stroke-width="19" stroke-linecap="round"/>
+      <path d="M-22 -42 L8 -26 L-6 -14 L-26 -24 Z" fill="#fdf6e3"/>
+      <path d="M14 -66 L40 -54" stroke="#7a3f22" stroke-width="10" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <rect width="1600" height="900" fill="url(#ceu)"/>
+  <circle cx="1180" cy="150" r="62" fill="#e8622c"/>
+  <path d="M0 640 Q300 590 620 634 T1600 610 V900 H0 Z" fill="#e7b066"/>
+  <rect y="700" width="1600" height="200" fill="#d99a4e"/>
+  <path d="M1400 300 H1600 V700 H1400 Z" fill="url(#tijolo)" stroke="#3b1f14" stroke-width="5"/>
+  <path id="rampa" d="" fill="#a9632f" stroke="#3b1f14" stroke-width="5" stroke-linejoin="round"/>
+  <path id="arco" d="" fill="none" stroke="#a3261c" stroke-width="7" stroke-linecap="round"/>
+  <text id="graus" class="forte" font-size="44" style="fill:#fdf6e3"></text>
+  <g id="subindo">
+    <path d="M8 -12 H176 Q202 -12 206 -38" fill="none" stroke="#3b1f14" stroke-width="14" stroke-linecap="round"/>
+    <rect x="22" y="-136" width="146" height="116" rx="4" fill="#f2dcae" stroke="#3b1f14" stroke-width="6"/>
+    <path d="M168 -62 Q330 -40 504 -56" fill="none" stroke="#fdf6e3" stroke-width="7"/>
+    <g id="p1"><path class="perna" d="" stroke="#7a3f22" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none"/><use href="#gente"/></g>
+    <g id="p2"><path class="perna" d="" stroke="#7a3f22" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none"/><use href="#gente"/></g>
+    <g id="p3"><path class="perna" d="" stroke="#7a3f22" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none"/><use href="#gente"/></g>
+  </g>
+  <text x="70" y="106" class="titulo" font-size="68">Rampa deitada, força menor</text>
+  <text x="70" y="186" font-size="36">O bloco pesa 2.500 kg. Para subir pela rampa, é como erguer</text>
+  <text id="forca" x="70" y="292" class="titulo" font-size="104" style="fill:#a3261c"></text>
+  <text x="820" y="824" font-size="32" data-largura="720" data-altura="80">Conta sem o atrito. Os egípcios molhavam a areia para o trenó deslizar melhor.</text>
+</svg>
+<script type="tela">
+tela.alavanca('subida', { de: 0, ate: 100, inicio: 30, nome: 'Subida', unidade: '%', vaiEVolta: 18 });
+tela.alavanca('angulo', { de: 18, ate: 34, inicio: 18, nome: 'Inclinação', unidade: '°', vaiEVolta: 50, em: [80, 830, 620], cor: '#a3261c' });
+tela.arrasta('#subindo', 'subida', { por: [620, -230] });
+tela.desenha(({ subida, angulo }, acha) => {
+  const alto = 400, topo = 1400, chao = 700, rad = angulo * Math.PI / 180;
+  const base = topo - alto / Math.tan(rad), comprida = alto / Math.sin(rad);
+  acha('#rampa').setAttribute('d', `M${base} ${chao} L${topo} ${chao - alto} V${chao} Z`);
+  const raio = 150;
+  acha('#arco').setAttribute('d', `M${base + raio} ${chao} A${raio} ${raio} 0 0 0 ${base + raio * Math.cos(rad)} ${chao - raio * Math.sin(rad)}`);
+  acha('#graus').textContent = `${Math.round(angulo)}°`;
+  acha('#graus').setAttribute('x', base + 176);
+  acha('#graus').setAttribute('y', chao - 14);
+  const onde = (comprida - 600) * subida / 100;
+  acha('#subindo').setAttribute('transform', `translate(${base} ${chao}) rotate(${-angulo}) translate(${onde} -3)`);
+  tela.repete(3, (i) => {
+    acha(`#p${i + 1}`).setAttribute('transform', `translate(${290 + i * 104} 0)`);
+    const passo = Math.sin(onde / 16 + i * 2) * 20;
+    acha(`#p${i + 1} .perna`).setAttribute('d', `M-8 -32 L${4 + passo / 2} -16 L${-8 + passo} 0 M-8 -32 L${-8 - passo / 2} -16 L${-14 - passo} 0`);
+  });
+  acha('#forca').textContent = `${Math.round(2500 * Math.sin(rad)).toLocaleString('pt-BR')} kg`;
+});
+</script>

@@ -27,6 +27,20 @@
 /professores.html
   Cache-Control: no-cache
 
+# The closed box: what Claude draws for a class runs here, with no account, no internet and no origin
+# (docs/teachers/LOUSA-E-LABORATORIO.md, 5.4). Which script runs in it, the page itself says.
+/tela
+  ! Content-Security-Policy
+  ! X-Frame-Options
+  Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'
+  Cache-Control: no-cache
+
+/tela.html
+  ! Content-Security-Policy
+  ! X-Frame-Options
+  Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'
+  Cache-Control: no-cache
+
 # Vite emits content-hashed file names; a new build never reuses a URL. Kept a week (the
 # responsável's choice, 07/12/2026): the phones of the Conselho and the Centro do not download
 # them again within it, and nothing older stays in them.

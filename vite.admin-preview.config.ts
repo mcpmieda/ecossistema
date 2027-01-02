@@ -3,6 +3,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 import { admPreviewGradebookV1 } from './build/adm-preview-gradebook-v1';
+import { boxPageV1 } from './build/box-page-v1';
 import { browserBoundaryV1 } from './build/browser-boundary-v1';
 
 /** The preview opens on the Centro and a teacher's phone side by side (lado-a-lado.html), and its own
@@ -30,6 +31,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     browserBoundaryV1('admin'),
+    boxPageV1(),
   ],
   // Only this folder, never the other copies of the repository inside it (.claude/worktrees).
   server: {

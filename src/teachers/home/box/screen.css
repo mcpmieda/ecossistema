@@ -1,0 +1,7 @@
+/* The closed box takes the room it is given: who gives it keeps the shape of the screen. */
+.tr-box {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
