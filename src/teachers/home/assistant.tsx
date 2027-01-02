@@ -2843,9 +2843,9 @@ export function useAssistant({
   };
   /** How it looks, when that is all that was asked; null when there is something to write too. */
   const onlyLooks = (read: Read & { did: ActionV1<'sheet'> }): Came | null => {
-    const { title, put, drop, key } = read.did;
+    const { title, put, drop, key, worth } = read.did;
     if (key) lesson.showKey(key === 'show');
-    if (title || put.length + drop.length > 0 || !lesson.now().sheet.length) return null;
+    if (title || worth || put.length + drop.length > 0 || !lesson.now().sheet.length) return null;
     const look = lookAsked(read.did);
     if (Object.keys(look).length) return { ...layOut(look), did: read.did };
     return key ? cameOf('', read, true) : null;
@@ -2854,13 +2854,13 @@ export function useAssistant({
   const inSheet = async (text: string, read: Read & { did: ActionV1<'sheet'> }): Promise<Came> => {
     const looked = backInStory(read) ?? onlyLooks(read);
     if (looked) return looked;
-    const { title, put, drop } = read.did;
+    const { title, put, drop, worth } = read.did;
     const { sheet, about, term } = lesson.now();
     const isNew = !sheet.length;
     const place = isNew ? placeFor() : null;
     const its = SCHOOL.classes.find(({ id }) => id === about) ?? group;
     const named = title && titleAs(title, place?.of ?? { group: its, term });
-    const after = sheetAfter(sheet, { title: named, put, drop });
+    const after = sheetAfter(sheet, { title: named, put, drop, worth });
     if ('why' in after && !(isNew && named && !put.length)) return fail(after.why, read, true);
     goToHashV1('#folha');
     const pieces = 'sheet' in after ? after.sheet : [];

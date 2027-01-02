@@ -5,6 +5,7 @@ import {
   LESSON_LINES_V1,
   LESSON_PIECES_V1,
   LESSON_TEXT_V1,
+  LESSON_WORTH_V1,
   withChangeV1,
   type LessonAskV1,
   type LessonChangeV1,
@@ -43,13 +44,21 @@ const choices = z
   .max(4)
   .refine((all) => !all.length || (all.length === 4 && new Set(all).size === 4));
 const question = { options: choices, lines: z.number().int().min(0).max(LESSON_LINES_V1) };
+const worth = z.number().min(0).max(LESSON_WORTH_V1).optional();
 const isRight = ({ options, answer }: { options: readonly string[]; answer: string }) =>
   !options.length || /^[a-d]$/u.test(answer);
 const piece = z.union([
-  z.object({ is: z.literal('title'), text: words, of: z.enum(LESSON_KINDS_V1) }).strict(),
+  z.object({ is: z.literal('title'), text: words, of: z.enum(LESSON_KINDS_V1), worth }).strict(),
   z.object({ is: z.enum(['section', 'text', 'item']), text: words }).strict(),
   z
-    .object({ is: z.literal('question'), text: words, ...question, answer: loose, why: loose })
+    .object({
+      is: z.literal('question'),
+      text: words,
+      ...question,
+      answer: loose,
+      why: loose,
+      worth,
+    })
     .strict()
     .refine(isRight),
 ]) satisfies z.ZodType<LessonPieceV1>;
@@ -88,6 +97,7 @@ const LINE = z.discriminatedUnion('t', [
     x: words,
     de: z.enum(['atividade', 'prova', 'plano', 'texto']).optional(),
     questoes: z.number().int().min(0).max(LESSON_PIECES_V1).default(0),
+    vale: worth,
     ...at,
   }),
   z.object({ t: z.enum(['secao', 'texto', 'item']), x: words, ...at }),
@@ -98,6 +108,7 @@ const LINE = z.discriminatedUnion('t', [
     linhas: question.lines.default(0),
     r: loose.default(''),
     por: loose.default(''),
+    vale: worth,
     ...at,
   }),
   z.object({ t: z.literal('fora'), n: z.number().int().min(1) }),
@@ -117,14 +128,16 @@ function pieceV1(
   old: LessonPieceV1 | undefined,
 ): LessonPieceV1 | null {
   if (line.t === 'titulo') {
-    const before = old?.is === 'title' ? old.of : 'text';
-    return { is: 'title', text: line.x, of: line.de ? KINDS[line.de] : before };
+    const before = old?.is === 'title' ? old : { of: 'text' as const, worth: undefined };
+    const of = line.de ? KINDS[line.de] : before.of;
+    return { is: 'title', text: line.x, of, worth: line.vale ?? before.worth };
   }
   if (line.t !== 'questao') return { is: PLAIN[line.t], text: line.x };
   const { x: text, op: options, linhas: lines, por: why } = line;
   // "B", "b)" and "b" are the same.
   const answer = options.length ? line.r.toLowerCase().replace(/\)$/u, '') : line.r;
-  const found = { is: 'question' as const, text, options, lines, answer, why };
+  const own = line.vale ?? (old?.is === 'question' ? old.worth : undefined);
+  const found = { is: 'question' as const, text, options, lines, answer, why, worth: own };
   return isRight(found) ? found : null;
 }
 const isQuestion = ({ piece: { is } }: LessonSheetV1[number]) => is === 'question';
@@ -142,8 +155,9 @@ function shownV1(sheet: LessonSheetV1, mask: (text: string) => string): string {
               linhas: one.lines,
               r: one.answer,
               por: one.why,
+              vale: one.worth,
             }
-          : { t: CALLED[one.is], x: one.text };
+          : { t: CALLED[one.is], x: one.text, ...(one.is === 'title' && { vale: one.worth }) };
       const number = one.is === 'question' ? `(questão ${++asked}) ` : '';
       return `${index + 1}. ${number}${JSON.stringify(withNamesV1(line, mask))}`;
     })

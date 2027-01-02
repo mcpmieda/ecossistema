@@ -245,9 +245,41 @@
   font-weight: 700;
 }
 /* The page's own buttons are white, on its ground. */
-.ls-heading > .ls-usual {
+.ls-heading :is(.ls-usual, .ls-worth > button) {
   background: var(--mist);
   color: var(--navy);
+}
+/* What it is worth, and a question of it, as it is said: the words, and the number after them. */
+.ls-worth {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 8px;
+  color: var(--quiet);
+  font-size: 14px;
+  gap: 6px 12px;
+}
+.ls-worth [data-slot='textfield'] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ls-worth [data-slot='label'] {
+  color: inherit;
+  font-size: inherit;
+}
+.ls-worth [data-slot='input'] {
+  width: 68px;
+  min-height: 44px;
+  background: var(--mist);
+  box-shadow: none;
+  color: var(--navy);
+  font-weight: 700;
+  text-align: center;
+}
+.ls-worth > output[data-right='false'] {
+  color: var(--bad);
+  font-weight: 650;
 }
 .ls-heading > .ls-title {
   width: 100%;

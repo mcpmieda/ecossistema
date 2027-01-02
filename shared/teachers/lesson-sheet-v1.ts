@@ -13,8 +13,11 @@ export const LESSON_PIECES_V1 = 200;
 export const LESSON_TEXT_V1 = 6000;
 /** Lines to answer in, in one question, at most. */
 export const LESSON_LINES_V1 = 40;
+/** Points that a sheet, or a question of it, is worth at most. */
+export const LESSON_WORTH_V1 = 100;
 export type LessonPieceV1 =
-  | { is: 'title'; text: string; of: LessonKindV1 }
+  /** `worth`: what all of it is worth, in points, when that was said. */
+  | { is: 'title'; text: string; of: LessonKindV1; worth?: number }
   | { is: 'section' | 'text' | 'item'; text: string }
   | {
       is: 'question';
@@ -25,6 +28,8 @@ export type LessonPieceV1 =
       /** For the teacher alone: the right letter, or what is expected, and why. */
       answer: string;
       why: string;
+      /** In points, when that was said. */
+      worth?: number;
     };
 /** Each piece has a number of its own, which goes with it wherever it is moved to. */
 export type LessonSheetV1 = readonly { id: number; piece: LessonPieceV1 }[];

@@ -158,12 +158,14 @@ const KINDS = {
         options: list(z.string()),
         lines: whole,
         answer: words,
+        worth: or(z.number(), undefined),
       }),
     ),
     drop: list(z.number()),
     columns: or(z.number(), undefined),
     space: or(z.enum(['', 'tight', 'usual', 'wide']), undefined),
     key: or(z.enum(['', 'show', 'hide']), undefined),
+    worth: or(z.number(), undefined),
     back: or(z.number(), undefined),
   }),
   files: FILES_V1,
@@ -254,6 +256,7 @@ const ABOUT: Readonly<Record<Exclude<KindV1, 'say'>, string>> = {
 - title: o título novo, só o nome, sem o resto da frase. Título se muda, e não se apaga. "Salva com o nome X" é aqui: o arquivo tem sempre o nome do título, e vai sozinho para a Nuvem.
 - put: cada peça. n é o número da que muda, e 0 é uma nova. after é a peça depois da qual ela fica: numa nova, 0 é no fim; numa que já existe, muda ela de lugar, e 0 a deixa onde está. Para só mudar de lugar, mande n e after, sem mais nada: "põe a 5 no começo" é ela depois do título, e trocar duas de lugar são as duas. Duplicar é uma nova, depois da primeira. is: question, section (um subtítulo), text ou item. text, sem o número da questão, que a página põe. Numa questão de marcar, options são as quatro alternativas, sem a letra, e answer é a letra certa: se ele não disse, resolva. Nas outras, lines são as linhas para responder. Na peça que muda, o que fica vazio continua como está.
 - columns é 1 ou 2; space é tight (caber em menos papel), usual ou wide (mais espaço); key, show ou hide, mostra ou esconde o gabarito. Vazio fica como está.
+- worth: quanto vale a folha toda, em pontos; dentro de put, quanto vale aquela questão. -1 tira o valor; o que você não manda fica como está. A página escreve o valor no papel, no cabeçalho e em cada questão, e soma: não o escreva em text. Com o total dito, mande também o de cada questão, e a soma tem de dar o total.
 - back: o número de um ponto do "Histórico da folha", quando ele quer a folha como era ali ("volta como estava antes de eu mexer no título"). Para a última mudança só, é undo.
 - drop: os números das peças que saem. "Apaga isso" logo depois de algo que você fez é undo, e não a folha.`,
   files: ABOUT_FILES_V1,

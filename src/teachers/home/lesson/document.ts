@@ -18,6 +18,7 @@ import {
   type Measures,
 } from './paper';
 import { fileNameOf } from './titles';
+import { pointsOf, worthOf } from './worth';
 
 /*
  * The sheet of a lesson as a Word document, to be printed as the school's own tests are (`paper.ts`). The answers are
@@ -87,6 +88,8 @@ type OnPaper = Measures & {
   /** In Matemática the room is for the sums, and has no lines. */
   isForSums: boolean;
 };
+/** "(2,0) ", before what is asked. */
+const worthIn = ({ worth }: Question) => (worth ? `(${pointsOf(worth)}) ` : '');
 function questionOf(question: Question, number: number, on: OnPaper): string {
   const { letter, line, more, wide, isForSums } = on;
   // What is between two lines goes over each: every program keeps it, and not every one a line of a height.
@@ -97,7 +100,8 @@ function questionOf(question: Question, number: number, on: OnPaper): string {
     ...Array.from({ length: roomOf(question, more) }, () => null),
   ];
   const asked =
-    run({ text: `${number}. `, letter, isBold: true }) + run({ text: question.text, letter });
+    run({ text: `${number}. ${worthIn(question)}`, letter, isBold: true }) +
+    run({ text: question.text, letter });
   return [
     paragraph(asked, { isWithNext: under.length > 0, over: letter }),
     ...under.map((option, at) => {
@@ -174,7 +178,7 @@ function shortened(name: string): string {
     if (!SMALL.test(words[at]!)) words[at] = `${words[at]![0]}.`;
   return written(words);
 }
-function fieldsOf({ teacher, subject, room }: About): string {
+function fieldsOf({ teacher, subject, room }: About, worth: number | undefined): string {
   const { stops, letter } = PAPER.fields;
   const field = (label: string, value = '') =>
     run({ text: `${label} » `, letter, isBold: true }) +
@@ -183,7 +187,7 @@ function fieldsOf({ teacher, subject, room }: About): string {
   const first = [
     field('PROFESSOR', shortened(teacher)),
     field('DISCIPLINA', subject ?? ''),
-    field('VALOR'),
+    field('VALOR', worth ? pointsOf(worth) : ''),
     field('TURMA', room ? `${room[0]}º ano ${room.slice(1)}` : ''),
   ];
   return [
@@ -282,7 +286,7 @@ function forStudents(
   const isForSums = about.subject === 'Matemática';
   const picture = about.letterhead && canPrint(about.letterhead) ? about.letterhead : null;
   const body = [
-    fieldsOf(about),
+    fieldsOf(about, worthOf(sheet)),
     titleOn(title),
     endOf(section(PAPER.margin, ONE, picture !== null)),
     piecesOf(sheet, { ...measures, wide, isForSums }),
@@ -313,12 +317,12 @@ function forTeacher(
 /** The answers, on white: the title, and each by the number of its question. */
 function answersOf(blank: ArrayBuffer, sheet: LessonSheetV1, title: string): Promise<Blob> {
   const { letter } = PAPER;
-  const lines = questionsIn(sheet).map(({ options, answer, why }, at) => {
+  const lines = questionsIn(sheet).map((question, at) => {
+    const { options, answer, why } = question;
     const right = options.length ? answer.toUpperCase() : answer || 'Resposta pessoal';
     const text = [right, why].filter(Boolean).join(' – ');
-    return paragraph(run({ text: `${at + 1}. `, letter, isBold: true }) + run({ text, letter }), {
-      over: 4,
-    });
+    const number = run({ text: `${at + 1}. ${worthIn(question)}`, letter, isBold: true });
+    return paragraph(number + run({ text, letter }), { over: 4 });
   });
   const body = [
     paragraph(run({ text: `GABARITO – ${title}`, letter: 12, isBold: true })),

@@ -29,11 +29,11 @@ Nestes casos, devolva só a "fala", dizendo por que em uma frase:
 
 FORMATO
 Uma peça por linha, cada uma um JSON, sem nada antes, depois ou entre elas:
-{"t":"titulo","x":"","de":"atividade"|"prova"|"plano"|"texto","questoes":0} sempre a primeira; "questoes" é quantas questões você vai escrever, todas
+{"t":"titulo","x":"","de":"atividade"|"prova"|"plano"|"texto","questoes":0,"vale":0} sempre a primeira; "questoes" é quantas questões você vai escrever, todas; "vale" é quantos pontos vale a folha toda, só quando ele disse
 {"t":"secao","x":""}
 {"t":"texto","x":""}
 {"t":"item","x":""}
-{"t":"questao","x":"enunciado","op":["","","",""],"linhas":0,"r":"","por":""}
+{"t":"questao","x":"enunciado","op":["","","",""],"linhas":0,"r":"","por":"","vale":0}
 {"t":"fala","x":""} sempre a última: uma frase curta ao professor, com o que ele deve conferir; só diga que fez o que está mesmo nas peças, e não o mande tocar em nada nem pedir de outro jeito
-Em "questao": "op" é [] quando é aberta, e "linhas" é quantas linhas de resposta deixar; não escreva "a)" nas alternativas nem o número no enunciado, porque a página põe; "r" é a letra certa ou a resposta esperada; "por" é a conta ou o motivo, em uma frase, só para o gabarito do professor.
+Em "questao": "op" é [] quando é aberta, e "linhas" é quantas linhas de resposta deixar; não escreva "a)" nas alternativas nem o número no enunciado, porque a página põe; "r" é a letra certa ou a resposta esperada; "por" é a conta ou o motivo, em uma frase, só para o gabarito do professor; "vale" são os pontos dela: com o total dito, reparta entre as questões, e a soma tem de dar o total. A página imprime o valor no cabeçalho e em cada questão: não o escreva em texto nem no enunciado.
 Num pedido de mudança, devolva só as peças que mudam, com o número delas: {"n":3,"t":"questao",...}; {"n":7,"t":"fora"} tira a peça 7; {"depois":4,"t":"questao",...} põe uma nova depois da 4. Quando ele diz um número, é o da questão, que está entre parênteses; em "n" e "depois" vai o da peça, no começo da linha. Antes, confira as peças que já estão ali: se achar conta, gabarito ou fato errado, devolva também essa peça certa e diga na "fala". E a "fala" no fim.`;
