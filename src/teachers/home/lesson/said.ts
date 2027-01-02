@@ -73,11 +73,15 @@ export function isForSheet(text: string): boolean {
   const what = ORDER.exec(wordsOf(text))?.groups?.what ?? '';
   return /^(?:quest|pergunt|exerc)/u.test(what);
 }
+const TAKES =
+  'apaga|apague|apagar|tira|tire|tirar|exclui|exclua|excluir|deleta|delete|deletar|remove|remova|remover|cancela|cancele|cancelar';
+const JUST_DONE = 'isso|isto|aquilo|o que (?:voce )?(?:fez|criou|escreveu|colocou|botou)';
+const FORGETS = new RegExp(
+  `^(?:${TAKES}) (?:tudo )?(?:${JUST_DONE})(?: (?:ai|dai|tudo|logo))*$`,
+  'u',
+);
 /** "Apaga isso": what was just written, and not all that there is. */
-export const isToForget = (said: string): boolean =>
-  /^(?:apag|tir|exclu|delet|remov|cancel)[a-z]* (?:tudo )?(?:isso|isto|aquilo|o que (?:voce )?(?:fez|criou|escreveu|colocou|botou))(?: (?:ai|dai|tudo|logo))*$/u.test(
-    plainV1(said),
-  );
+export const isToForget = (said: string): boolean => FORGETS.test(plainV1(said));
 /** What is done on the page by itself, for nothing. */
 const KEY = /\b(?:esconde|tira|oculta|mostra|mostre|cade)\b.*\b(?:gabarito|respostas)\b/u;
 export function keyIn(text: string): 'show' | 'hide' | null {
