@@ -94,10 +94,15 @@ function isAllOf(said: string, groups: readonly SchoolClass[]): boolean {
 function classesOf(
   mine: string | false,
   labels: string[],
-  having: readonly SchoolClass[],
-): string[] | null {
-  if (mine === false || labels.length) return labels;
-  return [SCHOOL.classes, having].some((some) => isAllOf(mine, some)) ? [ALL] : null;
+  { having, isOfSubject }: { having: readonly SchoolClass[]; isOfSubject: boolean },
+): Pick<GradeAll, 'class' | 'classes'> | null {
+  const isAll = mine !== false && !labels.length;
+  if (!isAll && labels.length < 2) return { class: labels[0] ?? '' };
+  // "As turmas de Português", of who teaches two subjects, are not all of theirs.
+  if (isOfSubject && new Set(SCHOOL.classes.map(({ subject }) => subject)).size > 1) return null;
+  if (!isAll) return { class: '', classes: labels };
+  const isWhole = [SCHOOL.classes, having].some((some) => isAllOf(mine, some));
+  return isWhole ? { class: '', classes: [ALL] } : null;
 }
 
 /** The grade for everybody, or for who has none, that is said; null when it is another request. */
@@ -140,15 +145,13 @@ export function manyIn(
   const having = SCHOOL.classes.filter(({ id }) => partsCalled(part, known.termOf(id)).length > 0);
   // Nobody has one of that name here: it may have been heard wrong, and what it is is not for the page to guess.
   if (!part || !having.length) return null;
-  const classes = classesOf(isMine && (mine?.[0] ?? ''), labels, having);
-  const isOfMany = classes !== null && (classes[0] === ALL || classes.length > 1);
-  // "As turmas de Português", of who teaches two subjects, are not all of theirs.
-  const isOfTwo = new Set(SCHOOL.classes.map(({ subject }) => subject)).size > 1;
-  if (!classes || (isOfMany && isOfTwo && classIn(whole, known.group).isOfSubject)) return null;
+  const { isOfSubject } = classIn(whole, known.group);
+  const classes = classesOf(isMine && (mine?.[0] ?? ''), labels, { having, isOfSubject });
+  if (!classes) return null;
   const points = grade[1] === 'zero' ? 0 : Number(grade[1]!.replace(',', '.'));
   return {
     do: 'grade',
-    class: labels.length === 1 ? labels[0]! : '',
+    ...classes,
     part,
     when: '',
     marks: [],
@@ -156,6 +159,5 @@ export function manyIn(
     all: !isOfBlanks,
     except: [],
     doubt: '',
-    ...(isOfMany ? { classes } : {}),
   };
 }
