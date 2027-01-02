@@ -14,11 +14,11 @@ import { lockResetWriterV1 } from '../../../server/student-portal/integration/ye
 import { testYearSqlV1 } from '../../../server/platform/test-year-v1';
 import {
   ALOUD_COMMON_V1,
-  ALOUD_PATH_V1,
   type AloudAnswerV1,
   type AloudReadyV1,
   type AloudSampleV1,
 } from '../../../shared/teachers/aloud-v1';
+import { ALOUD_PATH_V1 } from '../../../shared/teachers/robot-voice-v1';
 import { TEACHERS_PANEL_PATH_V1, type TeachersPanelV1 } from '../../../shared/teachers/panel-v1';
 import { adminSessionCookieV1, testEnv } from '../../fixtures';
 import {
