@@ -214,7 +214,11 @@ function piecesOf(sheet: LessonSheetV1, on: OnPaper): string {
 
 const questionsIn = (sheet: LessonSheetV1) =>
   sheet.flatMap(({ piece }) => (piece.is === 'question' ? [piece] : []));
-export const hasAnswers = (sheet: LessonSheetV1) => questionsIn(sheet).some(({ answer }) => answer);
+/** What the numbers of each figure stand for, which the student is to find. */
+const keysIn = (sheet: LessonSheetV1) =>
+  sheet.flatMap(({ piece }) => (piece.is === 'figure' && piece.key ? [piece.key] : []));
+export const hasAnswers = (sheet: LessonSheetV1) =>
+  keysIn(sheet).length > 0 || questionsIn(sheet).some(({ answer }) => answer);
 
 const PICTURE = 'timbre';
 const HEADER = 'cabecalho';
@@ -420,9 +424,15 @@ function answersOf(blank: ArrayBuffer, sheet: LessonSheetV1, title: string): Pro
     const number = run({ text: `${at + 1}. ${worthIn(question)}`, letter, isBold: true });
     return paragraph(number + run({ text, letter }), { over: 4 });
   });
+  const keys = keysIn(sheet).map((key) =>
+    paragraph(run({ text: 'Figura: ', letter, isBold: true }) + run({ text: key, letter }), {
+      over: 4,
+    }),
+  );
   const body = [
     paragraph(run({ text: `GABARITO – ${title}`, letter: 12, isBold: true })),
     ...lines,
+    ...keys,
     section(ROOMY_MARGIN, ONE),
   ];
   return documentWith(blank, body.join(''));

@@ -1,16 +1,19 @@
 import { Button, Input } from '@heroui/react';
 import { PencilRuler, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import type { FigureV1 } from '../../../../shared/teachers/lesson-sheet-v1';
+import type { FigureV1, MadeV1 } from '../../../../shared/teachers/lesson-sheet-v1';
 import { whyOf } from '../../cloud/cloud-server';
 import { Window } from '../../cloud/dialogs';
 import { SCHOOL } from '../../school';
 import { bringInSight } from '../moves';
+import { ChartForm } from './chart-form';
 import { BetterPhoto, drawFor } from './draws';
-import { figureInCloud, figureOfWeb, NoFigure } from './figure-store';
+import { figureInCloud, figureMade, figureOfWeb, NoFigure } from './figure-store';
 import { InCloud } from './in-cloud';
-import { Mine } from './mine';
 import { InWeb } from './in-web';
+import { MapForm } from './map-form';
+import { Mine, type OtherWay } from './mine';
+import { hasAnswers } from './document';
 import { calledIn } from './story';
 import type { Lesson, Picking } from './use-lesson';
 import '../../cloud/cloud.css';
@@ -82,7 +85,7 @@ function Wish({
 type Going = { doing: string | null; problem: string | null; advice: string | null };
 const STILL: Going = { doing: null, problem: null, advice: null };
 /** Brings a figure to its place on the sheet: what comes once the window is closed is not wanted any more. */
-function useComing({ lesson, picking, onTell }: Props) {
+function useComing({ lesson, picking, onTell, onAsk }: Props) {
   const [going, setGoing] = useState(STILL);
   const own = useRef(new AbortController());
   const take = async (doing: string, bring: () => Promise<FigureV1>): Promise<string | null> => {
@@ -112,34 +115,95 @@ function useComing({ lesson, picking, onTell }: Props) {
       if (line && !signal.aborted) onTell(line);
       return figure;
     });
+  const make = (made: Form) =>
+    take(made.is === 'chart' ? 'Fazendo o gráfico' : 'Fazendo o mapa', async () => {
+      const figure = await figureMade(made);
+      if (hasOtherNumbers(lesson, picking, made))
+        onTell(OTHER_NUMBERS, { label: 'Conferir as questões', act: () => onAsk(CHECK) });
+      return figure;
+    });
   const start = (begin: () => void) => {
     own.current = new AbortController();
     begin();
     return () => own.current.abort();
   };
-  return { going, take, draw, start };
+  return { going, take, draw, make, start };
 }
 type Props = Readonly<{
   lesson: Lesson;
   picking: Picking;
-  /** What there is to say of the one that went in. */
-  onTell: (line: string) => void;
+  /** What there is to say of the one that went in, and what may be done about it. */
+  onTell: (line: string, action?: { label: string; act: () => void }) => void;
+  /** Asks the robot for a change in the sheet. */
+  onAsk: (text: string) => void;
 }>;
-function titleOf({ instead, isRedrawn }: Picking): string {
-  if (isRedrawn) return 'Mudar o desenho';
-  return instead ? 'Trocar a figura' : 'Pôr figura';
+/** What the page makes out of a form. */
+type Form = Exclude<MadeV1, { is: 'drawing' }>;
+/** The one of that kind that is in the place of the new one. */
+function oldOf({ sheet }: Lesson, { instead }: Picking): MadeV1 | undefined {
+  const old = sheet.find(({ id }) => id === instead)?.piece;
+  return old?.is === 'figure' ? old.made : undefined;
+}
+/** The chart, or the map, that the teacher is to look at before it goes in, or to change. */
+function formOf(lesson: Lesson, picking: Picking): Form | undefined {
+  const made = picking.isRedrawn ? oldOf(lesson, picking) : picking.made;
+  return made?.is === 'drawing' ? undefined : made;
+}
+const OTHER_NUMBERS =
+  'O gráfico mudou. A resposta de alguma questão sobre ele pode ter mudado também.';
+const CHECK =
+  'os números do gráfico mudaram: confere as questões e o gabarito com eles, e acerta o que não bate';
+/** What is asked of a chart was of the numbers it had. */
+function hasOtherNumbers(lesson: Lesson, picking: Picking, made: Form): boolean {
+  const old = oldOf(lesson, picking);
+  if (old?.is !== 'chart' || made.is !== 'chart' || !hasAnswers(lesson.sheet)) return false;
+  return JSON.stringify(old.rows) !== JSON.stringify(made.rows);
+}
+const MADE = { drawing: 'o desenho', chart: 'o gráfico', map: 'o mapa' } as const;
+const WAYS = { cloud: null, chart: 'Gráfico', map: 'Mapa' } as const;
+function titleOf(lesson: Lesson, picking: Picking, way: OtherWay | null): string {
+  const old = picking.isRedrawn && oldOf(lesson, picking);
+  if (old) return `Mudar ${MADE[old.is]}`;
+  return (way && WAYS[way]) ?? (picking.instead ? 'Trocar a figura' : 'Pôr figura');
+}
+/** A chart by its numbers, or a map by its places. */
+function Making({
+  way,
+  form,
+  onMade,
+  ...how
+}: Readonly<{
+  way: Form['is'];
+  form: Form | undefined;
+  verb: string;
+  isBusy: boolean;
+  onMade: (made: Form) => void;
+}>) {
+  return way === 'chart' ? (
+    <ChartForm
+      {...how}
+      chart={form?.is === 'chart' ? form : undefined}
+      onChart={(chart) => onMade({ ...chart, is: 'chart' })}
+    />
+  ) : (
+    <MapForm
+      {...how}
+      map={form?.is === 'map' ? form : undefined}
+      onMap={(map) => onMade({ ...map, is: 'map' })}
+    />
+  );
 }
 /** A figure that there is already: on the internet, or one of the teacher's own. */
 function Ready({
   asked,
   isBusy,
   bring,
-  onCloud,
+  onWay,
 }: Readonly<{
   asked: { text: string } | null;
   isBusy: boolean;
   bring: (figure: () => Promise<FigureV1>) => void;
-  onCloud: () => void;
+  onWay: (way: OtherWay) => void;
 }>) {
   const [hasFound, setHasFound] = useState(false);
   return (
@@ -157,19 +221,21 @@ function Ready({
           Usar uma minha
         </Button>
       ) : (
-        <Mine isBusy={isBusy} onPicture={bring} onCloud={onCloud} />
+        <Mine isBusy={isBusy} onPicture={bring} onWay={onWay} />
       )}
     </>
   );
 }
-/** Where a figure comes from: the internet, a drawing of Claude's, the camera, this device or the teacher's own Nuvem. */
+/** Where a figure comes from: the internet, a drawing of Claude's, a chart, a map, the camera, this device or the teacher's
+ * own Nuvem. */
 export function FigureWindow(props: Props) {
   const { lesson, picking } = props;
   const { find = '', draw: wish = '', isRedrawn = false } = picking;
   const [words, setWords] = useState(wish || find);
   const [asked, setAsked] = useState(find ? { text: find } : null);
-  const [isCloud, setCloud] = useState(false);
-  const { going, take, draw, start } = useComing(props);
+  const form = formOf(lesson, picking);
+  const [way, setWay] = useState<OtherWay | null>(form?.is ?? null);
+  const { going, take, draw, make, start } = useComing(props);
   const { doing, problem, advice } = going;
   const isBusy = doing !== null;
   const bring = (figure: () => Promise<FigureV1>) => void take('Preparando a figura', figure);
@@ -185,14 +251,24 @@ export function FigureWindow(props: Props) {
   useEffect(() => start(() => wish && void draws(wish)), []);
   return (
     <Window
-      title={titleOf(picking)}
+      title={titleOf(lesson, picking, way)}
       about={picking.instead ? null : whereIs(lesson, picking)}
       wide
       onClose={() => lesson.pick([])}
     >
-      {isCloud ? (
+      {way === 'cloud' ? (
         <InCloud onPicture={(item, from) => bring(() => figureInCloud({ item, from }))} />
-      ) : (
+      ) : null}
+      {way === 'chart' || way === 'map' ? (
+        <Making
+          way={way}
+          form={form}
+          verb={isRedrawn ? 'Mudar' : 'Pôr na folha'}
+          isBusy={isBusy}
+          onMade={(made) => void make(made)}
+        />
+      ) : null}
+      {way ? null : (
         <>
           <Wish
             words={words}
@@ -203,9 +279,7 @@ export function FigureWindow(props: Props) {
             onDraw={SCHOOL.assistant.on ? (text) => void draws(text) : null}
           />
           {advice ? <output className="ls-told">{advice}</output> : null}
-          {isRedrawn ? null : (
-            <Ready asked={asked} isBusy={isBusy} bring={bring} onCloud={() => setCloud(true)} />
-          )}
+          {isRedrawn ? null : <Ready asked={asked} isBusy={isBusy} bring={bring} onWay={setWay} />}
         </>
       )}
       <output className="ls-coming">{doing}</output>

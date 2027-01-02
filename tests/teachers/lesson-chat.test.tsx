@@ -325,6 +325,39 @@ describe('what the robot writes for a lesson', () => {
     expect(went[0]!.came[0]!.told).toContain('figure.find: “Zumbi dos Palmares”');
     expect(lesson().sheet).toHaveLength(3);
   });
+  it('has a map at once, and the numbers of a chart looked at before it goes in', async () => {
+    questions = 1;
+    const { ask, answer, lesson } = robot('folha');
+    await ask('faz a avaliação do trimestre, uma questão', TEST);
+    const figure = (figure: SheetPieceV1['figure'], n = 0) =>
+      dictated([{ is: 'figure', n, after: n ? 0 : 2, figure }]);
+    const last = () => lesson().sheet.at(-1)!.piece;
+    await ask('põe o mapa do Brasil sem nomes', figure({ map: { of: 'brasil', names: 'none' } }));
+    expect(last()).toMatchObject({ at: 'in', made: { is: 'map', of: 'brasil', names: 'none' } });
+    await ask('pinta a Bahia', figure({ map: { paint: [{ place: 'BA', color: 'red' }] } }, 3));
+    expect(last()).toMatchObject({ made: { names: 'none', paint: [{ place: 'BA' }] } });
+    expect(lesson().sheet).toHaveLength(3);
+    after = [claudeSays({ do: 'say', line: 'Não achei.' })];
+    await ask('pinta a Lua', figure({ map: { paint: [{ place: 'Lua', color: 'red' }] } }, 3));
+    expect(went[0]!.came[0]!.told).toContain('Não achei “Lua” nesse mapa.');
+    const rows = [
+      { name: 'Janeiro', value: 20 },
+      { name: 'Março', value: 15 },
+    ];
+    await ask('faz um gráfico da chuva', figure({ chart: { rows, unit: 'mm' } }));
+    expect(answer().line).toBe('Confira os números do gráfico.');
+    expect(lesson().sheet).toHaveLength(3);
+    const { made, ...picking } = lesson().picking!;
+    expect(made).toMatchObject({ is: 'chart', kind: 'bars', rows, unit: 'mm' });
+    const put = { is: 'figure', text: '', alt: '', mark: 'a', tall: 1, wide: 5 } as const;
+    act(() => void lesson().putPicked({ ...put, made: made! }, picking));
+    const march = { rows: [{ name: 'março', value: 12 }] };
+    await ask('a barra de março é 12', figure({ chart: march }, 4));
+    expect(last()).toMatchObject({
+      alt: 'Gráfico de barras (mm): Janeiro 20; Março 12',
+      made: { rows: [rows[0], { name: 'Março', value: 12 }] },
+    });
+  });
   it('goes back to a point of its story when Claude says which, and tells it all of them', async () => {
     questions = 2;
     const { ask, title, answer, lesson } = robot('folha');

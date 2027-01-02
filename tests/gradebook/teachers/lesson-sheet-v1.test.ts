@@ -12,6 +12,7 @@ import { handleTeachersPortalRequestV1 } from '../../../server/gradebook/http/te
 import { lockResetWriterV1 } from '../../../server/student-portal/integration/year-reset/writer-v1';
 import {
   withChangeV1,
+  type FigureV1,
   type LessonAskV1,
   type LessonEventV1,
   type LessonPieceV1,
@@ -422,6 +423,48 @@ describe('a sheet that is changed', () => {
       ['um cubo', true],
       ['cubo', false],
     ]);
+  });
+  it('has a chart and a map for the teacher to look at, and knows the numbers that are in them', async () => {
+    const rows = [
+      { name: 'Janeiro', value: 20 },
+      { name: 'Março', value: 15 },
+    ];
+    const chart = { t: 'figura', grafico: { kind: 'bars', rows } };
+    const map = { t: 'figura', mapa: { of: 'brasil', names: 'numbers' } };
+    // One that cannot be drawn is asked for again.
+    const none = { ...chart, grafico: { kind: 'pie', rows: [{ name: 'Só', value: 1 }] } };
+    back = [lines(chart, map, none), lines({ t: 'figura', mapa: { of: 'africa' } })];
+    const { events } = await ask({ sheet: SHEET });
+    const made = events.flatMap((one) => (one.do === 'find' ? [one.made] : []));
+    const brasil = { is: 'map', of: 'brasil', names: 'numbers', paint: [], cities: false };
+    expect(made).toMatchObject([
+      { is: 'chart', title: '', rows, hasValues: true },
+      brasil,
+      { of: 'africa' },
+    ]);
+    const figure = (id: number, more: Partial<FigureV1>): LessonSheetV1[number] => ({
+      id,
+      piece: {
+        is: 'figure',
+        text: '',
+        alt: 'Mapa',
+        mark: 'ab'.repeat(16),
+        tall: 1,
+        wide: 6,
+        ...more,
+      },
+    });
+    const own = { is: 'chart', kind: 'bars', title: 'Chuva', unit: 'mm', rows } as const;
+    back = [lines({ t: 'texto', x: 'Leia.', n: 2 })];
+    await ask({
+      sheet: [
+        ...SHEET,
+        figure(20, { made: { ...own, hasValues: false }, alt: 'Gráfico: Janeiro; Março' }),
+        figure(21, { made: made[1], key: '1 Roraima' }),
+      ],
+    });
+    expect(sentOf().text).toContain('“Chuva” (mm): Janeiro 20; Março 15');
+    expect(sentOf().text).toContain('Mapa (os números são: 1 Roraima)');
   });
   it('asks again for what is of no piece', async () => {
     back = [lines({ t: 'fora', n: 8 }), lines({ t: 'fora', n: 5 })];

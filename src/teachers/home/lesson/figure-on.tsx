@@ -20,6 +20,7 @@ import { Words } from './words';
 
 /** Each touch makes it a quarter larger, or as much smaller. */
 const STEP = 1.25;
+const MADE = { drawing: 'o desenho', chart: 'o gráfico', map: 'o mapa' } as const;
 const inWords = (wide: number) =>
   `${wide.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} cm`;
 
@@ -32,7 +33,7 @@ export function FigureOn({
   const address = useSyncExternalStore(hearFigures, () => figureAddress(figure.mark));
   const across = acrossOf(lesson);
   const { wide } = sizeIn(across, figure);
-  const { source } = figure;
+  const { source, made, key } = figure;
   const write = (change: Partial<FigureV1>) => lesson.write(id, { ...figure, ...change });
   /** What one more touch makes of it, in the room there is. */
   const widthBy = (by: number) => sizeIn(across, { ...figure, wide: widthOf(wide * by) }).wide;
@@ -74,6 +75,7 @@ export function FigureOn({
           {typedAddressV1(source.page)}
         </a>
       ) : null}
+      {key && lesson.hasKey ? <p className="ls-key">{key}</p> : null}
       <Words
         text={figure.text}
         label="Legenda da figura"
@@ -100,8 +102,8 @@ export function FigureOn({
           {act('Subir a figura', ArrowUp, () => lesson.move(id, -1))}
           {act('Descer a figura', ArrowDown, () => lesson.move(id, 1))}
           {source ? act(...shows(source)) : null}
-          {figure.made
-            ? act('Mudar o desenho', PencilRuler, () =>
+          {made
+            ? act(`Mudar ${MADE[made.is]}`, PencilRuler, () =>
                 lesson.pick([{ beside: id, instead: id, isRedrawn: true }]),
               )
             : null}

@@ -111,8 +111,9 @@ import { isOfIt } from './living/guide';
 import { actionNow, openAnswer, shownNow, tellBesides, useAnswer } from './living/steps';
 import {
   asSaid,
-  isToBring,
+  howComes,
   lookAsked,
+  madeAsked,
   sheetAfter,
   sheetTold,
   spotAt,
@@ -123,7 +124,8 @@ import {
   type Brought,
 } from './lesson/by-hand';
 import { BetterPhoto, drawFor } from './lesson/draws';
-import { figureInCloud, NoFigure } from './lesson/figure-store';
+import { figureInCloud, figureMade, NoFigure } from './lesson/figure-store';
+import { wrongIn } from './lesson/made';
 import { nextIn } from './lesson/folder';
 import { laidOut, passesOne, type Look } from './lesson/paper';
 import {
@@ -573,6 +575,7 @@ const briefOf = (action: AssistantActionV1): AssistantActionV1 => {
 const USE_UNDO =
   'Não escrevi nada: ele quer o que já estava na folha, e isso está guardado. Use undo, uma vez para cada mudança. Só chame lesson de novo se ele pediu também algo novo.';
 const PICK = 'Escolha a figura.';
+const CHECK_CHART = 'Confira os números do gráfico.';
 /** What the robot draws goes on to the end. */
 const NEVER = new AbortController().signal;
 const USE_LESSON =
@@ -2330,8 +2333,8 @@ export function useAssistant({
     if (Object.keys(look).length) return { ...layOut(look), did: read.did };
     return key ? cameOf('', read, true) : null;
   };
-  /** The figures that Claude said which are, out of the Nuvem, and the ones it is to draw; and what there is to say of
-   * them. */
+  /** The figures that Claude said which are, out of the Nuvem, the ones it is to draw, and the charts and the maps, which
+   * the page draws; and what there is to say of them. */
   const bringFigures = async (put: ActionV1<'sheet'>['put'], isSpoken: boolean) => {
     const { sheet, about } = lesson.now();
     const told: string[] = [];
@@ -2345,6 +2348,13 @@ export function useAssistant({
         return [given, await figureInCloud(thing)];
       }
       setAnswer({ kind: 'reading', line: 'Desenhando', of: 'na folha' });
+      const old = sheet[n - 1]?.piece;
+      const made = madeAsked(figure ?? {}, old?.is === 'figure' ? old.made : undefined);
+      if (made) {
+        const wrong = await wrongIn(made);
+        if (wrong) throw new NoFigure(wrong);
+        return [given, await figureMade(made)];
+      }
       const { beside } = spotAt(sheet, after, figure?.at);
       const place = { beside, instead: sheet[n - 1]?.id };
       const text = figure!.draw!;
@@ -2353,7 +2363,7 @@ export function useAssistant({
       cost += drawn.cost;
       return [given, drawn.figure];
     };
-    const some = put.filter(({ is, figure }) => is === 'figure' && (figure?.file || figure?.draw));
+    const some = put.filter((one) => howComes(sheet, one) === 'brought');
     const brought: Brought = new Map(await Promise.all(some.map(bring)));
     return { brought, told: told.filter(Boolean).join(' '), cost };
   };
@@ -2367,8 +2377,8 @@ export function useAssistant({
     const looked = backInStory(read) ?? onlyLooks(read);
     if (looked) return looked;
     const { title, drop, worth } = read.did;
-    const isToPick = (one: SheetPieceV1) =>
-      isToBring(one) && !one.figure?.file && !one.figure?.draw;
+    const { sheet: before } = lesson.now();
+    const isToPick = (one: SheetPieceV1) => howComes(before, one) === 'chosen';
     const put = read.did.put.filter((one) => !isToPick(one));
     const came = await bringFigures(put, isSpoken).catch((cause: unknown) => {
       if (cause instanceof BetterPhoto)
@@ -2386,13 +2396,15 @@ export function useAssistant({
       const now = lesson.now().sheet;
       const spotOf = (one: SheetPieceV1) => {
         const { n, after, figure } = one;
-        const more = { find: figure?.find, as: asSaid(one) };
+        const made = madeAsked(figure ?? {}) ?? undefined;
+        const more = { find: figure?.find, made, as: asSaid(one) };
         if (n) return { beside: null, instead: sheet[n - 1]?.id, ...more };
         return { ...spotAt(after ? sheet : now, after, figure?.at), ...more };
       };
       lesson.pick(waits.map(spotOf));
-      note(PICK, 'show');
-      return cameOf(PICK, read, true);
+      const line = waits[0]?.figure?.chart ? CHECK_CHART : PICK;
+      note(line, 'show');
+      return cameOf(line, read, true);
     };
     if (waits.length && !isNew && !title && !worth && !put.length && !drop.length) return choose();
     const place = isNew ? placeFor() : null;
@@ -2828,7 +2840,8 @@ export function useAssistant({
     choose,
     /** A change in the sheet of a lesson, by a touch on it. */
     /** What there is to say of what the teacher did with a finger. */
-    tellLine: (line: string) => note(line, 'show', true),
+    tellLine: (line: string, action?: { label: string; act: () => void }) =>
+      setAnswer({ kind: 'said', line, mood: 'show', tip: true, read: true, action }),
     askLesson: (text: string) =>
       void ask(text, {
         act: () => writeLesson(text, { isSpoken: false, isNew: false }),

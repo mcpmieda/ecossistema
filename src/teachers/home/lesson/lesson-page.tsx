@@ -526,8 +526,8 @@ export function LessonPage({
   lesson: Lesson;
   phone: boolean;
   onAsk: (text: string) => void;
-  /** What the robot says of what was done. */
-  onTell: (line: string) => void;
+  /** What the robot says of what was done, and what may be done about it. */
+  onTell: (line: string, action?: { label: string; act: () => void }) => void;
   /** The title the school would give it. */
   onUsual: () => Promise<string>;
   onClose: () => void;
@@ -575,6 +575,7 @@ export function LessonPage({
             lesson={lesson}
             picking={lesson.picking}
             onTell={onTell}
+            onAsk={onAsk}
           />
         </Suspense>
       ) : null}

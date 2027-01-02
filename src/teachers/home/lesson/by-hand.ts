@@ -13,9 +13,12 @@ import {
   type LessonChangeV1,
   type LessonPieceV1,
   type LessonSheetV1,
+  type MadeV1,
 } from '../../../../shared/teachers/lesson-sheet-v1';
 
+import { chartToldV1, rowsAfterV1 } from '../../../../shared/teachers/charts-v1';
 import { typedAddressV1 } from '../../../../shared/teachers/figures-v1';
+import { mapOfV1 } from '../../../../shared/teachers/maps-v1';
 import { plainV1 } from '../../../../shared/teachers/names-v1';
 import { asWords } from '../wordings';
 import type { Filed } from './filing';
@@ -43,15 +46,24 @@ const LINE_MOST = 3900;
 type Question = Extract<LessonPieceV1, { is: 'question' }>;
 
 const centimetres = (wide: number) => `${wide.toLocaleString('pt-BR')} cm de largura`;
+/** What the page drew: a chart by its numbers, and a map as it is asked for. */
+function madeTold(made: MadeV1, key = ''): string {
+  if (made.is === 'drawing') return 'desenho seu';
+  if (made.is === 'chart')
+    return `chart: ${chartToldV1(made, true)}${made.hasValues ? '' : ', sem os números à mostra'}`;
+  const { is, ...map } = made;
+  return `${is}: ${JSON.stringify(map)}${key && `, e os números são: ${key}`}`;
+}
 function wordsOf(piece: LessonPieceV1): string {
   if (piece.is === 'figure') {
     const caption = piece.text ? `legenda “${piece.text}”` : 'sem legenda';
     const { page, isHidden } = piece.source ?? {};
     const source = page && `fonte ${typedAddressV1(page)}${isHidden ? ', escondida' : ''}`;
-    const drawn = piece.made && 'desenho seu';
-    return [drawn, centimetres(piece.wide), caption, source, piece.alt && `[mostra: ${piece.alt}]`]
-      .filter(Boolean)
-      .join(', ');
+    const { made, key, alt } = piece;
+    const drawn = made && madeTold(made, key);
+    // Of a chart, and of a map, all there is was said.
+    const shown = (!made || made.is === 'drawing') && alt && `[mostra: ${alt}]`;
+    return [drawn, centimetres(piece.wide), caption, source, shown].filter(Boolean).join(', ');
   }
   if (piece.is !== 'question') return `“${piece.text}”`;
   const { text, options, lines, answer } = piece;
@@ -188,9 +200,36 @@ function figureOf({ text, figure = {} }: SheetPieceV1, old: FigureV1): FigureV1 
 export const asSaid = (given: SheetPieceV1) => (figure: FigureV1) => figureOf(given, figure);
 /** The pictures that came for the figures that were asked for. */
 export type Brought = ReadonlyMap<SheetPieceV1, FigureV1>;
-/** A figure with another picture: it has to come, or to be chosen, before it goes in the sheet. */
-export const isToBring = ({ is, n, figure }: SheetPieceV1) =>
-  is === 'figure' && !figure?.same && (!n || Boolean(figure?.file || figure?.find || figure?.draw));
+type GivenFigure = NonNullable<SheetPieceV1['figure']>;
+/** The chart, or the map, that it is to be: what was said of it, over what it was. */
+export function madeAsked({ chart, map }: GivenFigure, old?: MadeV1): MadeV1 | null {
+  if (map) {
+    const was = old?.is === 'map' ? old : mapOfV1(map.of ?? 'bahia');
+    const isOther = map.of !== undefined && map.of !== was.of;
+    // The places of one are not in another.
+    return { ...was, ...(isOther && { mark: [], paint: [] }), ...map, is: 'map' };
+  }
+  if (!chart) return null;
+  const { rows = [], out = [], ...more } = chart;
+  const blank = { kind: 'bars', title: '', unit: '', rows: [], hasValues: true } as const;
+  const was = old?.is === 'chart' ? old : blank;
+  return { ...was, ...more, rows: rowsAfterV1(was.rows, rows, out), is: 'chart' };
+}
+const madeIn = (sheet: LessonSheetV1, n: number): MadeV1 | undefined => {
+  const piece = sheet[n - 1]?.piece;
+  return piece?.is === 'figure' ? piece.made : undefined;
+};
+/** A figure with another picture, for it to be brought by the robot (`brought`) or chosen by the teacher (`chosen`): it has
+ * to come before it goes in the sheet. The numbers of a new chart are for the teacher to look at first. */
+export function howComes(
+  sheet: LessonSheetV1,
+  { is, n, figure = {} }: SheetPieceV1,
+): 'brought' | 'chosen' | null {
+  if (is !== 'figure' || figure.same) return null;
+  const { file, draw, map, chart, find } = figure;
+  if (file || draw || map || (chart && madeIn(sheet, n)?.is === 'chart')) return 'brought';
+  return !n || find || chart ? 'chosen' : null;
+}
 /** The piece as it is to be, or why it cannot be. */
 function pieceOf(
   given: SheetPieceV1,

@@ -11,8 +11,15 @@ import {
   type FigureV1,
   type LessonSheetV1,
 } from '../../shared/teachers/lesson-sheet-v1';
+import { mapOfV1 } from '../../shared/teachers/maps-v1';
 import { openedPart, partsIn, nameOf } from '../../src/teachers/cloud/robot/zip-write';
-import { sheetAfter, spotAt, toldLesson } from '../../src/teachers/home/lesson/by-hand';
+import {
+  howComes,
+  madeAsked,
+  sheetAfter,
+  spotAt,
+  toldLesson,
+} from '../../src/teachers/home/lesson/by-hand';
 import { documentsOf, mediaOf } from '../../src/teachers/home/lesson/document';
 import { moved } from '../../src/teachers/home/lesson/moved';
 import { acrossOf, sizeIn, USUAL } from '../../src/teachers/home/lesson/paper';
@@ -195,6 +202,50 @@ describe('the robot', () => {
     // With another picture in its place it is a drawing no more.
     expect(repicturedV1(figure({ made }), figure()).made).toBeUndefined();
   });
+  const rows = [
+    { name: 'Janeiro', value: 20 },
+    { name: 'Março', value: 15 },
+  ];
+  const chart = { kind: 'bars', title: '', unit: 'mm', rows, hasValues: false } as const;
+  const withMade = (more: Partial<FigureV1>) =>
+    SHEET.map((one) => (one.id === 4 ? { id: 4, piece: figure({ at: 'in', ...more }) } : one));
+  it('knows the numbers of a chart, and changes only what was said of them', () => {
+    const made = { is: 'chart', ...chart } as const;
+    const [told] = toldLesson(withMade({ made, alt: 'Chuva' }), true);
+    expect(told).toContain('(mm): Janeiro 20; Março 15, sem os números à mostra, 8 cm');
+    const asked = { chart: { rows: [{ name: 'março', value: 12 }], title: 'Chuva' } };
+    expect(madeAsked(asked, made)).toEqual({
+      ...made,
+      title: 'Chuva',
+      rows: [rows[0], { name: 'Março', value: 12 }],
+    });
+    const fresh = madeAsked({ chart: { kind: 'pie', rows } });
+    expect(fresh).toMatchObject({ is: 'chart', kind: 'pie', rows, hasValues: true });
+  });
+  it('knows what is on a map, and leaves the places of one out of another', () => {
+    const paint = [{ place: 'Bahia', color: 'orange' as const }];
+    const made = { is: 'map', ...mapOfV1('brasil'), names: 'numbers', paint } as const;
+    const [told] = toldLesson(withMade({ made, key: '1 Roraima; 2 Amapá' }), true);
+    expect(told).toContain('"names":"numbers"');
+    expect(told).toContain('os números são: 1 Roraima; 2 Amapá');
+    expect(madeAsked({ map: { names: 'none' } }, made)).toEqual({ ...made, names: 'none' });
+    expect(madeAsked({ map: { of: 'africa' } }, made)).toEqual({
+      ...made,
+      of: 'africa',
+      paint: [],
+    });
+  });
+  it('makes a map by itself, and has the teacher look at the numbers of a new chart', () => {
+    const made = { is: 'chart', ...chart } as const;
+    const how = (figure: SheetPieceV1['figure'], n = 0, sheet: LessonSheetV1 = SHEET) =>
+      howComes(sheet, { ...NEW, is: 'figure', n, figure });
+    expect(how({ map: { of: 'bahia' } })).toBe('brought');
+    expect(how({ chart: { rows } })).toBe('chosen');
+    // A picture is there, and no chart.
+    expect(how({ chart: { rows } }, 4)).toBe('chosen');
+    expect(how({ chart: { rows } }, 4, withMade({ made }))).toBe('brought');
+    expect([how({}), how({ wide: 5 }, 4), how({ same: 4 })]).toEqual(['chosen', null, null]);
+  });
   it('puts the same one in another question, also in one that it just put', () => {
     const is = 'figure';
     const again = after({ is, after: 5, figure: { same: 4, at: 'after', wide: 5 } });
@@ -292,6 +343,19 @@ describe('in the Word', () => {
     const odd = await wordOf([...SHEET, { id: 6, piece: figure({ text: 'A\u0003B' }) }]);
     expect(odd.xml).toContain('>AB<');
   });
+  it('has what its numbers stand for with the answers, and never in what a student gets', async () => {
+    const key = '1 Roraima; 2 Amapá';
+    const own = [SHEET[0]!, { id: 4, piece: figure({ key }) }];
+    const figures = new Map([[MARK, jpeg(800, 400)]]);
+    const [made, answers] = await documentsOf(blank, own, { ...about, figures }, USUAL);
+    const textOf = async ({ body }: { body: Blob }) => {
+      const parts = partsIn(await body.arrayBuffer());
+      const one = parts.find((part) => nameOf(part) === 'word/document.xml')!;
+      return new TextDecoder().decode(await openedPart(one));
+    };
+    expect(await textOf(answers!)).toContain(key);
+    expect(await textOf(made!)).not.toContain('Roraima');
+  });
   it('it fits in the column, and is never taller than the page', async () => {
     const large = [...SHEET.slice(0, 3), { id: 4, piece: figure({ at: 'in', wide: 20 }) }];
     const wideOf = async (columns: 1 | 2) => {
@@ -345,8 +409,8 @@ describe('the pictures', () => {
   it('that were drawn here are drawn here again, with nothing brought', async () => {
     const { figureMade, figuresOf } = await open();
     const made = { is: 'drawing', w: 1000, h: 500, shapes: [] } as const;
-    const figure = await figureMade(made, 'Um cubo');
-    expect(figure).toMatchObject({ made, alt: 'Um cubo', tall: 0.5 });
+    const figure = await figureMade(made);
+    expect(figure).toMatchObject({ made, alt: '', tall: 0.5 });
     // As the page is opened anew, on a device that kept nothing.
     vi.resetModules();
     const again = await open();

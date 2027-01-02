@@ -10,14 +10,15 @@ import {
   type MapV1,
 } from '../../../../shared/teachers/maps-v1';
 import { MadePreview } from './made-preview';
-import { mapData, placeAt, placesOf } from './map';
+import { knownIn, mapData, placeAt, strangerIn } from './map';
 
 const NAMES: readonly { id: MapV1['names']; label: string }[] = [
   { id: 'all', label: 'Com nomes' },
   { id: 'none', label: 'Sem nomes' },
   { id: 'numbers', label: 'Com números' },
 ];
-const PAINT = 'orange';
+const PAINT = 'light-orange';
+const notIn = (name: string) => `Não achei “${name}” nesse mapa.`;
 /** A true map, with what the teacher wants on it. */
 export function MapForm({
   map = mapOfV1('bahia'),
@@ -39,28 +40,41 @@ export function MapForm({
   useEffect(() => {
     let isHere = true;
     setData(null);
-    void mapData(of).then((next) => isHere && setData(next));
+    void mapData(of).then((next) => {
+      if (!isHere) return;
+      setData(next);
+      const stranger = strangerIn(next, made);
+      setTold(stranger && notIn(stranger));
+      change({
+        mark: knownIn(next, mark),
+        paint: paint.flatMap(({ place, color }) =>
+          knownIn(next, [place]).map((name) => ({ place: name, color })),
+        ),
+      });
+    });
     return () => {
       isHere = false;
     };
   }, [of]);
   const isOnly = mark.length > 0;
-  /** What is painted is also what has a name, when only that has one. */
-  const painted = (next: MapV1['paint']) =>
-    change({ paint: next, mark: isOnly ? next.map(({ place }) => place) : mark });
-  const turn = (place: string) =>
-    painted(
-      paint.some((one) => one.place === place)
-        ? paint.filter((one) => one.place !== place)
-        : [...paint, { place, color: PAINT }],
-    );
+  /** Paints it, or takes the paint off. Its name comes and goes with it, when only some have one. */
+  const turn = (place: string) => {
+    const rest = paint.filter((one) => one.place !== place);
+    const isOff = rest.length < paint.length;
+    const others = mark.filter((name) => name !== place);
+    change({
+      paint: isOff ? rest : [...rest, { place, color: PAINT }],
+      ...(isOnly && { mark: isOff ? others : [...others, place] }),
+    });
+  };
   const type = () => {
     const name = typed.trim();
     if (!data || !name) return;
-    if (!placesOf(data, name).length) return setTold(`Não achei “${name}” nesse mapa.`);
-    setTold(null);
+    const [place] = knownIn(data, [name]);
+    setTold(place ? null : notIn(name));
+    if (!place) return;
     setTyped('');
-    turn(name);
+    turn(place);
   };
   const groups = new Set(data?.areas.flatMap(({ group }) => group ?? []));
   const option = (label: string, isOn: boolean, more: Partial<MapV1>) => (
@@ -113,9 +127,9 @@ export function MapForm({
         {data?.points
           ? option(of === 'brasil' ? 'Capitais' : 'Cidades', cities, { cities: !cities })
           : null}
-        {names === 'none' || !paint.length
+        {names === 'none' || !(paint.length || isOnly)
           ? null
-          : option('Só nos pintados', isOnly, {
+          : option(paint.length ? 'Só nos pintados' : 'Só em alguns', isOnly, {
               mark: isOnly ? [] : paint.map(({ place }) => place),
             })}
       </div>
@@ -130,7 +144,7 @@ export function MapForm({
       <div className="nv-name">
         <Input
           aria-label="Lugar para pintar"
-          placeholder="Toque no mapa, ou escreva o lugar para pintar"
+          placeholder="Toque no mapa ou escreva"
           value={typed}
           onChange={({ target }) => setTyped(target.value)}
           onKeyDown={(event) => {

@@ -1,20 +1,22 @@
 import { Button } from '@heroui/react';
-import { Camera, Cloud, Image } from 'lucide-react';
+import { Camera, ChartColumn, Cloud, Image, Map } from 'lucide-react';
 import { useRef } from 'react';
 import type { FigureV1 } from '../../../../shared/teachers/lesson-sheet-v1';
 import { SCHOOL } from '../../school';
 import { altOf, figureFrom } from './figure-store';
 
 const hasCamera = 'capture' in HTMLInputElement.prototype;
-/** A picture of the teacher's own: of the camera, of this device or of the Nuvem. */
+/** What takes the place of all there is in the window. */
+export type OtherWay = 'cloud' | 'chart' | 'map';
+/** A picture of the teacher's own, of the camera, of this device or of the Nuvem; or a chart, or a map. */
 export function Mine({
   isBusy,
   onPicture,
-  onCloud,
+  onWay,
 }: Readonly<{
   isBusy: boolean;
   onPicture: (bring: () => Promise<FigureV1>) => void;
-  onCloud: () => void;
+  onWay: (way: OtherWay) => void;
 }>) {
   const input = useRef<HTMLInputElement>(null);
   const choose = (isCamera: boolean) => {
@@ -33,7 +35,11 @@ export function Mine({
     <div className="ls-ways">
       {hasCamera ? way('Tirar foto', Camera, () => choose(true)) : null}
       {way('Deste aparelho', Image, () => choose(false))}
-      {SCHOOL.cloud ? way('Da minha Nuvem', Cloud, onCloud) : null}
+      {SCHOOL.cloud ? way('Da minha Nuvem', Cloud, () => onWay('cloud')) : null}
+      <div className="ls-both">
+        {way('Gráfico', ChartColumn, () => onWay('chart'))}
+        {way('Mapa', Map, () => onWay('map'))}
+      </div>
       <input
         ref={input}
         hidden

@@ -44,6 +44,12 @@ export function placeAt(data: MapDataV1, at: readonly number[]): string | null {
   const pen = document.createElement('canvas').getContext('2d')!;
   return data.areas.find(({ d }) => pen.isPointInPath(new Path2D(d), at[0]!, at[1]!))?.name ?? null;
 }
+/** The names as the map has them, without the ones that are not in it. */
+export const knownIn = (data: MapDataV1, names: readonly string[]): string[] =>
+  names.flatMap((name) => {
+    const its = placesOf(data, name);
+    return its.length > 1 ? [name] : its;
+  });
 /** A name that is not in it; null when all of them are. */
 export const strangerIn = (data: MapDataV1, { mark, paint }: MapV1): string | null =>
   [...mark, ...paint.map(({ place }) => place)].find((name) => !placesOf(data, name).length) ??
@@ -127,11 +133,19 @@ function fitted(name: string, room: number, by: number): { lines: string[]; size
   const best = ways.reduce((one, other) => (other.size > one.size * 1.15 ? other : one));
   return best.size >= SMALLEST * by ? best : null;
 }
+/** As many names as are written also over the borders of their places. */
+const FEW = 8;
+type Box = { x: number; y: number; w: number; h: number };
+const isOver = (one: Box, other: Box) =>
+  Math.abs(one.x - other.x) * 2 < one.w + other.w &&
+  Math.abs(one.y - other.y) * 2 < one.h + other.h;
 /** The name in its place; its letters; or a number, which is told under the map. */
 function written(
   { name, short, x, y, room, isTown }: Spot,
   next: () => number,
   by: number,
+  /** The names that are there already, when there are few. */
+  few: Box[] | null,
 ): { shapes: DrawShapeV1[]; told: string | null } {
   if (isTown)
     return {
@@ -147,9 +161,15 @@ function written(
       told: null,
     };
   }
+  const size = (SMALLEST + 2) * by;
+  const box = { x, y, w: name.length * size * LETTER_WIDE, h: size };
+  if (few && !few.some((other) => isOver(box, other))) {
+    few.push(box);
+    return { shapes: [word(name, x, y, { size })], told: null };
+  }
   const mark = short ?? String(next());
   return {
-    shapes: [word(mark, x, y, { size: (SMALLEST + 2) * by, bold: true })],
+    shapes: [word(mark, x, y, { size, bold: true })],
     told: `${mark} ${name}`,
   };
 }
@@ -192,8 +212,8 @@ export function mapTold({ of, names, mark, paint, regions }: MapV1): string {
 }
 export function mapDrawn(data: MapDataV1, map: MapV1): Drawn {
   const { names, paint, regions } = map;
-  /** The letters are as large in the world as in a state. */
-  const by = data.w / 1000;
+  /** On paper the letters are as large in one as in another, wide or tall. */
+  const by = Math.max(data.w, data.h) / 1000;
   const groups = [...new Set(data.areas.flatMap(({ group }) => group ?? []))];
   const painted = new Map(
     paint.flatMap(({ place, color }) =>
@@ -212,10 +232,11 @@ export function mapDrawn(data: MapDataV1, map: MapV1): Drawn {
     .map(({ x, y }): DrawShapeV1 => ({ is: 'oval', x, y, rx: 6 * by, ry: 6 * by, fill: 'black' }));
   let number = 0;
   const next = () => (number += 1);
+  const few: Box[] | null = spots.length <= FEW ? [] : null;
   const marks = spots.map((spot) => {
-    if (names === 'all') return written(spot, next, by);
+    if (names === 'all') return written(spot, next, by, few);
     const { x, y, room, isTown } = spot;
-    const size = Math.max(17, Math.min(26, (room / by) * 1.5)) * by;
+    const size = Math.max(19, Math.min(26, (room / by) * 1.5)) * by;
     const shapes = [
       word(String(next()), x + (isTown ? 16 * by : 0), y - (isTown ? 12 * by : 0), {
         size,

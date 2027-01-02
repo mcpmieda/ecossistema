@@ -21,6 +21,7 @@ import type {
 } from '../../shared/teachers/lesson-sheet-v1';
 import type { DrawAskV1, DrawnV1 } from '../../shared/teachers/drawing-v1';
 import type { FiguresFoundV1 } from '../../shared/teachers/figures-v1';
+import { mapOfV1 } from '../../shared/teachers/maps-v1';
 import { change } from '../../src/teachers/cloud/cloud-server';
 import { readWords } from '../../src/teachers/cloud/robot/words';
 import { documentsOf } from '../../src/teachers/home/lesson/document';
@@ -511,6 +512,67 @@ describe('the page of the sheet', () => {
     expect(drew.at(-1)).toMatchObject({ text: 'aumenta', drawing });
     expect(screen.getAllByRole('img', { hidden: true })).toHaveLength(1);
   });
+  const field = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
+  const fills = async (user: ReturnType<typeof userEvent.setup>, all: Record<string, string>) => {
+    for (const [name, text] of Object.entries(all)) {
+      await user.clear(field(name));
+      await user.type(field(name), text);
+    }
+  };
+  it('has a chart by its numbers, and asks whether the answers are still right when they change', async () => {
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:figura' }));
+    const onAsk = vi.fn();
+    const user = await opened(onAsk);
+    const does = async (name: string) => user.click(await screen.findByRole('button', { name }));
+    await does('Pôr figura na questão 1');
+    await does('Gráfico');
+    const put = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Pôr na folha' });
+    await fills(user, { 'Nome 1': 'Janeiro', 'Número 1': '1.250,5', 'Nome 2': 'Março' });
+    // Half of a line is not drawn as if it were nothing.
+    expect(screen.getByText('Falta o número de Março.')).toBeTruthy();
+    expect(put().disabled).toBe(true);
+    await fills(user, { 'Número 2': '15' });
+    await user.click(put());
+    const alt = 'Gráfico de barras: Janeiro 1.250,5; Março 15';
+    expect(await screen.findByRole('img', { name: alt, hidden: true })).toBeTruthy();
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    onTell.mockClear();
+    await does('Mudar o gráfico');
+    await screen.findByRole('textbox', { name: 'Número 2' });
+    expect(field('Número 1').value).toBe('1.250,5');
+    await fills(user, { 'Número 2': '12' });
+    await does('Mudar');
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getAllByRole('img', { hidden: true })).toHaveLength(1);
+    const [line, action] = onTell.mock.lastCall!;
+    expect([line, action!.label]).toEqual([
+      'O gráfico mudou. A resposta de alguma questão sobre ele pode ter mudado também.',
+      'Conferir as questões',
+    ]);
+    action!.act();
+    expect(onAsk).toHaveBeenCalledWith(expect.stringMatching(/^os números do gráfico mudaram/u));
+  });
+  it('has a map with what was painted in it, and its numbers told to the teacher alone', async () => {
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:figura' }));
+    const user = await opened();
+    const does = async (name: string) => user.click(await screen.findByRole('button', { name }));
+    const turns = async (name: string) => user.click(await screen.findByRole('radio', { name }));
+    await does('Pôr figura na questão 2');
+    await does('Mapa');
+    await turns('Brasil');
+    await screen.findByRole('button', { name: 'Cor por região' });
+    await fills(user, { 'Lugar para pintar': 'Portugal{Enter}' });
+    expect(screen.getByText('Não achei “Portugal” nesse mapa.')).toBeTruthy();
+    await fills(user, { 'Lugar para pintar': 'bahia{Enter}' });
+    await does('Só nos pintados');
+    await turns('Com números');
+    await does('Pôr na folha');
+    const alt = 'Mapa: Brasil, com números no lugar dos nomes';
+    expect(await screen.findByRole('img', { name: alt, hidden: true })).toBeTruthy();
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByText('1 Bahia')).toBeTruthy();
+    expect(screen.getByText('ibge.gov.br')).toBeTruthy();
+  });
   it('chooses among the ones that came, and wants nothing once it is closed', async () => {
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:figura' }));
     SCHOOL.figures = true;
@@ -587,10 +649,16 @@ describe('the page of the sheet', () => {
     const came = ask('uma prova com figura', NEW);
     await tell(TITLE, put(2, question('Um?')));
     await tell({ do: 'find', text: 'vulcão desenho', isDrawn: false, beside: 2, at: 'in' });
+    const made = { is: 'map', ...mapOfV1('bahia') } as const;
+    await tell({ do: 'find', text: 'mapa', isDrawn: false, made, beside: 2, at: 'in' });
     expect(lesson().picking).toBeNull();
     await tell(put(3, question('Dois?')), end(), 'close');
     await came;
     expect(lesson().picking).toMatchObject({ beside: 2, at: 'in', find: 'vulcão desenho' });
+    const figure = { is: 'figure', text: '', alt: '', mark: 'a', tall: 1, wide: 5 } as const;
+    act(() => void lesson().putPicked(figure, lesson().picking!));
+    expect(lesson().picking).toMatchObject({ beside: 2, made });
+    expect(lesson().picking!.find).toBeUndefined();
     // Who stops it asks for nothing more.
     act(() => lesson().pick([]));
     const stopped = ask('outra', CHANGE);

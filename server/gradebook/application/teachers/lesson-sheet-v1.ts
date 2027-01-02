@@ -189,8 +189,9 @@ const isQuestion = ({ piece: { is } }: LessonSheetV1[number]) => is === 'questio
 function toldV1(one: LessonPieceV1, number: number | null) {
   if (one.is === 'figure') {
     const where = one.at && number ? `${PLACES[one.at]} da questão ${number}` : undefined;
-    // Of a chart it knows the numbers: what is asked about them has to be right.
-    const mostra = one.made?.is === 'chart' ? chartToldV1(one.made, true) : one.alt;
+    // Of a chart, and of a map with numbers, it knows them: what is asked about them has to be right.
+    const key = one.key && ` (os números são: ${one.key})`;
+    const mostra = one.made?.is === 'chart' ? chartToldV1(one.made, true) : one.alt + (key ?? '');
     return { t: 'figura', x: one.text, mostra, onde: where };
   }
   if (one.is !== 'question')

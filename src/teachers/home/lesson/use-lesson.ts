@@ -9,6 +9,7 @@ import {
   type LessonKindV1,
   type LessonPieceV1,
   type LessonSheetV1,
+  type MadeV1,
 } from '../../../../shared/teachers/lesson-sheet-v1';
 import { SCHOOL } from '../../school';
 import { writeLesson, type LessonEnd } from '../../server';
@@ -135,6 +136,8 @@ export type Picking = {
   readonly find?: string;
   /** What to draw, to begin with. */
   readonly draw?: string;
+  /** The chart, or the map, for the teacher to look at first. */
+  readonly made?: MadeV1;
   /** The drawing that is there is changed, and not another one put in its place. */
   readonly isRedrawn?: boolean;
   /** With what else was said of it. */
@@ -423,8 +426,9 @@ export function useLesson() {
             return;
           }
           if (event.do === 'find') {
-            const { text, isDrawn, beside, at } = event;
-            finds.push({ beside, at, ...(isDrawn ? { draw: text } : { find: text }) });
+            const { text, isDrawn, made, beside, at } = event;
+            const what = isDrawn ? { draw: text } : { find: text };
+            finds.push({ beside, at, ...(made ? { made } : what) });
             return;
           }
           if (waiting.current) {

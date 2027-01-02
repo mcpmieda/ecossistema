@@ -15,7 +15,7 @@ const KINDS: readonly { id: ChartKindV1; label: string }[] = [
   { id: 'bars', label: 'Barras' },
   { id: 'line', label: 'Linha' },
   { id: 'pie', label: 'Setores' },
-  { id: 'pictures', label: 'Figurinhas' },
+  { id: 'pictures', label: 'Pictograma' },
 ];
 /** "1.250,5" and "1250.5" are the same number; null is of what is none. */
 export function numberIn(text: string): number | null {
@@ -87,13 +87,22 @@ export function ChartForm({
           </ToggleButton>
         ))}
       </ToggleButtonGroup>
-      <Input
-        aria-label="Título do gráfico"
-        placeholder="Título do gráfico"
-        value={title}
-        maxLength={120}
-        onChange={({ target }) => change({ title: target.value })}
-      />
+      <div className="ls-titled">
+        <Input
+          aria-label="Título do gráfico"
+          placeholder="Título do gráfico"
+          value={title}
+          maxLength={120}
+          onChange={({ target }) => change({ title: target.value })}
+        />
+        <Input
+          aria-label="Unidade dos números"
+          placeholder="Unidade (mm, R$)"
+          value={unit}
+          maxLength={30}
+          onChange={({ target }) => change({ unit: target.value })}
+        />
+      </div>
       <ul className="ls-rows" aria-label="Números do gráfico">
         {rows.map(({ id, name, value }, at) => (
           <li key={id}>
@@ -124,7 +133,7 @@ export function ChartForm({
           </li>
         ))}
       </ul>
-      <div className="ls-both">
+      <div className="ls-chips">
         <Button
           size="sm"
           variant="secondary"
@@ -134,21 +143,14 @@ export function ChartForm({
           <Plus size={16} aria-hidden="true" />
           Mais uma linha
         </Button>
-        <Input
-          aria-label="De que são os números"
-          placeholder="De quê? (alunos, mm, R$)"
-          value={unit}
-          maxLength={30}
-          onChange={({ target }) => change({ unit: target.value })}
-        />
+        <ToggleButton
+          size="sm"
+          isSelected={hasValues}
+          onChange={(next) => change({ hasValues: next })}
+        >
+          Números no gráfico
+        </ToggleButton>
       </div>
-      <ToggleButton
-        size="sm"
-        isSelected={hasValues}
-        onChange={(next) => change({ hasValues: next })}
-      >
-        Números no gráfico
-      </ToggleButton>
       {wrong ? null : <MadePreview made={{ is: 'chart', ...made }} label="Como fica o gráfico" />}
       {wrong && filled.length ? <output className="ls-told">{wrong}</output> : null}
       <Button fullWidth isDisabled={isBusy || wrong !== null} onPress={() => onChart(made)}>
