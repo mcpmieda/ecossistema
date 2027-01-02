@@ -409,11 +409,16 @@ export function HomePortal({
       (await seating.onArrange(seats)) ? () => latestSeating.current.onUndo?.() : null,
     onSeatsBack: seating.onUndo,
     notebook,
-    onBook: ({ wish, weekday, gives }, group) => {
+    onBook: ({ wish, weekday, date, gives }, group) => {
       const about = ({ resource, ...place }: (typeof bookings.mine)[number]) =>
         `${resource.name}, ${place.lesson.group.label}, ${whenIs(place).toLowerCase()}, ${clock(place.lesson.start)}`;
       if (gives) {
-        const [held, ...others] = heldFor(bookings, wish, { group: group?.id, weekday, now });
+        const [held, ...others] = heldFor(bookings, wish, {
+          group: group?.id,
+          weekday,
+          date,
+          now,
+        });
         go('semana');
         if (!held) return { line: 'Você não tem essa reserva.' };
         if (others.length)
@@ -429,11 +434,11 @@ export function HomePortal({
         };
       }
       const { id, label } = group!;
-      const when = { group: id, weekday, now };
+      const when = { group: id, weekday, date, now };
       const found = placeFor(bookings, wish, when);
       if (found === 'none')
         return {
-          line: `O ${label} não tem aula sua ${weekday === null ? 'nos próximos dias' : 'nesse dia'}.`,
+          line: `O ${label} não tem aula sua ${weekday === null && !date ? 'nos próximos dias' : 'nesse dia'}.`,
         };
       const other = otherFor(bookings, wish, when, found);
       const place = found === 'taken' ? other : found;

@@ -24,7 +24,7 @@ import type {
   GradebookPostgresTransactionV1,
 } from '../../persistence/postgres/postgres-database-v1';
 import { EARS_NAMES_V1, earsOfV1 } from './agenda-v1';
-import { actionSchemaV1 } from './assistant-v1';
+import { actionSchemaV1 } from './assistant-tools-v1';
 import { enterPortalV1, type PortalPersonV1 } from './portal-v1';
 
 /*

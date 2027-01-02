@@ -1,13 +1,10 @@
 // @vitest-environment jsdom
+import { claudeSays } from './invented-claude';
 import { invented, NOW } from './invented-school';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { ComponentType } from 'react';
-import type {
-  ActionV1,
-  AssistantAnswerV1,
-  AssistantRequestV1,
-} from '../../shared/teachers/assistant-v1';
+import type { AssistantAnswerV1, AssistantRequestV1 } from '../../shared/teachers/assistant-v1';
 import { openSchool, SCHOOL } from '../../src/teachers/school';
 
 // The robot is not drawn here: there is no 3D in the page of a test.
@@ -50,15 +47,10 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
   if (url.includes('/teachers-aloud')) return Response.json({ state: 'away' });
   if (!url.includes('/teachers-portal')) return new Response(null, { status: 404 });
   if (options?.method !== 'POST') return Response.json(url.includes('faltas') ? {} : invented());
+  if (url.includes('passo')) return Response.json(claude);
   if (!url.includes('pedido')) return Response.json({ state: 'kept' });
   asked.push(JSON.parse(String(options.body)) as AssistantRequestV1);
   return Response.json(first.shift() ?? claude);
-});
-const understood = (action: ActionV1<'aloud' | 'say' | 'study'>): AssistantAnswerV1 => ({
-  state: 'read',
-  action,
-  left: { many: 9, until: 'day', ending: false },
-  cost: 1,
 });
 
 let Portal: ComponentType<{ now: number; onLeave: () => void }>;
@@ -150,10 +142,10 @@ it('says at once what is asked to be said', async () => {
 });
 it('does as Claude understood, who knows when it speaks', async () => {
   const isTold = () => asked.at(-1)!.now.some((line) => line.startsWith('Voz alta: ligada'));
-  claude = understood({ do: 'aloud', on: true });
+  claude = claudeSays({ do: 'aloud', on: true });
   await say('tô com a mão ocupada, vai me dizendo as respostas');
   expect([isTold(), spoken()]).toEqual([false, ['Agora eu falo com você.']]);
-  claude = understood({ do: 'aloud', on: false });
+  claude = claudeSays({ do: 'aloud', on: false });
   await say('os meninos tão ouvindo, melhor deixar só escrito');
   expect([isTold(), button()]).toEqual([true, null]);
 });
@@ -166,7 +158,7 @@ it('changes the page of the answer when more of it is asked, and does not say it
   expect([asked.length, balloon()]).toEqual([0, '']);
   const cards = () => [...document.querySelectorAll('.la-blocks[data-state="in"] .la-card')];
   expect(cards().every((card) => card.getAttribute('data-open') === 'true')).toBe(true);
-  claude = understood({
+  claude = claudeSays({
     do: 'say',
     line: 'Retome o conteúdo em duplas. Na prova foi pior.',
   });
@@ -185,10 +177,10 @@ it('puts on the page what Claude answers after seeing the grades, each thing whe
   ];
   const [one, two] = cards().map((card) => card.getAttribute('data-who')!.replace(' ', ':'));
   const line = `{${one}} caiu na prova. {${two}} tem 11 faltas.`;
-  first.push(understood({ do: 'study', classes: [], who: [one!, two!], when: '' }));
-  claude = understood({ do: 'say', line });
+  first.push(claudeSays({ do: 'study', classes: [], who: [one!, two!], when: '' }));
+  claude = claudeSays({ do: 'say', line });
   await say('o que eu preciso saber sobre esses alunos pro conselho?');
-  expect([asked.length, balloon()]).toEqual([2, '']);
+  expect([asked.length, balloon()]).toEqual([1, '']);
   const told = cards().map((card) => [card.getAttribute('data-told') === 'true', card.textContent]);
   expect(told.slice(0, 2)).toEqual([
     [true, expect.stringContaining('caiu na prova.')],
