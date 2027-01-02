@@ -13,8 +13,7 @@ const PROBLEMS: Readonly<Record<number, string>> = {
 };
 const FAILED = 'Essa conta não entrou. Use a conta da escola que você usa no Teams.';
 const AWAY = 'Não deu para abrir agora. Confira a internet e tente de novo.';
-const OLD =
-  'Este aparelho precisa ser atualizado. No iPhone: Ajustes › Geral › Atualização de Software.';
+const OLD = 'Para abrir o portal, atualize o iPhone: Ajustes › Geral › Atualização de Software.';
 
 type Pages = ComponentType<{ now: number; onLeave: () => void }>;
 type At =
