@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { LiveEars } from '../../src/teachers/home/live/ears';
+import { LiveCorner } from '../../src/teachers/home/live/live-field';
 import { useLive } from '../../src/teachers/home/live/use-live';
 
 const chime = vi.hoisted(() => vi.fn(async () => undefined));
@@ -269,4 +270,15 @@ it('says why it cannot go on', () => {
   act(() => told.lost('offline'));
   expect(live.current.step).toBe('off');
   expect(lost).toHaveBeenCalledWith('offline');
+});
+it('is not turned off in the corner by the end of the touch that turned it on', () => {
+  const live = begin();
+  const stop = vi.fn();
+  render(<LiveCorner live={{ ...live.current, stop }} />);
+  const button = screen.getByLabelText('Desligar o ao vivo');
+  fireEvent.click(button, { detail: 1 });
+  expect(stop).not.toHaveBeenCalled();
+  fireEvent.pointerDown(button);
+  fireEvent.click(button, { detail: 1 });
+  expect(stop).toHaveBeenCalledTimes(1);
 });
