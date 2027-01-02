@@ -117,7 +117,7 @@
   .nw {
     --field: max(calc(246px + var(--under)), calc(var(--keyboard, 0px) + 8px));
 
-    padding: calc(env(safe-area-inset-top) / 0.9 + 10px) 8px var(--field);
+    padding: calc(10px + var(--over)) 8px var(--field);
   }
   .nw-on {
     gap: 10px;
