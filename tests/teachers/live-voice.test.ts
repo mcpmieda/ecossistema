@@ -91,12 +91,16 @@ describe('what goes on from the request that had just ended', () => {
     },
   );
 
-  it.each(['quem faltou', 'abre o 7C', 'a Lara tirou 8', 'média da turma', 'nota do Davi'])(
-    'is another one: %s',
-    (text) => {
-      expect(goesOn(text)).toBe(false);
-    },
-  );
+  it.each([
+    'quem faltou',
+    'na prova o Davi tirou 7',
+    'abre o 7C',
+    'a Lara tirou 8',
+    'média da turma',
+    'nota do Davi',
+  ])('is another one: %s', (text) => {
+    expect(goesOn(text)).toBe(false);
+  });
 });
 
 describe('the pace of who speaks', () => {

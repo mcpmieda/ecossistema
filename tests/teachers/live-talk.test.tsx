@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { claudeSays, inventedHand } from './invented-claude';
+import { claudeSays, inventedHand, opens, student, understood } from './invented-claude';
 import { invented, NOW } from './invented-school';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
@@ -9,9 +9,10 @@ import type {
   AssistantActionV1,
   AssistantRequestV1,
 } from '../../shared/teachers/assistant-v1';
+import type { FilesOrderV1 } from '../../shared/teachers/cloud-v1';
 import type { PortalClassV1 } from '../../shared/teachers/portal-v1';
 import { lendHand } from '../../src/teachers/cloud/robot/hand';
-import { openSchool, understoodBy } from '../../src/teachers/school';
+import { openSchool } from '../../src/teachers/school';
 
 // The robot is not drawn here: there is no 3D in the page of a test.
 vi.mock('../../src/teachers/home/robot/scene', () => ({
@@ -56,7 +57,7 @@ vi.stubGlobal('AudioContext', class {});
 const asked: AssistantRequestV1[] = [];
 /** What the school keeps of each request, by the number of its place. */
 const told: AskedV1[] = [];
-/** What Claude understands. */
+/** What Claude understands, when it is not what other tests ask too. */
 let claude: AssistantActionV1 | null = null;
 globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestInit) => {
   const url = String(address);
@@ -68,7 +69,8 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
   }
   if (!url.includes('pedido')) return Response.json({ state: 'kept' });
   asked.push(JSON.parse(String(options.body)) as AssistantRequestV1);
-  return Response.json(claude ? claudeSays(claude) : { state: 'off' });
+  const its = claude ?? understood(asked.at(-1)!.text);
+  return Response.json(its ? claudeSays(its) : { state: 'off' });
 });
 /** Portuguese in three classes, and Arts in two others: as whoever has no Arts in the class in sight. */
 const school = () => {
@@ -107,6 +109,7 @@ beforeAll(async () => {
   Object.assign(navigator, { permissions: { query: async () => ({ state: 'granted' }) } });
   openSchool(school());
   Portal = (await import('../../src/teachers/home/portal')).HomePortal;
+  await import('../../src/teachers/cloud/robot/afar');
 });
 const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 beforeEach(async () => {
@@ -157,24 +160,24 @@ const chosen = () =>
   ]
     .map(({ textContent }) => textContent)
     .join();
-/** What the page takes, after the last word, to do what it understands: two words alone wait 650 ms, and are done at the
- * next step of the clock. */
-const SOON_MS = 800;
-
-it('does what was asked in the first video, one thing after another, at once and at the first time', async () => {
-  expect(await say('abre o sexto ano A para mim', () => classNow() === '6A')).toBeLessThan(SOON_MS);
-  expect(await say('deixa eu ver Davi', () => balloon().includes('Davi'))).toBeLessThan(SOON_MS);
-  expect(await say('desce um pouco a página', () => scrolled.mock.calls.length > 0)).toBeLessThan(
-    SOON_MS,
-  );
+it('does what was asked in the first video, one thing after another, at the first time', async () => {
+  const says = async (text: string, action: AssistantActionV1) => {
+    claude = action;
+    await say(text);
+  };
+  await says('abre o sexto ano A para mim', opens({ class: '6A' }));
+  expect(classNow()).toBe('6A');
+  await says('deixa eu ver Davi', student('6A:4'));
+  expect(balloon()).toContain('Davi');
+  await says('desce um pouco a página', { do: 'move', to: 'down', little: true });
   expect(scrolled).toHaveBeenCalledTimes(1);
-  await say('abre as notas do 6A');
+  await says('abre as notas do 6A', opens({ page: 'notas', class: '6A' }));
   expect(location.hash).toBe('#notas');
-  expect(await say('abre arte', () => chosen().includes('Arte'))).toBeLessThan(SOON_MS);
-  expect(asked).toEqual([]);
+  await says('abre arte', opens({ class: '8A de Arte' }));
+  expect(chosen()).toContain('Arte');
+  expect(asked).toHaveLength(5);
 });
-it('with only Claude to understand, sends each request once, when it is all said', async () => {
-  understoodBy('claude');
+it('sends each request once, when it is all said', async () => {
   claude = { do: 'say', line: 'Entendido.' };
   for (const text of ['abre o 8A', 'abre o 8A e mostra quem está abaixo']) await say(text);
   expect(asked.map((one) => one.text)).toEqual([
@@ -188,15 +191,13 @@ it('with only Claude to understand, sends each request once, when it is all said
 });
 it('goes on from what was told, one after the other', async () => {
   await say('quem está abaixo da média no 6A');
-  // Which one is the first of them, Claude knows; who comes after, with the card open, the page does.
-  claude = { do: 'student', who: ['6A:5'], when: '', part: '', of: '', open: true };
+  claude = student('6A:5', { open: true });
   await say('abre a primeira');
-  const first = title();
-  expect([first === '', asked.length]).toEqual([false, 1]);
-  expect(asked[0]!.before.at(-1)!.asked).toMatch(/^quem está abaixo da média no 6A/u);
+  expect(title()).not.toBe('');
+  expect(asked[1]!.before.at(-1)!.asked).toMatch(/^quem está abaixo da média no 6A/u);
+  claude = { do: 'move', to: 'close', little: false };
   await say('fecha isso');
   expect(title()).toBe('');
-  expect(asked).toHaveLength(1);
 });
 it('opens what it hears among words of no use, and what was said last', async () => {
   // With words that are of nothing the page knows, Claude says what it is.
@@ -209,16 +210,7 @@ it('opens what it hears among words of no use, and what was said last', async ()
   expect(classNow()).toBe('9A');
   expect(asked).toHaveLength(2);
 });
-it('asks Claude, and not the teacher, what it does not understand in a conversation', async () => {
-  await say('abre o 6A');
-  await say('me dá uma ideia pra essa turma');
-  expect(asked.map(({ text }) => text)).toEqual(['me dá uma ideia pra essa turma']);
-});
-it('moves the page for a reason, and as Claude understood it', async () => {
-  const wasMoved = () => scrolled.mock.calls.length > 0;
-  expect(await say('desce um pouco para mim ver o restante', wasMoved)).toBeLessThan(SOON_MS);
-  expect(asked).toEqual([]);
-  scrolled.mockClear();
+it('moves the page as Claude understood it', async () => {
   claude = { do: 'move', to: 'up', little: true };
   await say('passou demais eu queria aquela parte logo antes');
   expect([asked.length, scrolled.mock.calls.length]).toEqual([1, 1]);
@@ -226,31 +218,25 @@ it('moves the page for a reason, and as Claude understood it', async () => {
   await say('me organiza aí o que eu faço na minha sexta');
   expect(location.hash).toMatch(/^#semana/u);
 });
-it('is kept once when it goes on after it was done: whole, with the page as it was when it began', async () => {
+it('goes on with what was said a moment later, as of the same request', async () => {
   const hear = (text: string, isOver = false) => act(() => Listener.now!.hear(text, isOver));
   hear('abre as notas do 6A');
-  await pass(900);
-  expect(location.hash).toBe('#notas');
-  const whole = 'abre as notas do 6A no segundo trimestre';
-  hear(whole);
   await pass(1200);
-  hear(whole, true);
+  expect(location.hash).toBe('#notas');
+  claude = opens({ page: 'notas', class: '6A', term: 2 });
+  hear('abre as notas do 6A no segundo trimestre');
+  await pass(1200);
+  hear('abre as notas do 6A no segundo trimestre', true);
   await pass(2000);
-  expect(told.map(({ text, instead }) => [text, instead])).toEqual([
-    ['abre as notas do 6A', null],
-    [whole, '1'],
-  ]);
-  expect(told.map(({ moment }) => moment!.at.page)).toEqual(['sala', 'sala']);
+  const whole = 'abre as notas do 6A no segundo trimestre';
+  expect(asked.map(({ text }) => text)).toEqual(['abre as notas do 6A', whole]);
   expect(told[1]!.moment!.voice!.quiet).toBeGreaterThan(0);
-  // The next one is another.
-  await say('abre o 9A');
-  expect(told.at(-1)).toMatchObject({ text: 'abre o 9A', instead: null });
 });
 it('opens no other class for what is only a question', async () => {
   await say('abre o 6A');
   claude = { do: 'open', page: '', class: '9A', term: 3, lens: '', day: '' };
   await say('aquele negócio é daquele jeito mesmo');
-  expect([asked.length, classNow()]).toEqual([1, '6A']);
+  expect([asked.length, classNow()]).toEqual([2, '6A']);
 });
 it.each([
   ['a class', 'abre o 8A'],
@@ -269,7 +255,7 @@ it('leaves the page where it is for the grades that are said', async () => {
   toTop.mockClear();
   await say('na prova o 5 tirou 7');
   await pass(2000);
-  expect(document.querySelector('.ta-answer strong')?.textContent).toMatch(/7,0/u);
+  expect(balloon()).toMatch(/7,0/u);
   expect(toTop).not.toHaveBeenCalled();
 });
 it('is written to where it is touched, with what was heard until then', async () => {
@@ -305,7 +291,7 @@ it('hears who speaks over its voice, and is never deaf after it', async () => {
   const field = () => screen.getByLabelText<HTMLTextAreaElement>('Peça ao portal');
   // Over the first phrase, which is not over yet.
   act(() => Listener.now!.hear('abre as notas do 8A', false));
-  await pass(700);
+  await pass(2000);
   const its = spoken.at(-1)!;
   expect([its, field().placeholder]).toEqual([
     expect.stringMatching(/^(?:Abri|Pronto,) as notas do oitavo á\.$/u),
@@ -317,7 +303,7 @@ it('hears who speaks over its voice, and is never deaf after it', async () => {
   await pass(600);
   expect(cancel).not.toHaveBeenCalled();
   act(() => Listener.now!.hear(`abre as notas do 8 A ${its} abre a sala do 9A`, false));
-  await pass(1200);
+  await pass(2500);
   expect([cancel.mock.calls.length > 0, classNow()]).toEqual([true, '9A']);
   act(() => Listener.now!.hear(`abre as notas do 8 A ${its} abre a sala do 9A`, true));
   // All of the phrase, and nobody says that it is over.
@@ -331,7 +317,8 @@ it('hears who speaks over its voice, and is never deaf after it', async () => {
   expect(Listener.now).not.toBe(deaf);
   await say('abre o 8A');
   expect(classNow()).toBe('8A');
-  expect(asked).toEqual([]);
+  // Until it is silent again.
+  await pass(6000);
   vi.stubGlobal('speechSynthesis', undefined);
 });
 
@@ -340,23 +327,25 @@ it('does what is asked of the files one thing after the other, and tells both', 
   const thinks = new Promise<void>((done) => {
     answers = done;
   });
-  const asks = vi.fn(async (text: string) => {
-    const isSlow = text.includes('quantas');
+  const does = vi.fn(async (steps: readonly FilesOrderV1[]) => {
+    const isSlow = steps[0]!.do === 'who';
     if (isSlow) await thinks;
-    const line = isSlow ? 'São 13 questões.' : 'Tirei a questão 4.';
-    return { line, by: 'page' as const, cost: 0 };
+    const line = isSlow ? 'Foi o Paulo.' : 'Tirei a questão 4.';
+    return { line, told: line, read: [], by: 'claude' as const, cost: 0 };
   });
-  lendHand(inventedHand({ ask: asks, hasOpen: () => true }));
+  lendHand(inventedHand({ does }));
   onTestFinished(() => lendHand(null));
-  await say('quantas questões tem essa prova');
+  claude = { do: 'files', steps: [{ do: 'who', n: 1 }] };
+  await say('quem mudou essa prova');
   await pass(2000);
-  expect(asks).toHaveBeenCalledTimes(1);
+  expect(does).toHaveBeenCalledTimes(1);
   // Said while the first one is still being read.
+  claude = { do: 'files', steps: [{ do: 'drop', n: [1] }] };
   await say('tira a questão quatro');
   await pass(2500);
-  expect(asks).toHaveBeenCalledTimes(1);
+  expect(does).toHaveBeenCalledTimes(1);
   answers();
   await pass(500);
-  expect(asks).toHaveBeenCalledTimes(2);
-  expect(screen.getByText('São 13 questões. Tirei a questão 4.')).toBeTruthy();
+  expect(does).toHaveBeenCalledTimes(2);
+  expect(screen.getByText('Foi o Paulo. Tirei a questão 4.')).toBeTruthy();
 });

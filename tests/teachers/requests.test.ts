@@ -7,7 +7,7 @@ import {
   type Booking,
   type Free,
 } from '../../src/teachers/home/bookings';
-import { maskerV1, type NamedV1 } from '../../shared/teachers/names-v1';
+import { maskerV1 } from '../../shared/teachers/names-v1';
 import { tipsFor } from '../../src/teachers/home/tips';
 import { classIn, partIn } from '../../src/teachers/home/named';
 import { classTerm, comingLessons, SCHOOL, type Student } from '../../src/teachers/school';
@@ -37,7 +37,7 @@ const people = [
   student(12, 'Zilda Rocha', { [PROVA]: 5 }),
 ];
 /** With each name of the class changed for the number in the call, and "#1|#2" when it is of both. */
-const withoutNames = (text: string, students: readonly NamedV1[], { heard = false } = {}) =>
+const withoutNames = (text: string, students: readonly Student[], { heard = false } = {}) =>
   maskerV1([students], { refOf: ({ number }) => `#${number}`, heard })(text);
 
 describe('who a request is about', () => {

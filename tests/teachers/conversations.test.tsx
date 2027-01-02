@@ -11,7 +11,6 @@ import type {
   AssistantActionV1,
   AssistantAnswerV1,
   AssistantRequestV1,
-  AssistantWayV1,
   SheetPieceV1,
 } from '../../shared/teachers/assistant-v1';
 import type { LessonAskV1 } from '../../shared/teachers/lesson-sheet-v1';
@@ -111,10 +110,8 @@ beforeEach(() => {
   localStorage.clear();
 });
 afterEach(cleanup);
-/** With "Grátis + IA" or "Só IA" in the Painel (BN-DEC-226). */
-const open = (hash: string, way: AssistantWayV1 = 'both') => {
-  const school = invented();
-  openSchool({ ...school, assistant: { ...school.assistant, way } });
+const open = (hash: string) => {
+  openSchool(invented());
   history.replaceState(null, '', `#${hash}`);
   render(<Portal now={NOW} onLeave={() => undefined} />);
 };
@@ -238,27 +235,24 @@ const button = async () => {
   await vi.waitFor(() => expect(balloon()).toMatch(/Qual é o título\?/u));
 };
 
-it.each(['both', 'claude'] as const)(
-  'writes in the sheet that has only a title, and asks for none again: %s',
-  async (way) => {
-    open('notas', way);
-    await button();
-    const told = await say(
-      'Treino de junho',
-      does(writes({ of: 'activity', title: 'Treino de junho', empty: true })),
-    );
-    expect(told).toContain('Você está perguntando a ele: “Qual é o título?”');
-    expect([title(), wanted]).toEqual(['Treino de junho', []]);
-    questions = 3;
-    const text = 'Prepare uma atividade de geografia sobre vulcões para o 9 ano';
-    const seen = await say(text, does(writes({ of: 'activity', classes: ['9A'] })));
-    expect(seen).toContain('1. título: “Treino de junho”');
-    // Even as a new one, it goes in the one that was waiting for it.
-    expect(wanted).toMatchObject([{ text, sheet: [{ piece: { text: 'Treino de junho' } }] }]);
-    expect([title(), pieces().length]).toEqual(['Treino de junho', 3]);
-    expect(balloon()).not.toMatch(/\?/u);
-  },
-);
+it('writes in the sheet that has only a title, and asks for none again', async () => {
+  open('notas');
+  await button();
+  const told = await say(
+    'Treino de junho',
+    does(writes({ of: 'activity', title: 'Treino de junho', empty: true })),
+  );
+  expect(told).toContain('Você está perguntando a ele: “Qual é o título?”');
+  expect([title(), wanted]).toEqual(['Treino de junho', []]);
+  questions = 3;
+  const text = 'Prepare uma atividade de geografia sobre vulcões para o 9 ano';
+  const seen = await say(text, does(writes({ of: 'activity', classes: ['9A'] })));
+  expect(seen).toContain('1. título: “Treino de junho”');
+  // Even as a new one, it goes in the one that was waiting for it.
+  expect(wanted).toMatchObject([{ text, sheet: [{ piece: { text: 'Treino de junho' } }] }]);
+  expect([title(), pieces().length]).toEqual(['Treino de junho', 3]);
+  expect(balloon()).not.toMatch(/\?/u);
+});
 it('begins the sheet, and not the column of a grade, and leaves the card that was a mistake', async () => {
   open('hoje');
   const text = 'bora montar uma atividade sobre vulcões pro sexto ano, o nome é Os Vulcões';
@@ -298,10 +292,10 @@ it('begins at once with the title of the school when none was said, and hears an
   expect([title(), pieces().length]).toEqual(['Crase', 3]);
 });
 it('goes on with the conversation of the day once the page is read again, until whoever it is leaves', async () => {
-  open('notas', 'claude');
+  open('notas');
   await say('quantos pontos vale o trimestre?', tells('Vale 30 pontos.'));
   cleanup();
-  open('notas', 'claude');
+  open('notas');
   expect(await say('e o outro?', tells('Também vale 30.'))).toContain('Vale 30 pontos.');
   // Of another day, it is not told any more.
   const [name] = Object.keys(localStorage).filter((one) => one.includes('conversa'));
@@ -309,7 +303,7 @@ it('goes on with the conversation of the day once the page is read again, until 
   expect(chat).toHaveLength(2);
   localStorage.setItem(name!, JSON.stringify({ day: 'ontem', chat }));
   cleanup();
-  open('notas', 'claude');
+  open('notas');
   expect(await say('e no ano?', tells('Vale 100.'))).not.toContain('Vale 30 pontos.');
   const { signOut } = await import('../../src/teachers/session');
   await signOut();
@@ -318,9 +312,8 @@ it('goes on with the conversation of the day once the page is read again, until 
 it('1: the second button, then another trimester, then what goes in it', async () => {
   open('notas');
   await button();
-  await type('a segunda');
+  await say('a segunda', does({ do: 'choose', n: 2 }));
   await vi.waitFor(() => expect(title()).toBe('AVALIAÇÃO DE PORTUGUÊS DO I TRIMESTRE – 6º ANO'));
-  expect(asked).toEqual([]);
   await say(
     'só que é do segundo, o primeiro já fechou faz tempo',
     does(puts([], { title: 'Avaliação do II trimestre' })),
@@ -421,7 +414,7 @@ it('6: “monta” and “título” are of the card that is open, and not of a 
 });
 it('7: who is under somebody, who was there after all, and the yes', async () => {
   open('notas');
-  await type('na prova o 4 tirou 7 e meio, o 5 faltou');
+  await say('na prova o 4 tirou 7 e meio, o 5 faltou', does(gives([4, 7.5], [5, 'NF'])));
   await vi.waitFor(() => expect(balloon()).toMatch(/de 7,0 para 7,5/u), 4000);
   const told = await say('o debaixo dele também', does(gives([6, 'NF'])));
   expect(told).toMatch(/Notas que esperam o sim, em Prova.*\{6A:4\} 7,5/u);

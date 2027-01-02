@@ -71,7 +71,14 @@ function endingOf(text: string, heard: Heard): Ending {
 const MORE_OF_IT = asStart(
   'e|ou|mas|nem|que|d[aeo]s?|n[ao]s?|em|por|pel[ao]|para|pr[ao]s?|com|sem|entre|abaixo|acima|meio|virgula|(?:[6-9]|sexto|setimo|oitavo|nono) ?(?:ano )?[a-h]',
 );
-export const goesOn = (text: string): boolean => MORE_OF_IT.test(wordsIn(text).join(' '));
+/** "Na prova o Davi tirou 7" is a request of its own. */
+const OF_ITS_OWN = asWords(
+  'tirou|tiraram|faltou|faltaram|fez|fizeram|abr[ea]|mostr[ea]|coloca|coloque|bot[ae]|poe|lanca|muda|troca',
+);
+export const goesOn = (text: string): boolean => {
+  const said = wordsIn(text).join(' ');
+  return MORE_OF_IT.test(said) && !OF_ITS_OWN.test(said);
+};
 
 /** Most people stop for this long in the middle of what they say, on average and in ms, counting only the stops of
  * `PAUSE_MS` or more: a shorter one is between two words. */

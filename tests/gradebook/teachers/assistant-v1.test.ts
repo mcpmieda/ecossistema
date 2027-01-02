@@ -107,7 +107,6 @@ const REQUEST: AssistantRequestV1 = {
   text: 'quem vai bem?',
   isSpoken: false,
   maybe: [],
-  refused: '',
   before: [],
   school: ['Ano de 2027: vale 100,0 pontos, e o mínimo para passar é 60,0.'],
   now: ['Agora: quarta-feira, 10 de março de 2027, 08:52.', 'Na tela: a tabela de notas do 6A.'],
@@ -342,15 +341,9 @@ describe('a request that Claude reads', () => {
     await ask('como está o Brasil?', { isSpoken: true, maybe: ['como está o Breno?', '6A'] });
     const [, request] = sentOf().messages[0]!.content;
     expect(request!.text).toContain('Pelo som, pode ser: como está o {6A:2}?; 6A.');
-    expect(request!.text).not.toContain('A página já perguntou');
   });
-  it('goes with what the teacher said that it is not, without the names in it', async () => {
-    await ask('como está o Brasil?', { isSpoken: true, refused: 'Você quis dizer? Breno' });
-    const [, request] = sentOf().messages[0]!.content;
-    expect(request!.text).toContain(
-      'A página já perguntou “Você quis dizer? {6A:2}”, e o professor',
-    );
-    expect(request!.text).not.toContain('Pelo som');
+  it('leaves out what only a page from before still sends', () => {
+    expect(assistantRequestSchemaV1.parse({ ...REQUEST, refused: '' })).toEqual(REQUEST);
   });
   it('is kept for an hour in what is the same for everybody, and pays for it once', async () => {
     back = () =>
@@ -942,7 +935,6 @@ describe('what is asked of the robot', () => {
     written: 320,
     answered: 1000,
     moment: null,
-    instead: null,
   };
   const keep = (more: Partial<AskedV1> = {}) =>
     keepAskedV1(database(), person, askedSchemaV1.parse({ ...ASKED, ...more }));
@@ -963,7 +955,7 @@ describe('what is asked of the robot', () => {
     });
     const [last, first] = await read();
     expect(last).toMatchObject({ from: 'typed', by: 'claude', cost: 2600, opened: null });
-    const { did, moment: _, instead: _before, ...told } = ASKED;
+    const { did, moment: _, ...told } = ASKED;
     expect(first).toMatchObject(told);
     expect(await read({ by: 'claude' })).toHaveLength(1);
     expect(await read({ before: last!.id })).toEqual([first]);

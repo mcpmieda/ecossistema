@@ -7,7 +7,6 @@ import {
   keepAfterV1,
   keepAskedV1,
 } from '../server/gradebook/application/teachers/asked-v1';
-import { readWayV1 } from '../server/gradebook/application/teachers/agenda-v1';
 import { paidSqlV1, payAskV1 } from '../server/gradebook/application/teachers/asks-v1';
 import { readImproveV1 } from '../server/gradebook/application/teachers/improve-v1';
 import { forgetAskedV1 } from '../server/gradebook/application/teachers/papers-v1';
@@ -360,11 +359,6 @@ describe('the copy', () => {
     await pg.exec('ROLLBACK; UPDATE ano_teste.estado SET feitos=passos');
     await applyMigrationV1(pg, migration);
     expect(await all()).toEqual(before);
-    expect(await readWayV1(copy)).toBe('claude');
-    await pg.exec(
-      `SET ROLE gradebook_app; UPDATE teste_gradebook.painel_professores SET assistente_caminho='gratis-ia'; RESET ROLE`,
-    );
-    expect([await readWayV1(copy), await readWayV1(school)]).toEqual(['both', 'claude']);
   }, 60_000);
 
   it('starts over, and goes without leaving anything', async () => {

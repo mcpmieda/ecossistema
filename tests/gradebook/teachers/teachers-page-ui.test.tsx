@@ -109,7 +109,6 @@ beforeEach(() => {
       bookings: true,
       voice: true,
       keeps: true,
-      way: 'claude',
       ears: 'browser',
       speaker: 'Puck',
       pace: 100,
@@ -117,7 +116,6 @@ beforeEach(() => {
       sounds: true,
       letters: 12_345,
       tried: [],
-      weeks: [],
       model: 'opus',
       lessons: '',
       perDay: 30,
@@ -412,22 +410,14 @@ it('asks the model of Claude the school touches', async () => {
   await waitFor(() => expect(sent).toEqual([{ operation: 'assistant', model: 'haiku' }]));
 });
 
-it('has who understands a request chosen by the school, and says what each of them takes', async () => {
-  const user = await open('assistente', 'Quem entende o pedido');
-  expect(screen.getByRole('tab', { name: 'Só IA' }).getAttribute('aria-selected')).toBe('true');
-  expect(screen.getByText(/^Todo pedido escrito ou falado vai à IA: .*US\$ 0,02/u)).toBeTruthy();
-  await user.click(screen.getByRole('tab', { name: 'Grátis + IA' }));
-  await waitFor(() => expect(sent).toEqual([{ operation: 'assistant', way: 'both' }]));
-});
-
 it('has who writes down what is said chosen by the school, with how each of them did', async () => {
   panel = {
     ...panel,
     assistant: {
       ...panel.assistant,
       tried: [
-        { ears: 'browser', many: 40, free: 30, opened: 180, written: 320 },
-        { ears: 'cloudflare', many: 20, free: 19, opened: 90, written: 1240 },
+        { ears: 'browser', many: 40, opened: 180, written: 320 },
+        { ears: 'cloudflare', many: 20, opened: 90, written: 1240 },
       ],
     },
   };
@@ -436,7 +426,6 @@ it('has who writes down what is said chosen by the school, with how each of them
   expect([...table.querySelectorAll('tr')].map((row) => row.textContent)).toEqual([
     'MedidaNavegadorCloudflare',
     'Falas4020',
-    'Saíram grátis75%95%',
     'Abre o microfone em0,2 s0,1 s',
     'Escreve em0,3 s1,2 s',
   ]);
@@ -584,11 +573,11 @@ it('shows what a teacher asked of the robot, who understood it and for how much'
   };
   pages = [[line, paper], []];
   const user = await open('assistente', 'Quem usou');
-  expect(screen.getByText('80% grátis')).toBeTruthy();
+  expect(screen.getByText('80% sem IA')).toBeTruthy();
   // No teacher any more, and still somebody.
   expect(screen.getByRole('button', { name: /Rui Prado.*1 pedido/u })).toBeTruthy();
   expect(screen.getByRole('button', { name: /Administração.*Nada neste mês/u })).toBeTruthy();
-  await user.click(screen.getByRole('button', { name: /Helena Duarte.*4 pedidos · 75% grátis/u }));
+  await user.click(screen.getByRole('button', { name: /Helena Duarte.*4 pedidos · 75% sem IA/u }));
   const asked = (await screen.findByText('quem melhorou mais')).closest('li')!;
   expect(asked.textContent).toMatch(
     /^IA US\$\s0,0026Falou · 6A, sala · Cloudflare.*Ninguém ainda\./u,
@@ -599,7 +588,7 @@ it('shows what a teacher asked of the robot, who understood it and for how much'
   // Only what was sent to the robot has a file to open.
   expect(within(asked).queryByRole('link')).toBeNull();
   const kept = screen.getByText('notas 6A.xlsx').closest('li')!;
-  expect(kept.textContent).toMatch(/^GrátisMandou · 6A, sala.*Prova do 6A: 27 notas\./u);
+  expect(kept.textContent).toMatch(/^Sem IAMandou · 6A, sala.*Prova do 6A: 27 notas\./u);
   expect(within(kept).getByRole('link', { name: 'Abrir o arquivo' }).getAttribute('href')).toBe(
     `/api/gradebook/teachers-panel?ano=${panel.year}&arquivo=6`,
   );
@@ -794,14 +783,10 @@ describe('what to make better in the robot', () => {
     before: 'e a Camila?',
     next: null,
     others: ['a Camila tem aula no pulmão'],
-    unknown: ['porão', 'Zoroastro'],
-    extra: 'no porão com o Zoroastro',
     did: '{"do":"ask","line":"Qual sala?"}',
   };
   const group: CaseGroupV1 = {
-    reason: 'unknown',
-    words: ['porão'],
-    as: 'lessons',
+    reason: 'denied',
     many: 3,
     people: 2,
     cost: 7500,
@@ -824,8 +809,6 @@ describe('what to make better in the robot', () => {
           text: 'a {6A:3} tem aula no porão com o (palavra)?',
           before: 'e a {6A:3}?',
           others: ['a {6A:3} tem aula no pulmão'],
-          unknown: ['porão', '(palavra)'],
-          extra: 'no porão com o (palavra)',
         },
         sinceBefore: 40,
         untilNext: null,
@@ -835,7 +818,6 @@ describe('what to make better in the robot', () => {
             ...{ page: 'notas', class: '6A', subject: 'Português', term: 1, student: '6A:3' },
             ...{ window: null, file: null, waits: 'grades' },
           },
-          read: { as: 'lessons', extra: null, unknown: [], several: false },
           voice: { others: [], quiet: 900 },
           device: { kind: 'phone', system: 'Android', browser: 'Chrome 143', version: 'abc12345' },
           after: { did: 'went', to: { page: 'mapa', class: '6A', student: false }, in: 7 },
@@ -850,7 +832,7 @@ describe('what to make better in the robot', () => {
   const begin = async () => {
     const user = await open('assistente', 'O que melhorar');
     const box = await card();
-    await user.click(await box.findByRole('button', { name: /^Palavra/u }));
+    await user.click(await box.findByRole('button', { name: /^A IA disse/u }));
     return { user, box };
   };
 
@@ -873,13 +855,14 @@ describe('what to make better in the robot', () => {
   it('has each case with what there was around it, in plain words', async () => {
     groups = [group];
     const { box } = await begin();
-    const told = box.getByRole('button', { name: /^Palavra/u }).textContent;
-    expect(told).toMatch(/^Palavra desconhecida“porão”3 vezes · 2 pessoas · US\$\s0,0075$/u);
+    const told = box.getByRole('button', { name: /^A IA disse/u }).textContent;
+    expect(told).toMatch(
+      /^A IA disse que não dá“a Camila tem aula no porão com o Zoroastro\?”3 vezes · 2 pessoas · US\$\s0,0075$/u,
+    );
     const lines = box.getAllByRole('definition').map(({ textContent }) => textContent);
     expect(lines.map((line) => line!.replace(/\s/gu, ' '))).toEqual([
       'Notas do 6A · Português · 1º trimestre · aluno 6A:3 aberto · notas esperando o sim',
       '“e a Camila?”, há 40 s',
-      'Não conhece “porão”, “Zoroastro” · Sem “no porão com o Zoroastro”, ia mostrar as aulas',
       'Escolheu perguntar · US$ 0,0025',
       'Também ouviu “a Camila tem aula no pulmão”',
       '0,9 s até responder',
@@ -891,70 +874,24 @@ describe('what to make better in the robot', () => {
     groups = [group];
     const { user, box } = await begin();
     await user.click(box.getByRole('button', { name: 'Copiar para a IA' }));
-    await box.findByText('Copiado. 3 palavras que pareciam nome saíram.');
+    await box.findByText('Copiado. 1 palavra que parecia nome saiu.');
     const copied = await navigator.clipboard.readText();
     expect(copied).toContain('1. Pedido: “a {6A:3} tem aula no porão com o (palavra)?”');
     expect(copied).toContain('A IA: {"do":"ask","line":"Qual sala?"}');
     expect(copied).toContain('docs/teachers/README.md');
     expect(copied).not.toMatch(/camila|zoroastro|helena/iu);
   });
-  it('begins a rule of the school with the word', async () => {
-    groups = [group];
-    const { user, box } = await begin();
-    await user.click(box.getByRole('button', { name: 'Ensinar ao robô' }));
-    const field = screen.getByRole<HTMLTextAreaElement>('textbox', { name: /Regra nova/u });
-    expect(field.value).toBe('“porão” é ');
-    expect(document.activeElement).toBe(field);
-  });
   it('is solved, and opened again, and says when it came back', async () => {
-    groups = [
-      group,
-      { ...group, reason: 'nobody', words: [], ids: ['2'], solvedAt: 'x', isBack: true },
-    ];
+    groups = [group, { ...group, reason: 'nobody', ids: ['2'], solvedAt: 'x', isBack: true }];
     const { user, box } = await begin();
     expect(box.getByText('Voltou')).toBeTruthy();
     await user.click(box.getByRole('button', { name: 'Resolvido' }));
-    await waitFor(() => expect(box.queryByRole('button', { name: /^Palavra/u })).toBeNull());
+    await waitFor(() => expect(box.queryByRole('button', { name: /^A IA disse/u })).toBeNull());
     expect(sent).toEqual([{ operation: 'solved', ids: ['12', '9', '4'], isSolved: true }]);
     await user.click(box.getByRole('tab', { name: 'Resolvidos' }));
-    await user.click(await box.findByRole('button', { name: /^Palavra/u }));
+    await user.click(await box.findByRole('button', { name: /^A IA disse/u }));
     await user.click(box.getByRole('button', { name: 'Reabrir' }));
     await box.findByText('Nada resolvido ainda.');
     expect(sent.at(-1)).toMatchObject({ operation: 'solved', isSolved: false });
-  });
-});
-
-describe('how many requests cost nothing', () => {
-  const weeks = [
-    { week: '2027-02-15', many: 0, free: 0 },
-    { week: '2027-02-22', many: 10, free: 4 },
-    { week: '2027-03-01', many: 0, free: 0 },
-    { week: '2027-03-08', many: 25, free: 18 },
-  ];
-  const told = () => screen.getByText('Saíram de graça').parentElement!.textContent;
-  it('is told of this week, and of any other by its bar, from the first one with any', async () => {
-    panel = { ...panel, assistant: { ...panel.assistant, weeks } };
-    const user = await open('assistente', 'Saíram de graça');
-    expect(told()).toBe('Saíram de graça72%Esta semana · 18 de 25 pedidos');
-    const bars = within(
-      screen.getByRole('region', { name: 'Pedidos que saíram de graça, por semana' }),
-    ).getAllByRole('button');
-    expect(bars.map((bar) => bar.getAttribute('aria-label'))).toEqual([
-      'Semana de 22/02: 40%, 4 de 10 pedidos',
-      'Semana de 01/03: nenhum pedido',
-      'Esta semana: 72%, 18 de 25 pedidos',
-    ]);
-    await user.click(bars[1]!);
-    expect(told()).toBe('Saíram de graça–Semana de 01/03 · nenhum pedidoNa semana anterior, 40%');
-    expect(bars.map((bar) => bar.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false']);
-  });
-  it('is only the number in the first week, and nothing before there is any', async () => {
-    panel = { ...panel, assistant: { ...panel.assistant, weeks: weeks.slice(3) } };
-    await open('assistente', 'Saíram de graça');
-    expect(screen.queryByRole('button', { name: /^Esta semana/u })).toBeNull();
-    cleanup();
-    panel = { ...panel, assistant: { ...panel.assistant, weeks: weeks.slice(0, 1) } };
-    await open('assistente', 'O que melhorar');
-    expect(screen.queryByText('Saíram de graça')).toBeNull();
   });
 });

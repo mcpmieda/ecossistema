@@ -9,14 +9,13 @@ const chime = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock('../../src/teachers/home/live/chime', () => ({ chime }));
 
 /** How long is waited for after each thing that is said. */
-const WAITS: Record<string, number> = { 'o 3 tirou': 3000 };
-/** What is done before it is over. */
-const EARLY: Record<string, number> = { 'as notas': 400, 'as notas dele': 400 };
+const WAITS: Record<string, number> = {
+  'o 3 tirou': 3000,
+  'as notas': 400,
+  'as notas dele': 400,
+};
 vi.mock('../../src/teachers/home/live/turn', () => ({
-  waitsFor: ({ text }: { text: string }) => {
-    const ends = WAITS[text] ?? 1000;
-    return { ends, acts: EARLY[text] ?? ends };
-  },
+  waitsFor: ({ text }: { text: string }) => WAITS[text] ?? 1000,
   ownPace: () => ({ paused: () => undefined, factor: () => 1 }),
 }));
 let told: Parameters<LiveEars['on']>[0];
@@ -28,12 +27,10 @@ const ears = {
   stop: vi.fn(),
   on: (handlers: typeof told) => void (told = handlers),
 };
-const take = vi.fn(
-  async (_text: string, _spoken: object, _now: { before: string | null; instead: string | null }) =>
-    true,
-);
+const take = vi.fn(async (_text: string, _spoken: object, _now: { before: string | null }) => true);
 const lost = vi.fn();
-const read = () => ({ hearing: null, isClear: true, isFree: false, what: '' });
+/** Taken by the page itself, as a yes: each is over in the same silence. */
+const read = () => null;
 const begin = () => {
   const { result } = renderHook(() => useLive(ears, { words: () => '', read, take, lost }));
   act(() => result.current.start());
@@ -117,23 +114,6 @@ it('does one at a time, in the order they were said', async () => {
   await act(async () => done[0]!());
   await wait(50);
   expect(taken()).toEqual(['as notas', 'as notas dele']);
-});
-it('does at once what changes nothing, and again when more of it is said', async () => {
-  const live = begin();
-  say('as notas');
-  await wait(550);
-  expect(taken()).toEqual(['as notas']);
-  // It may go on: nothing is over yet.
-  expect([live.current.look.step, ears.next.mock.calls.length]).toEqual(['writing', 0]);
-  say('as notas dele');
-  await wait(300);
-  expect([live.current.look.step, live.current.look.text]).toEqual(['hearing', 'as notas dele']);
-  await wait(200);
-  expect(taken()).toEqual(['as notas', 'as notas dele']);
-  expect(take.mock.calls.map(([, , { instead }]) => instead)).toEqual([null, 'as notas']);
-  await wait(1000);
-  expect(taken()).toHaveLength(2);
-  expect(ears.next).toHaveBeenCalledTimes(1);
 });
 it('does not make whoever speaks wait for what Claude reads', async () => {
   take.mockImplementationOnce(() => new Promise(() => undefined));

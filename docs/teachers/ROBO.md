@@ -188,7 +188,7 @@ O único erro dele foi de sentido: em "quem tá abaixo da média", na primeira r
 
 ### O que passa a valer
 
-- **A página continua primeiro.** O que ela entende sozinha sai na hora e de graça (88% das falas do dia a dia). Os passos são para o resto.
+- **A página não lê o pedido** (BN-DEC-232). Até 02/01/2027 ela vinha primeiro, de graça, e fazia errado o que a IA faria certo.
 - **Uma chamada quando basta uma.** Em pedido simples, ele responde de primeira. Ele só dá outro passo se falta algo.
 - **Até cinco passos.** Nas conversas difíceis ele usou menos de três, em média, e nunca mais de cinco. Consultas que não dependem uma da outra vão juntas, no mesmo passo.
 - **A página faz as contas, e confere.** Há uma ferramenta para somar, tirar média, diferença e arredondar. Antes de mostrar a resposta, a página confere se cada número dela veio de uma ferramenta ou do pedido; se não veio, devolve para ele refazer. Assim a BN-DEC-161 ("quem calcula é a página") continua valendo.
@@ -356,7 +356,7 @@ Um banco de conversas, e não de frases: cada uma tem a tela em que o professor 
 - **Três famílias:** comuns, difíceis (mais de um passo) e maldosas (negação, palavra mal ouvida, ordem escondida em texto, pedido proibido). Ao menos um quarto é maldosa.
 - **Metade fica guardada** e nunca é usada para ajustar as regras. Quem escreve as conversas não lê o código, como nos revisores às cegas de dezembro.
 - **Três rodadas de cada**, e anota-se o pior resultado, não só a média.
-- **Junto da nota:** quantas de graça, tempo até a primeira palavra, tempo total, passos e custo.
+- **Junto da nota:** tempo até a primeira palavra, tempo total, passos e custo.
 - **Versão nova só entra** se não mudou dado errado nenhuma vez, não perdeu nas comuns e ganhou nas difíceis.
 - **Alimentação:** os pedidos guardados no Painel por 90 dias. Os textos têm nome de aluno: o banco fica fora do Git, em `.claude/robo-banco/`, com nomes trocados.
 

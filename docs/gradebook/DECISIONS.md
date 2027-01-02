@@ -4848,6 +4848,8 @@ Completa a BN-DEC-220.
 
 ## BN-DEC-226 - Uma chave escolhe quem entende o robô: "Grátis + IA" ou "Só IA"
 
+**Substituída pela BN-DEC-232, em 02/01/2027:** a chave e o "Grátis + IA" saíram. O que fica na página é a lista de lá.
+
 **Responsável, 02/01/2027:** "colocamos uma chave para alternar entre grátis + IA ou só IA, até conseguirmos treinar as grátis para não dar
 problema." As regras da página decidem por palavra, sem contexto, e vinham errando: pediam o título que já estava na folha e saíam da página ao
 ouvir "nuvem".
@@ -4941,3 +4943,22 @@ Completa a BN-DEC-230, no pedido de 02/01/2027 de "um verdadeiro laboratório co
 - **Sai no papel:** no campo VALOR do cabeçalho, em cada questão, como "(2,0)", e no gabarito. Sem o total dito, o campo leva a soma, quando todas têm
   valor. Sem valor nenhum, fica em branco para escrever à mão, como era.
 - **Não lança nota nem cria a coluna:** isso continua em Notas.
+
+## BN-DEC-232 - O "Grátis + IA" sai do código, para ser refeito do zero
+
+**Responsável, 02/01/2027:** "Vamos apagar todo o código do grátis + IA e refazê-lo do zero. Pedidos específicos, vamos montar para ficar grátis,
+agora com mais cuidado para não cometermos os mesmos erros de antes, que era a IA jogar pro grátis algo que ela deveria responder por conta
+própria."
+
+- **Quem entende o que o professor escreve ou fala é só a IA.** Dicionários, leitores de frase, "Você quis dizer?" e a chave do Painel saíram.
+- **Da página ficam:** os botões; "sim", "não", "pode gravar" e "desfaz", ditos sozinhos e com algo esperando na tela; e as ordens da própria
+  voz ("desligar", "espera aí", "silêncio"). Se o robô pergunta uma coisa e as notas esperam outra, o "sim" vai à IA.
+- **Sem a IA** (sem internet, sem resposta ou no limite), o robô diz o motivo e não faz nada. As notas continuam sendo digitadas na tabela.
+  Antes, nesse caso, ele ainda entendia as frases mais comuns.
+- **O que a página sabe do pedido, ela conta à IA:** a turma citada, os outros palpites do microfone e quem soa como um trecho da fala.
+- **No Painel,** saem "Quem entende o pedido" e "Saíram de graça". "O que melhorar" fica com o que continua valendo: recado, a IA disse que não
+  dá, corrigiu, desfez, repetiu, ninguém entendeu e demorou.
+- **O grátis volta por pedidos específicos,** escolhidos pelo responsável, com o estudo do que deu certo e do que não deu. O código antigo está no
+  histórico, no ponto `229ba76a5`.
+- Substitui a BN-DEC-226 e o que as BN-DEC-161, 165, 173, 174, 178, 180, 184, 190, 197, 201, 203, 205, 206, 210, 214 e 227 diziam da página que
+  entende sozinha. O que elas dizem das respostas, das travas, do "Gravar" e do "Desfazer" continua.

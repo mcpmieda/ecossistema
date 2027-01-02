@@ -1477,7 +1477,8 @@ export function useAssistant({
     const { action, of = null, spoken, brings } = made;
     call.current?.abort();
     if (!text.trim()) return null;
-    if (!action && !bare(text)) return fail(NOT_HEARD);
+    // Out loud, what is only said while thinking is no request.
+    if (!action && !(spoken ? bare(text) : /[\p{L}\d]/u.test(text))) return fail(NOT_HEARD);
     const control = new AbortController();
     const { signal } = control;
     call.current = control;
@@ -2469,9 +2470,13 @@ export function useAssistant({
     after.end(isWrong ? 'undid' : undefined);
     // A button that was touched is no request to be understood.
     const isSaid = !made.action && !made.isCard && !made.act;
+    // A yes that the microphone may have heard of a no is for Claude.
+    const isSure = (made.spoken?.others ?? []).every((other) =>
+      [answerIn(text), null].includes(answerIn(other)),
+    );
     const came =
       (made.act && (await made.act())) ||
-      (isSaid && (await replied(text))) ||
+      (isSaid && isSure && (await replied(text))) ||
       (await takeAfter(text, made));
     if (came) {
       talked(text, came, answer);
