@@ -126,8 +126,8 @@ describe.each([
 
 it('does at once, and for nothing, what the page understands with both', async () => {
   open('notas', 'both');
-  await say('abre o 8A');
-  await told(/8A/u);
+  await say('abre a semana');
+  await vi.waitFor(() => expect(location.hash).toBe('#semana'), 4000);
   expect(asked).toEqual([]);
 });
 
@@ -136,7 +136,7 @@ it('takes the yes, the no and “desfaz” said alone, and nothing more than the
   await say('o 4 ficou com 6', GRADE);
   await told(/Gravar/u);
   await say('sim');
-  await vi.waitFor(() => expect(sent).toHaveLength(1), 4000);
+  await told(/1 nota lançada/u);
   await say('desfaz');
   await vi.waitFor(() => expect(sent).toHaveLength(2), 4000);
   await say('o 4 ficou com 6', GRADE);

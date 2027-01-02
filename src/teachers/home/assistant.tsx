@@ -583,14 +583,13 @@ class Unanswered extends Error {
     super();
   }
 }
-/** That a request went on without Claude, over what came of it. */
-function withoutClaude(now: Answer, asked: Asked | undefined): Answer {
+/** That a request went on without Claude, over what came of it; what waits for a yes (`isWaiting`) stays there. */
+function withoutClaude(now: Answer, asked: Asked | undefined, isWaiting: boolean): Answer {
   if (now.kind === 'reading' || now.kind === 'failed') return now;
   const why = { over: leftLine(asked?.left), offline: 'Sem internet.' }[asked?.state as string];
   const line = `${why ?? 'A IA não respondeu agora.'} Fiz só o que a página entende sozinha.`;
-  return now.kind === 'said'
-    ? { ...now, line: `${line} ${now.line}` }
-    : { kind: 'said', line, mood: 'show', tip: true, read: true };
+  if (now.kind === 'said') return { ...now, line: `${line} ${now.line}` };
+  return isWaiting ? { ...now, line } : { kind: 'said', line, mood: 'show', tip: true, read: true };
 }
 /** Something to be written for a lesson, without its title. */
 type Untitled = {
@@ -3151,7 +3150,8 @@ export function useAssistant({
     } catch (cause) {
       if (!(cause instanceof Unanswered)) throw cause;
       const came = await byPage({ ...made, failed: cause.asked });
-      if (came?.isDone) setAnswer((now) => withoutClaude(now, cause.asked));
+      const isWaiting = waits(latest.current) || work.isOpen();
+      if (came?.isDone) setAnswer((now) => withoutClaude(now, cause.asked, isWaiting));
       return came;
     }
   };
@@ -3896,10 +3896,22 @@ const saidRow = ({ answer, close, rest, ask }: Assistant, isInCorner: boolean): 
 };
 /** What stands over the field now: what it understood, asks or did; nothing at rest. */
 function rowOf(assistant: Assistant, grades: Grades, isInCorner: boolean): Row {
-  const { shown, answer } = assistant;
+  const { answer } = assistant;
   if (answer.kind === 'reading') return readingRow(assistant);
   if (answer.kind === 'saved') return savedRow(assistant);
   if (answer.kind !== 'rest') return saidRow(assistant, isInCorner);
+  const row = waitsRow(assistant, grades);
+  if (!row || !answer.line) return row;
+  return (
+    <>
+      <p data-moved="true">{answer.line}</p>
+      {row}
+    </>
+  );
+}
+/** What waits for the teacher, with nothing else to say. */
+function waitsRow(assistant: Assistant, grades: Grades): Row {
+  const { shown } = assistant;
   const { draft, busy } = assistant.work;
   if (draft) return <p data-alone="true">{busy ? 'Gravando…' : lineOf(draft)}</p>;
   const [doubt] = shown?.doubts ?? [];
