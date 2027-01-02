@@ -1,6 +1,5 @@
-/** A second look at what was written for a class, by a model that did not write it (BN-DEC-237): it says what may be wrong,
+/* A second look at what was written for a class, by a model that did not write it (BN-DEC-237): it says what may be wrong,
  * and never changes nor stops anything. */
-export const TEACHERS_CHECK_PATH_V1 = '/api/gradebook/teachers-check';
 /** As many as are looked at together, and as many letters in one. */
 export const CHECKED_AT_ONCE_V1 = 20;
 export const CHECKED_TEXT_V1 = 6000;

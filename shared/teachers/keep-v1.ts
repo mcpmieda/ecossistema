@@ -1,7 +1,4 @@
-/** The keep: what a teacher makes in the Lousa and in the Laboratório, in a store of the school's own (BN-DEC-237).
- * `?de=` says which of the two and `?id=` which one: a GET without the id lists them, with it brings one, a PUT saves it
- * and a DELETE takes it away for good. With `&miniatura` it is the small picture of it. */
-export const TEACHERS_KEEP_PATH_V1 = '/api/gradebook/teachers-keep';
+/** The keep: what a teacher makes in the Lousa and in the Laboratório, in a store of the school's own (BN-DEC-237). */
 export type KeptKindV1 = 'quadros' | 'experimentos';
 
 /** As much as one of them weighs, and its small picture. */
