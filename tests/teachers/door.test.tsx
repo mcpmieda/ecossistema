@@ -9,7 +9,14 @@ vi.mock('../../src/features/student-photos/photo-store-v1', () => ({
   openPhotoStoreV1: open,
   forgetPhotoStoreV1: forget,
 }));
-vi.mock('../../src/teachers/home/portal', () => ({ HomePortal: () => <p>Dentro</p> }));
+/** What the browser says of the pages when it does not open them. */
+let unread: Error | null = null;
+vi.mock('../../src/teachers/home/portal', () => ({
+  get HomePortal() {
+    if (unread) throw unread;
+    return () => <p>Dentro</p>;
+  },
+}));
 vi.mock('../../src/teachers/home/robot/scene', () => ({ mountRobot: () => ({}) }));
 vi.mock('../../src/teachers/home/robot/robot', () => ({ Robot: () => null }));
 
@@ -31,6 +38,7 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   vi.clearAllMocks();
+  unread = null;
   window.matchMedia = () => ({ matches: true, addEventListener: vi.fn() }) as never;
 });
 afterEach(() => {
@@ -59,6 +67,17 @@ it('knocks again while the school does not answer, and tells only after that', a
   await enter(school as unknown as typeof fetch);
   await act(() => vi.advanceTimersByTimeAsync(3400));
   expect(screen.getByText(/Não deu para abrir/u)).toBeTruthy();
+});
+it('blames the phone, and not the internet, when it is too old to read the pages', async () => {
+  unread = new SyntaxError('Invalid regular expression: invalid group specifier name');
+  await enter(Response.json(invented()));
+  await screen.findByText(/Ajustes › Geral › Atualização de Software/u);
+  expect(screen.queryByText(/internet/u)).toBeNull();
+  cleanup();
+  // As Safari says that the pages did not come.
+  unread = new TypeError('Importing a module script failed.');
+  await enter(Response.json(invented()));
+  await screen.findByText(/Confira a internet/u);
 });
 it('keeps no photo for a teacher whose place the administration takes', async () => {
   history.replaceState(null, '', '/professores?professor=outra-pessoa');

@@ -422,7 +422,4 @@ body {
   .th-finder .search-field__group {
     height: 40px;
   }
-  .th-finder input {
-    font-size: var(--typed);
-  }
 }
