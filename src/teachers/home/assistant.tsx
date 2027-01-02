@@ -586,8 +586,10 @@ class Unanswered extends Error {
 /** That a request went on without Claude, over what came of it; what waits for a yes (`isWaiting`) stays there. */
 function withoutClaude(now: Answer, asked: Asked | undefined, isWaiting: boolean): Answer {
   if (now.kind === 'reading' || now.kind === 'failed') return now;
-  const why = { over: leftLine(asked?.left), offline: 'Sem internet.' }[asked?.state as string];
-  const line = `${why ?? 'A IA não respondeu agora.'} Fiz só o que a página entende sozinha.`;
+  const why =
+    (asked?.state === 'over' && leftLine(asked.left)) ||
+    (asked?.state === 'offline' ? 'Sem internet.' : 'A IA não respondeu agora.');
+  const line = `${why} Fiz só o que a página entende sozinha.`;
   if (now.kind === 'said') return { ...now, line: `${line} ${now.line}` };
   return isWaiting ? { ...now, line } : { kind: 'said', line, mood: 'show', tip: true, read: true };
 }

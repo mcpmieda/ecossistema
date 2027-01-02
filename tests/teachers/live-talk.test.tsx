@@ -11,7 +11,7 @@ import type {
 } from '../../shared/teachers/assistant-v1';
 import type { PortalClassV1 } from '../../shared/teachers/portal-v1';
 import { lendHand } from '../../src/teachers/cloud/robot/hand';
-import { openSchool } from '../../src/teachers/school';
+import { openSchool, understoodBy } from '../../src/teachers/school';
 
 // The robot is not drawn here: there is no 3D in the page of a test.
 vi.mock('../../src/teachers/home/robot/scene', () => ({
@@ -194,6 +194,19 @@ it('does what was asked in the first video, one thing after another, at once and
   expect(await say('não era a tela do Davi no caso', isBeside)).toBeLessThan(SOON_MS);
   expect(await say('abre arte', () => chosen().includes('Arte'))).toBeLessThan(SOON_MS);
   expect(asked).toEqual([]);
+});
+it('with only Claude to understand, sends each request once, when it is all said', async () => {
+  understoodBy('claude');
+  claude = { do: 'say', line: 'Entendido.' };
+  for (const text of ['abre o 8A', 'abre o 8A e mostra quem está abaixo']) await say(text);
+  expect(asked.map((one) => one.text)).toEqual([
+    'abre o 8A',
+    'abre o 8A e mostra quem está abaixo',
+  ]);
+  expect(classNow()).toBe('6A');
+  // What is said to the live voice itself stays here.
+  await say('desligar');
+  expect(asked).toHaveLength(2);
 });
 it('goes on from what was told, one after the other', async () => {
   await say('quem está abaixo da média no 6A');

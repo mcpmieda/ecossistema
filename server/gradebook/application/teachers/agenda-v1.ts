@@ -10,7 +10,7 @@ import type { AssistantEarsV1, AssistantWayV1 } from '../../../../shared/teacher
 import type { PortalBookingV1 } from '../../../../shared/teachers/portal-v1';
 import { PACES_V1 } from '../../../../shared/teachers/robot-voice-v1';
 import type {
-  GradebookPostgresDatabaseV1,
+  GradebookPostgresTransactionalPortV1,
   GradebookPostgresTransactionV1,
 } from '../../persistence/postgres/postgres-database-v1';
 import { SCHOOL_TODAY_SQL_V1 } from '../school-year-v1';
@@ -114,7 +114,9 @@ export const WAY_NAMES_V1 = { both: 'gratis-ia', claude: 'so-ia' } as const;
 const wayOfV1 = (value: unknown): AssistantWayV1 =>
   value === WAY_NAMES_V1.both ? 'both' : 'claude';
 /** The same, for a page that is open already. */
-export async function readWayV1(database: GradebookPostgresDatabaseV1): Promise<AssistantWayV1> {
+export async function readWayV1(
+  database: GradebookPostgresTransactionalPortV1,
+): Promise<AssistantWayV1> {
   const [row] = await database.transaction((tx) =>
     tx.query<Row>('SELECT assistente_caminho AS way FROM gradebook.painel_professores', []),
   );

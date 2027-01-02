@@ -137,8 +137,9 @@ it('takes the yes, the no and “desfaz” said alone, and nothing more than the
   await told(/Gravar/u);
   await say('sim');
   await told(/1 nota lançada/u);
+  await vi.waitFor(() => expect(sent).toHaveLength(1), 4000);
   await say('desfaz');
-  await vi.waitFor(() => expect(sent).toHaveLength(2), 4000);
+  await told(/^Desfiz: a nota de /u);
   await say('o 4 ficou com 6', GRADE);
   await told(/Gravar/u);
   await say('não');
@@ -147,7 +148,7 @@ it('takes the yes, the no and “desfaz” said alone, and nothing more than the
   await told(/Gravar/u);
   await say('sim, mas o 9 também');
   expect(asked.slice(2)).toEqual(['o 4 ficou com 6', 'sim, mas o 9 também']);
-  expect(sent).toHaveLength(2);
+  await told(/^Entendido\./u);
 });
 
 it('takes no “certo” for the title it asked for', async () => {
