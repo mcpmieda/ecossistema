@@ -4821,6 +4821,19 @@ o grande no meio, tipo uma escadinha."
 - **O número grande continua inteiro à vista** (BN-DEC-220).
 - **O professor recebe a 3x4 só de aluno das próprias turmas,** com a mesma conferência da foto quadrada.
 
+## BN-DEC-224 - O microfone e a caixa do robô seguem quem escreve a fala
+
+**Responsável, 01/01/2027,** com a Cloudflare como ouvinte: "a transcrição só vem no final. Porém o microfone e a caixa de mensagem não acompanham a
+dinâmica dela, que é diferente. Muitas animações rápidas, transcrição que aparece e some na mesma hora […] Precisamos adaptar o comportamento do
+botão a depender do modelo Cloudflare/navegador."
+
+- **Cloudflare:** enquanto a pessoa fala, a caixa mostra a voz dela em onda, sem prometer texto. Calou, o vermelho enche a caixa e fica, com
+  "Escrevendo…". O texto entra inteiro, de uma vez.
+- **Navegador:** as palavras entram conforme chegam. O vermelho só enche quando a pessoa para de falar.
+- **Nos dois:** o que foi entendido fica à vista até a resposta e mais um pouco, para conferir. Tocar nele, depois da resposta, é corrigir à mão.
+- **Nada aparece por menos de 0,25 s,** e um movimento de cada vez.
+- **O que é reconhecido, feito e enviado à IA não mudou,** nem o silêncio que cada pedido espera.
+
 ## BN-DEC-225 - Tocar numa peça da resposta mostra só aqueles alunos
 
 **Responsável, 01/01/2027:** "Pode fazer", à sugestão de tocar em "6A" no gráfico e ver só os alunos do 6A. Até aqui as peças eram só para olhar.

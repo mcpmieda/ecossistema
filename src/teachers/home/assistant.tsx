@@ -82,17 +82,12 @@ import { openedSaid } from './aloud/told';
 import { useAloud, type Aloud } from './aloud/use-aloud';
 import { browserEars } from './live/browser-ears';
 import type { Lost } from './live/ears';
-import {
-  isListening,
-  LiveCorner,
-  LiveEnd,
-  liveLook,
-  livePlaceholder,
-  useLastWords,
-} from './live/live-field';
+import { isListening, LiveCorner, LiveEnd } from './live/live-field';
 import { recordedEars } from './live/recorded-ears';
 import { takenOf, type LiveRead } from './live/take';
 import { useLive, type Live } from './live/use-live';
+import type { SpokenLook } from './spoken';
+import { hintOf, isSpoken, SpokenField, useLastWords } from './spoken-field';
 import { expectedWords } from './expected';
 import { thingIn } from './page-things';
 import { isPlainAnswer } from './plain-answer';
@@ -403,13 +398,13 @@ type Example = {
   /** What it asks. Without it, it only starts the request, for the teacher to finish. */
   action?: AssistantActionV1;
 };
-/** An older Safari does not make a field as high as its text (`field-sizing`). Live, it does not change. */
-function useHeight(field: RefObject<HTMLTextAreaElement | null>, text: string | null) {
+/** An older Safari does not make a field as high as its text (`field-sizing`). */
+function useHeight(field: RefObject<HTMLTextAreaElement | null>, { text, isFixed }: Words) {
   useLayoutEffect(() => {
     const { current } = field;
     if (!current || globalThis.CSS?.supports('field-sizing', 'content') !== false) return;
     current.style.height = '';
-    if (text) current.style.height = `${current.scrollHeight}px`;
+    if (text && !isFixed) current.style.height = `${current.scrollHeight}px`;
   }, [text]);
 }
 const count = (many: number, one = 'nota') => `${many} ${one}${many === 1 ? '' : 's'}`;
@@ -3938,19 +3933,40 @@ function writeIn(
     setWriting(true);
     if (!isLive) return;
     // What was heard until now stays, to be put right.
-    setText(live.isGone ? '' : live.text);
+    setText(live.known());
     live.stop();
   });
   field.current?.focus({ preventScroll: true });
 }
 
+/** What was heard, and is still there to be checked, is put right by hand. */
+function putRight({ look, leave }: Voice, setText: (text: string) => void) {
+  if (look.step !== 'answered') return;
+  setText(look.text);
+  leave();
+}
+/** What is in the field: what is said and, while nothing is, what is written. */
+type Words = {
+  text: string;
+  /** It does not make the field higher: live, it comes word by word. */
+  isFixed: boolean;
+};
+const wordsOf = (look: SpokenLook, isLive: boolean, written: string): Words => ({
+  text: look.text || (isLive ? '' : written),
+  isFixed: isLive && !look.isVoice,
+});
+/** Whether it answers what was said, when something else was answered before. */
+const isAnswered = (answer: Answer, before: Answer | null) =>
+  answer !== before && answer.kind !== 'rest';
+
 /** How long an answer takes to be read, in the corner. */
 const readsFor = (line: string) => Math.max(6000, 2500 + 60 * line.length);
 /** What is in the empty field: that it is where to ask, or that it listens. */
-function placeholderOf({ listening, open }: Voice, live: Live, aloud: Aloud): string {
-  if (live.step !== 'off') return livePlaceholder(live, aloud.voice === 'speaking');
-  if (listening) return open ? 'Ouvindo…' : 'Abrindo o microfone…';
-  return 'Peça algo aqui';
+function placeholderOf(look: SpokenLook, { step, isEnding }: Live, aloud: Aloud): string {
+  const isOpen = step === 'listening' || step === 'hearing';
+  if (isOpen && aloud.voice === 'speaking') return 'Falando…';
+  if (isEnding && look.step === 'ready') return 'Ainda está aí?';
+  return hintOf(look) ?? (isOpen ? 'Pode falar' : 'Peça algo aqui');
 }
 /** The clip, while nobody speaks, and the microphone or, with something written, the arrow. */
 function FieldEnd({
@@ -3959,6 +3975,7 @@ function FieldEnd({
   isEmpty,
   isReading,
   isInCorner,
+  isHeard,
   onLive,
   onFile,
   onWrite,
@@ -3970,16 +3987,19 @@ function FieldEnd({
   isReading: boolean;
   /** With no clip. */
   isInCorner: boolean;
+  /** Nor while what is said is in the field: the words would change their place with it. */
+  isHeard: boolean;
   onLive: (() => void) | null;
   onFile: (file: File) => void;
   onWrite: () => void;
   /** The microphone was touched where nothing can hear. */
   onDeaf: () => void;
 }>) {
-  const isSpoken = voice.listening || (isEmpty && !isReading);
+  /** One of them all the time: none takes the place of another while what was said is written down and read. */
+  const isMic = voice.listening || isEmpty;
   return (
     <>
-      {voice.listening || isInCorner ? null : (
+      {isHeard || isInCorner ? null : (
         <Clip
           isDisabled={isReading}
           aloud={aloud}
@@ -3988,13 +4008,13 @@ function FieldEnd({
           onWrite={onWrite}
         />
       )}
-      {isSpoken && !voice.offered ? (
+      {isMic && !voice.offered ? (
         <button type="button" className="ta-mic" aria-label="Por que não ouço" onClick={onDeaf}>
           <MicOff size={18} />
         </button>
       ) : null}
-      {isSpoken && voice.offered ? <MicButton voice={voice} /> : null}
-      {isSpoken ? null : (
+      {isMic && voice.offered ? <MicButton voice={voice} isDisabled={isReading} /> : null}
+      {isMic ? null : (
         <button
           type="submit"
           className="ta-send"
@@ -4015,18 +4035,28 @@ function rowSeen(
   grades: Grades,
   {
     voice,
-    live,
+    look,
+    isHeard,
+    isLive,
     isInCorner,
     hasField,
-  }: { voice: Voice; live: Live; isInCorner: boolean; hasField: boolean },
+  }: {
+    voice: Voice;
+    look: SpokenLook;
+    /** What is said is what there is to be seen. */
+    isHeard: boolean;
+    isLive: boolean;
+    isInCorner: boolean;
+    hasField: boolean;
+  },
 ): readonly [row: Row, step: string] {
-  if (voice.listening) return [<ListeningRow key="ouvindo" voice={voice} />, 'ouvindo'];
   if (voice.asking) return [<AskingRow key="pedindo" />, 'pedindo'];
+  if (isHeard && !isLive) return [<ListeningRow key="ouvindo" voice={voice} />, 'ouvindo'];
   // What is heard is seen in the field, when there is one.
-  if (!hasField && live.text && !live.isGone) {
+  if (isHeard && !hasField && (look.text || look.step === 'writing')) {
     const heard = (
       <p key="ouvido" className="ta-heard" data-alone="true">
-        {live.text}
+        {look.text || hintOf(look)}
       </p>
     );
     return [heard, 'ouvido'];
@@ -4069,6 +4099,8 @@ export function AssistantBar({
   const hasField = !isInCorner || isWriting;
   /** The request that is still in the field after its answer. */
   const unmet = useRef('');
+  /** What was answered when something was said: any other answer is of it. */
+  const before = useRef<Answer | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const reading = isReading(answer);
   useEffect(() => () => clearInterval(typing.current), []);
@@ -4082,23 +4114,33 @@ export function AssistantBar({
     told.current.add(tip.id);
     assistant.tell(tip);
   };
-  const send = async (request: string, made: Pick<Made, 'spoken' | 'action'> = {}) => {
-    if (!request.trim() || reading) return;
+  /** Whether it was answered, or stays in the field. */
+  const send = async (
+    request: string,
+    made: Pick<Made, 'spoken' | 'action'> = {},
+  ): Promise<boolean> => {
+    if (!request.trim() || reading) return false;
     // On a computer the cursor stays for the next request. On a phone the keyboard would be over the answer.
     if (made.spoken || FINGER.matches) field.current?.blur();
     else field.current?.focus({ preventScroll: true });
     setOpen(false);
     setWriting(false);
     const left = aloud.left(request, true);
-    if (left === null) return setText('');
+    if (left === null) {
+      setText('');
+      return true;
+    }
     if (live.offered && goesLive(bare(request))) {
       setText('');
-      return live.start();
+      voice.leave();
+      live.start();
+      return true;
     }
     // What was not understood stays there, to be put right or sent again.
     const isDone = await assistant.ask(left, made);
     unmet.current = isDone ? '' : request;
     setText(unmet.current);
+    return isDone;
   };
   /** It goes with its answer, unless it is already another. */
   useEffect(() => {
@@ -4107,9 +4149,10 @@ export function AssistantBar({
   const voice = useVoice(DICTATION, {
     write: setText,
     send: (said, { others, ...spoken }) => {
-      const asked = asAsked(said);
-      setText(asked);
-      void send(asked, { spoken: { ...spoken, others: others.map((one) => asAsked(one)) } });
+      before.current = answer;
+      return send(asAsked(said), {
+        spoken: { ...spoken, others: others.map((one) => asAsked(one)) },
+      });
     },
     words: () => expectedWords(assistant.known),
     unheard: (why) => {
@@ -4136,6 +4179,7 @@ export function AssistantBar({
       const taken = takenOf(left, { ...now, read: readLive, isWaiting, isAsked });
       const ask = (request: string, isInstead = false) => {
         const heard = { ears, cost, quiet, dropped, others: others.map((one) => asAsked(one)) };
+        before.current = answer;
         return assistant.ask(request, {
           spoken: { ...heard, opened: 0, spoken, written: 0 },
           isInstead,
@@ -4169,8 +4213,12 @@ export function AssistantBar({
     lost: (why) => assistant.note(LIVE_LOST[why], why === 'silence' ? 'rest' : 'sorry', true),
   });
   const isLive = live.step !== 'off';
-  useLastWords(field, live);
-  useHeight(field, isLive ? null : text);
+  const look = isLive ? live.look : voice.look;
+  const isHeard = isSpoken(look, isAnswered(answer, before.current));
+  const words = wordsOf(look, isLive, text);
+  const isWaiting = reading || look.step === 'said';
+  useLastWords(field, look);
+  useHeight(field, words);
   const aloud = useAloud(
     MOUTH,
     {
@@ -4239,11 +4287,13 @@ export function AssistantBar({
   const lit = usePointing(answer.at);
   const [mood, word] = lit.length
     ? (['light'] as const)
-    : moodOf(assistant, isListening(live, open), voice.listening || voice.asking);
+    : moodOf(assistant, isListening(live, open), voice.asking || (!isLive && isHeard));
 
   const [row, step] = rowSeen({ ...assistant, close }, grades, {
     voice,
-    live,
+    look,
+    isHeard,
+    isLive,
     isInCorner,
     hasField,
   });
@@ -4288,30 +4338,31 @@ export function AssistantBar({
             }}
           >
             {hasField ? (
-              <div className="ta-field" {...liveLook(live)}>
-                <i aria-hidden="true" />
+              <SpokenField look={look}>
                 <textarea
                   id="pedido"
                   ref={field}
                   rows={1}
                   maxLength={LONGEST}
-                  value={isLive ? live.text : text}
-                  readOnly={reading || voice.listening || isLive}
+                  value={words.text}
+                  readOnly={isWaiting || voice.listening || isLive}
                   aria-label="Peça ao portal"
-                  placeholder={placeholderOf(voice, live, aloud)}
+                  placeholder={placeholderOf(look, live, aloud)}
                   onClick={() => isLive && write()}
                   onFocus={() => {
                     setOpen(true);
                     voice.warm();
+                    putRight(voice, setText);
                   }}
                   onChange={(event) => {
                     setText(event.target.value);
                     // Who writes is not going to speak.
                     voice.rest();
+                    voice.leave();
                   }}
                   onKeyDown={onKey}
                 />
-              </div>
+              </SpokenField>
             ) : null}
             <AloudButton aloud={aloud} />
             {isLive ? (
@@ -4321,8 +4372,9 @@ export function AssistantBar({
                 voice={voice}
                 aloud={aloud}
                 isEmpty={!text.trim()}
-                isReading={reading}
+                isReading={isWaiting}
                 isInCorner={isInCorner}
+                isHeard={look.step !== 'off'}
                 onLive={live.offered ? live.start : null}
                 onFile={(file) => void assistant.attach(file)}
                 onWrite={assistant.startLesson}
