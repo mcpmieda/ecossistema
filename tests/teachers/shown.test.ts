@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { actionSchemaV1 } from '../../server/gradebook/application/teachers/assistant-tools-v1';
 import { ABOUT_SHOW_V1, SHOW_V1 } from '../../server/gradebook/application/teachers/show-tool-v1';
 import { growsV1 } from '../../shared/teachers/grows-v1';
 import {
@@ -127,6 +128,10 @@ describe('the tool of it', () => {
     const { data } = SHOW_V1.safeParse({ ...PAGE, do: 'show' });
     expect(data).toEqual({ do: 'show', ...readShowV1(PAGE) });
     expect(SHOW_V1.safeParse({ do: 'show' }).success).toBe(true);
+  });
+  it('is remembered by what the page was called', () => {
+    const did = { do: 'show', ...readShowV1(PAGE), data: {}, page: [] };
+    expect(actionSchemaV1.parse(did)).toEqual(did);
   });
   it('has an example in its form, with nothing left out', () => {
     const example = JSON.parse(/^- Exemplo.*?: (\{.*\})$/mu.exec(ABOUT_SHOW_V1)![1]!) as object;
