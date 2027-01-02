@@ -4,8 +4,8 @@ import type { SpokenLook } from './spoken';
 import './spoken.css';
 
 /** It is being heard, or waits for its answer with nothing else to be seen of it yet. */
-export const isSpoken = ({ step }: SpokenLook, isRead: boolean): boolean =>
-  step === 'opening' || step === 'hearing' || step === 'writing' || (step === 'said' && !isRead);
+export const isSpoken = ({ step }: SpokenLook, isTold: boolean): boolean =>
+  step === 'opening' || step === 'hearing' || step === 'writing' || (step === 'said' && !isTold);
 const HINTS: Partial<Record<SpokenLook['step'], string>> = {
   opening: 'Abrindo…',
   ready: 'Pode falar',

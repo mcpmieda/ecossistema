@@ -4015,13 +4015,21 @@ function rowSeen(
   {
     voice,
     look,
+    isHeard,
     isLive,
     isInCorner,
     hasField,
-  }: { voice: Voice; look: SpokenLook; isLive: boolean; isInCorner: boolean; hasField: boolean },
+  }: {
+    voice: Voice;
+    look: SpokenLook;
+    /** What is said is what there is to be seen. */
+    isHeard: boolean;
+    isLive: boolean;
+    isInCorner: boolean;
+    hasField: boolean;
+  },
 ): readonly [row: Row, step: string] {
   if (voice.asking) return [<AskingRow key="pedindo" />, 'pedindo'];
-  const isHeard = isSpoken(look, assistant.answer.kind === 'reading');
   if (isHeard && !isLive) return [<ListeningRow key="ouvindo" voice={voice} />, 'ouvindo'];
   // What is heard is seen in the field, when there is one.
   if (isHeard && !hasField && (look.text || look.step === 'writing')) {
@@ -4070,6 +4078,9 @@ export function AssistantBar({
   const hasField = !isInCorner || isWriting;
   /** The request that is still in the field after its answer. */
   const unmet = useRef('');
+  /** What was answered when something was said: any other answer is of it. */
+  const before = useRef<Answer | null>(null);
+  const isTold = answer !== before.current && answer.kind !== 'rest';
   const field = useRef<HTMLTextAreaElement>(null);
   const reading = isReading(answer);
   useEffect(() => () => clearInterval(typing.current), []);
@@ -4116,10 +4127,12 @@ export function AssistantBar({
   }, [answer]);
   const voice = useVoice(DICTATION, {
     write: setText,
-    send: (said, { others, ...spoken }) =>
-      send(asAsked(said), {
+    send: (said, { others, ...spoken }) => {
+      before.current = answer;
+      return send(asAsked(said), {
         spoken: { ...spoken, others: others.map((one) => asAsked(one)) },
-      }),
+      });
+    },
     words: () => expectedWords(assistant.known),
     unheard: (why) => {
       // With no clip there, a touch is for the live voice.
@@ -4145,6 +4158,7 @@ export function AssistantBar({
       const taken = takenOf(left, { ...now, read: readLive, isWaiting, isAsked });
       const ask = (request: string, isInstead = false) => {
         const heard = { ears, cost, quiet, dropped, others: others.map((one) => asAsked(one)) };
+        before.current = answer;
         return assistant.ask(request, {
           spoken: { ...heard, opened: 0, spoken, written: 0 },
           isInstead,
@@ -4179,6 +4193,7 @@ export function AssistantBar({
   });
   const isLive = live.step !== 'off';
   const look = isLive ? live.look : voice.look;
+  const isHeard = isSpoken(look, isTold);
   useLastWords(field, look);
   useHeight(field, isLive && !look.isVoice ? null : look.text || text);
   const aloud = useAloud(
@@ -4255,15 +4270,12 @@ export function AssistantBar({
   const lit = usePointing(answer.at);
   const [mood, word] = lit.length
     ? (['light'] as const)
-    : moodOf(
-        assistant,
-        isListening(live, open),
-        voice.asking || (!isLive && isSpoken(look, reading)),
-      );
+    : moodOf(assistant, isListening(live, open), voice.asking || (!isLive && isHeard));
 
   const [row, step] = rowSeen({ ...assistant, close }, grades, {
     voice,
     look,
+    isHeard,
     isLive,
     isInCorner,
     hasField,

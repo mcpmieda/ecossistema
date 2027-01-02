@@ -49,7 +49,6 @@ export const checkedAt = (ears: AssistantEarsV1, text: string, from: number): nu
   return Math.max(from + reads, performance.now() + STAYS_MS);
 };
 
-const TAKEN: ReadonlySet<SpokenLook['step']> = new Set(['said', 'answered', 'gone']);
 /** What was said is there to be read, and the red goes on, before the page is at work on the answer, which may take the
  * whole of a phone. */
 export const drawn = () =>
@@ -57,6 +56,7 @@ export const drawn = () =>
     setTimeout(done, DRAWN_MS);
   });
 
+const TAKEN: ReadonlySet<SpokenLook['step']> = new Set(['said', 'answered', 'gone']);
 /** Held: `text` is what was understood until now. */
 export const heldLook = (
   ears: AssistantEarsV1,

@@ -3,7 +3,7 @@ import { invented, NOW } from './invented-school';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ComponentType } from 'react';
-import type { AssistantActionV1, AssistantEarsV1 } from '../../shared/teachers/assistant-v1';
+import type { AssistantEarsV1 } from '../../shared/teachers/assistant-v1';
 
 /*
  * What is seen of what is said out loud, from the finger to the answer, by who writes it down: the browser, word by word, or
@@ -86,7 +86,9 @@ class Listener {
 const WRITES_MS = 2000;
 const THINKS_MS = 2500;
 let isAway = false;
-let claude: AssistantActionV1 | null = null;
+/** The last words of Claude. */
+let claude = '';
+let isBroken = false;
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestInit) => {
   const url = String(address);
@@ -100,10 +102,9 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
   if (options?.method !== 'POST') return Response.json({});
   if (!url.includes('pedido')) return Response.json({ state: 'kept', id: '1' });
   await wait(THINKS_MS);
+  if (isBroken) return Response.json({ state: 'read' });
   const left = { many: 9, until: 'day', ending: false };
-  return Response.json(
-    claude ? { state: 'read', action: claude, left, cost: 1 } : { state: 'off' },
-  );
+  return Response.json({ state: 'read', calls: [], line: claude, thread: '1', left, cost: 1 });
 });
 
 let Portal: ComponentType<{ now: number; onLeave: () => void }>;
@@ -153,7 +154,7 @@ beforeEach(() => {
   vi.useFakeTimers({
     toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'performance'],
   });
-  [loud, isAway, claude] = [0.001, false, null];
+  [loud, isAway, isBroken, claude] = [0.001, false, false, ''];
   localStorage.clear();
   history.replaceState(null, '', '#sala');
   seen.length = 0;
@@ -221,7 +222,7 @@ describe('written down by the school, all at once', () => {
     expect(balloon()).not.toMatch(/Escrevendo|Solte/u);
   });
   it('keeps what was said in sight for as long as Claude thinks', async () => {
-    claude = { do: 'say', line: 'Vale retomar o texto.' };
+    claude = 'Vale retomar o texto.';
     await hold();
     await speak('me explica por que tanta gente foi mal');
     await letGo();
@@ -234,6 +235,21 @@ describe('written down by the school, all at once', () => {
     await pass(3500);
     expect(field().value).toBe('');
     expect(all()).toHaveLength(5);
+  });
+  it('loses no word, and is not left writing, when the answer breaks', async () => {
+    const told = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    isBroken = true;
+    await hold();
+    await speak('me explica por que tanta gente foi mal');
+    await letGo();
+    await pass(WRITES_MS + THINKS_MS + 800);
+    expect([field().value, field().readOnly]).toEqual([
+      'me explica por que tanta gente foi mal',
+      expect.any(Boolean),
+    ]);
+    expect(balloon()).not.toMatch(/Só um instante/u);
+    expect(told).toHaveBeenCalled();
+    told.mockRestore();
   });
   it('is the teacher’s to put right once it was answered', async () => {
     await hold();

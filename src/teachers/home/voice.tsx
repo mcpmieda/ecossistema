@@ -162,7 +162,12 @@ export function useVoice(dictation: Dictation | null, told: Told) {
       const { times } = seen.current;
       // In the browser it was there already.
       if (dictation.ears === 'cloudflare') await drawn();
-      const isDone = await send();
+      const isDone = await send().catch((cause: unknown) => {
+        // Whatever broke, the words are not lost with it.
+        console.error(cause);
+        last.current.write(text);
+        return false;
+      });
       // Somebody speaks again, or is at it.
       if (times !== seen.current.times) return;
       if (!isDone) return see(UNSEEN);
