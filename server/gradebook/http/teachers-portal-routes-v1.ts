@@ -141,6 +141,24 @@ async function figuresOfV1(
     },
   });
 }
+/** What Claude writes for the sheet of a lesson; null when it is another thing. */
+async function lessonOfV1(
+  request: Request,
+  env: RuntimeEnv,
+  person: PortalPersonV1,
+  later: LaterV1<RuntimeEnv>,
+): Promise<Response | null> {
+  const { searchParams } = new URL(request.url);
+  const key = env.ANTHROPIC_API_KEY;
+  if (!searchParams.has('folha')) return null;
+  const asked = await sentV1(request, lessonAskSchemaV1, LESSON_MOST_V1);
+  const sheet = await writeLessonV1(databaseOf(env), key, person, asked, (work) =>
+    later((open) => work(databaseOf(open))),
+  );
+  return new Response(sheet, {
+    headers: { ...NO_STORE_HEADERS_V1, 'Content-Type': 'application/x-ndjson; charset=utf-8' },
+  });
+}
 /** Something of one class or of all of them or, when neither is asked for, the portal. */
 async function readOfV1(
   database: DatabaseV1,
@@ -311,15 +329,8 @@ export async function handleTeachersPortalRequestV1(
         stepAssistantV1(open, key, person, of, step, secret, tell),
       );
     }
-    if (url.searchParams.has('folha')) {
-      const asked = await sentV1(request, lessonAskSchemaV1, LESSON_MOST_V1);
-      const sheet = await writeLessonV1(database, env.ANTHROPIC_API_KEY, person, asked, (work) =>
-        later((open) => work(databaseOf(open))),
-      );
-      return new Response(sheet, {
-        headers: { ...NO_STORE_HEADERS_V1, 'Content-Type': 'application/x-ndjson; charset=utf-8' },
-      });
-    }
+    const lesson = await lessonOfV1(request, env, person, later);
+    if (lesson) return lesson;
     const change = teachersPortalChangeSchemaV1.safeParse(await readBoundedJson(request, 65_536));
     if (!change.success)
       return answer({ state: 'refused', reason: 'invalid' } satisfies TeachersPortalAnswerV1, 400);

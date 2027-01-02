@@ -150,8 +150,11 @@ export function useLesson() {
   /** The figures that wait to be chosen, one at a time. */
   const [picks, setPicks] = useState<readonly Asking[]>([]);
   const asks = useRef(0);
-  const pick = (some: readonly Picking[]) =>
-    setPicks(some.map((one) => ({ ...one, id: (asks.current += 1) })));
+  const pick = (some: readonly Picking[]) => {
+    const from = asks.current;
+    asks.current += some.length;
+    setPicks(some.map((one, at) => ({ ...one, id: from + at })));
+  };
   /** The first piece that the last request changed, among the ones that were there. */
   const [changed, setChanged] = useState<number | null>(null);
   /** As it is now, for what comes before the page is drawn again. */
