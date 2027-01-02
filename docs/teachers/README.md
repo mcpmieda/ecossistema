@@ -218,7 +218,8 @@ Decidido num lugar só, `spoken.ts`, para o botão de segurar e para o ao vivo, 
 
 - **Quem mostra não manda.** A fala é pedida no mesmo instante de antes (`turn.ts`); o vermelho e o texto seguem o próprio tempo. Não ponha espera de tela no caminho do pedido.
 - **Nada aparece por menos de 0,25 s** (`useLook`): o que muda antes disso espera, e só o último vale. Tocar, desligar, pausar e a resposta não esperam.
-- **O texto que chega inteiro é desenhado 0,04 s antes de a página responder** (`drawn`): entender a primeira pergunta pode prender um celular fraco, e sem isso o texto só aparecia junto com a resposta.
+- **A tela muda 0,04 s antes de a página trabalhar na resposta** (`drawn`): entender a primeira pergunta pode prender um celular fraco, e sem isso o texto e o vermelho só apareciam junto com ela. No ao vivo esse tempo sai do silêncio, e o pedido é feito na mesma hora de antes.
+- **Nada muda de lugar com as palavras:** a caixa já abre com duas linhas, e o clipe só volta quando o texto sai.
 - **Falar de novo enquanto a anterior é escrita** mostra a onda; o que já foi escrito fica atrás dela.
 - **O volume não passa pelo React:** `onVolume` (`recording.ts`) muda só a altura da onda, sem redesenhar nada. Com movimento reduzido não há onda, e a caixa diz "Ouvindo…".
 

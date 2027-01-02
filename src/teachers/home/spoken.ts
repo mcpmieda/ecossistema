@@ -40,7 +40,7 @@ export const FILLS_MS = 450;
  * browser only gives words, and between two of them there is often nearly as much. */
 const RESTS_MS: Record<AssistantEarsV1, number> = { browser: 500, cloudflare: PAUSE_MS };
 /** Two frames of a slow phone. */
-const DRAWN_MS = 40;
+export const DRAWN_MS = 40;
 /** And what was said stays for this long beside its answer. */
 const STAYS_MS = 800;
 /** When what was said `from` then on, and is answered now, was checked. In the browser it was read as it came. */
@@ -50,13 +50,12 @@ export const checkedAt = (ears: AssistantEarsV1, text: string, from: number): nu
 };
 
 const TAKEN: ReadonlySet<SpokenLook['step']> = new Set(['said', 'answered', 'gone']);
-/** What came all at once is there to be read before the page goes on to answer it, which may take the whole of the phone. */
-export const drawn = (ears: AssistantEarsV1): Promise<void> | void =>
-  ears === 'browser'
-    ? undefined
-    : new Promise((done) => {
-        setTimeout(done, DRAWN_MS);
-      });
+/** What was said is there to be read, and the red goes on, before the page is at work on the answer, which may take the
+ * whole of a phone. */
+export const drawn = () =>
+  new Promise<void>((done) => {
+    setTimeout(done, DRAWN_MS);
+  });
 
 /** Held: `text` is what was understood until now. */
 export const heldLook = (

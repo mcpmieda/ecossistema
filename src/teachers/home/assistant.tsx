@@ -388,7 +388,8 @@ type Example = {
   /** What it asks. Without it, it only starts the request, for the teacher to finish. */
   action?: AssistantActionV1;
 };
-/** An older Safari does not make a field as high as its text (`field-sizing`). Live, it does not change. */
+/** An older Safari does not make a field as high as its text (`field-sizing`). Live, what comes word by word does not
+ * change it. */
 function useHeight(field: RefObject<HTMLTextAreaElement | null>, text: string | null) {
   useLayoutEffect(() => {
     const { current } = field;
@@ -3492,6 +3493,7 @@ function FieldEnd({
   isEmpty,
   isReading,
   isInCorner,
+  isHeard,
   onLive,
   onFile,
   onWrite,
@@ -3503,6 +3505,8 @@ function FieldEnd({
   isReading: boolean;
   /** With no clip. */
   isInCorner: boolean;
+  /** Nor while what is said is in the field: the words would change their place with it. */
+  isHeard: boolean;
   onLive: (() => void) | null;
   onFile: (file: File) => void;
   onWrite: () => void;
@@ -3513,9 +3517,9 @@ function FieldEnd({
   const isMic = voice.listening || isEmpty;
   return (
     <>
-      {(voice.listening && !voice.ending) || isInCorner ? null : (
+      {isHeard || isInCorner ? null : (
         <Clip
-          isDisabled={isReading || voice.ending}
+          isDisabled={isReading}
           aloud={aloud}
           onLive={onLive}
           onFile={SCHOOL.assistant.grades ? onFile : null}
@@ -3715,7 +3719,7 @@ export function AssistantBar({
   const isLive = live.step !== 'off';
   const look = isLive ? live.look : voice.look;
   useLastWords(field, look);
-  useHeight(field, isLive ? null : look.text || text);
+  useHeight(field, isLive && !look.isVoice ? null : look.text || text);
   const aloud = useAloud(
     MOUTH,
     {
@@ -3882,6 +3886,7 @@ export function AssistantBar({
                 isEmpty={!text.trim()}
                 isReading={reading}
                 isInCorner={isInCorner}
+                isHeard={look.step !== 'off'}
                 onLive={live.offered ? live.start : null}
                 onFile={(file) => void assistant.attach(file)}
                 onWrite={assistant.startLesson}

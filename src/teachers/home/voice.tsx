@@ -160,7 +160,8 @@ export function useVoice(dictation: Dictation | null, told: Told) {
       const go = (step: 'said' | 'answered' | 'gone') => see(heldLook(dictation.ears, step, text));
       go('said');
       const { times } = seen.current;
-      await drawn(dictation.ears);
+      // In the browser it was there already.
+      if (dictation.ears === 'cloudflare') await drawn();
       const isDone = await send();
       // Somebody speaks again, or is at it.
       if (times !== seen.current.times) return;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AssistantEarsV1 } from '../../../../shared/teachers/assistant-v1';
-import { checkedAt, drawn, liveLook, SEEN_MS, UNSEEN, useLook } from '../spoken';
+import { checkedAt, drawn, DRAWN_MS, liveLook, SEEN_MS, UNSEEN, useLook } from '../spoken';
 import { chime } from './chime';
 import type { Heard, LiveEars, Lost } from './ears';
 import type { LiveRead } from './take';
@@ -114,11 +114,11 @@ export function useLive(ears: LiveEars | null, told: Told) {
       others,
       dropped,
       spoken: Math.round(voice - began),
-      quiet: Math.round(after),
+      quiet: Math.round(after + DRAWN_MS),
     };
     const instead = done?.text ?? null;
     const take = async () => {
-      await drawn(ears!.ears);
+      await drawn();
       const isForRobot = await last.current.take(said, spoken, { before, instead, sinceLast });
       if (isForRobot) now.current.asked = performance.now();
     };
@@ -194,7 +194,8 @@ export function useLive(ears: LiveEars | null, told: Told) {
     if (!heard?.text) goBy(quiet);
     if (!heard?.text || !heard.isWhole) return see(0);
     const { acts, ends } = waitsOf(heard);
-    if (heard.text !== done?.text && quiet >= acts) give(heard);
+    // It is seen to be taken first, and done when it was to be.
+    if (heard.text !== done?.text && quiet >= acts - DRAWN_MS) give(heard);
     if (quiet >= ends) end(heard);
     see(acts);
   };
