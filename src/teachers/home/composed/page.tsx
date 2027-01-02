@@ -6,6 +6,7 @@ import type { Known } from '../answers';
 import { Comes } from './box';
 import { compose, countsIn, type Composed, type From } from './compose';
 import './composed.css';
+import { widthsOf } from './draws';
 import { StageContext, type Stage } from './stage';
 import { plainOf } from './truth';
 import { Words } from './words';
@@ -51,13 +52,13 @@ export function ComposedPage({
   const [answers, setAnswers] = useState<Stage['answers']>(new Map());
   const [isSent, setSent] = useState(false);
   const { title, page, says, data } = composed;
-  const isAsk = ({ ways }: BoxV1) => ways.length > 1;
+  const isAsk = ({ ways, title, text }: BoxV1) => ways.length > 0 && Boolean(title || text);
   const questions = page.flatMap(withInside).filter(isAsk);
   const isOne = questions.length === 1 && !questions[0]!.many;
   const send = (all: Stage['answers']) => {
     setSent(true);
     const each = [...all].map(([question, ways]) =>
-      isOne ? ways.join('; ') : `${question} ${ways.join('; ')}`,
+      isOne || !question ? ways.join('; ') : `${question} ${ways.join('; ')}`,
     );
     onAsk(each.join('\n'));
   };
@@ -70,6 +71,8 @@ export function ComposedPage({
     answers,
     isSent,
     onChoose: (question, way, many) => {
+      // With nothing asked, it is what the teacher wants next.
+      if (!question) return send(new Map([[question, [way]]]));
       const own = answers.get(question) ?? [];
       const others = own.filter((one) => one !== way);
       const isOut = many && others.length < own.length;
@@ -80,6 +83,7 @@ export function ComposedPage({
       if (isOne) send(all);
     },
   };
+  const widths = widthsOf(page);
   const sources = sourcesOf(composed);
   const lastAsk = page.findIndex((box) => withInside(box).includes(questions.at(-1)!));
   const isFirst = shown.open !== 'title' && page.length > 0;
@@ -105,7 +109,7 @@ export function ComposedPage({
           {isFirst ? null : heading}
           {page.map((box, at) => (
             <Fragment key={composed.places[at]}>
-              <Comes box={box} at={at}>
+              <Comes box={{ ...box, wide: widths[at]! }} at={at}>
                 {at === lastAsk && !isOne ? (
                   <button
                     type="button"

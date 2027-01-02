@@ -22,11 +22,16 @@ export const StageContext = createContext<Stage | null>(null);
 export const useStage = () => use(StageContext)!;
 
 export type Drawn = { series: Series; set: SetOf };
-/** The sets that are drawn, each with what it is of. "a.1" and "a" are of the same. */
+/** The sets that are drawn, each with what it is of: of "a.1", only the first of its rows. */
 export const setsOf = (of: readonly string[], { data }: Pick<Stage, 'data'>): Drawn[] =>
   of.flatMap((name) => {
-    const series = data.get(name.split('.')[0]!);
-    return series ? series.sets.map((set) => ({ series, set })) : [];
+    const [letter = '', place] = name.split('.');
+    const series = data.get(letter);
+    const only = Number(place);
+    return (series?.sets ?? []).map((set) => ({
+      series: series!,
+      set: only ? { ...set, rows: set.rows.slice(only - 1, only) } : set,
+    }));
   });
 export const isLit = (lit: readonly string[], row: Row, place: number) =>
   lit.some((at) => isRow(row, at, place));

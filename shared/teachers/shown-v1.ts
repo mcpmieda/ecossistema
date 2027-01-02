@@ -50,6 +50,8 @@ export type CountedV1 = MeasureV1 & {
   who: readonly string[];
   where: ActionV1<'students'>['where'];
   first: 'most' | 'least';
+  /** The order was said: what goes by the hour or by the calendar is by what it has. */
+  isSorted: boolean;
   top: number;
   /** Of the lessons, from 1, a Monday, to 7; 0 is today. */
   day: number;
@@ -145,7 +147,8 @@ const conditionsIn = (value: unknown): CountedV1['where'] | null => {
 function countedIn(value: unknown): CountedV1 | null {
   if (!isLoose(value)) return null;
   const by = oneOf(ROWS_V1, value.by ?? 'students', null);
-  const measure = measureIn({ of: 'sum', ...value });
+  // A lesson by itself is only when and where it is.
+  const measure = measureIn({ of: by === 'lessons' ? 'size' : 'sum', ...value });
   const where = conditionsIn(value.where);
   if (!by || !measure || !where) return null;
   return {
@@ -156,6 +159,7 @@ function countedIn(value: unknown): CountedV1 | null {
     who: allOf(value.who, 60),
     where,
     first: oneOf(['most', 'least'] as const, value.first, 'most'),
+    isSorted: value.first !== undefined,
     top: whole(value.top, 0, 500, 0),
     day: whole(value.day, 0, 7, 0),
   };

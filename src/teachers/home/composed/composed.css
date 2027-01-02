@@ -136,6 +136,7 @@
   grid-column: 1 / -1;
   letter-spacing: -0.055em;
   line-height: 0.95;
+  overflow-wrap: break-word;
   text-wrap: balance;
 }
 .cp-head[data-long='true'] {
@@ -149,7 +150,7 @@
   letter-spacing: -0.045em;
   line-height: 1;
 }
-.cp :is(.cp-head, .cp-title, .cp-text, td, th, li) b {
+.cp :is(.cp-head, .cp-title) b {
   font-weight: inherit;
 }
 .cp-title {
@@ -201,18 +202,9 @@
   letter-spacing: -0.045em;
   line-height: 1.05;
 }
-.cp .cp-name {
-  display: inline;
-  padding: 0;
-  font-weight: 750;
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, currentcolor 40%, transparent);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 3px;
-}
-.cp :is(.cp-head, .cp-title) .cp-name {
-  font-weight: inherit;
-  text-decoration: none;
+.cp :is(.cp-text, .cp-items) b[data-is='name'] {
+  color: inherit;
+  font-weight: 800;
 }
 .cp-items {
   display: grid;
@@ -331,8 +323,8 @@
   bottom: 18px;
   left: 11px;
   width: 11px;
-  background: radial-gradient(circle at 5.5px 5.5px, var(--ground) 5px, transparent 5.6px) 0 0 /
-    11px 56px;
+  background: radial-gradient(circle at 5.5px 5.5px, var(--ground) 5px, transparent 5.6px) no-repeat
+    space 0 0 / 11px 56px;
   content: '';
 }
 .cp-box[data-look='paper'] {
@@ -435,11 +427,11 @@
 }
 .cp-has[data-flow='versus'][data-many='2']::after {
   position: absolute;
-  top: 84px;
+  top: 30px;
   left: 50%;
   display: grid;
-  width: 40px;
-  height: 40px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 6px 14px rgb(5 8 40 / 0.4);
@@ -559,6 +551,22 @@
 .cp-ask {
   display: grid;
   gap: 8px;
+}
+/* With nothing asked, they are what may come next. */
+.cp-ask[data-open='true'] {
+  display: flex;
+  flex-wrap: wrap;
+}
+.cp-ask[data-open='true'] button {
+  min-height: 46px;
+  padding: 6px 17px;
+  border-radius: 99px;
+  background: none;
+  box-shadow: inset 0 0 0 1.5px rgb(var(--on) / 0.45);
+  font-size: 15.5px;
+}
+.cp-ask[data-open='true'] i {
+  display: none;
 }
 .cp-ask button {
   display: flex;
@@ -810,8 +818,9 @@
   display: grid;
   height: 180px;
   gap: 8px;
-  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-columns: minmax(0, 104px);
   grid-auto-flow: column;
+  justify-content: center;
 }
 .cp-box[data-size='1'] .cp-columns {
   height: 120px;
@@ -878,10 +887,6 @@
 .cp-columns[data-many='true'] .cp-stand > i > b {
   font-size: 13px;
 }
-/* With no room for all of them, only of the ones at the ends and of who it is about. */
-.cp-columns[data-crowd='true'] > li:not(:first-child, :last-child, [data-lit='true']) b {
-  display: none;
-}
 .cp-columns[data-crowd='true'] > li > span:last-child {
   overflow: visible;
   font-size: 12px;
@@ -893,6 +898,21 @@
   bottom: calc((100% - 22px) * var(--share));
   border-top-width: 2px;
   inset-inline: -4px;
+}
+.cp-least {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+.cp-least::before {
+  height: 14px;
+  border-left: 2px dashed currentcolor;
+  content: '';
 }
 .cp-legend {
   display: flex;
@@ -1131,9 +1151,6 @@
     radial-gradient(ellipse 46% 46% at 50% 100%, #000 97%, transparent);
 }
 .cp-people > i[data-lit='true'] {
-  background: var(--lit, var(--hot));
-}
-.cp-people > i[data-lit='true'][data-level='none'] {
   background: var(--hot);
 }
 
@@ -1175,11 +1192,7 @@
   top: 9px;
   left: calc(100% * var(--share));
   height: 38px;
-  padding: 0 0 0 5px;
   border-left-width: 2px;
-  font-size: 12.5px;
-  font-weight: 650;
-  line-height: 1;
 }
 .cp-track > span {
   position: absolute;
@@ -1563,6 +1576,7 @@
   border-radius: 24px;
   box-shadow: 0 20px 30px -20px rgb(5 8 40 / 0.95);
   gap: 3px;
+  background: rgb(8 12 54 / 0.28);
   grid-auto-flow: dense;
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }

@@ -23,8 +23,9 @@ export type Truth = {
 };
 
 const NUMBER = /\d+(?:[.,]\d+)?/gu;
-/** "8A", "9º ano", "1º trimestre": what has a number in it and is no number. */
-const CALLED = /\b\d\s?º?\s?[A-H]\b|\b\d\s?[ºª°]\s?(?:ano|tri\p{L}*|unidade)/gu;
+/** "8A", "9º ano", "o 2º", "1ª avaliação": what has a number in it and is no number. Of a student, the place they have is
+ * one. */
+const CALLED = /\b\d\s?º?\s?[A-H]\b|\b\d\s?[ºª°](?!\s?(?:lugar|d[ao]\s))/gu;
 const numbersIn = (text: string): number[] =>
   (text.replace(CALLED, ' ').match(NUMBER) ?? []).map((one) => Number(one.replace(',', '.')));
 /** Of how a lesson goes, and of nobody's grades: "dez minutos", "grupos de quatro". */
@@ -111,7 +112,7 @@ export function countedIn(token: string, data: ReadonlyMap<string, Series>): Sai
   const series = data.get(name);
   if (!series) return null;
   const rows = rowsIn(series);
-  if (what === 'n') return { text: String(rows.length), is: 'number' };
+  if (what === 'n') return { text: String(series.many), is: 'number' };
   if (what === 'all') return { text: String(series.all), is: 'number' };
   if (what === 'mean')
     return series.mean === null ? null : { text: series.textOf(round(series.mean)), is: 'number' };
@@ -131,6 +132,17 @@ function calledBy(token: string, known: Known): Said | null {
     ? { text: nameIn(student, students), is: 'name', who: { group, student } }
     : null;
 }
+/** "1 alunos" is not said. */
+const ONE_OF = /^ (aluno|nota|falta|turma|aula|ponto)s(?!\p{L})/u;
+const agreed = (pieces: readonly Said[]): readonly Said[] =>
+  pieces.map((piece, at) =>
+    piece.is === 'words' && pieces[at - 1]?.text === '1'
+      ? {
+          ...piece,
+          text: piece.text.replace(ONE_OF, ' $1').replace(/^ avaliações(?!\p{L})/u, ' avaliação'),
+        }
+      : piece,
+  );
 const TOKEN = /\{([^{}]+)\}/gu;
 /** With each sentence by itself, and the lines as they are. */
 const SENTENCE = /(?:\{[^{}]*\}|[.!?]+(?=[^\s.!?])|[^.!?\n])+(?:[.!?]+|\n|$) *|\n/gu;
@@ -161,8 +173,9 @@ export function truthOf(
   const series = [...data.values()];
   const facts = factsIn(series, known);
   const always = [...ofSchool(), ...numbersIn(inDigitsV1(asked)), ...parts];
-  const sizes = series.flatMap(({ sets, all }) => [
+  const sizes = series.flatMap(({ sets, all, many }) => [
     all,
+    many,
     sets.length,
     ...sets.map(({ rows }) => rows.length),
   ]);
@@ -182,7 +195,7 @@ export function truthOf(
     lost.push({ text: text.trim(), why });
     return [];
   };
-  const saysOne = (sentence: string): Said[] => {
+  const saysOne = (sentence: string): readonly Said[] => {
     const pieces: Said[] = [];
     const whom: Who[] = [];
     for (const [at, piece] of sentence.split(TOKEN).entries()) {
@@ -220,7 +233,7 @@ export function truthOf(
     };
     const right = numbers.length ? [...always, ...theirs()] : [];
     const wrong = numbers.find((number) => !right.some((one) => close(one, number)));
-    if (wrong === undefined) return pieces;
+    if (wrong === undefined) return agreed(pieces);
     const of = whom.length ? ' desse aluno' : '';
     return loses(
       sentence,

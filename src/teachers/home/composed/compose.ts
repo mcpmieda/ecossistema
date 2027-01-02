@@ -1,4 +1,4 @@
-import type { BoxV1, ShownV1 } from '../../../../shared/teachers/shown-v1';
+import type { BoxV1, CountedV1, ShownV1 } from '../../../../shared/teachers/shown-v1';
 import type { Known } from '../answers';
 import { heldIn } from './box';
 import { seriesOf, type Series } from './series';
@@ -23,11 +23,27 @@ const partsIn = (boxes: readonly BoxV1[]): readonly number[] => [
 ];
 export const countsIn = (data: Composed['data']) => (token: string) => countedIn(token, data);
 
+/** What was counted of the grades as they are now: while the page is written, each thing is counted once. */
+let kept: { of: readonly unknown[]; series: Map<string, Series | null> } = {
+  of: [],
+  series: new Map(),
+};
+function countOnce(asked: CountedV1, known: Known): Series | null {
+  const { grades, finals, isYear, inSight, group, now } = known;
+  const of = [grades, finals, isYear, inSight, group, known.termOf(group.id).id, now];
+  if (of.some((one, at) => one !== kept.of[at])) kept = { of, series: new Map() };
+  const key = JSON.stringify(asked);
+  const found = kept.series.get(key);
+  if (found !== undefined) return found;
+  const series = seriesOf(asked, known);
+  kept.series.set(key, series);
+  return series;
+}
 export function compose(shown: ShownV1, { asked, told }: From, known: Known): Composed {
   const data = new Map<string, Series>();
   const lost: Lost[] = [];
   for (const [name, counted] of Object.entries(shown.data)) {
-    const series = seriesOf(counted, known);
+    const series = countOnce(counted, known);
     if (series?.sets.some(({ rows }) => rows.length)) data.set(name, series);
     else lost.push({ text: name, why: 'não há nada para mostrar nisso' });
   }

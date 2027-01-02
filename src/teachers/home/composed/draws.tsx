@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import type { BoxV1, DrawV1 } from '../../../../shared/teachers/shown-v1';
 import { Face } from '../../ui';
 import { LitSchool } from '../living/lit-school';
-import type { Row } from './series';
+import type { Row, Series } from './series';
 import { isLit, setsOf, useStage, type Drawn, type Stage } from './stage';
 import { Words } from './words';
 
@@ -57,6 +57,16 @@ function RowButton({
     </button>
   );
 }
+/** What the dashed line of a drawing is. */
+const Least = ({ series }: Readonly<{ series: Series }>) =>
+  series.least === null ? null : (
+    <p className="cp-least">
+      mínimo{' '}
+      {series.by === 'parts'
+        ? `${Math.round(series.least * 100)}%`
+        : series.textOf(series.least * series.full)}
+    </p>
+  );
 /** What the robot writes beside a row. */
 function Note({ box, row, place }: Readonly<{ box: BoxV1; row: Row; place: number }>) {
   const { says } = useStage();
@@ -90,9 +100,14 @@ function Bars({ box, sets }: Of) {
   const rows = sets.flatMap(({ set, series }) =>
     set.rows.map((row, index) => ({ row, series, place: index + 1, set })),
   );
-  const { shown, more } = useFew(rows);
+  // Whoever it is about is not left to be looked for.
+  const last = Math.max(
+    ...rows.map(({ row, place }, index) => (isLit(box.lit, row, place) ? index : -1)),
+  );
+  const { shown, more } = useFew(rows, Math.max(8, Math.min(last + 1, FEW)));
   return (
     <>
+      <Least series={sets[0]!.series} />
       <ol className="cp-bars">
         {shown.map(({ row, set, series, place }, index) => (
           <li
@@ -136,14 +151,16 @@ function Columns({ box, sets }: Of) {
   const places = first!.set.rows;
   const isOfMany = sets.length > 1;
   const least = first!.series.least;
+  const isCrowd = places.length * sets.length > 10 && places.some(({ text }) => text.length > 2);
+  const lit = places.filter((row, index) => isLit(box.lit, row, index + 1));
+  // With no room for the numbers of all of them, only of the ones at the ends and of who it is about.
+  const isTold = (row: Row, index: number) =>
+    !isCrowd || index === 0 || index === places.length - 1 || (lit.length < 4 && lit.includes(row));
   return (
     <>
       <Legend sets={sets} />
-      <ol
-        className="cp-columns"
-        data-many={places.length * sets.length > 7}
-        data-crowd={places.length * sets.length > 10 && places.some(({ text }) => text.length > 2)}
-      >
+      <Least series={first!.series} />
+      <ol className="cp-columns" data-many={places.length * sets.length > 7} data-crowd={isCrowd}>
         {places.map((row, index) => (
           <li
             key={row.id}
@@ -156,8 +173,12 @@ function Columns({ box, sets }: Of) {
               {sets.map(({ set, series }, order) => {
                 const own = set.rows.find(({ id }) => id === row.id);
                 return own ? (
-                  <i key={`${set.id} ${series.source}`} data-set={order % 5} style={at(own.share)}>
-                    <b>{own.text}</b>
+                  <i
+                    key={`${set.id} ${series.source}`}
+                    data-set={isOfMany ? order % 5 : undefined}
+                    style={at(own.share)}
+                  >
+                    {isTold(row, index) ? <b>{own.text}</b> : null}
                   </i>
                 ) : null;
               })}
@@ -293,15 +314,14 @@ function Dots({ box, sets }: Of) {
     </div>
   );
 }
-/** One of all: of a list, how many they are; of a single row, as far as it goes. */
+/** Of whoever meets something, how many of all they are; of a single row, as far as it goes. */
 const partOf = ({ series, set }: Drawn) => {
   const [only] = set.rows;
-  const isOne = set.rows.length === 1 && only?.value !== null && !only?.who;
-  return isOne && only
+  return only?.value != null && set.rows.length === 1 && !series.isSome
     ? { share: only.share, text: only.text, of: only.beside }
     : {
-        share: series.all ? set.rows.length / series.all : 0,
-        text: String(set.rows.length),
+        share: series.all ? series.many / series.all : 0,
+        text: String(series.many),
         of: `de ${series.all}`,
       };
 };
@@ -334,15 +354,15 @@ const columnsFor = (many: number) => {
 };
 /** Each one of all, as a person, and the ones that are counted lit. */
 function People({ sets }: Of) {
-  const { series, set } = sets[0]!;
-  const some = set.rows.length;
+  const [{ series }] = sets as [Drawn];
+  const some = series.many;
   return (
     <div className="cp-people" style={{ '--columns': columnsFor(series.all) } as CSSProperties}>
       <span className="sr-only">
         {some} de {series.all}
       </span>
       {Array.from({ length: series.all }, (_, place) => (
-        <i key={place} data-lit={place < some} data-level={set.rows[place]?.level} />
+        <i key={place} data-lit={place < some} />
       ))}
     </div>
   );
@@ -356,6 +376,7 @@ function Way({ box, sets }: Of) {
   );
   return (
     <>
+      <Least series={series} />
       <ol className="cp-way">
         {shown.map(({ row, place }, index) => (
           <li key={row.id} data-level={row.level} style={at(row.share, { '--at': index })}>
@@ -365,11 +386,7 @@ function Way({ box, sets }: Of) {
             </span>
             <RowButton row={row} className="cp-track">
               <i />
-              {series.least === null ? null : (
-                <s style={at(series.least)}>
-                  {index ? '' : series.textOf(series.least * series.full)}
-                </s>
-              )}
+              {series.least === null ? null : <s style={at(series.least)} />}
               <span>
                 {row.who ? <Face student={row.who.student} /> : null}
                 <b>{row.text}</b>
@@ -583,7 +600,8 @@ function Podium({ sets }: Of) {
     </ol>
   );
 }
-const ON_WALL = 23;
+/** With the large one and how many are left, whole rows of five. */
+const ON_WALL = 21;
 /** All of them together, the first one larger. */
 function Wall({ sets }: Of) {
   const people = peopleOf(sets);
@@ -680,6 +698,36 @@ export function canDraw({ draw, of }: BoxV1, stage: Pick<Stage, 'data' | 'counts
   if (draw === 'day') return sets[0]!.series.by === 'lessons';
   if (draw === 'number' && of[0]!.includes('.')) return stage.counts(of[0]!) !== null;
   return true;
+}
+/** The least of the four parts of a phone that each needs to be read. */
+const NEEDS: Partial<Record<DrawV1, number>> = {
+  number: 1,
+  ring: 1,
+  faces: 1,
+  columns: 2,
+  lines: 2,
+  people: 2,
+  wall: 2,
+  school: 2,
+  bars: 3,
+};
+/** How many of the four parts of the page each of some boxes takes: what was asked for, as long as what it draws may be
+ * read there, and the last of each line what is left of it. */
+export function widthsOf(boxes: readonly BoxV1[]): readonly number[] {
+  const lines: number[][] = [[]];
+  for (const { draw, wide, has, ways, rows } of boxes) {
+    const isWhole = has.length > 0 || ways.length > 0 || rows.length > 0;
+    const least = draw ? (NEEDS[draw] ?? 4) : 1;
+    const own = isWhole ? 4 : Math.max(wide, least);
+    const line = lines.at(-1)!;
+    const taken = line.reduce((sum, one) => sum + one, 0);
+    if (taken + own > 4) lines.push([own]);
+    else line.push(own);
+  }
+  return lines.flatMap((line) => {
+    const left = 4 - line.reduce((sum, one) => sum + one, 0);
+    return line.map((own, at) => (at === line.length - 1 ? own + left : own));
+  });
 }
 export function Drawing({ box }: Readonly<{ box: BoxV1 }>) {
   const stage = useStage();

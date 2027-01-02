@@ -73,13 +73,16 @@ export type Row = {
   /** Beside its name: the class, the hour, what an assessment is worth. */
   beside: string;
 };
-export type SetOf = { id: string; name: string; who?: Who; rows: readonly Row[] };
+export type SetOf = { id: string; name: string; who?: Who; rows: Row[] };
 export type Series = {
   by: RowsV1;
   measure: MeasureV1;
   sets: readonly SetOf[];
-  /** How many were looked at. */
+  /** How many there are, also past the ones that are drawn, and of how many that were looked at. */
+  many: number;
   all: number;
+  /** They are the ones that meet something. */
+  isSome: boolean;
   /** Where the least is, from 0 to 1, when it is of points. */
   least: number | null;
   mean: number | null;
@@ -120,13 +123,13 @@ const somebody = ({ group, student }: Who, known: Known): Somebody => ({
 const namedIn = (who: readonly string[], known: Known): Who[] =>
   who.length ? peopleOf(who, known).flatMap(({ found }) => (found.length === 1 ? found : [])) : [];
 
-/** As each one is called among the others, and their class when there is more than one. */
-function calledIn(people: readonly Who[]) {
+/** As each one is called in their class and among the others, and the class when there is more than one. */
+function calledIn(people: readonly Who[], { grades }: Known) {
   const students = people.map(({ student }) => student);
   const isOfMany = new Set(people.map(({ group }) => group.label)).size > 1;
   return ({ group, student }: Who) => ({
     id: `${group.label} ${student.number}`,
-    name: nameIn(student, students),
+    name: nameIn(student, [...grades[group.id]!, ...students]),
     beside: isOfMany ? group.label : '',
   });
 }
@@ -186,12 +189,31 @@ const sourceOf = (
   return `${capital(WORDS[of].noun)}${ofPart(part)}${during}, ${placeOf(groups)}`;
 };
 
-type Counted = Omit<Series, 'by' | 'measure' | 'noun' | 'textOf'>;
+/** What an assessment is worth in a class; nothing when the class has not it. */
+const worthIn = (group: SchoolClass, { part }: MeasureV1, period: Period) =>
+  termsOf(group, period).flatMap((term) => partCalled(part, term)?.max ?? [])[0];
+/** Of one assessment the points are its grade, and the share is of what it is worth; of the rest that is only of the whole
+ * trimester there is nothing. */
+function asPart<Look extends MeasureV1>(look: Look): Look | null {
+  if (!look.part) return look;
+  if (look.of === 'sum' || look.of === 'share') return { ...look, of: 'mark' };
+  return ['missing', 'change', 'final'].includes(look.of) ? null : look;
+}
+const isShareOfPart = ({ of, part }: MeasureV1) => of === 'share' && part !== '';
+
+type Counted = Omit<Series, 'by' | 'measure' | 'noun' | 'textOf' | 'isSome' | 'many'> & {
+  many?: number;
+};
 /** As many as are drawn of whoever meets something. */
 const EVERYBODY = 500;
 function ofStudents(asked: CountedV1, known: Known): Counted {
   const period = periodOf(asked, known);
-  const { of, part, first, where } = asked;
+  const isShare = isShareOfPart(asked);
+  const { of, part, first, where } = isShare ? { ...asked, of: 'mark' as const } : asked;
+  const valueIn = ({ group, value }: { group: SchoolClass; value: number | null }) => {
+    const worth = isShare ? worthIn(group, asked, period) : 100;
+    return value === null || !worth ? null : (value / worth) * 100;
+  };
   const named = namedIn(asked.who, known);
   const action: ActionV1<'students'> = {
     do: 'students',
@@ -200,20 +222,28 @@ function ofStudents(asked: CountedV1, known: Known): Counted {
     of,
     part,
     first,
-    top: asked.top || EVERYBODY,
+    top: EVERYBODY,
     where: [...where],
     open: false,
   };
   const told = named.length ? null : studentsTold(action, { ...known, isDrawn: true }).draws;
   const counted = told?.kind === 'students' ? told.counted.seen : [];
+  const fits = counted.filter((one) => one.fits);
   const rows = named.length
-    ? named.map((one) => ({ ...one, value: valueOf(somebody(one, known), asked, period) }))
-    : counted.filter(({ fits }) => fits).slice(0, asked.top || EVERYBODY);
+    ? named.map((one) => ({
+        ...one,
+        value: valueIn({ ...one, value: valueOf(somebody(one, known), { of, part }, period) }),
+      }))
+    : fits.map((one) => ({ ...one, value: valueIn(one) }));
+  // What it is worth is not the same in every class.
+  if (isShare && !named.length)
+    rows.sort((a, b) => (first === 'most' ? -1 : 1) * ((a.value ?? 0) - (b.value ?? 0)));
+  rows.splice(asked.top || EVERYBODY);
   const groups = [...new Set((named.length ? named : counted).map(({ group }) => group))];
   const everybody = groups.length ? groups : groupsOf(asked.classes, known);
   const values = rows.flatMap(({ value }) => value ?? []);
   const full = fullOf(asked, everybody, period, values);
-  const called = calledIn(rows);
+  const called = calledIn(rows, known);
   return {
     sets: [
       {
@@ -230,6 +260,7 @@ function ofStudents(asked: CountedV1, known: Known): Counted {
         })),
       },
     ],
+    many: fits.length || rows.length,
     all: counted.length || total(roomsOf(everybody).map(({ id }) => known.grades[id]!.length)),
     least: leastOf(asked, everybody, period, full),
     mean: mean(values),
@@ -240,8 +271,13 @@ function ofStudents(asked: CountedV1, known: Known): Counted {
 }
 
 /** What a class has of something: of the points the average, and of the rest how many. */
-const ofClass = (group: SchoolClass, asked: CountedV1, period: Period, known: Known) =>
-  asked.of === 'size' ? known.grades[group.id]!.length : classValue(group, asked, period, known);
+const ofClass = (group: SchoolClass, asked: CountedV1, period: Period, known: Known) => {
+  if (asked.of === 'size') return known.grades[group.id]!.length;
+  if (!isShareOfPart(asked)) return classValue(group, asked, period, known);
+  const mark = classValue(group, { of: 'mark', part: asked.part }, period, known);
+  const worth = worthIn(group, asked, period);
+  return mark === null || !worth ? null : (mark / worth) * 100;
+};
 function ofClasses(asked: CountedV1, known: Known): Counted {
   const period = periodOf(asked, known);
   const isOfRooms = asked.of === 'absences' || asked.of === 'size';
@@ -306,7 +342,7 @@ function ofTerms(asked: CountedV1, known: Known): Counted {
   const groups = named.length
     ? named.map(({ group }) => group)
     : groupsOf(asked.classes, known).slice(0, 12);
-  const called = calledIn(named);
+  const called = calledIn(named, known);
   const valuesOf = terms.map(({ id }) => {
     const when = String(id) as Period;
     if (named.length) return named.map((one) => valueOf(somebody(one, known), asked, when));
@@ -354,7 +390,7 @@ function ofParts(asked: CountedV1, known: Known): Counted {
   const groups = named.length
     ? named.map(({ group }) => group)
     : groupsOf(asked.classes, known).slice(0, 12);
-  const called = calledIn(named);
+  const called = calledIn(named, known);
   const sets = groups.map((group, index) => {
     const who = named[index];
     const students = known.grades[group.id]!;
@@ -383,6 +419,12 @@ function ofParts(asked: CountedV1, known: Known): Counted {
       ),
     };
   });
+  const byShare = (one: Row, other: Row) => {
+    if (one.value === null || other.value === null)
+      return Number(one.value === null) - Number(other.value === null);
+    return (asked.first === 'most' ? -1 : 1) * (one.share - other.share);
+  };
+  if (asked.isSorted) for (const { rows } of sets) rows.sort(byShare);
   const [first] = groups;
   const [term] = first ? termsOf(first, period) : [];
   return {
@@ -439,7 +481,8 @@ function ofBands(asked: CountedV1, known: Known): Counted {
 }
 const DAYS = 7;
 /** The lessons of a day, from today on. */
-function ofLessons({ day, classes }: CountedV1, known: Known): Counted {
+function ofLessons(asked: CountedV1, known: Known): Counted {
+  const { day, classes, of } = asked;
   const { date, weekday } = SCHOOL.today;
   const today = weekday || DAYS;
   const away = day ? (day - today + DAYS) % DAYS : 0;
@@ -449,17 +492,25 @@ function ofLessons({ day, classes }: CountedV1, known: Known): Counted {
     ({ group }) => own?.has(group) ?? true,
   );
   const named = DAY_NAMES[at.getDay()]!;
+  const period = periodOf(asked, known);
+  const isOfHour = of === 'size';
+  const inOrder = lessons.map((lesson) => ({
+    ...lesson,
+    value: ofClass(lesson.group, asked, period, known),
+  }));
+  if (asked.isSorted && !isOfHour)
+    inOrder.sort((a, b) => (asked.first === 'most' ? -1 : 1) * ((a.value ?? 0) - (b.value ?? 0)));
   return {
     sets: [
       {
         id: '',
-        name: named,
-        rows: lessons.map(({ id, group, start, end }) => ({
+        name: '',
+        rows: inOrder.map(({ id, group, start, end, value }) => ({
           id,
           name: nameOf(group),
           group,
-          value: known.grades[group.id]!.length,
-          text: clock(start),
+          value,
+          text: isOfHour || value === null ? clock(start) : textOf(asked)(round(value)),
           share: away || known.now < start ? 0 : Math.min(1, (known.now - start) / (end - start)),
           level: 'none',
           beside: group.room ? `Sala ${group.room}` : '',
@@ -470,7 +521,13 @@ function ofLessons({ day, classes }: CountedV1, known: Known): Counted {
     least: null,
     mean: null,
     full: 1,
-    source: `Horário de aulas, ${named}`,
+    source: isOfHour
+      ? `Horário de aulas, ${named}`
+      : sourceOf(
+          asked,
+          period,
+          lessons.map(({ group }) => group),
+        ),
     action: null,
   };
 }
@@ -485,18 +542,32 @@ const COUNTED: Record<RowsV1, (asked: CountedV1, known: Known) => Counted> = {
 const NOUNS: Partial<Record<RowsV1, string>> = {
   parts: 'nota',
   bands: 'alunos',
-  lessons: 'aulas',
 };
 /** Counts it now; null when there is nothing of it, or it is of a class the teacher has not. */
 export function seriesOf(asked: CountedV1, known: Known): Series | null {
   if (isOfEnd(asked) && !isEnding()) return null;
+  const where = asked.where.map(asPart);
+  // Of an assessment, or of how its points are shared, there is no such thing.
+  if (!asPart(asked) || where.includes(null) || asked.where.some(isShareOfPart)) return null;
   try {
-    const counted = COUNTED[asked.by](asked, known);
+    const counted = COUNTED[asked.by](
+      {
+        ...asked,
+        of: asked.of === 'sum' && asked.part ? 'mark' : asked.of,
+        where: where.filter((one) => one !== null),
+      },
+      known,
+    );
     return {
+      many: rowsIn(counted).length,
       ...counted,
       by: asked.by,
+      isSome: asked.where.length > 0,
       measure: { of: asked.of, part: asked.part },
-      noun: NOUNS[asked.by] ?? WORDS[asked.of].noun,
+      noun:
+        asked.by === 'lessons' && asked.of === 'size'
+          ? 'horário'
+          : (NOUNS[asked.by] ?? WORDS[asked.of].noun),
       textOf: asked.by === 'bands' ? (value) => `${Math.round(value)}%` : textOf(asked),
     };
   } catch (cause) {
@@ -504,4 +575,4 @@ export function seriesOf(asked: CountedV1, known: Known): Series | null {
     throw cause;
   }
 }
-export const rowsIn = ({ sets }: Series) => sets.flatMap(({ rows }) => rows);
+export const rowsIn = ({ sets }: Pick<Series, 'sets'>) => sets.flatMap(({ rows }) => rows);

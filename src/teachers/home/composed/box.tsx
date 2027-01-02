@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import type { BoxV1 } from '../../../../shared/teachers/shown-v1';
 import { useNearScreenV1 } from '../../../shared/ui/near-screen-v1';
-import { canDraw, Drawing } from './draws';
+import { canDraw, Drawing, widthsOf } from './draws';
 import { useStage, type Stage } from './stage';
 import { plainOf } from './truth';
 import { Words } from './words';
@@ -21,15 +21,14 @@ export function heldIn(box: BoxV1, stage: Pick<Stage, 'data' | 'says' | 'counts'
     draw: canDraw(box, stage) ? box.draw : null,
     has: box.has.flatMap((one) => heldIn(one, stage) ?? []),
   };
-  // A question needs what to answer with, and what it asks.
-  const ways = held.text || held.title ? box.ways.filter((one) => said(one)) : [];
+  const ways = box.ways.filter((one) => said(one));
   const isLeft =
     held.text ||
     held.items.length ||
     held.draw ||
     held.rows.length ||
     held.has.length ||
-    ways.length > 1;
+    ways.length;
   // A title alone is of something that did not come.
   return isLeft || (held.title && !box.draw && !box.has.length) ? { ...held, ways } : null;
 }
@@ -99,10 +98,12 @@ const Inside = ({ box }: Readonly<{ box: BoxV1 }>) => {
   if (!box.has.length) return null;
   if (box.flow === 'steps' && box.has.length > 1) return <Steps boxes={box.has} />;
   if (box.flow === 'choose' && box.has.length > 1) return <Choose boxes={box.has} />;
+  const isBeside = box.flow === 'side';
+  const widths = isBeside ? widthsOf(box.has) : [];
   return (
     <div className="cp-has" data-flow={box.flow} data-many={box.has.length}>
       {box.has.map((one, index) => (
-        <Box key={index} box={one} at={index} />
+        <Box key={index} box={isBeside ? { ...one, wide: widths[index]! } : one} at={index} />
       ))}
     </div>
   );
@@ -149,7 +150,12 @@ function Ask({ box }: Readonly<{ box: BoxV1 }>) {
   const question = questionOf(box, stage);
   const own = answers.get(question) ?? [];
   return (
-    <div className="cp-ask" role="group" aria-label={question}>
+    <div
+      className="cp-ask"
+      role="group"
+      aria-label={question || 'O que fazer agora'}
+      data-open={!question}
+    >
       {box.ways.map((written) => {
         const way = plainOf(says(written));
         return (
@@ -176,11 +182,11 @@ const Title = ({ box, children }: Readonly<{ box: BoxV1; children: ReactNode }>)
   </h3>
 );
 /** How it looks when that was not said: what has a drawing is on glass, and words are on the page itself. */
-const lookOf = ({ look, draw, ways, rows }: BoxV1) => {
+const lookOf = ({ look, draw, ways, rows, title, text }: BoxV1) => {
   if (look) return look;
   const isOnGlass =
     rows.length > 0 ||
-    ways.length > 0 ||
+    (ways.length > 0 && Boolean(title || text)) ||
     (draw !== null && !['number', 'podium', 'school', 'wall'].includes(draw));
   return isOnGlass ? 'glass' : 'plain';
 };
