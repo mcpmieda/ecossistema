@@ -3481,7 +3481,7 @@ const readsFor = (line: string) => Math.max(6000, 2500 + 60 * line.length);
 /** What is in the empty field: that it is where to ask, or that it listens. */
 function placeholderOf(look: SpokenLook, { step, isEnding }: Live, aloud: Aloud): string {
   const isOpen = step === 'listening' || step === 'hearing';
-  if (isOpen && look.step !== 'writing' && aloud.voice === 'speaking') return 'Falando…';
+  if (isOpen && aloud.voice === 'speaking') return 'Falando…';
   if (isEnding && look.step === 'ready') return 'Ainda está aí?';
   return hintOf(look) ?? (isOpen ? 'Pode falar' : 'Peça algo aqui');
 }

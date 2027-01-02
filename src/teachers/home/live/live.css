@@ -1,9 +1,8 @@
 /* The live voice: its place, and the buttons at the end of the field. What is seen in the field is in `spoken.css`. */
-/* In a conversation nothing changes its place, whatever is said or answered: there is room for two lines, and the robot is
-   in the middle of what it takes when it grows. */
+/* In a conversation nothing changes its place, whatever is said or answered: there is room for two lines and no more, and
+   the robot is in the middle of what it takes when it grows. */
 .ta[data-live='true'] textarea {
   height: calc(2 * 20px + 14px);
-  align-content: center;
 }
 .ta[data-live='true'] .tb-robot[data-small='true'] {
   transform: translateX(calc(var(--robot) * (1 - var(--robot-small)) * 0.36))

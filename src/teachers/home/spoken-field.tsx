@@ -40,7 +40,7 @@ const WAVE = Array.from({ length: LINES.length * TIMES }, (_, at) => {
   return `M${at * APART + 2} ${12 - high / 2}v${high}`;
 }).join('');
 /** A voice of this loudness, of 1, is the whole height of it; and how much of what changed is seen at each look. */
-const LOUD = 0.12;
+const LOUD = 0.2;
 const FOLLOWS = 0.35;
 /** The voice itself, where there is no word to be seen yet. Only its size changes, and nothing is drawn again. */
 export function Wave() {

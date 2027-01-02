@@ -1,9 +1,16 @@
 /* What is said out loud, as it is seen in the field, held or live (`spoken.ts`). It only slides and fades, for a phone to
    keep up with it. */
 .ta-field textarea {
+  min-height: calc(20px + 14px);
+  align-content: center;
   transition:
+    min-height 0.3s,
     box-shadow 0.25s,
     color 0.25s;
+}
+/* There is room for two lines from the beginning: nothing changes its place when the words come. */
+.ta-field:not([data-look='off'], [data-look='touched']) textarea {
+  min-height: calc(2 * 20px + 14px);
 }
 .ta-field:is([data-look='ready'], [data-look='hearing'], [data-look='writing']) textarea {
   box-shadow: inset 0 0 0 1.5px rgb(255 90 98 / 0.6);
@@ -21,9 +28,10 @@
 .ta-field[data-voice='true'][data-words='true'] textarea {
   animation: ta-words 0.35s ease-out;
 }
+/* Only fades: it goes on while the page is at work on the answer. */
 @keyframes ta-words {
   from {
-    color: transparent;
+    opacity: 0.2;
   }
 }
 /* It fills up from the left in the silence after which what was said goes, for whoever speaks to see that there is time to

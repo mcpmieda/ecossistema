@@ -463,18 +463,18 @@ export const AskingRow = () => (
 );
 
 /** What is going on, and what can be done. */
-function saidOf({ open, ending, silent, locked, look }: Voice, passed: number): [string, string] {
+function saidOf({ ending, silent, locked, look }: Voice, passed: number): [string, string] {
   const left = LONGEST_S - passed;
   if (ending || look.step === 'said') return ['Só um instante', 'Escrevendo o que você disse'];
   if (left <= ENDS_S) return ['Quase no fim', `Envia sozinho em ${Math.max(0, left)} s`];
-  const next = locked ? 'Toque em Enviar quando terminar' : 'Solte e envia · ← cancela · ↑ trava';
-  if (!open) return ['Espere o vermelho', next];
+  const next = locked ? 'Toque em Enviar quando terminar' : 'Solte para enviar · ← cancela';
+  if (look.step === 'opening') return ['Espere o vermelho', next];
   if (silent) return ['Não estou ouvindo', 'Fale mais perto do microfone'];
   return [locked ? 'Gravação travada' : 'Pode falar', next];
 }
 /** While it listens: for how long already, and what can be done. */
 export function ListeningRow({ voice }: Readonly<{ voice: Voice }>) {
-  const { locked, open, ending, began, finish } = voice;
+  const { locked, look, ending, began, finish } = voice;
   const [passed, setPassed] = useState(0);
   useEffect(() => {
     if (!began || ending) return;
@@ -484,7 +484,11 @@ export function ListeningRow({ voice }: Readonly<{ voice: Voice }>) {
   const [title, next] = saidOf(voice, passed);
   return (
     <>
-      <p className="ta-hearing" data-open={open} data-ending={LONGEST_S - passed <= ENDS_S}>
+      <p
+        className="ta-hearing"
+        data-open={look.step === 'hearing'}
+        data-ending={LONGEST_S - passed <= ENDS_S}
+      >
         <strong>
           <i aria-hidden="true" />
           <span aria-hidden="true">
