@@ -5,10 +5,12 @@ import {
   columnOf,
   fileNameOf,
   gradedIn,
+  gradedOf,
   nextActivity,
   roomsOf,
   termIn,
   termOfPlace,
+  titled,
   titleGiven,
   titleIn,
   titleOf,
@@ -147,6 +149,21 @@ describe('the title of the school', () => {
     expect(termOfPlace('Provas')).toBeNull();
     expect(columnOf('II ATIVIDADE DE ARTE DO III TRIMESTRE – 6º ANO')).toBe('II Atividade');
     expect(columnOf('Cores do Brasil')).toBe('Atividade');
+  });
+  it('tells what it is of, however it is written', () => {
+    for (const title of [
+      'II ATIVIDADE DE ARTE',
+      'atividade de maio',
+      'Primeira atividade',
+      '2ª atividade',
+    ])
+      expect(gradedOf(title)).toBe('activity');
+    for (const title of ['AVALIAÇÃO DE ARTE', 'prova de maio', 'Avaliação', 'Simulado de junho'])
+      expect(gradedOf(title)).toBe('test');
+    for (const title of ['Cores do Brasil', 'Provavelmente', 'Texto para a prova'])
+      expect(gradedOf(title)).toBeNull();
+    const plan = { is: 'title', text: 'Aula', of: 'plan' } as const;
+    expect(titled(plan, 'Atividade em grupo').of).toBe('plan');
   });
   it('makes a name that the OneDrive takes', () => {
     expect(fileNameOf(`Prova: ${'muito '.repeat(60)}`).length).toBeLessThanOrEqual(150);
