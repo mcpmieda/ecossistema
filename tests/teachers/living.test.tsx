@@ -10,6 +10,7 @@ import {
   studentTold,
   type Known,
 } from '../../src/teachers/home/answers';
+import { moreIn } from '../../src/teachers/home/living/called';
 import { drawn } from '../../src/teachers/home/living/drawn';
 import { askIn, isOfTerm, LivingPage } from '../../src/teachers/home/living/page';
 import { openAnswer, shownNow, tellBesides } from '../../src/teachers/home/living/steps';
@@ -223,6 +224,140 @@ describe('the page of an answer', () => {
     term: Parameters<typeof askIn>[1],
     at: Known,
   ) => act(async () => expect(askIn(action, term, at)).toBe(true));
+  /** What a choice is called by who can see and by who cannot. */
+  const choice = (words: RegExp) =>
+    [...document.querySelectorAll<HTMLElement>('[data-state="in"] .la-choice')].find((one) =>
+      words.test(one.getAttribute('aria-label')!),
+    );
+  const touch = (words: RegExp) => act(async () => choice(words)!.click());
+  const cards = () =>
+    [...document.querySelectorAll('.la-blocks[data-state="in"] .la-card')].map((card) =>
+      card.getAttribute('data-who')!,
+    );
+  const seenOnly = () =>
+    document.querySelector('[data-state="in"] .la-only span')?.textContent ?? null;
+  const BELOW: ActionV1<'students'> = {
+    ...STUDENTS,
+    of: 'missing',
+    where: [{ of: 'below', part: '', is: '=', value: 1 }],
+  };
+  it('has only the students of the part that is touched, as many as it says, and all of them again', async () => {
+    await open(BELOW);
+    render(<LivingPage known={known()} onOpen={() => undefined} />);
+    const all = cards();
+    const everyone = shownNow();
+    const [step, pages] = [location.hash, history.length];
+    const stage = document.querySelector('.th-scene[data-state="in"]');
+    const first = document.querySelector('.la-choice')!;
+    const [label, many] = ['span', 'b'].map((one) => first.querySelector(one)!.textContent);
+    // Of so many, the page has the first ones of each class.
+    const own = everyone.filter((who) => who.startsWith(`{${label}:`));
+    expect(own).toHaveLength(Number(many));
+    expect(own.length).toBeLessThan(everyone.length);
+    const kept = document.querySelector(`.la-card[data-who="${all[0]}"]`);
+
+    await touch(new RegExp(`só o ${label},`, 'u'));
+    expect(cards().map((id) => `{${id.replace(' ', ':')}}`)).toEqual(own);
+    expect(seenOnly()).toBe(`Só o ${label}, ${many} alunos.`);
+    expect(first.getAttribute('aria-pressed')).toBe('true');
+    // Who is asked for by the number is who is seen.
+    expect(shownNow()).toEqual(own);
+    // It is the same page: nothing of it was drawn again, and back is not of each touch.
+    expect(document.querySelector('.th-scene[data-state="in"]')).toBe(stage);
+    expect(document.querySelector(`.la-card[data-who="${all[0]}"]`)).toBe(kept);
+    expect([location.hash, history.length]).toEqual([step, pages]);
+
+    await touch(new RegExp(`só o ${label},`, 'u'));
+    expect([cards(), seenOnly()]).toEqual([all, null]);
+    await touch(/faltas ou mais/u);
+    expect(cards()).toHaveLength(
+      Number(/^\d+/u.exec(document.querySelector('.la-some strong')!.textContent)![0]),
+    );
+    await act(async () => screen.getByRole('button', { name: 'Ver todos' }).click());
+    expect(cards()).toEqual(all);
+    expect(document.activeElement).toBe(choice(/faltas ou mais/u));
+  });
+  it('keeps the place of each one in a list, and has nothing to touch where nobody is apart', async () => {
+    await open({ ...STUDENTS, of: 'sum', where: [], top: 5 });
+    render(<LivingPage known={known()} onOpen={() => undefined} />);
+    const places = () =>
+      [...document.querySelectorAll('.la-card .la-name')].map((one) => parseInt(one.textContent));
+    expect(places()).toEqual([1, 2, 3, 4, 5]);
+    const all = cards();
+    await touch(/./u);
+    const some = cards();
+    expect(some.length).toBeLessThan(all.length);
+    expect(places()).toEqual(some.map((id) => all.indexOf(id) + 1));
+    expect(document.querySelector('[data-tile="against"] button')).toBeNull();
+  });
+  it('has everybody of a class that is touched, and not only the first ones', async () => {
+    await open(CLASSES);
+    render(<LivingPage known={known()} onOpen={() => undefined} />);
+    await touch(/só o 8A,/u);
+    const students = SCHOOL.classes.find((one) => one.label === '8A')!.students;
+    expect(cards().sort()).toEqual(students.map(({ number }) => `8A ${number}`).sort());
+  });
+  it('does by words what a touch does', async () => {
+    await open(BELOW);
+    const at = known();
+    render(<LivingPage known={at} onOpen={() => undefined} />);
+    const all = cards();
+    const [label] = all[0]!.split(' ');
+    const say = async (words: string) => {
+      const more = moreIn(words, at.group);
+      if (more) await act(async () => tellBesides(more.more));
+      return more?.told ?? null;
+    };
+    // There is nobody to bring back.
+    expect(await say('volta todo mundo')).toBeNull();
+    expect(await say(`só os do ${label}`)).toMatch(
+      new RegExp(`^Só o ${label}, \\d+ alunos\\.$`, 'u'),
+    );
+    expect(choice(new RegExp(`só o ${label},`, 'u'))!.getAttribute('aria-pressed')).toBe('true');
+    expect(shownNow().every((who) => who.startsWith(`{${label}:`))).toBe(true);
+    expect(shownNow()).toHaveLength(cards().length);
+    expect(await say('agora mostra só quem tem falta')).toMatch(/^Só quem tem 5 faltas/u);
+    expect(await say('volta todo mundo')).toBe('Todo mundo de volta na página.');
+    expect(cards()).toEqual(all);
+    expect(await say('mais detalhes')).toBe('Os detalhes de cada um estão na página.');
+    // These are other questions.
+    for (const other of ['só os do 7H', `só as notas de ${label} na prova`, 'quem faltou?', label!])
+      expect(await say(other)).toBeNull();
+  });
+  it('has who went up and who went down apart, and lets go of them where there is nobody like them', async () => {
+    // Everybody but the last three did better in the second.
+    openSchool({
+      ...invented(),
+      terms: invented().terms.map((one, at) => ({ ...one, state: at === 2 ? 'ahead' : 'open' })),
+      classes: invented().classes.map((group) => ({
+        ...group,
+        students: group.students.map((student, at) => ({
+          ...student,
+          marks: { ...student.marks, [`${group.id}21`]: at < group.students.length - 3 ? 12 : 1 },
+        })),
+      })),
+    });
+    const at = known();
+    const action = {
+      ...STUDENTS,
+      of: 'sum',
+      where: [],
+      top: 5,
+      first: 'least',
+      when: '2',
+    } as const;
+    await open(action);
+    render(<LivingPage known={at} onOpen={() => undefined} />);
+    const all = cards();
+    const more = moreIn('só quem caiu', at.group)!;
+    await act(async () => tellBesides(more.more));
+    expect(seenOnly()).toBe(more.told);
+    expect(cards().length).toBeLessThan(all.length);
+    for (const card of document.querySelectorAll('.la-card'))
+      expect(card.textContent).toMatch(/Caiu \d+% no último trimestre/u);
+    await choose(action, 1, at);
+    expect(seenOnly()).toBeNull();
+  });
   it('goes back to the answer before, with the grades as they are now', async () => {
     const at = known();
     await open(STUDENT);
