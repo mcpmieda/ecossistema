@@ -88,6 +88,8 @@ export type Reading = {
   booking: {
     wish: string;
     weekday: number | null;
+    /** Of the month, when that is what was said. */
+    date?: string;
     class: string | null;
     gives: boolean;
   } | null;

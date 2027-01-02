@@ -211,6 +211,8 @@ export type Shown = {
   /** How many were already in sight before the last ones came, and whose those are. */
   from: number;
   last: readonly string[];
+  /** They were said with the year in sight, where no grade is typed: they wait in their trimester, and that is told. */
+  isFromYear?: boolean;
   /** Of the papers they came from: the names that are of nobody in the class, the photos to compare them with and
    * where each student is in them. */
   lost?: readonly string[];
@@ -768,6 +770,11 @@ const shutLine = ({ page, open }: Reading): string | null => {
   if (page === 'nuvem' && !SCHOOL.cloud) return 'A Nuvem ainda não está ligada.';
   if (open?.term !== 4 || SCHOOL.recovery.state !== 'ahead') return null;
   return 'A recuperação final ainda não abriu.';
+};
+/** How many wait, and of what; said with the year in sight, where they go too. */
+const toSave = (many: number, { part, target, term }: Aim, isYear: boolean) => {
+  const line = `${count(many)} de ${part!.name} do ${nameOf(target)} para gravar.`;
+  return isYear ? `${line} No Ano não se lança: vai no ${term.name}.` : line;
 };
 /** Why the grades of a request cannot go in: with one that cannot, none does. */
 function refusalOf(given: Given, { target, term, part, students }: Aim): string | null {
@@ -1881,6 +1888,8 @@ export function useAssistant({
     let came: Came | null = null;
     /** What it took to write for a lesson. */
     let written = 0;
+    /** The way back on what was done before the last thing, which is told with it. */
+    let way: Answer['action'];
     const control = call.current!;
     const doing = { ...from, text, said: [text, ...others], asked: DONE };
     /** What waits is of when it was asked: for the yes, the no and the way back, the page is as it was then. */
@@ -1908,6 +1917,7 @@ export function useAssistant({
         }
         // What was only read changes nothing on the page.
         if (!how.isLast && !asks && !READS.has(action.do) && !TELLS.has(action.do)) {
+          way = answerNow.current.action ?? way;
           setAnswer({ kind: 'reading', line: 'Continuando', of: '' });
           await settled();
         }
@@ -1942,6 +1952,8 @@ export function useAssistant({
       );
       did ??= say;
     }
+    if (way)
+      setAnswer((now) => (now.kind === 'said' ? { ...now, action: now.action ?? way } : now));
     const whole = came ?? cameOf('', UNREAD, true);
     // However many steps it took, it is one request.
     talk.current = talked;
@@ -3231,7 +3243,12 @@ export function useAssistant({
       ),
     );
     const inPlace = given.length + found.size > 0;
-    const start: Shown = before ?? { ...EMPTY, group: target.id, part: at?.id ?? '' };
+    const start: Shown = before ?? {
+      ...EMPTY,
+      group: target.id,
+      part: at?.id ?? '',
+      isFromYear: isYear,
+    };
     if (inPlace) show({ ...withBacks(withGiven(start, given), backs), found });
     else show(waits(before) ? { ...before, found: EMPTY.found } : null);
     const goes = pageFor(reading, inPlace, given.length);
@@ -3254,7 +3271,7 @@ export function useAssistant({
           leave(all, outs, students) ?? tellFound(reading, aim, { found: [...found.keys()], goes }),
       };
     rest();
-    return { said: `${count(given.length)} de ${at!.name} do ${nameOf(target)} para gravar.` };
+    return { said: toSave(given.length, aim, isYear) };
   };
   /** Says who waits for a grade no more, and how to have it back; null when nobody left. */
   const leave = (
@@ -3710,9 +3727,9 @@ const waitingRow = (
   shown: Shown,
   students: readonly Student[],
 ): Row => {
-  const { group, part, marks, wrong, undone } = shown;
+  const { group, part, marks, wrong, undone, isFromYear } = shown;
   const { name, term } = partOf(group, part)!;
-  let next = `${name}, ${term}º tri`;
+  let next = `${name}, ${term}º tri${isFromYear ? ' (no Ano não se lança)' : ''}`;
   // Of more of them, the class is told beside how many they are.
   if (marks.size <= TOLD) next += `, ${nameOf(classOf(group))}`;
   if (wrong.size)

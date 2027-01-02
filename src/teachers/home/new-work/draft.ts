@@ -229,8 +229,10 @@ export function lineOf(draft: Draft): string {
   const wrong = wrongIn(draft);
   if (wrong) return wrong;
   const lacks = lacksIn(draft).map((one) => ASKED[one]);
-  if (lacks.length) return `${capital(together.format(lacks))}?`;
   const told = draft.isTyped ? '' : `${toldOf(draft).join(', ')}. `;
+  // Once something in it was changed, it is told with what is still missing: the same question alone would be as if
+  // nothing had been heard.
+  if (lacks.length) return `${draft.told > 1 ? told : ''}${capital(together.format(lacks))}?`;
   const weekends = weekendsIn(draft).map(({ name }) => `num ${name}`);
   const { from, to } = draft;
   const isPeriod = from && to && from !== to;

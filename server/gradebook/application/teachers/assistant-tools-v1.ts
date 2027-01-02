@@ -170,7 +170,14 @@ const KINDS = {
     ),
     asks: flag,
   }),
-  book: z.object({ do: z.literal('book'), wish: words, day: whole, class: words, gives: flag }),
+  book: z.object({
+    do: z.literal('book'),
+    wish: words,
+    day: whole,
+    date: or(z.string().refine(isDay), undefined).catch(undefined),
+    class: words,
+    gives: flag,
+  }),
   save: z.object({ do: z.literal('save') }),
   drop: z.object({ do: z.literal('drop') }),
   undo: z.object({ do: z.literal('undo') }),
@@ -200,7 +207,7 @@ const ABOUT: Readonly<Record<Exclude<KindV1, 'say'>, string>> = {
   study:
     'Lê as notas para você pensar ou usar: aluno por aluno, com cada avaliação, as faltas e como o ano terminou. Use antes de dar conselho, comparar o que as outras ferramentas não comparam, copiar ou mudar notas que já existem. who são os alunos; sem eles, as turmas em classes.',
   look: 'Lê tudo o que está escrito na tela agora: histórico, calendário, janela, mapa, aviso. Use para saber o que há ali, responder sobre isso ou conferir se o que você fez deu certo.',
-  open: 'Abre uma página, uma turma, um trimestre (4 é a recuperação final; 5, o ano inteiro), um dia da agenda ou um jeito de ver a sala: ajuda, quem precisa; falta, quem está sem nota; regua, todos numa régua de pontos. Páginas: hoje, sala, mapa (lugares da sala), notas (tabela), semana (agenda e reservas), calendario (o ano em meses: feriados, sábados letivos, atividades), nuvem (os arquivos dele), folha (o que você escreveu para a aula), escola (em 3D). day, como 2027-03-12, vai com page semana. line é o que dizer ao abrir.',
+  open: 'Abre uma página, uma turma, um trimestre (4 é a recuperação final; 5, o ano inteiro), um dia da agenda ou um jeito de ver a sala: ajuda, quem precisa; falta, quem está sem nota; regua, todos numa régua de pontos. Páginas: hoje, sala, mapa (lugares da sala), notas (tabela), semana (agenda e reservas), calendario (o ano em meses: feriados, sábados letivos, atividades), nuvem (os arquivos dele), folha (o que você escreveu para a aula), escola (em 3D). day, como 2027-03-12, vai com page semana. O Ano mostra, de cada aluno, a soma, quanto falta e a situação. line é o que dizer ao abrir.',
   touch:
     'Toca no que está em <tela>, pelo número, como ele faria com o dedo: aba, filtro, histórico, janela, opção, próxima semana. Num campo, text é o que escrever nele. Apagar e sair a página pergunta antes, sozinha. line é o que dizer quando der certo. Nota, atividade nova, reserva e lugares têm ferramenta própria, mais certa.',
   press:
@@ -209,12 +216,13 @@ const ABOUT: Readonly<Record<Exclude<KindV1, 'say'>, string>> = {
   grade: `Prepara as notas que ele mandou lançar, corrigir ou apagar. A página põe cada uma no lugar, mostra o que havia antes e pergunta: nada é gravado aqui.
 - marks: uma por aluno. "Não fez", "faltou", "NF" é "NF"; apagar a que existe é "apagar". rest é a nota do "resto", dos "outros" ou de "todos", sem contar quem foi citado; all é true quando ele diz todos ou a turma toda, e false quando é só quem ainda não tem nota; except, quem fica de fora.
 - class, part e when só quando ele ou a conversa disseram. Uma avaliação em cada chamada.
+- A nota vai no trimestre que está na tela. Se é de outro, ou se o da tela está fechado, abra antes o certo, com open. Com o Ano na tela, mande assim mesmo: a página põe no trimestre que recebe notas, e diz isso.
 - A mesma nota em mais de uma turma vai numa chamada só, e nunca uma por turma: rest com a nota, marks vazio e, em classes, as turmas que ele disse ou ["todas"] ("todas as minhas turmas", "a escola toda", "em todas"). Com uma turma na tela, "todo mundo" é ela, e classes fica vazio; sem nenhuma, a página pergunta.
 - Com "Notas que esperam o sim" ou "Notas que ele acabou de gravar", a correção é delas: quem não era vai com "tirar", e quem era, com a nota. "Também" só acrescenta.
 - Nota que depende de outra ("a mesma do {8A:4}", "mais meio ponto", "arredonda"): leia com study, calcule e mande a nota final de cada um.
 - Faltou a nota ou o aluno, ou o nome não foi entendido: não adivinhe. Mande o trecho em doubt, sem marks.`,
   activity: `Prepara uma atividade nova (trabalho, tarefa, seminário, lista: outra coluna de nota) ou muda o cartão que está aberto. A página mostra o cartão, pergunta o que faltar e só grava com o sim dele.
-- name: só o nome, como ele disse. max: quantos pontos vale. from e to: os dias, como 2027-03-15, contados pela data de "Agora"; um dia só vai em from. O que ele não disse fica vazio.
+- name: só o nome, como ele disse. max: quantos pontos vale. from e to: os dias, como 2027-03-15, contados pela data de "Agora"; um dia só vai em from, e um período vai inteiro: "semana que vem" é de segunda a sexta dela. O que ele não disse fica vazio.
 - Com "Cartão aberto na tela", o pedido quase sempre corrige o cartão: preencha só o que muda; em classes, todas as turmas que ficam. Se ele pede ideia de nome, ponha três ou quatro em ideas, curtos, sobre o assunto, para 6º a 9º ano. Não quer o nome que está lá: name "apagar". Letras ditas uma a uma são uma palavra soletrada.
 - A prova, o simulado e a paralela já existem e não se criam. Uma atividade que já existe se muda em Notas, em "Mudar a atividade", com touch.
 - "Cria uma atividade" com valor, data ou nome dito é aqui, mesmo com assunto. Sem nada disso, com o assunto ou o número de questões, é lesson.`,
@@ -233,9 +241,9 @@ const ABOUT: Readonly<Record<Exclude<KindV1, 'say'>, string>> = {
   seat: `Prepara a mudança de alunos de carteira, ou diz quem senta onde. A sala tem 6 filas (a 1ª é a da porta) de 6 carteiras (a 1ª é a da frente). A página mostra no mapa e só grava com o sim dele.
 - moves, uma mudança de cada vez: who é quem muda; to é swap (troca de lugar com of), beside, ahead ou behind (ao lado, na frente ou atrás de of), desk (a carteira desk da fila line; 0 é a que ele não disse), front, back, free (a carteira vazia mais perto) ou alphabetical (a turma toda, com who vazio).
 - asks é true quando ele só pergunta: onde senta who, ou quem senta naquele lugar; com free e who vazio, quais estão vazias. Mandar o próprio aluno sentar é conversa com outra pessoa.`,
-  book: 'Prepara a reserva de projetor ou sala de vídeo numa aula dele, ou devolve uma (gives true). wish é o id do recurso, ou "projetor" para qualquer um. day de 1 (segunda) a 7; 0 é o que ele não disse.',
+  book: 'Prepara a reserva de projetor ou sala de vídeo numa aula dele, ou devolve uma (gives true). wish é o id do recurso, ou "projetor" para qualquer um. day de 1 (segunda) a 7; 0 é o que ele não disse. date, como 2027-03-15, quando ele fala do dia do mês ou de outra semana.',
   save: 'O sim ao que já esperava por ele na tela quando ele falou: notas, cartão da atividade, reserva ou lugares. Pedir para gravar já é o sim, com as palavras que for. Nunca para o que você preparou agora, nem com "não", "espera" ou "depois".',
-  drop: 'O não ao que espera na tela: as notas, o cartão ou a pergunta. Some, e dá para voltar atrás.',
+  drop: 'O não ao que espera na tela: as notas, o cartão ou a pergunta. Some, e dá para voltar atrás: não pergunte se descarta. "Descarta isso e me mostra a ficha do 9" é drop e, na mesma vez, o resto.',
   undo: 'Volta atrás na última coisa que foi feita, seja qual for. Com a folha aberta, ela fica exatamente como era antes da última mudança, e uma de cada vez: "aquela de antes era melhor", "volta ela", "ficou pior", "não é isso, desfaz". O texto de antes está guardado: nunca diga que não tem, e nunca escreva outro no lugar.',
   note: 'Guarda um recado para quem cuida do portal: uma reclamação, uma sugestão, um defeito, um pedido de coisa nova, "fala para os agentes que…". text é o que ele disse, inteiro, sem resumir. A página guarda e responde a ele.',
   aloud:

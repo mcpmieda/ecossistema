@@ -144,7 +144,8 @@ export type AssistantActionV1 =
    * with nobody, or everybody in alphabetical order. With `asks` nobody goes anywhere: it says where `who` sits or,
    * without them, who sits there; and, with `free`, which ones have nobody. */
   | { do: 'seat'; class: string; moves: SeatMoveV1[]; asks: boolean }
-  | { do: 'book'; wish: string; day: number; class: string; gives: boolean }
+  /** The `date`, when it was said, is 'AAAA-MM-DD', and says which of the weeks it is. */
+  | { do: 'book'; wish: string; day: number; date?: string; class: string; gives: boolean }
   | {
       do: 'open';
       page:
