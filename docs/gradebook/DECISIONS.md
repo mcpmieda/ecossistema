@@ -4821,6 +4821,19 @@ o grande no meio, tipo uma escadinha."
 - **O número grande continua inteiro à vista** (BN-DEC-220).
 - **O professor recebe a 3x4 só de aluno das próprias turmas,** com a mesma conferência da foto quadrada.
 
+## BN-DEC-224 - O microfone e a caixa do robô seguem quem escreve a fala
+
+**Responsável, 01/01/2027,** com a Cloudflare como ouvinte: "a transcrição só vem no final. Porém o microfone e a caixa de mensagem não acompanham a
+dinâmica dela, que é diferente. Muitas animações rápidas, transcrição que aparece e some na mesma hora […] Precisamos adaptar o comportamento do
+botão a depender do modelo Cloudflare/navegador."
+
+- **Cloudflare:** enquanto a pessoa fala, a caixa mostra a voz dela em onda, sem prometer texto. Calou, o vermelho enche a caixa e fica, com
+  "Escrevendo…". O texto entra inteiro, de uma vez.
+- **Navegador:** as palavras entram conforme chegam. O vermelho só enche quando a pessoa para de falar.
+- **Nos dois:** o que foi entendido fica à vista até a resposta e mais um pouco, para conferir. Tocar nele, depois da resposta, é corrigir à mão.
+- **Nada aparece por menos de 0,25 s,** e um movimento de cada vez.
+- **O que é reconhecido, feito e enviado à IA não mudou,** nem o silêncio que cada pedido espera.
+
 ## BN-DEC-226 - Uma chave escolhe quem entende o robô: "Grátis + IA" ou "Só IA"
 
 **Responsável, 02/01/2027:** "colocamos uma chave para alternar entre grátis + IA ou só IA, até conseguirmos treinar as grátis para não dar
@@ -4834,16 +4847,3 @@ ouvir "nuvem".
 - **A IA não respondeu, ou o dinheiro do mês acabou?** Vale o caminho de "Grátis + IA", e o robô diz isso em uma frase.
 - **Vale também para quem está com o portal aberto,** em até meio minuto, sem recarregar a página.
 - Completa a BN-DEC-213. Volta a "Grátis + IA" quando o responsável achar que as regras estão treinadas.
-
-## BN-DEC-224 - O microfone e a caixa do robô seguem quem escreve a fala
-
-**Responsável, 01/01/2027,** com a Cloudflare como ouvinte: "a transcrição só vem no final. Porém o microfone e a caixa de mensagem não acompanham a
-dinâmica dela, que é diferente. Muitas animações rápidas, transcrição que aparece e some na mesma hora […] Precisamos adaptar o comportamento do
-botão a depender do modelo Cloudflare/navegador."
-
-- **Cloudflare:** enquanto a pessoa fala, a caixa mostra a voz dela em onda, sem prometer texto. Calou, o vermelho enche a caixa e fica, com
-  "Escrevendo…". O texto entra inteiro, de uma vez.
-- **Navegador:** as palavras entram conforme chegam. O vermelho só enche quando a pessoa para de falar.
-- **Nos dois:** o que foi entendido fica à vista até a resposta e mais um pouco, para conferir. Tocar nele, depois da resposta, é corrigir à mão.
-- **Nada aparece por menos de 0,25 s,** e um movimento de cada vez.
-- **O que é reconhecido, feito e enviado à IA não mudou,** nem o silêncio que cada pedido espera.

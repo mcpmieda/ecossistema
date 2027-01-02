@@ -108,7 +108,10 @@ export function TeachersApp({
     // Opened again, the page would first ask about a grade not sent, with the class still in sight behind
     // the question: it only gives place to the door. That grade waits on the device.
     const ask = async () => {
-      if (document.visibilityState === 'hidden' || !(await isOut(({ way }) => way && understoodBy(way))))
+      if (
+        document.visibilityState === 'hidden' ||
+        !(await isOut(({ way }) => way && understoodBy(way)))
+      )
         return;
       void forgetPhotoStoreV1();
       setAt({ kind: 'signed-out' });
