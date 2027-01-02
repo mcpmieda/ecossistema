@@ -58,6 +58,15 @@ function worthTold(was: LessonPieceV1 | undefined, now: LessonPieceV1 | undefine
   if (was?.is !== 'title' || now?.is !== 'title' || was.worth === now.worth) return [];
   return [now.worth ? `vale ${pointsOf(now.worth)}` : 'ficou sem valor'];
 }
+type Changed = { readonly name: string; readonly parts: string | null };
+/** What is the same in all of them is said once: "mudou valor em 5 questões". */
+function changedTold(all: readonly Changed[]): string[] {
+  const [first] = all;
+  if (all.length > FEW && first!.parts && all.every(({ parts }) => parts === first!.parts))
+    return [`mudou ${first!.parts} em ${all.length} questões`];
+  const names = all.map(({ name, parts }) => (parts ? `${name} (${parts})` : name));
+  return many(names, 'mudou', 'peças mudadas');
+}
 /** What is another in it, in a line; nothing when it is the same. */
 export function storyOf(was: Told, now: Told): string | null {
   const [before, after] = [calledIn(was.sheet), calledIn(now.sheet)];
@@ -69,8 +78,7 @@ export function storyOf(was: Told, now: Told): string | null {
   const changed = now.sheet.flatMap(({ id, piece }) => {
     const own = old.get(id);
     if (!own || piece.is === 'title' || JSON.stringify(own) === JSON.stringify(piece)) return [];
-    const parts = changedOf(own, piece);
-    return [parts ? `${after.get(id)!} (${parts})` : after.get(id)!];
+    return [{ name: after.get(id)!, parts: changedOf(own, piece) }];
   });
   const stays = (sheet: LessonSheetV1, other: ReadonlyMap<number, string>) =>
     sheet.flatMap(({ id }) => (other.has(id) ? [id] : [])).join();
@@ -80,7 +88,7 @@ export function storyOf(was: Told, now: Told): string | null {
     ...worthTold(wasTitle, title),
     ...many(fresh, 'entrou', 'peças novas'),
     ...many(gone, 'saiu', 'peças que saíram'),
-    ...many(changed, 'mudou', 'peças mudadas'),
+    ...changedTold(changed),
     ...(isMoved ? ['mudou a ordem'] : []),
     ...lookTold(was.look, now.look),
   ];

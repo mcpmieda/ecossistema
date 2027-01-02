@@ -46,9 +46,10 @@ function schoolLines(): string[] {
     .map(shortDay);
   return [
     `Ano de ${SCHOOL.year}: vale ${pointsText(annualMaximumMilli / 1000)} pontos, e o mínimo para passar é ${pointsText(minimumApprovalMilli / 1000)}.`,
-    ...SCHOOL.terms.map(({ name, max, min, state, closesOn }) => {
+    ...SCHOOL.terms.map(({ name, max, min, state, from, to, closesOn }) => {
+      const lessons = from && to ? `, aulas de ${shortDay(from)} a ${shortDay(to)}` : '';
       const until = closesOn ? `, notas até ${shortDay(closesOn)}` : '';
-      return `${name}: vale ${pointsText(max)}, mínimo ${pointsText(min)}, ${STATES[state]}${until}.`;
+      return `${name}: vale ${pointsText(max)}, mínimo ${pointsText(min)}, ${STATES[state]}${lessons}${until}.`;
     }),
     `Recuperação final: ${STATES[SCHOOL.recovery.state].replace('aberto', 'aberta').replace('fechado', 'fechada')}.`,
     `Próximos dias sem aula: ${off.join('; ') || 'nenhum marcado'}.`,
