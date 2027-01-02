@@ -565,6 +565,8 @@ const USE_UNDO =
   'Não escrevi nada: ele quer o que já estava na folha, e isso está guardado. Use undo, uma vez para cada mudança. Só chame lesson de novo se ele pediu também algo novo.';
 const USE_LESSON =
   'Não abri o cartão: ele não disse valor nem dia, e isto é a coluna onde a nota entra. Se é algo para o aluno ler, responder ou fazer no papel, use lesson, com o assunto. Só se ele quer mesmo a coluna da nota, chame activity de novo.';
+const IS_DONE =
+  'Nada esperava pelo não: a última coisa já está feita, e continua valendo. Se ele quer voltar atrás, use undo; se é para ficar assim, diga em poucas palavras.';
 /** What the page would have to ask, to do what Claude wants: Claude knows it by what was said, or asks it. */
 const askedBack = (action: AssistantActionV1, reading: Reading | string | null): string | null => {
   if (action.do === 'ask' || typeof reading !== 'object' || !reading || reading.isOfOne)
@@ -1526,6 +1528,9 @@ export function useAssistant({
     if (isIt) noGrade.current = text;
     return isIt;
   };
+  /** A "cancela" with nothing that waits for it comes after what was done: closed without a word, it seemed undone. */
+  const isOfDone = ({ do: what }: AssistantActionV1): boolean =>
+    what === 'drop' && !work.draft && !waits(latest.current) && answer.action?.label === UNDO;
   const isOfPast = (action: AssistantActionV1, text: string): boolean => {
     const isSent = sentBack.current === text;
     const isIt =
@@ -1621,6 +1626,7 @@ export function useAssistant({
       return { ...cameOf('', read, false), told: `Não perguntei: o ${other} não é turma dele.` };
     if (isOfPast(action, text))
       return { ...cameOf('', read, false), told: USE_UNDO, isAgain: true };
+    if (isOfDone(action)) return { ...cameOf('', read, false), told: IS_DONE, isAgain: true };
     if (isOfNoGrade(action, text))
       return { ...cameOf('', read, false), told: USE_LESSON, isAgain: true };
     const meantRead = { ...read, reading, did: meant };

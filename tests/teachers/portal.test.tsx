@@ -623,6 +623,19 @@ describe('the robot’s field', () => {
       expect(document.querySelector('.tm-seats [data-shared="true"]')).toBeNull();
       expect(sent.filter(({ operation }) => operation === 'seats')).toHaveLength(1);
     });
+    it('tells Claude that it is done already when it takes a “cancela” for a no', async () => {
+      open('mapa');
+      const before = places();
+      await ask('troca o 1 de lugar com o 2');
+      await vi.waitFor(() => expect(saved()).toHaveLength(1), 3000);
+      went.length = 0;
+      after = [claudeSays({ do: 'undo' })];
+      claude = claudeSays({ do: 'drop' });
+      await ask('cancela isso aí que eu pedi');
+      await vi.waitFor(() => expect(went[0]?.came[0]!.told).toMatch(/^Nada esperava/u), 3000);
+      await vi.waitFor(() => expect(saved()).toHaveLength(2), 3000);
+      expect(places()).toEqual(before);
+    });
     it('stays as it was with a no, and while the school does not take it', async () => {
       open('mapa');
       await ask('troca o 1 de lugar com o 2');
