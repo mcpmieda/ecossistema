@@ -2757,6 +2757,19 @@ describe('who changed what', () => {
     await press('Histórico da turma');
     expect(lines()).toHaveLength(5);
   });
+  it('is shut when another class comes to the page, and is of that one when it is opened again', async () => {
+    open('notas');
+    await press('Histórico da turma');
+    await screen.findByText('Histórico do 6A');
+    const other = screen.getAllByRole('radio', { hidden: true });
+    await act(
+      async () =>
+        void fireEvent.click(other.find(({ textContent }) => textContent?.startsWith('8A'))!),
+    );
+    expect(document.querySelector('.tl')).toBeNull();
+    await press('Histórico da turma');
+    await screen.findByText('Histórico do 8A');
+  });
   it('opens the versions of a grade from the student’s own page', async () => {
     open('notas');
     fireEvent.click(field(NAME, CADERNO).closest('tr')!.querySelector('th button')!);

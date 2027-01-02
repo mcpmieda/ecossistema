@@ -22,6 +22,15 @@ const or = <Kind extends z.ZodType, Empty>(kind: Kind, empty: Empty) =>
 const words = or(z.string(), '');
 const whole = or(z.number(), 0);
 const flag = or(z.boolean(), false);
+/** Claude sometimes writes a grade as a text, "5" or "5,5", and it is the same one. */
+const graded = <Kind extends z.ZodType>(kind: Kind) =>
+  z.preprocess(
+    (value) =>
+      typeof value === 'string' && /^\s*\d+(?:[.,]\d+)?\s*$/u.test(value)
+        ? Number(value.replace(',', '.'))
+        : value,
+    kind,
+  );
 const floor = or(z.enum(['', 'cima', 'baixo']), '' as const).catch('');
 // A page from before this field, and Claude with another measure there, ask for the whole of them.
 const justAbsences = or(z.enum(['', 'absences']), '' as const).catch('');
@@ -117,10 +126,10 @@ const KINDS = {
     marks: list(
       z.object({
         who: z.string(),
-        value: z.union([z.number(), z.enum(['NF', 'apagar', 'tirar'])]),
+        value: graded(z.union([z.number(), z.enum(['NF', 'apagar', 'tirar'])])),
       }),
     ),
-    rest: or(z.union([z.number(), z.literal('NF')]), null),
+    rest: or(graded(z.union([z.number(), z.literal('NF')])), null),
     all: flag,
     except: list(z.string()),
     doubt: words,
@@ -268,7 +277,7 @@ const ABOUT: Readonly<Record<Exclude<KindV1, 'say'>, string>> = {
   book: 'Prepara a reserva de projetor ou sala de vídeo numa aula dele, ou devolve uma (gives true). wish é o id do recurso, ou "projetor" para qualquer um. day de 1 (segunda) a 7; 0 é o que ele não disse. date, como 2027-03-15, quando ele fala do dia do mês ou de outra semana.',
   save: 'O sim ao que já esperava por ele na tela quando ele falou: notas, cartão da atividade, reserva ou lugares. Pedir para gravar já é o sim, com as palavras que for. Nunca para o que você preparou agora, nem com "não", "espera" ou "depois".',
   drop: 'O não ao que espera na tela: as notas, o cartão ou a pergunta. Some, e dá para voltar atrás: não pergunte se descarta. "Descarta isso e me mostra a ficha do 9" é drop e, na mesma vez, o resto.',
-  undo: 'Volta atrás na última coisa que foi feita, seja qual for. Com a folha aberta, ela fica exatamente como era antes da última mudança, e uma de cada vez: "aquela de antes era melhor", "volta ela", "ficou pior", "não é isso, desfaz". O texto de antes está guardado: nunca diga que não tem, e nunca escreva outro no lugar.',
+  undo: 'Volta atrás na última coisa que foi feita, seja qual for. Querer de volta a nota que havia antes da que acabou de ser gravada é aqui, mesmo que ele diga qual era, e não em grade. Com a folha aberta, ela fica exatamente como era antes da última mudança, e uma de cada vez: "aquela de antes era melhor", "volta ela", "ficou pior", "não é isso, desfaz". O texto de antes está guardado: nunca diga que não tem, e nunca escreva outro no lugar.',
   note: 'Guarda um recado para quem cuida do portal: uma reclamação, uma sugestão, um defeito, um pedido de coisa nova, "fala para os agentes que…". text é o que ele disse, inteiro, sem resumir. A página guarda e responde a ele.',
   aloud:
     'Passa a responder em voz alta (on true) ou só na tela (false), quando ele pede isso a você. Só com "Voz alta: ligada" um "silêncio" é para você; sem ela, é para a turma.',

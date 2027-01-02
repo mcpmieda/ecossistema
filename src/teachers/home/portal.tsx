@@ -358,9 +358,18 @@ export function HomePortal({
   const part =
     [...here.parts, here.parallel].find((item) => item?.id === partId) ??
     partToType(saved[classId]!, here);
-  /** The history that is open, of the whole class or of something in it, and the one it came from. */
-  const [past, setPast] = useState<readonly HistoryOf[]>([]);
-  const openPast = (of: HistoryOf) => setPast([of]);
+  /** The history that is open, of the whole class or of something in it, and the one it came from. It is of one class
+   * (`classId`), and is shut when another one comes to the page. */
+  const [opened, setOpened] = useState<{ classId: string; past: readonly HistoryOf[] }>({
+    classId,
+    past: [],
+  });
+  const past = opened.classId === classId ? opened.past : [];
+  const setPast = (all: readonly HistoryOf[], id = classId) => setOpened({ classId: id, past: all });
+  useEffect(() => {
+    if (opened.classId !== classId) setPast([]);
+  }, [classId]);
+  const openPast = (of: HistoryOf, id?: string) => setPast([of], id);
   const showVersions = (student: Pick<Student, 'id' | 'name'>, part: Part) =>
     openPast({ student, part });
   /** The column open to change, or a new activity. */
@@ -659,14 +668,14 @@ export function HomePortal({
         group: isOfClass ? group : null,
         term: here,
         students: [...students, ...gone, ...((recovering && marks.recoveries[classId]) || [])],
-        onHistory: openPast,
+        onHistory: (of) => openPast(of),
         onStudent: recovering ? undefined : pickStudent,
         onPart: takes && !recovering ? (chosen) => setChanging({ part: chosen }) : undefined,
         isTeachers,
         onUndo: undoHere,
         onClass: (id, where) => {
           pickClass(id);
-          if (where === 'historico') openPast(WHOLE_CLASS);
+          if (where === 'historico') openPast(WHOLE_CLASS, id);
           else go(where);
         },
       }),

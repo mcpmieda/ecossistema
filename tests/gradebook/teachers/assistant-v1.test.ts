@@ -13,7 +13,7 @@ import {
   keepAskedV1,
   readAskedV1,
 } from '../../../server/gradebook/application/teachers/asked-v1';
-import { toolsV1 } from '../../../server/gradebook/application/teachers/assistant-tools-v1';
+import { callV1, toolsV1 } from '../../../server/gradebook/application/teachers/assistant-tools-v1';
 import {
   readTeachersPortalV1,
   type PortalPersonV1,
@@ -389,6 +389,16 @@ describe('a request that Claude reads', () => {
         is_error: true,
       },
     ]);
+  });
+  it('writes down what was out of its form by the field and the type, and nothing of what was in it', async () => {
+    const all = [said({ do: 'grade', rest: 'cinco', marks: [{ who: '6A:1', value: 'sete' }] })];
+    back = () => all.shift() ?? said(SAY);
+    await ask('{6A:1} tirou sete e o resto cinco');
+    const told = vi.mocked(console.error).mock.calls;
+    expect(told).toEqual([
+      ['assistant-out-of-form', 'grade', ['marks.0.value: string', 'rest: string']],
+    ]);
+    expect(JSON.stringify(told)).not.toMatch(/6A|sete|cinco/u);
   });
   it('goes with what the school taught, and no whole name of a student in it', async () => {
     await ask('quem vai bem?');
@@ -882,6 +892,23 @@ it('has a tool for each thing of the page, in a form that leaves out what was no
   }
   // The same words each time, or it would be read again, and paid, as new.
   expect(JSON.stringify(toolsV1())).toBe(JSON.stringify(tools));
+});
+it('takes a grade written as a text for the number it is, and nothing else for a grade', () => {
+  const graded = (rest: unknown, value: unknown = rest) => {
+    const call = callV1('grade', { rest, marks: [{ who: '6A:1', value }], next: 'end' });
+    const { action } = call ?? {};
+    return action?.do === 'grade' ? [action.rest, action.marks[0]!.value] : null;
+  };
+  expect(graded(5)).toEqual([5, 5]);
+  expect(graded('5')).toEqual([5, 5]);
+  expect(graded('5,5')).toEqual([5.5, 5.5]);
+  expect(graded(' 7.25 ')).toEqual([7.25, 7.25]);
+  expect(graded('NF')).toEqual(['NF', 'NF']);
+  expect(graded(null, 'apagar')).toEqual([null, 'apagar']);
+  expect(graded(undefined, 'tirar')).toEqual([null, 'tirar']);
+  for (const other of ['', ' ', 'cinco', '5 pontos', '1e3', '-1', '5,', '1.000,5', 'apagar'])
+    expect(graded(other, 5), other).toBeNull();
+  for (const other of ['', 'cinco', '5/10', '0x10', true]) expect(graded(5, other)).toBeNull();
 });
 it('ends with what is made up for a lesson, and goes on from the paper alone when Claude says so', async () => {
   const ends = async (more: object) => {
