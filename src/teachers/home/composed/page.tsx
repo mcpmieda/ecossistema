@@ -28,6 +28,9 @@ function sourcesOf({ page, data }: Composed): readonly (readonly string[])[] {
     return [...new Set(own)];
   });
 }
+/** In the largest letters it would take half of a phone, or a word of it would not fit in a line. */
+const isLong = (title: string) =>
+  title.length > 34 || title.split(' ').some((word) => word.length > 12);
 /** Everybody that is counted in it, as they are written: "{6D:30}". */
 const peopleIn = ({ data }: Composed): readonly string[] => {
   const all = [...data.values()].flatMap(({ sets }) =>
@@ -113,7 +116,7 @@ export function ComposedPage({
   const heading = (
     <h2
       className={shown.begins === 'none' ? 'sr-only' : 'cp-head'}
-      data-long={plainOf(title).length > 34}
+      data-long={isLong(plainOf(title))}
     >
       <Words said={title} />
     </h2>
