@@ -4789,3 +4789,15 @@ o grande no meio, tipo uma escadinha."
 - **Na resposta com mais de um aluno,** o primeiro fica no meio com a 3x4 original, na mesma moldura. Os outros descem um degrau para cada lado.
 - **O número grande continua inteiro à vista** (BN-DEC-220).
 - **O professor recebe a 3x4 só de aluno das próprias turmas,** com a mesma conferência da foto quadrada.
+
+## BN-DEC-225 - Tocar numa peça da resposta mostra só aqueles alunos
+
+**Responsável, 01/01/2027:** "Pode fazer", à sugestão de tocar em "6A" no gráfico e ver só os alunos do 6A. Até aqui as peças eram só para olhar.
+Completa a BN-DEC-220.
+
+- **Toca-se no que separa pessoas:** a turma, quem subiu, caiu ou ficou na mesma, quem está abaixo, quase lá ou no mínimo, quem tem falta e quem está
+  sem nota ou não fez uma avaliação. O que não separa ninguém continua só para olhar e não parece botão.
+- **Os cartões passam a ser só desses alunos,** com uma linha dizendo quem são e quantos ("Só o 6A, 4 alunos."). Tocar de novo ou "Ver todos" traz todos.
+- **Na hora e de graça,** com o que já está na página. O número da peça e os cartões são sempre os mesmos.
+- **O voltar do celular volta de página,** sem passar por cada toque.
+- **O robô faz o mesmo** com "só os do 6A", "só quem caiu" e "volta todo mundo".

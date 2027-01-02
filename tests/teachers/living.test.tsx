@@ -254,7 +254,8 @@ describe('the page of an answer', () => {
     const own = everyone.filter((who) => who.startsWith(`{${label}:`));
     expect(own).toHaveLength(Number(many));
     expect(own.length).toBeLessThan(everyone.length);
-    const kept = document.querySelector(`.la-card[data-who="${all[0]}"]`);
+    const inSight = all.find((id) => id.startsWith(`${label} `));
+    const kept = document.querySelector(`.la-card[data-who="${inSight}"]`);
 
     await touch(new RegExp(`só o ${label},`, 'u'));
     expect(cards().map((id) => `{${id.replace(' ', ':')}}`)).toEqual(own);
@@ -264,7 +265,7 @@ describe('the page of an answer', () => {
     expect(shownNow()).toEqual(own);
     // It is the same page: nothing of it was drawn again, and back is not of each touch.
     expect(document.querySelector('.th-scene[data-state="in"]')).toBe(stage);
-    expect(document.querySelector(`.la-card[data-who="${all[0]}"]`)).toBe(kept);
+    expect(document.querySelector(`.la-card[data-who="${inSight}"]`)).toBe(kept);
     expect([location.hash, history.length]).toEqual([step, pages]);
 
     await touch(new RegExp(`só o ${label},`, 'u'));
@@ -321,7 +322,14 @@ describe('the page of an answer', () => {
     expect(cards()).toEqual(all);
     expect(await say('mais detalhes')).toBe('Os detalhes de cada um estão na página.');
     // These are other questions.
-    for (const other of ['só os do 7H', `só as notas de ${label} na prova`, 'quem faltou?', label!])
+    for (const other of [
+      'só os do 7H',
+      `só os do ${label} e abre as notas`,
+      'volta todo mundo e abre o 8A',
+      `só as notas de ${label} na prova`,
+      'quem faltou?',
+      label!,
+    ])
       expect(await say(other)).toBeNull();
   });
   it('has who went up and who went down apart, and lets go of them where there is nobody like them', async () => {
@@ -342,16 +350,16 @@ describe('the page of an answer', () => {
       ...STUDENTS,
       of: 'sum',
       where: [],
-      top: 5,
-      first: 'least',
+      top: 200,
       when: '2',
     } as const;
     await open(action);
     render(<LivingPage known={at} onOpen={() => undefined} />);
-    const all = cards();
+    const all = shownNow();
     const more = moreIn('só quem caiu', at.group)!;
-    await act(async () => tellBesides(more.more));
+    await act(async () => tellBesides({ ...more.more, isWhole: true }));
     expect(seenOnly()).toBe(more.told);
+    expect(cards()).toHaveLength(shownNow().length);
     expect(cards().length).toBeLessThan(all.length);
     for (const card of document.querySelectorAll('.la-card'))
       expect(card.textContent).toMatch(/Caiu \d+% no último trimestre/u);

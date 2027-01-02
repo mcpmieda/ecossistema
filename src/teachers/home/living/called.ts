@@ -55,7 +55,7 @@ const KINDS: readonly (readonly [Exclude<Choice['kind'], 'class'>, RegExp])[] = 
 ];
 const ONLY = asWords('so|somente|apenas|filtr(?:a|ar|e)');
 const AROUND_ONLY = setOf(
-  `me robo abre mostra mostrar mostre ver veja quero queria deixa deixe agora entao e ai aqui a o as os um uma de do da dos das no na
+  `me robo mostra mostrar mostre ver veja quero queria deixa deixe agora entao e ai aqui a o as os um uma de do da dos das no na
   nos nas em pra para mim por favor que quem aluno alunos aluna alunas turma esta estao ta tao tem teve ficou ficaram minimo media mes
   la so somente apenas filtra filtrar filtre pagina tela`,
 );
