@@ -12,7 +12,7 @@ import {
 } from '../../../../shared/teachers/shown-v1';
 
 /*
- * The tool Claude draws a page with (BN-DEC-227): its form, as Claude is told of it, and when and how to use it. What it
+ * The tool Claude draws a page with (BN-DEC-228): its form, as Claude is told of it, and when and how to use it. What it
  * writes is read by `readShowV1`, here and on the page: a piece out of its form is left out, and the rest stays.
  */
 const text = { type: 'string' } as const;

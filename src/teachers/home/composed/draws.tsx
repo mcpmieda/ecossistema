@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import type { MeasureV1 } from '../../../../shared/teachers/assistant-v1';
 import type { BoxV1, DrawV1 } from '../../../../shared/teachers/shown-v1';
 import { Face } from '../../ui';
 import { LitSchool } from '../living/lit-school';
-import type { Row, Series } from './series';
+import type { Row, Series, SetOf } from './series';
+import { whoseIn } from './truth';
 import { isLit, setsOf, useStage, type Drawn, type Stage } from './stage';
 import { Words } from './words';
 
 /*
- * What a box of a page draws (BN-DEC-227): each one takes anything that was counted, of whatever it is, and has no words
+ * What a box of a page draws (BN-DEC-228): each one takes anything that was counted, of whatever it is, and has no words
  * of its own. All of it is light on what the box is made of (`--on`), and the two colours of the grades.
  */
 type Of = Readonly<{ box: BoxV1; sets: readonly Drawn[]; stage: Stage }>;
@@ -59,19 +61,17 @@ function RowButton({
 }
 /** What the dashed line of a drawing is. */
 const Least = ({ series }: Readonly<{ series: Series }>) =>
-  series.least === null ? null : (
-    <p className="cp-least">
-      mínimo{' '}
-      {series.by === 'parts'
-        ? `${Math.round(series.least * 100)}%`
-        : series.textOf(series.least * series.full)}
-    </p>
-  );
-/** What the robot writes beside a row. */
-function Note({ box, row, place }: Readonly<{ box: BoxV1; row: Row; place: number }>) {
+  series.least && <p className="cp-least">mínimo {series.least.text}</p>;
+/** What the robot writes beside a row, which is of who the row is of. */
+function Note({
+  box,
+  row,
+  place,
+  set,
+}: Readonly<{ box: BoxV1; row: Row; place: number; set?: SetOf }>) {
   const { says } = useStage();
   const note = box.notes.find((one) => isLit([one.at], row, place));
-  const said = note ? says(note.text) : [];
+  const said = note ? says(note.text, whoseIn(row, set)) : [];
   return said.length ? (
     <em className="cp-note">
       <Words said={said} />
@@ -97,9 +97,10 @@ function useFew<One>(all: readonly One[], few = FEW) {
 
 function Bars({ box, sets }: Of) {
   const isOfMany = sets.length > 1;
-  const rows = sets.flatMap(({ set, series }) =>
-    set.rows.map((row, index) => ({ row, series, place: index + 1, set })),
-  );
+  const rows = sets
+    .flatMap(({ set, series }) => set.rows.map((row) => ({ row, series, set })))
+    .map((one, index) => ({ ...one, place: index + 1 }));
+  const heads = headsOf(sets);
   // Whoever it is about is not left to be looked for.
   const last = Math.max(
     ...rows.map(({ row, place }, index) => (isLit(box.lit, row, place) ? index : -1)),
@@ -119,16 +120,16 @@ function Bars({ box, sets }: Of) {
           >
             <RowButton row={row} className="cp-bar">
               <i />
-              {series.least === null ? null : <s style={at(series.least)} />}
+              {series.least ? <s style={at(series.least.share)} /> : null}
               {row.who ? <Face student={row.who.student} /> : null}
               <span>
-                {isOfMany && set.name ? `${set.name}, ` : ''}
+                {isOfMany ? `${heads[sets.findIndex((one) => one.set === set)]}, ` : ''}
                 {row.name}
                 {row.beside ? <small> {row.beside}</small> : null}
               </span>
               <b>{row.text}</b>
             </RowButton>
-            <Note box={box} row={row} place={place} />
+            <Note box={box} row={row} place={place} set={set} />
           </li>
         ))}
       </ol>
@@ -136,12 +137,22 @@ function Bars({ box, sets }: Of) {
     </>
   );
 }
+/** What each of them is called beside the others: who it is of or what, and both when that is not enough, and when. */
+function headsOf(sets: readonly Drawn[]): readonly string[] {
+  const ways = [
+    ({ set, series }: Drawn) => set.name || series.noun,
+    ({ set, series }: Drawn) => [set.name, series.noun].filter(Boolean).join(', '),
+    ({ set, series }: Drawn) => [set.name || series.noun, series.during].filter(Boolean).join(', '),
+  ];
+  const own = ways.find((way) => new Set(sets.map(way)).size === sets.length);
+  return sets.map(own ?? (({ series }) => series.source));
+}
 const Legend = ({ sets }: Readonly<{ sets: readonly Drawn[] }>) =>
   sets.length > 1 ? (
     <ul className="cp-legend">
       {sets.map(({ set, series }, index) => (
         <li key={`${set.id} ${series.source}`} data-set={index % 5}>
-          {set.name || series.noun}
+          {headsOf(sets)[index]}
         </li>
       ))}
     </ul>
@@ -183,14 +194,14 @@ function Columns({ box, sets }: Of) {
                   </i>
                 ) : null;
               })}
-              {least === null ? null : <s style={at(least)} />}
+              {least ? <s style={at(least.share)} /> : null}
             </span>
             <span>{row.name}</span>
           </li>
         ))}
       </ol>
       {places.map((row, index) => (
-        <Note key={row.id} box={box} row={row} place={index + 1} />
+        <Note key={row.id} box={box} row={row} place={index + 1} set={first!.set} />
       ))}
     </>
   );
@@ -249,7 +260,7 @@ function Lines({ sets }: Of) {
           {sets.map(({ set }, order) => (
             <li key={set.id} data-set={order % 5}>
               {set.who ? <Face student={set.who.student} /> : null}
-              {set.name}
+              {headsOf(sets)[order]}
               <b>{set.rows.filter(({ value }) => value !== null).at(-1)?.text}</b>
             </li>
           ))}
@@ -275,7 +286,7 @@ function Dots({ box, sets }: Of) {
   const tall = Math.max(4, ...piles.values());
   const size = Math.min(10, 110 / tall);
   const lit = dots.filter((one) => one.isLit);
-  const least = series.least;
+  const { least, full } = series;
   return (
     <div className="cp-dots">
       <svg viewBox={`0 0 ${PLACES * 10} ${tall * size + 4}`} aria-hidden="true">
@@ -293,12 +304,8 @@ function Dots({ box, sets }: Of) {
       </svg>
       <p>
         <span>0</span>
-        {least === null ? null : (
-          <span style={{ left: `${least * 100}%` }}>
-            mínimo {series.textOf(least * series.full)}
-          </span>
-        )}
-        <span>{series.textOf(series.full)}</span>
+        {least ? <span style={{ left: `${least.share * 100}%` }}>mínimo {least.text}</span> : null}
+        <span>{full}</span>
       </p>
       {lit.length ? (
         <ul className="cp-tags">
@@ -315,6 +322,12 @@ function Dots({ box, sets }: Of) {
     </div>
   );
 }
+/** Of what there is a whole: as much as there is to get, or as many as a class has. */
+const WHOLE = new Set<MeasureV1['of']>(['share', 'sum', 'mark', 'final']);
+const isPart = ({ series: { by, unit, measure, isSome }, set }: Drawn) =>
+  (by === 'students' && isSome) ||
+  (set.rows.length === 1 &&
+    (WHOLE.has(measure.of) || (by === 'classes' && unit === 'aluno' && measure.of !== 'size')));
 /** Of whoever meets something, how many of all they are; of a single row, as far as it goes. */
 const partOf = ({ series, set }: Drawn) => {
   const [only] = set.rows;
@@ -387,13 +400,13 @@ function Way({ box, sets }: Of) {
             </span>
             <RowButton row={row} className="cp-track">
               <i />
-              {series.least === null ? null : <s style={at(series.least)} />}
+              {series.least ? <s style={at(series.least.share)} /> : null}
               <span>
                 {row.who ? <Face student={row.who.student} /> : null}
                 <b>{row.text}</b>
               </span>
             </RowButton>
-            <Note box={box} row={row} place={place} />
+            <Note box={box} row={row} place={place} set={set} />
           </li>
         ))}
       </ol>
@@ -404,26 +417,18 @@ function Way({ box, sets }: Of) {
 /** Two things of the same rows, one across and the other up. */
 function Cross({ box, sets }: Of) {
   const [across, up] = sets;
-  // Of what is counted, whoever has none of it is not in the list, and is at the beginning of the line.
-  const none = ({ series }: Drawn, like: Row): Row | null =>
-    ['absences', 'undone', 'blank'].includes(series.measure.of)
-      ? { ...like, value: 0, text: '0', share: 0, level: 'none' }
-      : null;
-  const ids = new Map([...across!.set.rows, ...up!.set.rows].map((row) => [row.id, row]));
-  const dots = [...ids.values()].flatMap((like) => {
-    const place = across!.set.rows.findIndex(({ id }) => id === like.id);
-    const row = across!.set.rows[place] ?? none(across!, like);
-    const other = up!.set.rows.find(({ id }) => id === like.id) ?? none(up!, like);
-    return !row || !other || row.value === null || other.value === null
+  const dots = across!.set.rows.flatMap((row, index) => {
+    const other = up!.set.rows.find(({ id }) => id === row.id);
+    return row.value === null || !other || other.value === null
       ? []
-      : [{ row, other, isLit: isLit(box.lit, row, place + 1) }];
+      : [{ row, other, isLit: isLit(box.lit, row, index + 1) }];
   });
   const isOfSome = dots.some((one) => one.isLit);
   return (
     <div className="cp-cross">
-      <small>{up!.series.noun} ↑</small>
+      <small>{headsOf(sets)[1]} ↑</small>
       <div>
-        {up!.series.least === null ? null : <s style={at(up!.series.least)} />}
+        {up!.series.least ? <s style={at(up!.series.least.share)} /> : null}
         {dots.map(({ row, other, isLit: isOne }) => (
           <span
             key={row.id}
@@ -444,7 +449,7 @@ function Cross({ box, sets }: Of) {
           </span>
         ))}
       </div>
-      <small>{across!.series.noun} →</small>
+      <small>{headsOf(sets)[0]} →</small>
     </div>
   );
 }
@@ -502,9 +507,9 @@ function Table({ box, sets }: Of) {
           <thead>
             <tr>
               <td />
-              {sets.map(({ set, series }) => (
+              {sets.map(({ set, series }, index) => (
                 <th key={`${set.id} ${series.source}`} scope="col">
-                  {capital(set.name || series.noun)}
+                  {capital(headsOf(sets)[index]!)}
                 </th>
               ))}
             </tr>
@@ -540,9 +545,17 @@ function Table({ box, sets }: Of) {
     </>
   );
 }
+/** Each student of them; of what somebody has one by one, the last there is, and which it is. */
 const peopleOf = (sets: readonly Drawn[]) =>
   sets
-    .flatMap(({ set }) => (set.who ? [{ ...set.rows.at(-1)!, ...set, who: set.who }] : set.rows))
+    .flatMap(({ set }): readonly Row[] => {
+      const { who } = set;
+      if (!who) return set.rows;
+      return set.rows
+        .filter(({ value }) => value !== null)
+        .slice(-1)
+        .map((row) => ({ ...row, id: set.id, name: set.name, beside: row.name, who }));
+    })
     .filter((row) => row.who !== undefined);
 /** Who they are, each photo with what they have. */
 function Faces({ box, sets }: Of) {
@@ -649,7 +662,7 @@ function Day({ box, sets }: Of) {
               <b>{row.name}</b>
               <small>{row.beside}</small>
             </RowButton>
-            <Note box={box} row={row} place={index + 1} />
+            <Note box={box} row={row} place={index + 1} set={set} />
           </li>
         )),
       )}
@@ -693,10 +706,15 @@ export function canDraw({ draw, of }: BoxV1, stage: Pick<Stage, 'data' | 'counts
   if (!draw) return false;
   const sets = setsOf(of, stage).filter(({ set }) => set.rows.some(({ value }) => value !== null));
   if (!sets.length) return false;
+  const [{ series }] = sets as [Drawn];
   if (OF_PEOPLE.has(draw)) return peopleOf(sets).length > 0;
+  if (draw === 'people') return series.by === 'students';
+  if (draw === 'dots') return series.by === 'students' && series.full !== null;
+  if (draw === 'way') return series.least !== null;
+  if (draw === 'ring') return sets.every(isPart);
   if (draw === 'cross') return sets.length === 2;
   if (draw === 'lines') return sets[0]!.set.rows.length > 1;
-  if (draw === 'day') return sets[0]!.series.by === 'lessons';
+  if (draw === 'day') return series.by === 'lessons' && series.unit === 'hora';
   if (draw === 'number' && of[0]!.includes('.')) return stage.counts(of[0]!) !== null;
   return true;
 }

@@ -1,7 +1,7 @@
 import { MEASURES_V1, type ActionV1, type MeasureV1, type WhenV1 } from './assistant-v1';
 
 /*
- * A page that Claude draws for an answer (BN-DEC-227): boxes, one inside the other, each with words, a drawing of
+ * A page that Claude draws for an answer (BN-DEC-228): boxes, one inside the other, each with words, a drawing of
  * something the page counts, a question to the teacher or other boxes. Claude says which, in what order and how they
  * look; every number, name and photo is of the page. It is read here, by the school and by the page, the same way: what
  * is out of its form is left out, and the rest stays.
@@ -234,9 +234,33 @@ export function readShowV1(value: unknown): ShowV1 {
     drop: listOf(given.drop).flatMap((one) => whole(one, 1, MOST.boxes, 0) || []),
   };
 }
+const isSame = (one: CountedV1, other: CountedV1) => JSON.stringify(one) === JSON.stringify(other);
+/** A name that nothing has yet. */
+function freeIn(data: ShownV1['data'], name: string): string {
+  let at = 2;
+  while (data[`${name}${at}`]) at += 1;
+  return `${name}${at}`;
+}
 /** Whether it changes the page in sight, and is not a new one. */
 export const isChangeV1 = ({ page, drop }: ShowV1) =>
   drop.length > 0 || page.some(({ n, after }) => n > 0 || after >= 0);
+/** What is written, of what was counted by other letters. */
+const inLetters = (text: string, letters: ReadonlyMap<string, string>) =>
+  text.replace(/\{([a-z]\w*)\./giu, (_, name: string) => `{${letters.get(name) ?? name}.`);
+function withLetters(box: BoxV1, letters: ReadonlyMap<string, string>): BoxV1 {
+  const said = (text: string) => inLetters(text, letters);
+  return {
+    ...box,
+    title: said(box.title),
+    text: said(box.text),
+    items: box.items.map(said),
+    notes: box.notes.map(({ at, text }) => ({ at, text: said(text) })),
+    rows: box.rows.map((row) => row.map(said)),
+    ways: box.ways.map(said),
+    of: box.of.map((name) => name.replace(/^\w+/u, (letter) => letters.get(letter) ?? letter)),
+    has: box.has.map((one) => withLetters(one, letters)),
+  };
+}
 /** The same box, and all that is in it, by another id. */
 const asOther = (box: BoxV1, id: string): BoxV1 => ({
   ...box,
@@ -245,9 +269,18 @@ const asOther = (box: BoxV1, id: string): BoxV1 => ({
 });
 /** The page with a change in it. The places are the ones it had before, and what it does not name stays. */
 export function withShowV1(shown: ShownV1, change: ShowV1): ShownV1 {
+  // A letter that comes again for something else would change what is said already.
+  const letters = new Map(
+    Object.entries(change.data)
+      .filter(([name, one]) => shown.data[name] && !isSame(shown.data[name], one))
+      .map(([name]) => [name, freeIn(shown.data, name)]),
+  );
   const last = Math.max(0, ...shown.page.map(({ id }) => Number(id)));
   const all = change.page.map((box, at) =>
-    asOther(box, box.n ? (shown.page[box.n - 1]?.id ?? '') : String(last + at + 1)),
+    asOther(
+      withLetters(box, letters),
+      box.n ? (shown.page[box.n - 1]?.id ?? '') : String(last + at + 1),
+    ),
   );
   const page = shown.page.flatMap((box, index) => {
     const at = index + 1;
@@ -258,9 +291,13 @@ export function withShowV1(shown: ShownV1, change: ShowV1): ShownV1 {
   const isLast = ({ n, after }: BoxV1) => !n && (after < 0 || after > shown.page.length);
   return {
     ...shown,
-    title: change.title || shown.title,
-    // A name that came again is of what came now.
-    data: { ...shown.data, ...change.data },
+    title: inLetters(change.title, letters) || shown.title,
+    data: {
+      ...shown.data,
+      ...Object.fromEntries(
+        Object.entries(change.data).map(([name, one]) => [letters.get(name) ?? name, one]),
+      ),
+    },
     page: [
       ...all.filter(({ n, after }) => !n && after === 0),
       ...page,

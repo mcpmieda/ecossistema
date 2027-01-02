@@ -10,7 +10,7 @@ import type { Known } from '../answers';
 import type { DoneOne } from '../agent';
 import { onAsked, openAnswer, stepNow, tellAll } from '../living/steps';
 import { compose, isPage, type Composed, type From } from './compose';
-import { rowsIn } from './series';
+import type { Who } from './series';
 
 /*
  * The pages that Claude drew in this visit, each one a step of the browser as any other answer, and what Claude is told of
@@ -54,17 +54,21 @@ export function outlineNow(): readonly string[] {
     ...page.shown.page.map((box, index) => `${index + 1}) ${boxTold(box)}`),
   ];
 }
+const refOf = ({ group, student }: Who) => `{${group.label}:${student.number}}`;
 /** What there is on it, in the numbers of the page. */
 function toldOf({ data, page, lost }: Composed, shown: ShownV1): string {
   const placeOf = ({ id }: BoxV1) => shown.page.findIndex((box) => box.id === id) + 1;
   const counted = [...data].map(([name, series]) => {
-    const rows = rowsIn(series);
-    const each = rows.slice(0, ROWS).map(({ who, name: called, text }) => {
-      const ref = who ? `{${who.group.label}:${who.student.number}}` : called;
-      return `${ref} ${text}`;
+    const each = series.sets.map((set) => {
+      const rows = set.rows.slice(0, ROWS).map(({ who, name: row, text }) => {
+        const ref = who ? refOf(who) : row;
+        return `${ref} ${text}`;
+      });
+      const more = set.rows.length > ROWS ? '…' : '';
+      const whose = set.who ? refOf(set.who) : set.name;
+      return `${whose && `${whose}: `}${rows.join('; ')}${more}`;
     });
-    const more = rows.length > ROWS ? '…' : '';
-    return `${name} (${series.source}): ${series.many} de ${series.all}: ${each.join('; ')}${more}`;
+    return `${name} (${series.source}), ${series.many} de ${series.all}: ${each.join(' / ')}`;
   });
   const left = lost.map(({ text, why }) => `“${inFew(text)}”: ${why}`);
   return [

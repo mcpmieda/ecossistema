@@ -4848,7 +4848,7 @@ ouvir "nuvem".
 - **Vale também para quem está com o portal aberto,** em até meio minuto, sem recarregar a página.
 - Completa a BN-DEC-213. Volta a "Grátis + IA" quando o responsável achar que as regras estão treinadas.
 
-## BN-DEC-227 - A IA desenha a página de cada resposta
+## BN-DEC-228 - A IA desenha a página de cada resposta
 
 **Responsável, 02/01/2027:** "As páginas dinâmicas estão muito padronizadas. Eu queria que a própria IA fizesse um desenho com base na realidade
 do que o professor pediu, e não sempre a mesma aparência. Algo que eles olhem e falem 'essa página está viva, falando só e fazendo tudo só'." E,

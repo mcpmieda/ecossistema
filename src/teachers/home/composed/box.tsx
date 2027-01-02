@@ -3,22 +3,45 @@ import { useState, type CSSProperties, type ReactNode } from 'react';
 import type { BoxV1 } from '../../../../shared/teachers/shown-v1';
 import { useNearScreenV1 } from '../../../shared/ui/near-screen-v1';
 import { canDraw, Drawing, widthsOf } from './draws';
-import { useStage, type Stage } from './stage';
-import { plainOf } from './truth';
+import { setsOf, useStage, type Stage } from './stage';
+import { isRow, plainOf, whoseIn, type Of } from './truth';
 import { Words } from './words';
 
 /* A box of a page of Claude's, and whatever is inside it. */
 
+type Held = Pick<Stage, 'data' | 'says' | 'counts'> & {
+  /** What is not on the page, for Claude to know why. */
+  loses: (text: string, why: string) => void;
+};
+/** Who a line of a table is of, when it says. */
+const lineOf = (row: readonly string[], { says }: Pick<Stage, 'says'>): Of => {
+  const named = row.flatMap((cell) => says(cell)).filter(({ unit }) => !unit);
+  return { who: named.find(({ who }) => who)?.who, group: named.find(({ group }) => group)?.group };
+};
 /** What is left of a box once what may not be shown is out; null when that is nothing. */
-export function heldIn(box: BoxV1, stage: Pick<Stage, 'data' | 'says' | 'counts'>): BoxV1 | null {
-  const said = (text: string) => (text && stage.says(text).length ? text : '');
+export function heldIn(box: BoxV1, stage: Held): BoxV1 | null {
+  const { says, loses } = stage;
+  const said = (text: string, of?: Of) => (text && says(text, of).length ? text : '');
+  const rows = setsOf(box.of, stage).flatMap(({ set }) => set.rows.map((row) => ({ row, set })));
+  const notes = box.notes.filter(({ at, text }) => {
+    const own = rows.find(({ row }, index) => isRow(row, at, index + 1));
+    if (!own) loses(text, `a linha ${at} não existe`);
+    return own && said(text, whoseIn(own.row, own.set));
+  });
+  const isDrawn = canDraw(box, stage);
+  if (box.draw && !isDrawn)
+    loses(`${box.draw} de ${box.of.join(', ')}`, 'não dá para desenhar isso assim');
   const held: BoxV1 = {
     ...box,
     title: said(box.title),
     text: said(box.text),
     items: box.items.filter((one) => said(one)),
-    rows: box.rows.map((row) => row.map(said)),
-    draw: canDraw(box, stage) ? box.draw : null,
+    rows: box.rows.map((row) => {
+      const of = lineOf(row, stage);
+      return row.map((cell) => said(cell, of));
+    }),
+    notes,
+    draw: isDrawn ? box.draw : null,
     has: box.has.flatMap((one) => heldIn(one, stage) ?? []),
   };
   const ways = box.ways.filter((one) => said(one));
@@ -113,7 +136,8 @@ function Inside({ box }: Readonly<{ box: BoxV1 }>) {
 const placed = <One,>(all: readonly One[]) => all.map((one, at) => ({ one, id: String(at) }));
 /** A table of words, as Claude wrote it. */
 function Rows({ rows }: Readonly<{ rows: BoxV1['rows'] }>) {
-  const { says } = useStage();
+  const stage = useStage();
+  const { says } = stage;
   const [head, ...body] = rows;
   if (!head) return null;
   return (
@@ -133,7 +157,7 @@ function Rows({ rows }: Readonly<{ rows: BoxV1['rows'] }>) {
             <tr key={line}>
               {placed(row).map(({ one: cell, id }) => (
                 <td key={id}>
-                  <Words said={says(cell)} />
+                  <Words said={says(cell, lineOf(row, stage))} />
                 </td>
               ))}
             </tr>

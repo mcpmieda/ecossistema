@@ -75,7 +75,12 @@ describe('what Claude writes on a page', () => {
   it('loses only the sentence with a number that nobody has, and Claude is told why', () => {
     const { said, lost } = left('O 8A vai bem. Faltam 777 alunos. Fale com eles.');
     expect(said).toBe('O 8A vai bem. Fale com eles.');
-    expect(lost).toEqual([{ text: 'Faltam 777 alunos.', why: '777 não está em nada que se leu' }]);
+    expect(lost).toEqual([
+      {
+        text: 'Faltam 777 alunos.',
+        why: '777 não é de nada que se contou: use a referência, como {a.1.v}',
+      },
+    ]);
   });
   it('takes a number in words as the same number', () => {
     expect(left('São quarenta e nove alunos abaixo.').said).toBe('');
@@ -266,7 +271,7 @@ describe('the page Claude asks for', () => {
     });
     expect(done.isDone).toBe(true);
     expect(done.told).toContain('1) bars de a');
-    expect(done.told).toContain('“Faltam 777.”: 777 não está em nada que se leu');
+    expect(done.told).toContain('“Faltam 777.”: 777 não é de nada que se contou');
     const [first] = inOrder();
     expect(done.told).toContain(`{8A:${first!.student.number}} ${pointsText(first!.sum!)}`);
     expect(location.hash).toMatch(/^#resposta-\d+$/u);

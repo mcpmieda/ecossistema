@@ -1,5 +1,5 @@
 /*
- * A page while Claude still writes it (BN-DEC-227): of the JSON that came until now, what is whole. What is half written is
+ * A page while Claude still writes it (BN-DEC-228): of the JSON that came until now, what is whole. What is half written is
  * not shown, so that nothing on the page changes once it is there.
  */
 /** A list or an object that was not closed yet; nobody writes a field with this name. */

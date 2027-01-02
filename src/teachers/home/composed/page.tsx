@@ -25,7 +25,7 @@ function sourcesOf({ page, data }: Composed): readonly (readonly string[])[] {
     return [...new Set(own)];
   });
 }
-/** A page that Claude drew for an answer (BN-DEC-227), on the wall of the portal and in the colour of the moment. */
+/** A page that Claude drew for an answer (BN-DEC-228), on the wall of the portal and in the colour of the moment. */
 export function ComposedPage({
   shown,
   from,

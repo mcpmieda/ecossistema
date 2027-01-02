@@ -609,7 +609,7 @@ Quando a pergunta ao robô não tem uma tela própria, a resposta é desenhada n
 - **As fotos vêm antes:** com a página parada, `bringPhotos` guarda no aparelho as que faltam, para aparecerem junto com a resposta.
 - **Redesenhou o portal? Redesenhe aqui também.** Para conferir, no celular e no computador: "quem está a mais de 16 pontos do mínimo nas minhas turmas?", "quem tem 5 faltas ou mais?", "quais são os 5 melhores alunos?", "qual turma tem mais faltas?", "como está o 9A?", "abre o aluno 3 do 8A", "fale sobre eles" e "volta".
 
-## Página desenhada pela IA (BN-DEC-227)
+## Página desenhada pela IA (BN-DEC-228)
 
 Quando ver ajuda mais do que ler, a IA desenha a página da resposta com a ferramenta `show`. Não há telas prontas: há **caixas que se encaixam**, e cada página nasce do pedido. Fica em `src/teachers/home/composed/`, e abre como um passo do navegador, igual à página viva.
 

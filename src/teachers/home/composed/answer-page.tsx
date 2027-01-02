@@ -13,7 +13,8 @@ export function AnswerPage({
   const shown = useShown();
   if (!shown) return <LivingPage {...page} />;
   const { known, onOpen } = page;
-  const { finals, ...own } = shown;
+  // While it is written, how the year ended is not read yet, and what is of it comes with the whole page.
+  const { finals = null, ...own } = shown;
   return (
     <ComposedPage
       key={step}
