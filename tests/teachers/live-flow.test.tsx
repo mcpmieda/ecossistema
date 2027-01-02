@@ -64,22 +64,22 @@ afterEach(() => {
 it('takes one request after another, each at its silence, and goes on listening', async () => {
   const live = begin();
   expect(live.current.step).toBe('listening');
+  const seen = () => [live.current.look.step, live.current.look.text];
   say('quem está abaixo');
-  expect([live.current.step, live.current.text]).toEqual(['hearing', 'quem está abaixo']);
-  await wait(800);
+  await wait(300);
+  expect(seen()).toEqual(['hearing', 'quem está abaixo']);
+  await wait(500);
   expect(taken()).toEqual([]);
   // The field fills up in what is left of the silence.
-  expect(live.current.goesIn).toBe(800);
+  expect([...seen(), live.current.look.fillsIn]).toEqual(['writing', 'quem está abaixo', 500]);
   await wait(300);
   expect(taken()).toEqual(['quem está abaixo']);
-  // It is still to be seen for a moment, full.
-  expect([live.current.text, live.current.isGone]).toEqual(['quem está abaixo', true]);
-  await wait(500);
-  expect([live.current.step, live.current.text, live.current.goesIn]).toEqual([
-    'listening',
-    '',
-    null,
-  ]);
+  // It is still there to be checked, and fades.
+  expect(seen()).toEqual(['answered', 'quem está abaixo']);
+  await wait(1200);
+  expect(seen()).toEqual(['gone', 'quem está abaixo']);
+  await wait(300);
+  expect([live.current.step, ...seen()]).toEqual(['listening', 'ready', '']);
   expect(ears.next).toHaveBeenCalledTimes(1);
   await wait(4000);
   say('abre o 7A');
@@ -114,21 +114,20 @@ it('does one at a time, in the order they were said', async () => {
   await wait(450);
   expect(taken()).toEqual(['as notas']);
   await act(async () => done[0]!());
+  await wait(50);
   expect(taken()).toEqual(['as notas', 'as notas dele']);
 });
 it('does at once what changes nothing, and again when more of it is said', async () => {
   const live = begin();
   say('as notas');
-  // Between two words it does not begin to fill.
-  await wait(150);
-  expect(live.current.goesIn).toBeNull();
-  await wait(350);
+  await wait(550);
   expect(taken()).toEqual(['as notas']);
   // It may go on: nothing is over yet.
-  expect([live.current.isGone, ears.next.mock.calls.length]).toEqual([true, 0]);
+  expect([live.current.look.step, ears.next.mock.calls.length]).toEqual(['writing', 0]);
   say('as notas dele');
-  expect([live.current.text, live.current.isGone]).toEqual(['as notas dele', false]);
-  await wait(500);
+  await wait(300);
+  expect([live.current.look.step, live.current.look.text]).toEqual(['hearing', 'as notas dele']);
+  await wait(200);
   expect(taken()).toEqual(['as notas', 'as notas dele']);
   expect(take.mock.calls.map(([, , { instead }]) => instead)).toEqual([null, 'as notas']);
   await wait(1000);
@@ -257,7 +256,7 @@ it('forgets what is taken back', async () => {
   say('sete');
   act(() => told.heard({ text: '', others: [], isWhole: true, isOver: false, cost: 0 }));
   await wait(3000);
-  expect([taken(), live.current.text, live.current.step]).toEqual([[], '', 'listening']);
+  expect([taken(), live.current.look.text, live.current.look.step]).toEqual([[], '', 'ready']);
 });
 it('is silent where the phone makes a sound of its own', () => {
   ears.rings = true;

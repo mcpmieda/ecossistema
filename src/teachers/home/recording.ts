@@ -41,6 +41,9 @@ export type Microphone = {
   listen: (tell: (look: Look) => void) => () => void;
   close: () => void;
 };
+const volume = handlers<number>();
+/** How loud it is, of 1, at each look while it listens: to be drawn, and for nothing else. */
+export const onVolume = volume.on;
 const openMicrophone = async (): Promise<Microphone> => {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: SOUND });
   const context = new AudioContext();
@@ -56,7 +59,9 @@ const openMicrophone = async (): Promise<Microphone> => {
         // Where the browser does not let it be measured, somebody may be speaking all the time.
         if (context.state !== 'running') return tell('voice');
         ear.getFloatTimeDomainData(wave);
-        tell(lookAt(loudness(wave)));
+        const loud = loudness(wave);
+        volume.tell(loud);
+        tell(lookAt(loud));
       }, LOOKS_MS);
       return () => clearInterval(timer);
     },

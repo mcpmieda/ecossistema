@@ -1,0 +1,108 @@
+/* What is said out loud, as it is seen in the field, held or live (`spoken.ts`). It only slides and fades, for a phone to
+   keep up with it. */
+.ta-field textarea {
+  min-height: calc(20px + 14px);
+  align-content: center;
+  transition:
+    min-height 0.3s,
+    box-shadow 0.25s,
+    color 0.25s;
+}
+/* There is room for two lines from the beginning: nothing changes its place when the words come. */
+.ta-field:not([data-look='off'], [data-look='touched']) textarea {
+  min-height: calc(2 * 20px + 14px);
+}
+/* And the second line, as it comes, does not push the first one up. */
+.ta-field[data-voice='false'][data-words='true'] textarea {
+  align-content: start;
+}
+.ta-field:is([data-look='ready'], [data-look='hearing'], [data-look='writing']) textarea {
+  box-shadow: inset 0 0 0 1.5px rgb(255 90 98 / 0.6);
+}
+.ta-field[data-look='hearing'] textarea {
+  box-shadow: inset 0 0 0 2px #ff5a62;
+}
+.ta-field[data-look='writing'] textarea::placeholder {
+  color: #fff;
+}
+.ta-field[data-look='gone'] textarea {
+  color: transparent;
+}
+/* All of it comes at once, where it does not come as it is said. */
+.ta-field[data-voice='true'][data-words='true'] textarea {
+  animation: ta-words 0.35s ease-out;
+}
+/* Only fades: it goes on while the page is at work on the answer. */
+@keyframes ta-words {
+  from {
+    opacity: 0.2;
+  }
+}
+/* It fills up from the left in the silence after which what was said goes, for whoever speaks to see that there is time to
+   go on (BN-DEC-205), and stays full while it is not known what was said. */
+.ta-field i {
+  position: absolute;
+  background: rgb(255 90 98 / 0.45);
+  inset: 0;
+  opacity: 0;
+  transform: scaleX(0);
+  transform-origin: 0 0;
+  transition:
+    opacity 0.25s,
+    transform 0s 0.25s;
+}
+.ta-field[data-look='writing'] i {
+  opacity: 1;
+  transform: scaleX(1);
+  transition: transform var(--fills) linear;
+}
+/* A hair more than whole: to the same end as before it would not go any faster. */
+.ta-field:is([data-look='said'], [data-look='answered'], [data-look='gone']) i {
+  opacity: 0;
+  transform: scaleX(1.001);
+  transition:
+    transform 0.2s ease-out,
+    opacity 0.45s 0.15s;
+}
+/* The voice, while there is nothing else to be seen of it, and behind what was said before. */
+.ta-wave {
+  position: absolute;
+  top: calc(50% - 12px);
+  left: 8px;
+  height: 24px;
+  opacity: 0;
+  transition:
+    opacity 0.25s,
+    transform 0.12s linear;
+}
+.ta-wave path {
+  stroke: #fff;
+  stroke-linecap: round;
+  stroke-width: 2.5px;
+}
+.ta-field[data-look='hearing'] .ta-wave {
+  opacity: 0.9;
+}
+.ta-field[data-look='hearing'][data-words='true'] .ta-wave {
+  opacity: 0.25;
+}
+.ta-field[data-look='hearing'] .ta-wave svg {
+  animation: ta-wave 6s linear infinite;
+}
+@keyframes ta-wave {
+  to {
+    transform: translateX(-96px);
+  }
+}
+.ta-field[data-voice='true'][data-look='hearing'] textarea::placeholder {
+  color: transparent;
+}
+/* With nothing to move, it is said in words. */
+@media (prefers-reduced-motion: reduce) {
+  .ta-wave {
+    display: none;
+  }
+  .ta-field[data-voice='true'][data-look='hearing'] textarea::placeholder {
+    color: rgb(255 255 255 / 0.5);
+  }
+}
