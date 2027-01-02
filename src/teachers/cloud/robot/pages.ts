@@ -1,5 +1,6 @@
 import type { CloudEditV1 } from '../../../../shared/teachers/cloud-v1';
 import { filesIn } from '../../home/papers/zip';
+import { all, around, inside, withoutIds } from './nodes';
 import { marksOf } from './numbering';
 import { withParts } from './zip-write';
 
@@ -9,72 +10,129 @@ import { withParts } from './zip-write';
  */
 /** `mark`: the number Word draws before it, which is not written in it. */
 export type Line = readonly [at: string, text: string, mark?: string];
-type Page = { name: string; xml: Document; paragraphs: Element[] };
+export type Page = { name: string; xml: Document; paragraphs: Element[] };
 
 const DECLARED = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 /** What was taken away, and what is written again for older programs. */
-const ASIDE = 'del, moveFrom, Fallback';
+const ASIDE = new Set(['del', 'moveFrom', 'Fallback']);
 const SLIDE = /^ppt\/slides\/slide(\d+)\.xml$/u;
 const WORD = /^word\/document\d*\.xml$/u;
+/** What is drawn at the top, or at the foot, of every page of a document. */
+export const HEADS = /^word\/(header|footer)(\d*)\.xml$/u;
 
-async function pagesOf(file: ArrayBuffer): Promise<Page[]> {
-  const inside = filesIn(file);
+const openedIn = async (one: { text: () => Promise<string> }) =>
+  new DOMParser().parseFromString(await one.text(), 'application/xml');
+/** In their order, without what was taken away. */
+export const paragraphsOf = (xml: Document) =>
+  all(xml, 'p').filter((paragraph) => !around(paragraph, ...ASIDE));
+export async function pagesOf(file: ArrayBuffer, way?: RegExp): Promise<Page[]> {
+  const parts = filesIn(file);
   const number = (name: string) => Number(SLIDE.exec(name)?.[1] ?? 0);
-  const wanted = inside
-    .filter(({ name }) => WORD.test(name) || SLIDE.test(name))
+  const wanted = parts
+    .filter(({ name }) => way?.test(name) ?? (WORD.test(name) || SLIDE.test(name)))
     .sort((a, b) => number(a.name) - number(b.name));
   return Promise.all(
-    wanted.map(async ({ name, text }) => {
-      const xml = new DOMParser().parseFromString(await text(), 'application/xml');
-      const paragraphs = [...xml.getElementsByTagNameNS('*', 'p')].filter(
-        (one) => !one.closest(ASIDE),
-      );
-      return { name, xml, paragraphs };
+    wanted.map(async (one) => {
+      const xml = await openedIn(one);
+      return { name: one.name, xml, paragraphs: paragraphsOf(xml) };
     }),
   );
+}
+export const NUMBERING = 'word/numbering.xml';
+/** How the lists of a document are numbered, when it has any. */
+export async function listsOf(file: ArrayBuffer): Promise<Document | null> {
+  const numbering = filesIn(file).find(({ name }) => name === NUMBERING);
+  return numbering ? openedIn(numbering) : null;
+}
+/** Where the lists of a document are told of, for one that has none yet: with what links to it, and what it is. */
+export async function freshNumbering(file: ArrayBuffer): Promise<Page[]> {
+  const beside = await pagesOf(
+    file,
+    /^(?:\[Content_Types\]\.xml|word\/_rels\/document\.xml\.rels)$/u,
+  );
+  const [types, links] = [/^\[/u, /rels$/u].map((way) => beside.find(({ name }) => way.test(name)));
+  if (!types || !links) return [];
+  const put = (page: Page, name: string, values: Readonly<Record<string, string>>) => {
+    const root = page.xml.documentElement;
+    const node = page.xml.createElementNS(root.namespaceURI, name);
+    for (const [key, value] of Object.entries(values)) node.setAttribute(key, value);
+    root.appendChild(node);
+  };
+  put(types, 'Override', {
+    PartName: `/${NUMBERING}`,
+    ContentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml',
+  });
+  const ids = new Set(all(links.xml, 'Relationship').map((one) => one.getAttribute('Id')));
+  let nth = ids.size + 1;
+  while (ids.has(`rId${nth}`)) nth += 1;
+  put(links, 'Relationship', {
+    Id: `rId${nth}`,
+    Type: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering',
+    Target: 'numbering.xml',
+  });
+  const xml = new DOMParser().parseFromString(
+    '<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>',
+    'application/xml',
+  );
+  return [types, links, { name: NUMBERING, xml, paragraphs: [] }];
 }
 /** What a paragraph is made of: its letters, and the tabs and breaks between them. */
 type Piece = { node: Element; text: string; isFixed: boolean };
 const FIXED: Readonly<Record<string, string>> = { tab: '\t', br: ' ', cr: ' ' };
-function piecesOf(paragraph: Element): Piece[] {
-  return [...paragraph.getElementsByTagName('*')].flatMap((node): Piece[] => {
-    // A box of text inside it has paragraphs of its own.
-    if (paragraphOf(node) !== paragraph || node.closest(ASIDE)) return [];
-    if (node.localName === 't')
-      return [{ node, text: node.textContent ?? '', isFixed: isOfEquation(node) }];
-    const text = FIXED[node.localName];
-    return text && node.parentElement?.localName === 'r' ? [{ node, text, isFixed: true }] : [];
-  });
+/** What has none of them: a box of text inside it has paragraphs of its own, and the rest tells how it looks. */
+const WORDLESS = new Set([...ASIDE, 'p', 'pPr', 'rPr']);
+export function piecesOf(place: Element, pieces: Piece[] = []): Piece[] {
+  for (let node = place.firstElementChild; node; node = node.nextElementSibling) {
+    const { localName } = node;
+    const text = place.localName === 'r' ? FIXED[localName] : undefined;
+    if (localName === 't')
+      pieces.push({ node, text: node.textContent ?? '', isFixed: isOfEquation(node) });
+    else if (text) pieces.push({ node, text, isFixed: true });
+    else if (!WORDLESS.has(localName)) piecesOf(node, pieces);
+  }
+  return pieces;
 }
 /** What is in an equation is not words: taken apart, it would not be one any more. */
 const isOfEquation = (node: Element) => node.namespaceURI?.endsWith('/math') === true;
-const paragraphOf = (node: Element): Element | null => {
-  let above = node.parentElement;
-  while (above && above.localName !== 'p') above = above.parentElement;
-  return above;
-};
-const textOf = (paragraph: Element) =>
+export const textOf = (paragraph: Element) =>
   piecesOf(paragraph)
     .map(({ text }) => text)
     .join('');
-/** '12' in a document, '3.2' in a slide. */
-const placeOf = (pages: readonly Page[], page: number, paragraph: number) =>
-  SLIDE.test(pages[page]!.name) ? `${page + 1}.${paragraph + 1}` : String(paragraph + 1);
+/** '12' in a document, 'header1.2' at the top of its pages, '3.2' in a slide. */
+const placeOf = (pages: readonly Page[], page: number, paragraph: number) => {
+  const { name } = pages[page]!;
+  const [, where, number] = HEADS.exec(name) ?? [];
+  if (where) return `${where}${number}.${paragraph + 1}`;
+  return SLIDE.test(name) ? `${page + 1}.${paragraph + 1}` : String(paragraph + 1);
+};
 
+/** What is written in some paragraphs, with the numbers Word draws before them. */
+export const linesIn = (
+  paragraphs: readonly Element[],
+  marks: readonly string[],
+  placeAt: (index: number) => string,
+): Line[] =>
+  paragraphs.flatMap((paragraph, index): Line[] => {
+    const text = textOf(paragraph);
+    if (!text.trim()) return [];
+    return [marks[index] ? [placeAt(index), text, marks[index]] : [placeAt(index), text]];
+  });
 export async function linesOfPages(file: ArrayBuffer): Promise<Line[]> {
   const pages = await pagesOf(file);
-  const numbering = filesIn(file).find(({ name }) => name === 'word/numbering.xml');
-  const lists =
-    numbering && new DOMParser().parseFromString(await numbering.text(), 'application/xml');
-  return pages.flatMap(({ paragraphs }, page) => {
-    const marks = lists ? marksOf(paragraphs, lists) : [];
-    return paragraphs.flatMap((paragraph, index): Line[] => {
-      const text = textOf(paragraph);
-      if (!text.trim()) return [];
-      const at = placeOf(pages, page, index);
-      return [marks[index] ? [at, text, marks[index]] : [at, text]];
-    });
-  });
+  const lists = await listsOf(file);
+  return pages.flatMap(({ paragraphs }, page) =>
+    linesIn(paragraphs, lists ? marksOf(paragraphs, lists) : [], (index) =>
+      placeOf(pages, page, index),
+    ),
+  );
+}
+
+/** What is written at the top and at the foot of every page, which is not among the lines of the document. */
+export async function linesOfHeads(file: ArrayBuffer): Promise<Line[]> {
+  const pages = await pagesOf(file, HEADS);
+  return pages.flatMap(({ paragraphs }, page) =>
+    linesIn(paragraphs, [], (index) => placeOf(pages, page, index)),
+  );
 }
 
 const flat = (text: string) => {
@@ -86,7 +144,7 @@ const flat = (text: string) => {
     .join(' ');
 };
 /** From where to where, in the letters of before, something else is now. */
-type Change = { start: number; stop: number; put: string };
+export type Change = { start: number; stop: number; put: string };
 /** More words than these in a paragraph, and it is changed as a whole. */
 const WORDS = 1200;
 /** How many words each pair of endings of the two texts has in common. */
@@ -137,7 +195,7 @@ export function changesBetween(before: string, after: string): Change[] {
 }
 /** Puts a text in the place of another, and only the words that changed are others; false when one of them is of an
  * equation. */
-function rewrite(paragraph: Element, next: string): boolean {
+export function rewrite(paragraph: Element, next: string): boolean {
   const before = textOf(paragraph);
   const after = flat(next);
   if (!piecesOf(paragraph).some(({ isFixed }) => !isFixed)) {
@@ -156,7 +214,7 @@ function rewrite(paragraph: Element, next: string): boolean {
   for (const change of changes.reverse()) replace(paragraph, change);
   return true;
 }
-function replace(paragraph: Element, { start, stop, put }: Change): void {
+export function replace(paragraph: Element, { start, stop, put }: Change): void {
   let at = 0;
   const pieces = piecesOf(paragraph).map((piece) => {
     const from = at;
@@ -191,7 +249,7 @@ function runLike(paragraph: Element, like: Element | null, text: string): Elemen
   const { ownerDocument: xml, namespaceURI: space, prefix } = paragraph;
   const make = (name: string) => xml.createElementNS(space, prefix ? `${prefix}:${name}` : name);
   const run = make('r');
-  const looks = like && [...like.children].find(({ localName }) => localName === 'rPr');
+  const looks = inside(like, 'rPr');
   if (looks) run.appendChild(looks.cloneNode(true));
   const letters = make('t');
   letters.textContent = text;
@@ -202,66 +260,139 @@ function runLike(paragraph: Element, like: Element | null, text: string): Elemen
 }
 /** A paragraph that looks as another one, under it. */
 function under(paragraph: Element, text: string): Element {
-  const next = paragraph.cloneNode(false) as Element;
-  // The mark that tells one paragraph from another is of that one.
-  const marks = [...next.attributes].filter(({ name }) => /paraId|textId/u.test(name));
-  for (const { name } of marks) next.removeAttribute(name);
-  const looks = [...paragraph.children].find(({ localName }) => localName === 'pPr');
+  const next = withoutIds(paragraph.cloneNode(false) as Element);
+  const looks = inside(paragraph, 'pPr');
   if (looks) {
     const own = looks.cloneNode(true) as Element;
-    [...own.getElementsByTagNameNS('*', 'sectPr')].forEach((section) => section.remove());
+    all(own, 'sectPr').forEach((section) => section.remove());
     next.appendChild(own);
   }
-  const like = [...paragraph.getElementsByTagNameNS('*', 'r')].at(-1) ?? null;
+  const like = all(paragraph, 'r').at(-1) ?? null;
   next.appendChild(runLike(next, like, flat(text)));
   paragraph.parentNode!.insertBefore(next, paragraph.nextSibling);
   return next;
 }
+/** A paragraph and, in a box of text, the same one as it is written again for older programs: both are to say the same. */
+export function bothOf(paragraph: Element): Element[] {
+  const box = around(paragraph, 'Choice');
+  const [one, other] = [box, inside(box?.parentElement, 'Fallback')].map((way) =>
+    way ? all(way, 'p') : [],
+  ) as [Element[], Element[]];
+  return one.length && one.length === other.length
+    ? [paragraph, other[one.indexOf(paragraph)]!]
+    : [paragraph];
+}
+type Box = readonly [one: Element, other: Element];
+const shapeOf = (box: Element) =>
+  [
+    all(box, 'p').length,
+    all(box, 'tc').length,
+    ...all(box, 't').map((one) => one.textContent),
+  ].join('|');
+const isAlike = ([one, other]: Box) => shapeOf(one) === shapeOf(other);
+/** The boxes of text that say the same in the two ways they are written. */
+export const boxesIn = (xml: Document): Box[] =>
+  all(xml, 'AlternateContent').flatMap((both) => {
+    const [one, other] = ['Choice', 'Fallback'].map((name) => {
+      const way = inside(both, name);
+      return way ? all(way, 'txbxContent') : [];
+    }) as [Element[], Element[]];
+    const pairs = one.map((box, nth) => [box, other[nth]!] as const);
+    return one.length === other.length ? pairs.filter(isAlike) : [];
+  });
+/** Has them say the same again, after something went in or out of one of them. */
+export function pairUp(boxes: readonly Box[]): void {
+  for (const box of boxes.filter((each) => !isAlike(each))) {
+    const [one, other] = box;
+    [...other.children].forEach((old) => old.remove());
+    for (const next of one.children) other.appendChild(withoutIds(next.cloneNode(true) as Element));
+  }
+}
 /** A cell of a table, and a place of the document that says how its pages are, keep a paragraph, without a word. */
 const mustStay = (paragraph: Element) =>
-  paragraph.getElementsByTagNameNS('*', 'sectPr').length > 0 ||
+  all(paragraph, 'sectPr').length > 0 ||
   ![...(paragraph.parentElement?.children ?? [])].some(
     (other) => other !== paragraph && other.localName === 'p',
   );
 
 export type PageProblem = 'gone' | 'equation';
-/** The file with these paragraphs changed, or what does not let them be: one is not there, or it is an equation. */
+/** The paragraphs of a file by the places they have: '12', 'header1.2'. */
+export const placesOf = (pages: readonly Page[]): Map<string, Element> =>
+  new Map(
+    pages.flatMap(({ paragraphs }, page) =>
+      paragraphs.map((paragraph, index) => [placeOf(pages, page, index), paragraph] as const),
+    ),
+  );
+/** Whether it is a place at the top or at the foot of the pages. */
+export const isOfHead = (at: string) => /^(?:head|foot)er/u.test(at);
+/** Puts some lines under one, each called by it: '12+1' is the first under '12'. */
+function writeUnder(places: Map<string, Element>, at: string, lines: readonly string[]): void {
+  const own = places.get(at)!;
+  for (const one of bothOf(own)) {
+    let last = one;
+    for (const [nth, text] of lines.entries()) {
+      last = under(last, text);
+      const name = `${at}+${nth + 1}`;
+      if (one === own && !places.has(name)) places.set(name, last);
+    }
+  }
+}
+/** Has a line say this or, with null, go out, unless its place keeps one; whether it could be. */
+function writeOver(paragraph: Element, text: string | null): boolean {
+  if (text !== null || mustStay(paragraph)) return rewrite(paragraph, text ?? '');
+  paragraph.remove();
+  return true;
+}
+/** Changes these paragraphs, or tells what does not let them be: one is not there, or it is an equation. */
+export function writeIn(
+  places: Map<string, Element>,
+  edits: readonly CloudEditV1[],
+): PageProblem | null {
+  if (!edits.every(({ at }) => places.get(at)?.isConnected)) return 'gone';
+  const fresh = edits.filter(({ after }) => after);
+  for (const at of new Set(fresh.map((one) => one.at)))
+    writeUnder(
+      places,
+      at,
+      fresh.filter((one) => one.at === at).map(({ text }) => text ?? ''),
+    );
+  const changed = edits.filter(({ after }) => !after);
+  // What goes out is the last: whether its place keeps a line is of the ones that stay.
+  const isDone = [
+    ...changed.filter(({ text }) => text !== null),
+    ...changed.filter(({ text }) => text === null),
+  ].every(({ at, text }) => bothOf(places.get(at)!).every((one) => writeOver(one, text)));
+  return isDone ? null : 'equation';
+}
+/** The file with these paragraphs changed. */
 export async function editPages(
   file: ArrayBuffer,
   edits: readonly CloudEditV1[],
 ): Promise<Blob | PageProblem> {
-  const pages = await pagesOf(file);
-  const places = new Map(
-    pages.flatMap(({ paragraphs }, page) =>
-      paragraphs.map(
-        (paragraph, index) => [placeOf(pages, page, index), { paragraph, page }] as const,
-      ),
-    ),
+  const heads = edits.some(({ at }) => isOfHead(at)) ? await pagesOf(file, HEADS) : [];
+  const pages = [...(await pagesOf(file)), ...heads];
+  const places = placesOf(pages);
+  const changed = new Set(edits.map(({ at }) => places.get(at)?.ownerDocument));
+  const problem = writeIn(places, edits);
+  return (
+    problem ??
+    withPages(
+      file,
+      pages.filter(({ xml }) => changed.has(xml)),
+    )
   );
-  if (!edits.every(({ at }) => places.has(at))) return 'gone';
-  const touched = new Set<number>();
-  /** The last one put under each: the next goes under it. */
-  const last = new Map<string, Element>();
-  const gone: Element[] = [];
-  for (const { at, text, after } of edits) {
-    const { paragraph, page } = places.get(at)!;
-    touched.add(page);
-    if (after) last.set(at, under(last.get(at) ?? paragraph, text ?? ''));
-    else if (text === null) gone.push(paragraph);
-    else if (!rewrite(paragraph, text)) return 'equation';
-  }
-  for (const paragraph of gone) {
-    if (!mustStay(paragraph)) paragraph.remove();
-    else if (!rewrite(paragraph, '')) return 'equation';
-  }
-  const changed = new Map(
-    [...touched].map((page) => {
-      const { name, xml } = pages[page]!;
-      const text = new XMLSerializer().serializeToString(xml);
-      return [name, text.startsWith('<?xml') ? text : DECLARED + text] as const;
-    }),
-  );
-  return withParts(file, changed);
+}
+/** The file with these of its pages as they are now, and without some of its parts. */
+export function withPages(
+  file: ArrayBuffer,
+  pages: readonly Pick<Page, 'name' | 'xml'>[],
+  gone: readonly string[] = [],
+): Promise<Blob> {
+  const changed = pages.map(({ name, xml }) => {
+    const text = new XMLSerializer().serializeToString(xml);
+    return [name, text.startsWith('<?xml') ? text : DECLARED + text] as const;
+  });
+  return withParts(file, new Map([...changed, ...gone.map((name) => [name, null] as const)]));
 }
 
 /** A new document with these lines: "# " begins a title, and "- " an item of a list. */

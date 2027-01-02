@@ -8,8 +8,14 @@ import { asWords } from './wordings';
  * does the whole of it: a request half done is worse than one that takes a moment more.
  */
 /** "Abre o calendário e vai pra março": a second thing to do. */
-const AND_THEN =
-  /\be (?:(?:depois|ja|ai|tambem|me|entao) )*(?:abr|vai|vamos|va|mostr|fech|volt|diz|diga|fal[ae]|lanc|cri[ae]|reserv|troc|poe|ponha|bot[ae]|coloc|marc|apag|grav|salv|procur|baix|ve|veja|muda|mude)[a-z]*\b/u;
+const DOES = [
+  'abr|vai|vamos|va|mostr|fech|volt|diz|diga|fal[ae]|ve|veja|procur|baix',
+  'lanc|cri[ae]|reserv|troc|poe|ponha|bot[ae]|coloc|marc|apag|grav|salv|muda|mude',
+].join('|');
+const AND_THEN = new RegExp(
+  String.raw`\be (?:(?:depois|ja|ai|tambem|me|entao) )*(?:${DOES})[a-z]*\b`,
+  'u',
+);
 const A_DAY = asWords('segunda|terca|quarta|quinta|sexta|sabado|hoje|amanha|dia|semana');
 const ASKS =
   /^(?:\S+ ){0,2}(?:tem|ha|existe|quando|qual|quais|quem|quanto|quantos|quantas|sera)\b/u;

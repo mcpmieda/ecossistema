@@ -20,6 +20,11 @@ const AGAIN_MS = [0, 300, 600, 1000];
 const BUSY_MS = [300, 700, 1500];
 /** It opens in much less than this, or not at all: a phone whose sound was taken away may never say so. */
 const OPENS_MS = 4000;
+/** Nor that it went deaf with the microphone open, as when the robot's voice took the sound from it: with nothing heard for
+ * this long it is opened again. One that hears ends by itself, in the silence, before this. */
+const DEAF_MS = 12_000;
+/** And this soon once the robot spoke and nothing of it was heard. */
+const DOUBT_MS = 1500;
 
 type Result = { text: string; others: string[] };
 /** On Android each result may bring the ones before it again, grown: the last of those is all of them. */
@@ -41,6 +46,8 @@ export function browserEars(): LiveEars | null {
   let timer = 0;
   /** Begins again, while it rests. */
   let again: ((silent: number) => void) | null = null;
+  /** Opens again the one that is open, unless something is heard first. */
+  let doubt: (() => void) | null = null;
   /** How many times it was refused since something was heard. */
   let refusals = 0;
   /** What was heard in the sessions before this one of the request that is being said. */
@@ -82,6 +89,21 @@ export function browserEars(): LiveEars | null {
       clearTimeout(timer);
       timer = window.setTimeout(() => again?.(times), wait);
     };
+    let isOpen = false;
+    const keep = () => {
+      said = [said, ...joined(now).map(({ text }) => text)].join(' ').trim();
+    };
+    const renewIn = (wait: number) => {
+      clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        listener = null;
+        own.abort();
+        if (isOpen) told?.closed?.();
+        keep();
+        begin(silent);
+      }, wait);
+    };
+    doubt = () => renewIn(DOUBT_MS);
     let refused: string | undefined;
     let hasHeard = false;
     now = [];
@@ -93,12 +115,14 @@ export function browserEars(): LiveEars | null {
     own.continuous = true;
     own.onaudiostart = () => {
       if (listener !== own) return;
-      clearTimeout(timer);
+      renewIn(DEAF_MS);
+      isOpen = true;
       hasOpened = true;
       told?.open();
     };
     own.onresult = ({ results }) => {
       if (listener !== own) return;
+      renewIn(DEAF_MS);
       hasHeard = true;
       refusals = 0;
       now = Array.from(results, (result, at): Result => {
@@ -119,6 +143,8 @@ export function browserEars(): LiveEars | null {
     };
     own.onend = () => {
       if (listener !== own) return;
+      clearTimeout(timer);
+      doubt = null;
       told?.closed?.();
       if (refused)
         return void microphone().then((status) => {
@@ -129,17 +155,12 @@ export function browserEars(): LiveEars | null {
           listener = null;
           told?.lost(status?.state === 'denied' ? 'blocked' : (LOST[refused!] ?? 'unavailable'));
         });
-      said = [said, ...joined(now).map(({ text }) => text)].join(' ').trim();
+      keep();
       const times = hasHeard ? 0 : silent + 1;
       rest(times, AGAIN_MS[Math.min(times, AGAIN_MS.length - 1)]!);
     };
     listener = own;
-    if (hasOpened)
-      timer = window.setTimeout(() => {
-        listener = null;
-        own.abort();
-        begin(silent);
-      }, OPENS_MS);
+    if (hasOpened) renewIn(OPENS_MS);
     own.start();
   };
   return {
@@ -158,10 +179,11 @@ export function browserEars(): LiveEars | null {
       now = [];
       taken = seen;
     },
-    awake: () => again?.(0),
+    awake: (isDeaf) => (again ? again(0) : isDeaf && doubt?.()),
     stop: () => {
       clearTimeout(timer);
       again = null;
+      doubt = null;
       const own = listener;
       listener = null;
       own?.abort();

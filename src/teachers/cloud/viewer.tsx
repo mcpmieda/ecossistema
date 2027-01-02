@@ -1,14 +1,11 @@
 import { Button } from '@heroui/react';
 import { ChevronLeft, ChevronRight, Copy, Download, ExternalLink, Pencil, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import {
-  CLOUD_PDF_BYTES_V1,
-  type CloudItemV1,
-  type CloudTrailV1,
-} from '../../../shared/teachers/cloud-v1';
-import { contentOf, readContent, save, whyOf } from './cloud-server';
+import type { CloudItemV1, CloudTrailV1 } from '../../../shared/teachers/cloud-v1';
+import { CloudError, contentOf, readContent, save, whyOf } from './cloud-server';
+import { isTooLarge, pagesOf } from './drawn-pages';
 import { EditCells, EditLines, EditPanel, PdfPages } from './editor/editor';
-import { canEditHere, type Paper } from './editor/paper';
+import { canEditHere, canReadHere, type Paper } from './editor/paper';
 import { KindPicture, kindOf, sizeText } from './kinds';
 import { plainTextOf } from './robot/plain-text';
 import { isOld } from './robot/words';
@@ -17,8 +14,10 @@ import type { Pdf } from './pdf-pages';
 
 /** A text longer than this is for its own program. */
 const TEXT_BYTES = 2_000_000;
-/** A PDF larger than this is not brought whole to the page. */
-const PDF_BYTES = 60 * 1024 * 1024;
+const WHY_NOT = {
+  large: 'É grande demais para abrir aqui. Abra no programa dele.',
+  drawn: 'Não deu para mostrar aqui. Abra no programa dele.',
+};
 
 /** Opens in a tab of its own, in Word, Excel, PowerPoint or whatever the OneDrive has for it. */
 export const openLabel = (item: CloudItemV1) => {
@@ -41,20 +40,19 @@ function NotHere({ item, why }: Readonly<{ item: CloudItemV1; why: string }>) {
 }
 
 /** The pages of a file as a PDF. The ones of before stay until the new ones come. */
-function usePages(trail: CloudTrailV1, item: CloudItemV1) {
-  const how = kindOf(item).shown === 'office' ? 'pdf' : 'file';
-  const isLarge = item.size > (how === 'pdf' ? CLOUD_PDF_BYTES_V1 : PDF_BYTES);
+function usePages(trail: CloudTrailV1, item: CloudItemV1, document: Paper) {
+  const isLarge = isTooLarge(item);
   const [pages, setPages] = useState<{ pdf: Pdf; version: string } | null>(null);
   const [why, setWhy] = useState<string | null>(null);
   const shown = useRef<Pdf | null>(null);
   useEffect(() => {
-    if (isLarge) return setWhy('É grande demais para abrir aqui. Abra no programa dele.');
+    if (isLarge) return setWhy(WHY_NOT.large);
     const control = new AbortController();
     setWhy(null);
     void (async () => {
       try {
         const [bytes, { openPages }] = await Promise.all([
-          readContent(trail, how, control.signal),
+          pagesOf(trail, item, document, control.signal),
           import('./pdf-pages'),
         ]);
         if (control.signal.aborted) return;
@@ -64,14 +62,14 @@ function usePages(trail: CloudTrailV1, item: CloudItemV1) {
         shown.current = pdf;
         setPages({ pdf, version: item.version });
       } catch (cause) {
-        if (!control.signal.aborted)
-          setWhy(
-            how === 'pdf' ? 'Não deu para mostrar aqui. Abra no programa dele.' : whyOf(cause),
-          );
+        if (control.signal.aborted) return;
+        const isHeavy = cause instanceof CloudError && cause.reason === 'too-large';
+        if (kindOf(item).shown === 'pdf') setWhy(whyOf(cause));
+        else setWhy(isHeavy ? WHY_NOT.large : WHY_NOT.drawn);
       }
     })();
     return () => control.abort();
-  }, [trail, how, isLarge, item.version]);
+  }, [trail, isLarge, item.version]);
   useEffect(
     () => () => {
       shown.current?.close();
@@ -80,6 +78,24 @@ function usePages(trail: CloudTrailV1, item: CloudItemV1) {
   );
   return { pages, why };
 }
+/** When its pages do not come, what is written in it. */
+function OnlyWords({
+  item,
+  document,
+  why,
+}: Readonly<{ item: CloudItemV1; document: Paper; why: string }>) {
+  useEffect(() => {
+    if (canReadHere(item)) document.looks();
+  }, [document]);
+  const isText = document.written !== null && document.written.kind !== 'cells';
+  if (!isText || !document.seen.length) return <NotHere item={item} why={why} />;
+  return (
+    <div className="nv-text">
+      <p>As páginas não abriram aqui: este é só o texto.</p>
+      {document.seen.map(([, line]) => line).join('\n')}
+    </div>
+  );
+}
 function Pages({
   trail,
   item,
@@ -87,18 +103,18 @@ function Pages({
   at,
   onPick,
 }: Readonly<{ trail: CloudTrailV1; item: CloudItemV1 } & Editing>) {
-  const { pages, why } = usePages(trail, item);
-  const { isOpen, drawn, written, settle } = document;
+  const { pages, why } = usePages(trail, item, document);
+  const { isOpen, isSaving, drawn, written, settle } = document;
   // What was saved is read again with the pages it has now, or without them.
   const isNow = why !== null || pages?.version === item.version;
   useEffect(() => {
     // A workbook is not seen as its pages.
-    if (drawn && (isNow || written?.kind === 'cells')) settle();
-  }, [drawn, isNow]);
+    if (drawn && !isSaving && (isNow || written?.kind === 'cells')) settle();
+  }, [drawn, isNow, isSaving]);
   if (isOpen && written?.kind === 'cells')
     return <EditCells document={document} at={at} onPick={onPick} />;
   if (isOpen && written && why) return <EditLines document={document} at={at} onPick={onPick} />;
-  if (why) return <NotHere item={item} why={why} />;
+  if (why) return <OnlyWords item={item} document={document} why={why} />;
   if (!pages) return <Waiting item={item} />;
   return (
     <PdfPages
@@ -234,11 +250,14 @@ function EditBar({
   onSave,
   onLeave,
 }: Readonly<{ document: Paper; onSave: () => void; onLeave: () => void }>) {
-  const { edits, isSaving, drawn, written } = document;
+  const { edits, isSaving, drawn, written, times } = document;
   const count = edits.size;
+  let told = times && !count ? 'Salvo' : null;
+  if (drawn) told = 'Atualizando a página';
+  if (isSaving) told = 'Salvando';
   return (
     <>
-      {drawn ? <output className="ne-told">Atualizando a página</output> : null}
+      {told ? <output className="ne-told">{told}</output> : null}
       <Button className="nv-open ne-save" isDisabled={!count} isPending={isSaving} onPress={onSave}>
         {count ? `Salvar (${count})` : 'Salvar'}
       </Button>
@@ -274,7 +293,11 @@ function Tools({
         </Button>
       ) : null}
       {canEditHere(item) ? (
-        <Button className="nv-open" aria-label="Editar aqui" onPress={() => void document.open()}>
+        <Button
+          className="nv-open"
+          aria-label="Editar aqui"
+          onPress={() => void document.open(true)}
+        >
           <Pencil size={18} aria-hidden="true" />
           <span>Editar aqui</span>
         </Button>

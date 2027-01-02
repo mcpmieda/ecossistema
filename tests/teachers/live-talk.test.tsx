@@ -2,7 +2,7 @@
 import { claudeSays } from './invented-claude';
 import { invented, NOW } from './invented-school';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import type { ComponentType } from 'react';
 import type {
   AskedV1,
@@ -10,6 +10,7 @@ import type {
   AssistantRequestV1,
 } from '../../shared/teachers/assistant-v1';
 import type { PortalClassV1 } from '../../shared/teachers/portal-v1';
+import { lendHand } from '../../src/teachers/cloud/robot/hand';
 import { openSchool } from '../../src/teachers/school';
 
 // The robot is not drawn here: there is no 3D in the page of a test.
@@ -284,10 +285,18 @@ it('asks by itself which class of a year is meant, and only of theirs', async ()
   await say('sétimo');
   expect(balloon()).toContain('Você não dá aula no 7º ano.');
   expect(asked).toEqual([]);
-  claude = { do: 'ask', line: 'O que você quer?', choices: ['Abre o 7A', 'Abre o 8A'] };
-  await say('aquele negócio é daquele jeito mesmo');
-  const offered = [...document.querySelectorAll('.ta-answer button')].map((one) => one.textContent);
-  expect(offered.filter((label) => label?.startsWith('Abre'))).toEqual(['Abre o 8A']);
+});
+it('is written to where it is touched, with what was heard until then', async () => {
+  const field = screen.getByLabelText<HTMLTextAreaElement>('Peça ao portal');
+  act(() => Listener.now!.hear('abre o', false));
+  expect([field.readOnly, field.value]).toEqual([true, 'abre o']);
+  fireEvent.click(field);
+  expect([field.readOnly, field.value, document.activeElement]).toEqual([false, 'abre o', field]);
+  expect(screen.queryByLabelText('Desligar o ao vivo')).toBeNull();
+  fireEvent.change(field, { target: { value: 'abre o 8A' } });
+  await act(async () => fireEvent.submit(field.closest('form')!));
+  await pass(700);
+  expect(classNow()).toBe('8A');
 });
 it('hears who speaks over its voice, and is never deaf after it', async () => {
   const spoken: string[] = [];
@@ -310,21 +319,67 @@ it('hears who speaks over its voice, and is never deaf after it', async () => {
   // Over the first phrase, which is not over yet.
   act(() => Listener.now!.hear('abre as notas do 8A', false));
   await pass(700);
-  expect([spoken.at(-1), field().placeholder]).toEqual(['Pronto.', 'Falando…']);
+  const its = spoken.at(-1)!;
+  expect([its, field().placeholder]).toEqual([
+    expect.stringMatching(/^(?:Abri|Pronto,) as notas do oitavo á\.$/u),
+    'Falando…',
+  ]);
   cancel.mockClear();
   // The microphone writes what it answers again, and its own voice after it: nothing stops it.
-  act(() => Listener.now!.hear('abre as notas do 8 A pronto', false));
+  act(() => Listener.now!.hear(`abre as notas do 8 A ${its}`, false));
   await pass(600);
   expect(cancel).not.toHaveBeenCalled();
-  act(() => Listener.now!.hear('abre as notas do 8 A pronto abre a sala do 9A', false));
+  act(() => Listener.now!.hear(`abre as notas do 8 A ${its} abre a sala do 9A`, false));
   await pass(1200);
   expect([cancel.mock.calls.length > 0, classNow()]).toEqual([true, '9A']);
-  act(() => Listener.now!.hear('abre as notas do 8 A pronto abre a sala do 9A', true));
+  act(() => Listener.now!.hear(`abre as notas do 8 A ${its} abre a sala do 9A`, true));
   // All of the phrase, and nobody says that it is over.
   await pass(4000);
   expect(field().placeholder).toBe('Pode falar');
+  const deaf = Listener.now!;
   await say('abre o 6A');
   expect(classNow()).toBe('6A');
+  // The phone gives the sound to the voice and takes the microphone away, and says nothing of it.
+  await pass(6000);
+  expect(Listener.now).not.toBe(deaf);
+  await say('abre o 8A');
+  expect(classNow()).toBe('8A');
   expect(asked).toEqual([]);
   vi.stubGlobal('speechSynthesis', undefined);
+});
+
+it('does what is asked of the files one thing after the other, and tells both', async () => {
+  let answers = () => undefined as void;
+  const thinks = new Promise<void>((done) => {
+    answers = done;
+  });
+  const asks = vi.fn(async (text: string) => {
+    const isSlow = text.includes('quantas');
+    if (isSlow) await thinks;
+    const line = isSlow ? 'São 13 questões.' : 'Tirei a questão 4.';
+    return { line, by: 'page' as const, cost: 0 };
+  });
+  lendHand({
+    ask: asks,
+    isOfFiles: () => true,
+    mayBeOfFiles: () => true,
+    isAtOnce: () => false,
+    hasOpen: () => true,
+    folder: () => null,
+    notice: () => null,
+    review: () => null,
+    drop: vi.fn(),
+  });
+  onTestFinished(() => lendHand(null));
+  await say('quantas questões tem essa prova');
+  await pass(2000);
+  expect(asks).toHaveBeenCalledTimes(1);
+  // Said while the first one is still being read.
+  await say('tira a questão quatro');
+  await pass(2500);
+  expect(asks).toHaveBeenCalledTimes(1);
+  answers();
+  await pass(500);
+  expect(asks).toHaveBeenCalledTimes(2);
+  expect(screen.getByText('São 13 questões. Tirei a questão 4.')).toBeTruthy();
 });

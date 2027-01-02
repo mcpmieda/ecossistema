@@ -1,13 +1,16 @@
 import { Button, Drawer } from '@heroui/react';
 import { X } from 'lucide-react';
 import {
+  createContext,
   lazy,
   Suspense,
+  use,
   useEffect,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
+  type ComponentProps,
   type CSSProperties,
   type ReactNode,
 } from 'react';
@@ -27,6 +30,7 @@ import {
   termNow,
   whenIs,
   type Part,
+  type ClassTerm,
   type SchoolClass,
   type Student,
   type Term,
@@ -37,7 +41,7 @@ import { openYear } from '../session';
 import { subjectName } from '../subjects';
 import { toneOf } from '../ui';
 import { ActivityDialog, AssessmentsDialog, type ClassHere } from './activity';
-import { Answers } from './answered';
+import { Answers, WithAnswers } from './answered';
 import {
   AssistantBar,
   examplesFor,
@@ -59,12 +63,15 @@ import {
 import { stoppedLine } from './changes';
 import { ClassBar, classesBeside, SubjectChoices, TermChoices, type TermPicked } from './class-bar';
 import { ClassroomPage, GradesPage } from './class-pages';
-import { Finder } from './finder';
+import { find, Finder } from './finder';
 import { HistoryDrawer, WHOLE_CLASS, type HistoryOf } from './history';
 import type { Here, Undo } from './history-undo';
-import { recoveryTerm, type Place } from './keeper';
+import { recoveryTerm, type KeeperState, type Place } from './keeper';
 import { useClearOfKeyboard } from './keyboard';
+import { LessonPage } from './lesson/lesson-page';
+import { useLesson, type Lesson } from './lesson/use-lesson';
 import { LivingPage, useTermAsked } from './living/page';
+import { fromTop, pageBack } from './moves';
 import { offerAt } from './offers';
 import { usePageMenu } from './page-menu';
 import { go, tabNow, type Tab } from './pages';
@@ -72,18 +79,19 @@ import type { SetMark } from './panels';
 import { Recoveries } from './recoveries';
 import { Saving } from './saving';
 import { SchoolButton, useSchoolFlight } from './school-flight';
-import { fromTop } from './moves';
 import { bringRoom } from './plans';
 import { useSeating, type Arrangement } from './seating';
 import { SeatingMap } from './seating-map';
 import { isTeachers } from './sheet';
 import { partToType, type Lens } from './standing';
+import { steady } from './steady';
 import { StuckGrades } from './stuck';
 import { StudentCards } from './student-cards';
 import { tipsFor } from './tips';
 import { Today } from './today';
 import { MainBar, Tabs, useBarsHeight } from './top-bar';
 import { YEAR_TERM } from './understand';
+import { filesDone, useFilesDone } from './files-done';
 import { useNotebook } from './notebook';
 import { UNSENT, useGrades, type Tell } from './use-grades';
 import { useYear } from './use-year';
@@ -168,9 +176,13 @@ function useReadAgain(renew: (portal: TeachersPortalV1) => void, page: Tab): () 
 }
 
 type ToldLine = { line: string; isNews: boolean };
+/** That a grade was not sent is not told any more once they all were. */
+const afterAnswer =
+  ({ kind }: KeeperState) =>
+  (told: ToldLine | null) =>
+    kind === 'saved' && told && Object.values(UNSENT).includes(told.line) ? null : told;
 /** What the teacher is told, over the page, until they close it. */
-function Told({ told, onClose }: Readonly<{ told: ToldLine | null; onClose: () => void }>) {
-  if (!told) return null;
+function Told({ told, onClose }: Readonly<{ told: ToldLine; onClose: () => void }>) {
   return (
     <p className="tp-alert" role="alert" data-news={told.isNews}>
       {told.line}
@@ -180,28 +192,51 @@ function Told({ told, onClose }: Readonly<{ told: ToldLine | null; onClose: () =
     </p>
   );
 }
+/** The grades that did not go in, and what the teacher is told. */
+function Alerts({
+  told,
+  nameOf,
+  onDecide,
+  onClose,
+}: Readonly<{ told: ToldLine | null; onClose: () => void }> &
+  Pick<ComponentProps<typeof StuckGrades>, 'nameOf' | 'onDecide'>) {
+  return (
+    <>
+      <WithAnswers read={({ stuck }) => stuck}>
+        {(stuck) =>
+          stuck.length ? <StuckGrades items={stuck} nameOf={nameOf} onDecide={onDecide} /> : null
+        }
+      </WithAnswers>
+      {told ? <Told told={told} onClose={onClose} /> : null}
+    </>
+  );
+}
 
-/** The open student, over a page that has no place beside it. */
-function StudentDrawer({
+/** The cards of the open student: what is in the drawer changes without the drawer itself being drawn again. */
+const StudentPanel = createContext<ReactNode>(null);
+function OpenStudent() {
+  const panel = use(StudentPanel);
+  /** It goes away with what was in it. */
+  const last = useRef(panel);
+  if (panel) last.current = panel;
+  return last.current;
+}
+/** What is around it, which does not change as the cards pass. */
+const DrawerFrame = steady(function DrawerFrame({
   isOpen,
   student,
   phone,
   hasRobot,
-  children,
   onClose,
 }: Readonly<{
   isOpen: boolean;
-  /** Whoever it is open on. */
+  /** Whoever it opened on. */
   student: string | null;
   phone: boolean;
   /** On a phone it is over it, and needs a place to stand. */
   hasRobot: boolean;
-  children: ReactNode;
   onClose: () => void;
 }>) {
-  /** It goes away with what was in it. */
-  const last = useRef(children);
-  if (isOpen) last.current = children;
   /** It comes out of whoever was touched in the room. */
   const from = useMemo(() => {
     const seat = document.querySelector(`.tr-students [data-student="${student}"]`);
@@ -222,12 +257,35 @@ function StudentDrawer({
           style={from as CSSProperties}
         >
           {phone ? <Drawer.Handle /> : null}
-          {last.current}
+          <OpenStudent />
         </Drawer.Dialog>
       </Drawer.Content>
     </Drawer.Backdrop>
   );
+});
+/** The open student, over a page that has no place beside it. */
+function StudentDrawer({
+  panel,
+  student,
+  ...frame
+}: Readonly<{ panel: ReactNode }> & ComponentProps<typeof DrawerFrame>) {
+  /** Whom it opened on: the cards pass inside it, and it stays as it is. */
+  const first = useRef(student);
+  first.current = student && (first.current ?? student);
+  return (
+    <StudentPanel value={panel}>
+      <DrawerFrame student={first.current} {...frame} />
+    </StudentPanel>
+  );
 }
+
+/** What was written for a lesson is a document too: the robot is small over it. */
+const isOnSheet = (tab: Tab, { sheet }: Lesson) => tab === 'folha' && sheet.length > 0;
+/** The assessment that is typed one student at a time, where that is done and while the class takes grades. */
+const typedOf = (isHere: boolean, here: ClassTerm, group: SchoolClass, id: string | null) =>
+  isHere && takesGrades(here, group)
+    ? [...here.parts, here.parallel].find((item) => item?.id === id)
+    : undefined;
 
 /**
  * The teachers' portal opening on the lesson of now, on stage, with the classroom, the grade sheet
@@ -248,12 +306,10 @@ export function HomePortal({
   const [isOverFile, setOverFile] = useState(false);
   const [told, setTold] = useState<ToldLine | null>(null);
   const tell: Tell = (line, isNews = false) => setTold({ line, isNews });
-  const notebook = useNotebook();
-  const { grades: saved, parts, saving, setMarks, setParts, ...marks } = useGrades(tell, notebook);
-  useEffect(() => {
-    if (saving.kind !== 'saved') return;
-    setTold((now) => (now && Object.values(UNSENT).includes(now.line) ? null : now));
-  }, [saving.kind]);
+  const notebook = useNotebook(filesDone);
+  useFilesDone(notebook);
+  const { grades: saved, parts, answers, setMarks, setParts, ...marks } = useGrades(tell, notebook);
+  useEffect(() => answers.hear(() => setTold(afterAnswer(answers.now()))), [answers]);
   const [classId, setClassId] = useState(
     () => (nextLesson(now)?.lesson.group ?? SCHOOL.classes[0]!).id,
   );
@@ -284,8 +340,10 @@ export function HomePortal({
   const coming = useRef<string | null>(null);
   const group = classOf(classId);
   const here = termOf(classId);
-  const gone = marks.gone[classId]!.filter(
-    ({ move }) => !isYear && move?.way === 'to' && move.term === here.id,
+  const left = marks.gone[classId]!;
+  const gone = useMemo(
+    () => (isYear ? [] : left.filter(({ move }) => move?.way === 'to' && move.term === here.id)),
+    [left, isYear, here.id],
   );
   const seating = useSeating(group, saved[classId]!);
   const latestSeating = useRef(seating);
@@ -300,9 +358,11 @@ export function HomePortal({
   /** The history that is open, of the whole class or of something in it, and the one it came from. */
   const [past, setPast] = useState<readonly HistoryOf[]>([]);
   const openPast = (of: HistoryOf) => setPast([of]);
-  const showVersions = (student: Student, part: Part) => openPast({ student, part });
+  const showVersions = (student: Pick<Student, 'id' | 'name'>, part: Part) =>
+    openPast({ student, part });
   /** The column open to change, or a new activity. */
   const [changing, setChanging] = useState<{ part?: Part } | null>(null);
+  const lesson = useLesson();
   const assistant = useAssistant({
     grades: saved,
     group,
@@ -337,7 +397,9 @@ export function HomePortal({
       else go(to.page);
     },
     onSave: setMarks,
+    onSaveMany: marks.setManyMarks,
     onParts: setParts,
+    lesson,
     student: studentId,
     onNear: ({ room }) => bringRoom(phone, room),
     seating: seating.arrangement,
@@ -451,15 +513,20 @@ export function HomePortal({
   const students = grades[group.id]!;
   const classes = classesBeside(group);
   const current = currentLesson(now)?.group.id;
-  const typedPart =
-    phone && tab === 'notas' && takesGrades(here, group)
-      ? [...here.parts, here.parallel].find((item) => item?.id === oneByOne)
-      : undefined;
+  const typedPart = typedOf(phone && tab === 'notas', here, group, oneByOne);
   const typing = typedPart !== undefined;
   const hasRobot = !typing && SCHOOL.assistant.on;
   const besideRoom = !phone && ['sala', 'notas'].includes(tab);
   /** The day and the week are of every class. */
-  const isOfClass = !['hoje', 'semana', 'calendario', 'nuvem', 'escola', 'resposta'].includes(tab);
+  const isOfClass = ![
+    'hoje',
+    'semana',
+    'calendario',
+    'nuvem',
+    'escola',
+    'resposta',
+    'folha',
+  ].includes(tab);
 
   /** The page is of another class: from its room, the camera goes over the school to the other. */
   const showClass = (id: string, page: Tab = tab) => {
@@ -535,6 +602,7 @@ export function HomePortal({
   const listed = [students, gone].find((list) => list.some(({ id }) => id === openId));
   const student = listed?.find(({ id }) => id === openId);
   /** On a phone it is over the whole page, the robot's box too. */
+  const isOverSheet = isOnSheet(tab, lesson);
   const isOverCard = phone && !typing && student !== undefined && !past.length && changing === null;
   const studentPanel = student ? (
     <StudentCards
@@ -596,7 +664,11 @@ export function HomePortal({
     tell,
   );
   const finder = (
-    <Finder grades={grades} onClass={(id) => openClassroom(id)} onStudent={openStudent} />
+    <Finder
+      onFind={(wanted) => find(wanted, grades)}
+      onClass={(id) => openClassroom(id)}
+      onStudent={openStudent}
+    />
   );
 
   const stopFlight = useRef(flight.stop);
@@ -629,7 +701,9 @@ export function HomePortal({
     seating: seating.seating,
   };
   const savingIn = (takesAny: boolean) => (
-    <Saving state={saving} isClosed={!takesAny} onComeIn={marks.comeIn} />
+    <WithAnswers read={(now) => now}>
+      {(now) => <Saving state={now} isClosed={!takesAny} onComeIn={marks.comeIn} />}
+    </WithAnswers>
   );
   /** The school is of its own (`flight.school`), and over the room's page while it flies. */
   const pageNow = () => {
@@ -651,6 +725,8 @@ export function HomePortal({
             onStudent={openStudent}
           />
         );
+      case 'folha':
+        return <LessonPage lesson={lesson} onAsk={assistant.askLesson} onClose={pageBack} />;
       case 'resposta':
         return (
           <LivingPage
@@ -667,7 +743,6 @@ export function HomePortal({
       case 'sala':
         return (
           <ClassroomPage
-            key={here.name}
             {...shared}
             when={whenOf(classId, now)}
             lens={lens}
@@ -728,7 +803,7 @@ export function HomePortal({
             onUndo={undoHere}
             onPart={(chosen) => setChanging({ part: chosen })}
             gone={gone}
-            onSettle={saving.kind === 'saved' ? (id) => void marks.settle(classId, id) : undefined}
+            onSettle={(id) => void marks.settle(classId, id)}
             saving={savingIn(takes)}
             shown={shownHere}
           />
@@ -803,7 +878,7 @@ export function HomePortal({
     onAlmost: () => almost && void assistant.ask(almost.text, { action: almost.action }),
   });
   return (
-    <Answers value={saving}>
+    <Answers value={answers}>
       <div
         ref={root}
         className="tp-app tr"
@@ -813,6 +888,7 @@ export function HomePortal({
         data-leaving={flight.isLeaving}
         data-typing={typing}
         data-robot={hasRobot}
+        data-covered={isOverCard}
         style={toneOf(group.subject)}
         onContextMenu={pageMenu.onContextMenu}
       >
@@ -822,13 +898,17 @@ export function HomePortal({
               <MainBar
                 tab={tab}
                 phone={phone}
-                saving={saving}
+                notices={SCHOOL.notices}
                 onComeIn={marks.comeIn}
                 onYear={async (year) => (await marks.finish()) && openYear(year)}
                 onLeave={async () => (await marks.finish()) && onLeave()}
               >
-                {finder}
-                {terms}
+                {phone ? null : (
+                  <>
+                    {finder}
+                    {terms}
+                  </>
+                )}
               </MainBar>
               <ClassBar
                 tab={tab}
@@ -847,8 +927,12 @@ export function HomePortal({
           )}
         </header>
 
-        <StuckGrades items={saving.stuck} nameOf={placeName} onDecide={marks.decide} />
-        <Told told={told} onClose={() => setTold(null)} />
+        <Alerts
+          told={told}
+          nameOf={placeName}
+          onDecide={marks.decide}
+          onClose={() => setTold(null)}
+        />
         <main>
           {pageNow()}
           {flight.school}
@@ -874,24 +958,23 @@ export function HomePortal({
             grades={grades}
             examples={examples}
             tips={tips}
-            isInCorner={isOverFile || isOverCard}
+            isInCorner={isOverFile || isOverCard || isOverSheet}
             isOverCard={isOverCard}
           />
         ) : null}
-        {phone && !typing && !isOverFile ? (
+        {phone && !typing && !isOverFile && !isOverSheet ? (
           <nav className="tp-bar" aria-label="Páginas">
             <Tabs tab={tab} short />
           </nav>
         ) : null}
         <StudentDrawer
+          panel={studentPanel}
           isOpen={!besideRoom && !typing && studentPanel !== null}
           student={openId}
           phone={phone}
           hasRobot={hasRobot}
           onClose={() => setStudentId(null)}
-        >
-          {studentPanel}
-        </StudentDrawer>
+        />
       </div>
     </Answers>
   );

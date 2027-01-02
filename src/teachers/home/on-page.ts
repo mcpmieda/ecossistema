@@ -33,6 +33,8 @@ export const PAGE_LINES: Readonly<Record<string, string>> = {
   calendario:
     'Este é o calendário do ano: feriados, recessos, sábados letivos e as suas atividades.',
   nuvem: 'Esta é a sua Nuvem: os seus arquivos da escola, guardados no OneDrive.',
+  folha:
+    'Esta é a folha do que eu escrevo para a sua aula. Peça mudanças falando, ou toque no texto para mudar você mesmo.',
   escola: 'Esta é a escola em 3D, com a sala de cada turma sua. Toque numa para entrar.',
 };
 

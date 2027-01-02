@@ -1,4 +1,4 @@
-import { aloudTextV1, type AloudV1 } from '../../../../shared/teachers/aloud-v1';
+import { ALOUD_MOST_V1, numberAloudV1 } from '../../../../shared/teachers/aloud-v1';
 import type { Heard, LiveEars } from '../live/ears';
 import { orderIn } from '../live/orders';
 import { isYes } from '../live/take';
@@ -11,25 +11,82 @@ import { aloudOrderIn, wordsIn } from './orders';
  * the words of it, in their order. Anything else is of whoever speaks to it, and then it is quiet and listens.
  */
 /** "Quer que eu lance?" heard as "quer que eu lança" is no order to do it, as "lança" is, alone. */
-const ASKED: Readonly<Record<string, readonly string[]>> = { lance: ['lanca'], faca: ['faz'] };
+const ASKED: Readonly<Record<string, readonly string[]>> = {
+  lance: ['lanca'],
+  faca: ['faz'],
+  troque: ['troca'],
+  tire: ['tira'],
+  marque: ['marca'],
+  ponha: ['poe'],
+};
 const ORDERS = new Set(Object.values(ASKED).flat());
 /** A phrase as it may come back: each of its words, in order, with the other ways a microphone writes it. */
 export type Echo = readonly (readonly string[])[];
-export function echoOf(phrase: AloudV1, isBrief = false): Echo {
-  const words = wordsIn(aloudTextV1(phrase, isBrief))
-    .split(' ')
-    .map((word) => [word]);
-  if ('many' in phrase) words[isBrief ? 0 : 1]!.push(String(phrase.many));
-  if ('at' in phrase) {
-    const [hour, minute] = [Math.floor(phrase.at / 60), phrase.at % 60];
-    const [year, letter] = wordsIn([...phrase.class].join(' ')).split(' ') as [string, string];
-    words[0]!.push(year, `${year}${letter}`);
-    words[1]!.push(letter);
-    // After the class, the day and "às".
-    words[3 + phrase.day.split(' ').length]!.push(`${hour}`, `${hour}h`, `${hour}h${minute}`);
-    words.at(-1)!.push(`${minute}`);
+const YEARS = ['sexto', 'setimo', 'oitavo', 'nono'];
+const LETTERS = ['a', 'be', 'ce', 'de', 'e', 'efe', 'ge', 'aga'];
+const ORDINALS = ['primeiro', 'segundo', 'terceiro'];
+/** Each number in words, as the robot says it, with its digits. */
+let numbers: ReadonlyMap<string, number> | undefined;
+const numbersNow = () =>
+  (numbers ??= new Map(
+    Array.from({ length: ALOUD_MOST_V1 + 1 }, (_, many) =>
+      [false, true].map((isShe) => [wordsIn(numberAloudV1(many, isShe)), many] as const),
+    ).flat(),
+  ));
+/** "Cinquenta e seis" has three words, and "novecentos e noventa e nove" five. */
+const LONGEST = 5;
+/** The number that begins at a word, and its last word. */
+function numberAt(words: readonly string[], at: number): { many: number; last: number } | null {
+  for (let length = Math.min(LONGEST, words.length - at); length > 0; length -= 1) {
+    const many = numbersNow().get(words.slice(at, at + length).join(' '));
+    if (many !== undefined) return { many, last: at + length - 1 };
   }
-  return words.map((ways) => [...ways, ...(ASKED[ways[0]!] ?? [])]);
+  return null;
+}
+/** What is written in one piece is of the last of its words: "7D", "56", "9h15" and "7,5". */
+type Written = { at: number; as: string[] };
+/** A class, or a number with what goes with it, when one begins at a word. */
+function writtenAt(words: readonly string[], at: number): Written[] {
+  const year = YEARS.indexOf(words[at]!);
+  const letter = 'abcdefgh'[LETTERS.indexOf(words[at + 1] ?? '')];
+  if (year >= 0 && letter)
+    return [
+      { at, as: [`${year + 6}`] },
+      { at: at + 1, as: [letter, `${year + 6}${letter}`] },
+    ];
+  const order = ORDINALS.indexOf(words[at]!);
+  if (order >= 0) return [{ at, as: [`${order + 1}`] }];
+  const number = numberAt(words, at);
+  if (!number) return [];
+  const { many, last } = number;
+  const own: Written = { at: last, as: [`${many}`, `${many}h`] };
+  const tie = words[last + 1];
+  if (tie === 'e' && words[last + 2] === 'meio')
+    return [own, { at: last + 2, as: ['5', `${many} 5`] }];
+  const next = tie === 'e' || tie === 'virgula' ? numberAt(words, last + 2) : null;
+  if (!next) return [own];
+  // "Zero cinco", of 7,05.
+  const late = next.many === 0 ? numberAt(words, next.last + 1) : null;
+  const part = late ? `0${late.many}` : `${next.many}`;
+  const more = [part, `${many} ${part}`, `${many}h${part}`];
+  return [own, { at: (late ?? next).last, as: more }];
+}
+/** What is said, as it is heard. A word with more than one way, as of a class, of a number or of who `isName`, may be said
+ * by anybody too. */
+export function echoOf(text: string, isName: (word: string) => boolean = () => false): Echo {
+  const words = wordsIn(text).split(' ');
+  const ways = words.map((word) => [word, ...(ASKED[word] ?? []), ...(isName(word) ? [word] : [])]);
+  /** Where what is written in one piece ends. */
+  let until = 0;
+  for (const [at, word] of words.entries()) {
+    const written = at < until ? [] : writtenAt(words, at);
+    const last = written.at(-1);
+    if (!last) continue;
+    for (const { at: of, as } of written) ways[of]!.push(...as);
+    ways[at]!.push(word);
+    until = last.at + 1;
+  }
+  return ways;
 }
 /** A longer word may be written nearly as it is: "escola", of "escolha". */
 const LONG = 4;
@@ -70,9 +127,13 @@ export function withoutEcho(heard: string, echo: Echo, isOver: boolean): string 
   };
   /** "Escolha", before what somebody says over it. The class that a lesson begins with may be said by anybody. */
   const isOpening = first.length >= LONG && echo[0]!.length === 1 && isOf(first, echo[0]!);
+  /** "O Davi" and "o 7", before what somebody says of them. */
+  const isOfSomebody =
+    /^(?:[oa]|d[oa])$/u.test(first) &&
+    echo.some((ways) => ways.length > 1 && ways.includes(plain[1] ?? ''));
   const isNow = (length: number): boolean => {
     if (length === words.length) return length > 1 || !ORDERS.has(first);
-    return isFirst && (length > 1 || isOpening);
+    return isFirst && (length > 1 ? length > 2 || !isOfSomebody : isOpening);
   };
   let its = words.length;
   for (; its; its -= 1) {
@@ -90,14 +151,12 @@ export function withoutEcho(heard: string, echo: Echo, isOver: boolean): string 
 const STANDS_MS = 400;
 /** The most that is kept of what was taken for its voice. */
 const MOST = 3;
-/** What the robot says, or has just said, and whether all of it. What is heard may begin with a request of the `past`, and
- * with what was `given` already of this one, which the robot answers before it is known to be over. */
-type Said = { echo: Echo; isOver: boolean; past: string; given: string };
+/** What the robot says, or has just said, and whether all of it. What is heard may begin with what was `taken` already, as
+ * it was heard, with the robot in the middle of it; of that, `given` is of this same request, which the robot answers
+ * before it is known to be over. */
+type Said = { echo: Echo; isOver: boolean; taken: string; given: string };
 /** What is new in what was heard. */
-const newIn = (heard: string, { past, given }: Said): string => {
-  const now = since(heard, past) ?? heard;
-  return since(now, given) ?? now;
-};
+const newIn = (heard: string, { taken }: Said): string => since(heard, taken) ?? heard;
 /** And what of it is not of the robot. */
 const leftIn = (heard: string, said: Said): string => {
   const now = newIn(heard, said);
@@ -114,12 +173,16 @@ export function earsBeside(ears: LiveEars, mouth: Mouth): LiveEars {
   let timer = 0;
   /** What was taken for its voice since the last request. */
   let dropped: readonly string[] = [];
-  /** Of what is heard, what is of requests that are over, and what was given of this one. */
+  /** Something new was heard while it spoke: its voice did not take the sound from the microphone. */
+  let hears = false;
+  /** Of what is heard, what is of requests that are over, and what was taken until now; and what was given of this one. */
   let past = '';
+  let taken = '';
   let given = '';
 
-  const give = (heard: Heard) => {
+  const give = (heard: Heard, whole = heard.text) => {
     given = heard.text;
+    taken = whole;
     told.heard({ ...heard, dropped });
   };
   const drop = ({ text }: Heard) => {
@@ -133,13 +196,13 @@ export function earsBeside(ears: LiveEars, mouth: Mouth): LiveEars {
   };
   const begin = () => {
     late = null;
-    [past, given] = ['', ''];
+    [past, taken, given] = ['', '', ''];
     ears.next();
   };
   /** Of what was heard, what is not of the robot. */
   const after = (heard: Heard) => {
     const echo = mouth.echo();
-    late ??= echo && { echo, isOver: true, past, given: '' };
+    late ??= echo && { echo, isOver: true, taken: past, given: '' };
     if (!late) return give(heard);
     const its = late;
     const own = (text: string) => {
@@ -148,14 +211,17 @@ export function earsBeside(ears: LiveEars, mouth: Mouth): LiveEars {
     };
     // What picks one of what is asked on the page is an answer, also in the words of the question.
     const text = own(heard.text) || (mouth.isAnswer(heard.text) ? heard.text : '');
-    if (text) return give({ ...heard, text, others: heard.others.map(own).filter(Boolean) });
+    const others = heard.others.map(own).filter(Boolean);
+    if (text) return give({ ...heard, text, others }, heard.text);
     // Only its own words until now, which may be the first ones of a request too: what comes will tell. What was given
     // before is taken back.
     drop(heard);
-    if (given) give({ ...heard, text, others: [] });
+    if (given) give({ ...heard, text, others: [] }, its.taken);
   };
   const during = (heard: Heard, echo: Echo) => {
-    const said = { echo, isOver: false, past, given };
+    const said = { echo, isOver: false, taken, given };
+    // What was asked comes again when it is over, also to who hears nothing more.
+    hears ||= newIn(heard.text, said) !== '';
     const own = leftIn(heard.text, said);
     const isHushed = [heard.text, own, ...heard.others].some(
       (one) => aloudOrderIn(one, 'speaking', true) === 'hush',
@@ -185,11 +251,12 @@ export function earsBeside(ears: LiveEars, mouth: Mouth): LiveEars {
     const echo = mouth.echo();
     forget();
     if (heard && echo) {
-      late = { echo, isOver: false, past, given };
+      late = { echo, isOver: false, taken, given };
       told.voice();
       after(heard);
     } else begin();
-    ears.awake?.();
+    ears.awake?.(!hears);
+    hears = false;
   };
   return {
     ...ears,
@@ -197,7 +264,7 @@ export function earsBeside(ears: LiveEars, mouth: Mouth): LiveEars {
       if (given) dropped = [];
       if (!over) return begin();
       // What is being said over its voice is of the next one, and goes on.
-      [past, given] = [`${past} ${given}`.trim(), ''];
+      [past, given] = [taken, ''];
     },
     stop: () => {
       forget();

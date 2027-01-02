@@ -1,3 +1,5 @@
+import type { AloudOwnV1 } from './aloud-v1';
+import type { LessonKindV1 } from './lesson-sheet-v1';
 import type { MomentV1 } from './moment-v1';
 import type { PaperEndV1 } from './paper-v1';
 
@@ -119,6 +121,10 @@ export type AssistantActionV1 =
       all: boolean;
       except: string[];
       doubt: string;
+      /** The same grade (`rest`) in several classes at once: which of them, or "todas" for all of the teacher's. */
+      classes?: string[];
+      /** Only by its whole name: the teacher said which of two it is. */
+      exact?: boolean;
     }
   /** A new activity, or what changes in the one that waits on the page for the teacher's yes. The days are
    * 'AAAA-MM-DD', and one alone is the whole period. The name "apagar" takes the one there is out, and the `ideas`
@@ -141,7 +147,17 @@ export type AssistantActionV1 =
   | { do: 'book'; wish: string; day: number; class: string; gives: boolean }
   | {
       do: 'open';
-      page: '' | 'hoje' | 'sala' | 'mapa' | 'notas' | 'semana' | 'calendario' | 'nuvem' | 'escola';
+      page:
+        | ''
+        | 'hoje'
+        | 'sala'
+        | 'mapa'
+        | 'notas'
+        | 'semana'
+        | 'calendario'
+        | 'nuvem'
+        | 'escola'
+        | 'folha';
       class: string;
       /** The final recovery is the fourth, and the whole year the fifth. */
       term: number;
@@ -153,6 +169,9 @@ export type AssistantActionV1 =
   | { do: 'move'; to: 'down' | 'up' | 'start' | 'end' | 'back' | 'close'; little: boolean }
   /** A button that only opens or shows something, by its name. */
   | { do: 'press'; button: 'historico' | 'sorteio' | 'umporum' | 'avisos' }
+  /** What was asked is to be written for a lesson, of this kind; without one, it changes the sheet that is there. The
+   * `doubt` is whether it is that or the column of a grade: the page asks. */
+  | { do: 'lesson'; of: '' | LessonKindV1 | 'doubt' }
   /** The yes to what waits for it on the page, and the no. */
   | { do: 'save' }
   | { do: 'drop' }
@@ -218,11 +237,13 @@ export type AssistantCallV1 = {
  * school's with the month. They are `ending` from nine in ten on: before it nobody is told. */
 export type AsksLeftV1 = { many: number; until: 'day' | 'month'; ending: boolean };
 export type AssistantAnswerV1 =
-  /** What is to be done, one after the other, or its last `line`. What it `cost` is in millionths of a dollar. */
+  /** What is to be done, one after the other, or its last `line`. What it `cost` is in millionths of a dollar, and `aloud`
+   * what may be said of the line, or of the last of the calls. */
   | {
       state: 'read';
       calls: readonly AssistantCallV1[];
       line: string;
+      aloud?: AloudOwnV1;
       thread: string;
       left: AsksLeftV1;
       cost: number;

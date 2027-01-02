@@ -27,7 +27,7 @@ const SHOWN: Readonly<Record<string, string>> = {
   wav: 'audio/wav',
 };
 /** Read by the page's own script, and never opened as a page. */
-const DOWNLOAD = 'application/octet-stream';
+export const DOWNLOAD_V1 = 'application/octet-stream';
 const endOf = (name: string) => name.toLowerCase().split('.').at(-1)!;
 
 /** What is asked of a file: the whole of it (`file`, the only one that is saved), to be shown, as a PDF or as a
@@ -35,7 +35,7 @@ const endOf = (name: string) => name.toLowerCase().split('.').at(-1)!;
 export const CLOUD_VIEWS_V1 = ['file', 'show', 'pdf', 'picture', 'zip'] as const;
 export type CloudViewV1 = (typeof CLOUD_VIEWS_V1)[number];
 
-function answerV1(
+export function answerV1(
   {
     status = 200,
     headers,
@@ -73,10 +73,18 @@ async function viewV1(
   }
   if (how === 'pdf') {
     if (size > CLOUD_PDF_BYTES_V1) throw new CloudRefusedV1('too-large');
-    return answerV1(await drive.asPdf(id), { type: DOWNLOAD, name: `${name}.pdf`, isSaved: true });
+    return answerV1(await drive.asPdf(id), {
+      type: DOWNLOAD_V1,
+      name: `${name}.pdf`,
+      isSaved: true,
+    });
   }
   const type = how === 'show' ? SHOWN[endOf(name)] : undefined;
-  return answerV1(await drive.open(item, range), { type: type ?? DOWNLOAD, name, isSaved: !type });
+  return answerV1(await drive.open(item, range), {
+    type: type ?? DOWNLOAD_V1,
+    name,
+    isSaved: !type,
+  });
 }
 
 export function openFileV1(

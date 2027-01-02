@@ -6,6 +6,7 @@ import { subjectName } from '../../subjects';
 import { studentsInDay, Unread, type Known } from '../answers';
 import { isOfCalendar } from '../calendar-said';
 import { hear, listener, NAMED } from '../hearing';
+import { lessonIn } from '../lesson/said';
 import { isMoving, moveIn } from '../moves';
 import { workIn } from '../new-work/reading';
 import { toldOnScreen } from '../on-screen';
@@ -23,19 +24,32 @@ import { plainly, setOf } from '../wordings';
  */
 type Talk = { last: AssistantActionV1 | null; isGoingOn: boolean; isNobody: boolean };
 /** How the page was when the request was made. */
-export type Then = { known: Known; page: string; talk: Talk };
+export type Then = {
+  known: Known;
+  page: string;
+  talk: Talk;
+  /** What the things of the folder that was open are called: a word of theirs is no word to be learnt. */
+  names?: readonly string[];
+};
 export type Why = NonNullable<MomentV1['read']>;
 
 const bare = (text: string) =>
   plainV1(text)
     .replace(/[^a-z\d]+/gu, ' ')
     .trim();
+/** What is known by its words alone. */
+function atOnce(text: string, known: Known): ActV1 | null {
+  const wanted = bare(fluent(text));
+  const isOfSomebody = () => listener(known, false).listen(text).said.masked.includes('{');
+  if (moveIn(wanted, isOfSomebody)) return 'move';
+  if (pressIn(wanted)) return 'press';
+  return lessonIn(text) && 'lesson';
+}
 /** What the page does with a request by itself; null when it does not know. */
 export function actIn(text: string, { known, page, talk }: Then): ActV1 | null {
+  const first = atOnce(text, known);
+  if (first) return first;
   const said = fluent(text);
-  const isOfSomebody = () => listener(known, false).listen(text).said.masked.includes('{');
-  if (moveIn(bare(said), isOfSomebody)) return 'move';
-  if (pressIn(bare(said))) return 'press';
   if (studentsInDay(said, known) ?? (known.seen && toldOnScreen(said, known.seen))) return 'say';
   const work = workIn([text], known, known.work ?? null);
   if (work) return work.do;
@@ -67,7 +81,7 @@ const OF_THE_REST = setOf(
   projeto projetor video horario horarios reservou reservado reservei livre livres usar consegui cancelei
   grava gravar salva salvar desfaz desfazer apaga apagar exclui excluir arquivo arquivos pasta pastas foto fotos
   voz zero site portal aprende ensina ensinar ensino porao andar desco subo alem dinamica pedir perguntar
-  toda inteira certo beleza joia criou ouvindo escutando tabela planilha desenha desenhar`,
+  toda inteira compara comparar comparacao diferenca lado certo beleza joia criou ouvindo escutando tabela planilha desenha desenhar`,
 );
 /** Every word of the names of the assessments and the subjects. */
 const ofTheSchool = ({ termOf, group }: Known) =>
@@ -148,7 +162,8 @@ export async function whyNot(text: string, then: Then, signal: AbortSignal): Pro
   );
   const rest = () => Promise.race([idle(), stopped]);
   await rest();
-  const unknown = unknownIn(text, then.known);
+  const ofFiles = new Set(bare((then.names ?? []).join(' ')).split(' '));
+  const unknown = unknownIn(text, then.known).filter((word) => !ofFiles.has(bare(word)));
   const { said } = listener(then.known, false).listen(text);
   const why: Why = { as: null, extra: null, unknown, several: said.isOfSeveral };
   const words = text.trim().split(/\s+/u);

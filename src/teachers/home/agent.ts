@@ -5,6 +5,7 @@ import {
   type AssistantRequestV1,
   type AssistantStepV1,
 } from '../../../shared/teachers/assistant-v1';
+import type { AloudOwnV1 } from '../../../shared/teachers/aloud-v1';
 import { askClaude, stepClaude } from '../server';
 import { isSent, putsIn } from './touch/hand';
 import { toldTouch, touchablesNow, type Touchable } from './touch/screen';
@@ -20,7 +21,7 @@ export type Hands = {
    * without, it is only for Claude to know. */
   does: (
     action: AssistantActionV1,
-    how: { screen: readonly Touchable[]; isLast: boolean; line: string },
+    how: { screen: readonly Touchable[]; isLast: boolean; line: string; aloud?: AloudOwnV1 },
   ) => Promise<DoneOne>;
   /** What is in sight, as it is told with every request. */
   sight: () => readonly string[];
@@ -57,6 +58,7 @@ const DOING: Readonly<Partial<Record<AssistantActionV1['do'], string>>> = {
   lessons: 'Olhando as suas aulas',
   rooms: 'Olhando as salas',
   look: 'Lendo a tela',
+  lesson: 'Escrevendo',
   open: 'Abrindo a página',
   touch: 'Mexendo na tela',
   grade: 'Preparando as notas',
@@ -68,6 +70,9 @@ const DOING: Readonly<Partial<Record<AssistantActionV1['do'], string>>> = {
   undo: 'Desfazendo',
 };
 const THINKS = 'Vendo o que falta';
+/** With nothing to save there is no other way to do it, and what is written for a lesson only stops when the teacher stops
+ * it, or for what the page tells by itself. */
+const NO_OTHER_WAY: ReadonlySet<AssistantActionV1['do']> = new Set(['save', 'lesson']);
 
 /** One request being done: what Claude knows of the page, and what was done of it already. */
 class Run {
@@ -94,7 +99,7 @@ class Run {
       if (signal.aborted) return null;
       if (last.state !== 'read') return { last, line: null, cost };
       cost += last.cost;
-      const step = last.calls.length ? await this.does(last.calls) : this.says(last.line);
+      const step = last.calls.length ? await this.does(last) : this.says(last.line);
       if (signal.aborted) return null;
       if (!step) return { last, line: last.calls.length ? null : last.line, cost };
       this.hands.onStep(THINKS);
@@ -108,27 +113,37 @@ class Run {
     return { came: [], touch: [] };
   }
   /** What came of the calls, for Claude to go on; null when the request ends there. */
-  private async does(calls: readonly AssistantCallV1[]): Promise<Step | null> {
+  private async does({
+    calls,
+    aloud,
+  }: {
+    calls: readonly AssistantCallV1[];
+    aloud?: AloudOwnV1;
+  }): Promise<Step | null> {
     this.answers += calls.filter(({ action }) => ANSWERS.has(action.do)).length;
     const came: Step['came'][number][] = [];
     for (const [at, call] of calls.entries()) {
       const isLast = call.ends && at === calls.length - 1 && this.answers < 2;
-      const { isDone, told, asks } = await this.doesOne(call, isLast);
-      // With nothing to save, there is no other way to do it.
-      const isOver = isLast && (isDone || call.action.do === 'save');
+      const { isDone, told, asks } = await this.doesOne(call, isLast, aloud);
+      const isFinal = NO_OTHER_WAY.has(call.action.do) && told !== NOT_YET;
+      const isOver = isLast && (isDone || isFinal);
       if (this.signal.aborted || asks || isOver) return null;
       came.push({ id: call.id, told: told.slice(0, TOLD_MOST_V1), isDone });
       if (!isDone) break;
     }
     return { came, touch: this.now() };
   }
-  private async doesOne({ action, line }: AssistantCallV1, isLast: boolean): Promise<DoneOne> {
+  private async doesOne(
+    { action, line }: AssistantCallV1,
+    isLast: boolean,
+    aloud: AloudOwnV1 | undefined,
+  ): Promise<DoneOne> {
     const { hands, screen } = this;
     const touched = action.do === 'touch' ? screen[action.n - 1] : undefined;
     if (this.isPrepared && (action.do === 'save' || (touched && putsIn(touched))))
       return { isDone: false, told: NOT_YET };
     hands.onStep(DOING[action.do] ?? THINKS);
-    const done = await hands.does(action, { screen, isLast, line });
+    const done = await hands.does(action, { screen, isLast, line, ...(isLast && { aloud }) });
     this.isPrepared ||= done.isDone && PREPARES.has(action.do);
     return done;
   }

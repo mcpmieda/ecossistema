@@ -56,6 +56,13 @@ const momentSchemaV1 = z
           .nullable(),
         window: z.enum(WINDOWS_V1).nullable(),
         file: some(8).nullable(),
+        folder: z
+          .object({
+            deep: z.number().int().min(0).max(99),
+            many: z.number().int().min(0).max(99_999),
+          })
+          .strict()
+          .nullish(),
         waits: z.enum(WAITS_V1).nullable(),
       })
       .strict(),

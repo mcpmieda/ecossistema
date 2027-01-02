@@ -31,6 +31,8 @@ export type DriveChangeV1 =
   | { readonly kind: 'change'; id: string; tag: string; name?: string; into?: string }
   | { readonly kind: 'copy'; id: string; into: string }
   | { readonly kind: 'remove'; id: string; tag: string }
+  /** Out of the drive at once, without going to any bin: only for what the portal itself made. */
+  | { readonly kind: 'erase'; id: string }
   | { readonly kind: 'version'; id: string; version: string };
 export type DriveResultV1 =
   | {
@@ -72,6 +74,8 @@ export interface TeachersDriveV1 {
   /** A picture of each of these, by its id, this large at most; nothing for what has none. */
   pictures(ids: readonly string[], size: 'small' | 'large'): Promise<Map<string, PicturedV1>>;
   versions(id: string): Promise<CloudVersionV1[]>;
+  /** What was in it in one of before, and not in the last one. */
+  openVersion(id: string, version: string): Promise<Response>;
   /** Who each of these is shared with. */
   sharedWith(ids: readonly string[]): Promise<SharingV1[]>;
   /** What there is in the whole drive or, from where it went last time, what changed since; null when Microsoft does not
@@ -439,6 +443,8 @@ export function graphDriveV1(app: GraphAppEnvV1, siteId: string): TeachersDriveV
                 url: to(change.id),
                 headers: { 'If-Match': change.tag },
               };
+            case 'erase':
+              return { method: 'POST', url: `${to(change.id)}/permanentDelete` };
             case 'version':
               return {
                 method: 'POST',
@@ -498,6 +504,8 @@ export function graphDriveV1(app: GraphAppEnvV1, siteId: string): TeachersDriveV
     async open(item, range) {
       return throughV1(`${await atV1(item.id)}/content`, range);
     },
+    openVersion: async (id, version) =>
+      throughV1(`${await atV1(id)}/versions/${encodeURIComponent(version)}/content`),
     asPdf: async (id) => throughV1(`${await atV1(id)}/content?format=pdf`),
     async pictures(ids, size) {
       const wanted = size === 'small' ? 'medium' : 'c1600x1600';

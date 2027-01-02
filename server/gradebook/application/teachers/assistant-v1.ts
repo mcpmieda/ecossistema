@@ -10,6 +10,7 @@ import {
   type AssistantRequestV1,
   type AssistantStepV1,
 } from '../../../../shared/teachers/assistant-v1';
+import { LESSON_KINDS_V1 } from '../../../../shared/teachers/lesson-sheet-v1';
 import { maskerV1, PRIVATE_V1, plainV1, REFS_V1 } from '../../../../shared/teachers/names-v1';
 import { inDigitsV1 } from '../../../../shared/teachers/numbers-v1';
 import type {
@@ -17,6 +18,7 @@ import type {
   GradebookPostgresTransactionV1,
 } from '../../persistence/postgres/postgres-database-v1';
 import { IN_CLASSROOM_SQL_V1, MINE_SQL_V1, shiftOfV1, yesV1 } from './agenda-v1';
+import { ownWordsV1, sealWordsV1 } from './aloud-own-words-v1';
 import { goOnAskingV1, payAskV1, takeAskV1 } from './asks-v1';
 import { RULES_V1 } from './assistant-rules-v1';
 import { actionSchemaV1, callV1, toolsV1 } from './assistant-tools-v1';
@@ -35,7 +37,7 @@ type Row = Record<string, unknown>;
 /** What each model costs is in US$ for a million tokens, which is also millionths of a dollar for each
  * one; `again` is of what it has read in the last minutes. A request declined by a safety check goes to
  * another model by itself where that exists. */
-const MODELS = {
+export const MODELS = {
   opus: { id: 'claude-opus-5-6', input: 4, again: 0.2, output: 20, fallbacks: 'default' },
   sonnet: { id: 'claude-sonnet-5-6', input: 2, again: 0.1, output: 10, fallbacks: 'default' },
   haiku: { id: 'claude-haiku-5-5', input: 0.1, again: 0.01, output: 0.5 },
@@ -47,6 +49,25 @@ const TOO_LONG_MS = 20_000;
 /** As many times as Claude is asked for one request, and for how long: after that it says what it has. */
 const ROUNDS = 6;
 const LONGEST_MS = 25_000;
+/** What was used of a model, in millionths of a dollar. */
+export const microsOfV1 = (
+  { input, again, output }: Record<'input' | 'again' | 'output', number>,
+  usage: {
+    input_tokens: number;
+    output_tokens: number;
+    cache_creation_input_tokens?: number | null;
+    cache_read_input_tokens?: number | null;
+    cache_creation?: { ephemeral_5m_input_tokens: number } | null;
+  },
+) => {
+  const kept = usage.cache_creation_input_tokens ?? 0;
+  const minutes = usage.cache_creation?.ephemeral_5m_input_tokens ?? 0;
+  return Math.ceil(
+    (usage.input_tokens + (kept - minutes) * KEPT.hour + minutes * KEPT.minutes) * input +
+      (usage.cache_read_input_tokens ?? 0) * again +
+      usage.output_tokens * output,
+  );
+};
 
 const text = (most: number) => z.string().trim().min(1).max(most);
 export const assistantRequestSchemaV1 = z
@@ -97,6 +118,8 @@ type SchoolV1 = {
   /** The class the request is about, if it is of one, and all of the teacher's. */
   about: number | null;
   own: ReadonlySet<number>;
+  /** What the teacher gives, and to which class. */
+  taught: { id: string; code: string; subject: string }[];
   /** How many study in each class of the school. */
   facts: string[];
 };
@@ -163,14 +186,20 @@ export async function takeTurnV1(
     const of = about === null ? null : (await subjectV1(tx, entry, about)).classId;
     const asks = isNew ? await takeAskV1(tx, person.oid) : await goOnAskingV1(tx, person.oid);
     if ('state' in asks) return asks;
-    const own = await tx.query<Row>(`SELECT DISTINCT turma_id FROM (${MINE_SQL_V1}) m`, [
-      entry.year,
-      entry.offers,
-    ]);
+    const own = await tx.query<Row>(
+      `SELECT m.id,m.turma_id,t.codigo,d.nome AS subject FROM (${MINE_SQL_V1}) m JOIN gradebook.turma t ON t.id=m.turma_id
+      JOIN gradebook.disciplina d ON d.id=m.disciplina_id ORDER BY d.nome,t.codigo`,
+      [entry.year, entry.offers],
+    );
     return {
       ...asks,
       about: of,
       own: new Set(own.map((row) => Number(row.turma_id))),
+      taught: own.map(({ id, codigo, subject }) => ({
+        id: String(id),
+        code: String(codigo),
+        subject: String(subject),
+      })),
       ...(await peopleV1(tx, entry.year)),
     };
   });
@@ -200,15 +229,7 @@ async function claudeV1(
       betas: ['server-side-fallback-2026-07-01'],
       output_config: { effort: 'low' },
     });
-    const { usage } = answer;
-    const kept = usage.cache_creation_input_tokens ?? 0;
-    const minutes = usage.cache_creation?.ephemeral_5m_input_tokens ?? 0;
-    const micros = Math.ceil(
-      (usage.input_tokens + (kept - minutes) * KEPT.hour + minutes * KEPT.minutes) * input +
-        (usage.cache_read_input_tokens ?? 0) * again +
-        usage.output_tokens * output,
-    );
-    return { micros, answer };
+    return { micros: microsOfV1({ input, again, output }, answer.usage), answer };
   } catch (cause) {
     // What failed, and nothing of the request.
     const { status, name } = cause as Error & { status?: number };
@@ -440,12 +461,16 @@ type AskedOfV1 = {
   /** Whose the thread is: who asks, and where. */
   of: string;
   turn: SchoolV1;
+  /** Seals what may be said out loud. */
+  secret: string | undefined;
 };
+/** The sentence that Claude made for the voice, after its last words. */
+const VOICE = /^\s*VOZ:(.*)$/imu;
 /** What comes next in a request: what the page is to do now, or the last words. */
 async function goesOnV1(
-  { database, apiKey, person, of, turn }: AskedOfV1,
+  { database, apiKey, person, of, turn, secret }: AskedOfV1,
   thread: ThreadV1,
-  back: (text: string) => string,
+  { mask, back }: ReturnType<typeof masksOf>,
 ): Promise<AssistantAnswerV1> {
   const code = turn.students.find(({ classId }) => classId === turn.about)?.code;
   const { messages } = thread;
@@ -465,17 +490,33 @@ async function goesOnV1(
     cost += micros;
     return answer;
   };
-  const read = (calls: readonly AssistantCallV1[], line: string, sealed: string) =>
-    ({ state: 'read', calls, line, thread: sealed, left: turn.left, cost }) as const;
+  /** With the first of these `words` that may be said out loud. */
+  const read = async (
+    calls: readonly AssistantCallV1[],
+    line: string,
+    words: readonly string[],
+  ): Promise<AssistantAnswerV1> => {
+    const text =
+      secret && words.map((one) => ownWordsV1(one.trim(), { ...turn, mask })).find(Boolean);
+    return {
+      state: 'read',
+      calls,
+      line: back(line),
+      ...(text && { aloud: await sealWordsV1(text, person, secret) }),
+      thread: await sealThreadV1(apiKey, of, thread),
+      left: turn.left,
+      cost,
+    };
+  };
   const next = async (): Promise<AssistantAnswerV1> => {
     const answer = await ask();
     if (!answer) return { state: 'away' };
     messages.push({ role: 'assistant', content: answer.content });
     if (answer.stop_reason === 'end_turn') {
-      const line = saidIn(answer).trim();
-      return line
-        ? read([], back(line), await sealThreadV1(apiKey, of, thread))
-        : { state: 'away' };
+      const all = saidIn(answer);
+      const line = all.replace(VOICE, '').trim();
+      // When that one may not be said, the beginning of what is read.
+      return line ? read([], line, [VOICE.exec(all)?.[1] ?? '', line]) : { state: 'away' };
     }
     // Cut off or declined, nothing that it asked for is done.
     if (answer.stop_reason !== 'tool_use') return { state: 'away' };
@@ -489,7 +530,8 @@ async function goesOnV1(
       thread.refused[id] = call ? REFUSED.theirs : REFUSED.form;
       return [];
     });
-    if (calls.length) return read(calls, '', await sealThreadV1(apiKey, of, thread));
+    const last = calls.at(-1);
+    if (last) return read(calls, '', [last.action.do === 'ask' ? last.action.line : last.line]);
     messages.push({ role: 'user', content: resultsV1(thread, []) });
     return next();
   };
@@ -523,12 +565,15 @@ export async function askAssistantV1(
   person: PortalPersonV1,
   of: string,
   request: AssistantRequestV1,
+  /** Seals what may be said out loud. */
+  secret?: string,
 ): Promise<AssistantAnswerV1> {
   if (!apiKey) return { state: 'off' };
   const turn = await takeTurnV1(database, person, request.about);
   if ('state' in turn) return turn;
   const former: string[] = [];
-  const { mask, back } = masksOf(turn, request.isSpoken, former);
+  const names = masksOf(turn, request.isSpoken, former);
+  const { mask } = names;
   const said = mask(request.text);
   const earlier = request.before.map(({ asked }) => mask(asked));
   const lines = [
@@ -565,7 +610,7 @@ export async function askAssistantV1(
       },
     ],
   };
-  return goesOnV1({ database, apiKey, person, of, turn }, thread, back);
+  return goesOnV1({ database, apiKey, person, of, turn, secret }, thread, names);
 }
 /** What comes after what the page did. */
 export async function stepAssistantV1(
@@ -574,6 +619,7 @@ export async function stepAssistantV1(
   person: PortalPersonV1,
   of: string,
   { thread: sealed, came, touch }: AssistantStepV1,
+  secret?: string,
 ): Promise<AssistantAnswerV1> {
   if (!apiKey) return { state: 'off' };
   const thread = await openThreadV1(apiKey, of, sealed);
@@ -581,7 +627,8 @@ export async function stepAssistantV1(
   const turn = await takeTurnV1(database, person, thread.about, false);
   if ('state' in turn) return turn;
   // What is on the page is written there, and not heard.
-  const { mask, back } = masksOf(turn, false, thread.former);
+  const names = masksOf(turn, false, thread.former);
+  const { mask } = names;
   const told = came.map((one) => ({ ...one, told: mask(one.told) }));
   const results = resultsV1(thread, told);
   const isSent = results.length === 0;
@@ -595,5 +642,5 @@ export async function stepAssistantV1(
         : []),
     ],
   });
-  return goesOnV1({ database, apiKey, person, of, turn }, thread, back);
+  return goesOnV1({ database, apiKey, person, of, turn, secret }, thread, names);
 }

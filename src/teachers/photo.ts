@@ -21,6 +21,8 @@ export function usePhoto(student: Pick<Student, 'id'>, near = true): string | un
   const { url, subject } = photoOf(student);
   return usePhotoMemoryV1(url, near, subject) ?? undefined;
 }
+/** Whether the photo is here already, or is known not to exist: there is nothing to wait for. */
+export const isPhotoHere = (student: Pick<Student, 'id'>) => isPhotoKnownV1(photoOf(student).url);
 /** Has the photo of every student of the teacher on this device before a list asks for them. The ones it
  * already has are not asked for again. */
 export const bringPhotos = () =>

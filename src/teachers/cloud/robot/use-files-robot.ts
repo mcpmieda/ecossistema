@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import {
   CLOUD_LISTED_V1,
   CLOUD_MINE_V1,
@@ -13,18 +13,32 @@ import {
   type CloudTrailV1,
 } from '../../../../shared/teachers/cloud-v1';
 import { plainV1 } from '../../../../shared/teachers/names-v1';
-import { above, askRobot, isMine, readContent, search, under, whyOf } from '../cloud-server';
+import {
+  above,
+  askReview,
+  askRobot,
+  isMine,
+  readContent,
+  search,
+  under,
+  whyOf,
+} from '../cloud-server';
 import { canEditHere, type Paper } from '../editor/paper';
 import { countText, sizeText, whenText } from '../kinds';
+import { keepPast, lastPast, seePasts, undoPast, type Undone } from '../past';
 import { bringFolder, knownFolder, sorted, type Place, type Sort } from '../use-cloud';
+import { inTurn } from './arranging';
 import { lendHand, type FilesAnswer, type FilesHand } from './hand';
 import {
+  amountText,
   inDocument,
   isOfDocument,
   mayBeOfDocument,
   partOf,
+  questionsOf,
   type DocumentOrder,
 } from './in-document';
+import { mistakesIn, sumOf } from './mistakes';
 import { calledIn, choiceIn } from './names';
 import { isOfFiles, mayBeOfFiles, orderIn, soughtIn, type AtHand } from './orders';
 import {
@@ -35,23 +49,11 @@ import {
   type Seen,
   type Thing,
   type Tools,
-  type Undone,
 } from './steps';
 import { stepsFor } from './steps-of-files';
 import { any } from './ways';
 import { canRead, fitting, isCells, NotReadable, readWords } from './words';
 
-/** What will change in some files, for the teacher to read before saying yes. */
-export type Proposal = {
-  readonly title: string;
-  readonly lines: readonly {
-    readonly id: number;
-    /** The cell, in a workbook. */
-    readonly at?: string;
-    readonly before: string | null;
-    readonly after: string | null;
-  }[];
-};
 export type Files = {
   /** The folder on the page; null in the other places. */
   trail: CloudTrailV1 | null;
@@ -104,7 +106,9 @@ const NOT_SO = new RegExp(
   )}`,
   'u',
 );
-const TOOK_BACK = 'Desfiz: o texto voltou ao que era.';
+/** What the page understands of a document that was read already. */
+const understood = ({ seen, questions }: Paper, text: string, isPending = false) =>
+  inDocument(text, seen, { isPending, questions });
 /** How long a file takes to be over the page. */
 const [OPENS_MS, SOON_MS] = [1500, 50];
 /** For so long after it, what was done is what is put right. */
@@ -114,20 +118,14 @@ const where = (name: string, trail: CloudTrailV1, way: readonly { readonly name:
 
 /** The robot's hand on the files: it understands, does what is simple, asks before the rest, and does it by the same
  * requests as a press. */
-export function useFilesRobot(files: Files): {
-  proposals: readonly Proposal[];
-  drop: () => void;
-} {
+export function useFilesRobot(files: Files): void {
   const now = useRef(files);
   now.current = files;
   const talk = useRef<{ asked: string; said: string }[]>([]);
-  const [proposals, setProposals] = useState<readonly Proposal[]>([]);
 
   useEffect(() => {
     type Cost = Pick<FilesAnswer, 'by' | 'cost'>;
     const FREE: Cost = { by: 'page', cost: 0 };
-    /** How to go back on what was done, the last one at the end. */
-    const past: { at: number; back: () => Promise<Undone> }[] = [];
     /** What the next words are for, when something was asked. */
     let expected: ((text: string) => Queued | null) | null = null;
     /** When the last request was taken. */
@@ -183,9 +181,9 @@ export function useFilesRobot(files: Files): {
       if (!open || !canRead(open.item)) return [];
       const { item, trail } = open;
       if (!canEditHere(item)) return [await readWords(item, () => readContent(trail, 'file'))];
-      const lines = await open.lines();
+      const { lines, questions } = await open.reads();
       const about = { name: item.name, isCells: isCells(item) };
-      const part = partOf(text, lines);
+      const part = partOf(text, lines, questions);
       if (part) return [{ ...about, ...fitting(part, CLOUD_TEXT_V1), isPart: true }];
       return [{ ...about, ...fitting(lines, CLOUD_TEXT_V1) }];
     }
@@ -222,9 +220,16 @@ export function useFilesRobot(files: Files): {
         read,
       });
       if (answer.state !== 'read') throw new NotAnswered(AT_MOST[answer.state]);
-      const { orders, more, cost, isWhole } = answer;
+      const { more, cost, isWhole } = answer;
+      const orders = inTurn(answer.orders);
       const isOnly = orders.filter((order) => order.do === 'write').length === 1;
-      return { queue: orders.map((order) => ({ order, seen, isOnly })), more, cost, isWhole };
+      const after = read.length ? read.map(({ name }) => name) : undefined;
+      return {
+        queue: orders.map((order) => ({ order, seen, isOnly, after })),
+        more,
+        cost,
+        isWhole,
+      };
     }
     /** As `round`, with why not as a line to be told. */
     const safely = async (work: () => Promise<Round & Pick<Plan, 'read'>>) => {
@@ -236,7 +241,6 @@ export function useFilesRobot(files: Files): {
       }
     };
 
-    const propose = (one: Proposal) => setProposals((was) => [...was, one]);
     /** What is written in one of the list, or why not, by its name. */
     async function wordsOfOne(
       { item, from }: Thing,
@@ -280,12 +284,9 @@ export function useFilesRobot(files: Files): {
         onStep: (line) => onStep?.(line),
         stepOf: stepsFor({
           now,
-          text,
           expect: (next) => {
             expected = next;
           },
-          propose,
-          dropProposals: () => setProposals([]),
           choose: (label) => take(label, { isSpoken: false }),
           opensToEdit,
           arrives: (trail) => {
@@ -317,11 +318,7 @@ export function useFilesRobot(files: Files): {
           isStale = true;
           now.current.onChanged();
         },
-        onDone: (back) => {
-          const entry = { at: performance.now(), back };
-          past.push(entry);
-          return backFrom(entry);
-        },
+        keeps: (done, id) => keepPast(done, 'o que fiz nos seus arquivos', id),
       };
     }
 
@@ -363,6 +360,48 @@ export function useFilesRobot(files: Files): {
       );
       return found.things.length ? { found, n: others.length ? null : n } : null;
     }
+    /** What was already told to be wrong in each test, and what Claude found in it, when it looked. */
+    const reviewed = new WeakMap<Paper, { told: Set<string>; found: readonly string[] | null }>();
+    const reviewOf = (open: Paper) => {
+      const one = reviewed.get(open) ?? { told: new Set<string>(), found: null };
+      reviewed.set(open, one);
+      return one;
+    };
+    /** What Claude finds in it, and for how much; null when it could not look. */
+    async function reviewBy(open: Paper): Promise<number | null> {
+      const one = reviewOf(open);
+      one.found = [];
+      const lines = await open.lines();
+      const { name } = open.item;
+      const answer = await askReview({ name, isCells: false, ...fitting(lines, CLOUD_TEXT_V1) });
+      if (answer.state !== 'read') return null;
+      one.found = answer.mistakes;
+      return answer.cost;
+    }
+    /** "Revisa a prova": all there is, whatever was told before. */
+    async function reviewAll(open: Paper, seen: Seen): Promise<ByPage> {
+      const cost = await reviewBy(open).catch(() => null);
+      const { told, found } = reviewOf(open);
+      const all = [...mistakesIn(open.seen), ...(found ?? [])];
+      for (const line of all) told.add(line);
+      const rest = cost === null ? ' O que as questões dizem eu não consegui conferir agora.' : '';
+      const order: CloudOrderV1 = {
+        do: 'say',
+        line: (all.join(' ') || 'Não achei erro grave.') + rest,
+      };
+      return { queue: [{ order, seen }], more: false, cost: cost ?? 0, by: 'claude' };
+    }
+    function sumLine(open: Paper): string {
+      const found = sumOf(open.seen);
+      if (!found) return 'Não deu para somar: nem toda questão diz quanto vale.';
+      const { sum, total, silent } = found;
+      const some = !silent.length ? 'As questões somam' : 'As questões que dizem o valor somam';
+      const said = `${some} ${amountText(sum)}.`;
+      if (total === undefined) return said;
+      return total === sum
+        ? `${said} É o que a prova diz.`
+        : `${said} A prova diz ${amountText(total)}.`;
+    }
     /** What the page understood of the document that is open, as a step; nothing when it is done here. */
     function ofDocument(found: DocumentOrder, seen: Seen): CloudOrderV1 | null {
       const open = now.current.open!;
@@ -370,12 +409,16 @@ export function useFilesRobot(files: Files): {
       switch (found.do) {
         case 'edit':
           return { do: 'write', n, edits: [...found.edits], line: found.line };
+        case 'arrange':
+          return { do: 'arrange', n, orders: [...found.orders], ends: [], line: found.line };
         case 'tell':
           return { do: 'say', line: found.line };
+        case 'sum':
+          return { do: 'say', line: sumLine(open) };
         case 'ask':
           expected = (answer) => {
-            const next = inDocument(found.begins + answer, open.seen);
-            const isAnswered = next?.do === 'edit' || next?.do === 'tell';
+            const next = understood(open, found.begins + answer);
+            const isAnswered = next && ['edit', 'arrange', 'tell'].includes(next.do);
             return isAnswered ? { order: ofDocument(next, seen)!, seen } : null;
           };
           return { do: 'ask', line: found.line, choices: [] };
@@ -384,17 +427,21 @@ export function useFilesRobot(files: Files): {
           return { do: 'say', line: 'O que eu mudo? Você também pode tocar na linha.' };
         case 'save':
           return { do: 'write', n, edits: [], line: '' };
-        case 'forget':
-          open.drop();
-          return { do: 'say', line: 'Deixei como estava.' };
-        default:
+        case 'save-as':
           return { do: 'save-as', n, name: found.name };
+        case 'review':
+        case 'forget':
+          return null;
       }
     }
     type ByPage = Round & Pick<Plan, 'by'>;
     const byPage = (...queue: Queued[]): ByPage => ({ queue, more: false, cost: 0, by: 'page' });
     /** What the page understands by itself: what it had asked, of the document that is open, or of the list. */
-    async function ownPlan(text: string, seen: Seen): Promise<ByPage | null> {
+    async function ownPlan(
+      text: string,
+      seen: Seen,
+      onStep?: Tools['onStep'],
+    ): Promise<ByPage | null> {
       const list = seen.things.map(({ item }) => item);
       const choice = choiceIn(text, offered);
       offered = [];
@@ -402,7 +449,16 @@ export function useFilesRobot(files: Files): {
       if (chosen) return byPage({ order: chosen, seen });
       const { open } = now.current;
       if (open && canEditHere(open.item) && mayBeOfDocument(text)) {
-        const found = inDocument(text, await open.lines(), { isPending: open.isPending });
+        await open.reads();
+        const found = understood(open, text, open.isPending);
+        if (found?.do === 'forget') {
+          const { line } = (await goBack(0)) ?? { line: 'Nada mudou.' };
+          return byPage({ order: { do: 'say', line }, seen });
+        }
+        if (found?.do === 'review') {
+          onStep?.('Revisando a prova');
+          return reviewAll(open, seen);
+        }
         const order = found && ofDocument(found, seen);
         if (found) return order ? byPage({ order, seen }) : byPage();
       }
@@ -413,13 +469,14 @@ export function useFilesRobot(files: Files): {
     async function planOf(
       text: string,
       isSpoken: boolean,
+      onStep?: Tools['onStep'],
     ): Promise<(Round & Pick<Plan, 'by' | 'read'>) | { line: string; cost: number }> {
       const isWaited = expected;
       expected = null;
       const answered = isWaited?.(text);
       if (answered) return byPage(answered);
       const seen = await look();
-      const own = await ownPlan(text, seen);
+      const own = await ownPlan(text, seen, onStep);
       if (own) return own;
       const sought = await inOtherFolders(text).catch(() => null);
       if (sought?.n) return byPage({ order: { do: 'open', n: sought.n }, seen: sought.found });
@@ -473,13 +530,13 @@ export function useFilesRobot(files: Files): {
         onStep?: Tools['onStep'];
       },
     ): Promise<FilesAnswer | null> {
-      setProposals([]);
+      const { open } = now.current;
+      open?.holds(true);
       try {
-        const { open } = now.current;
-        if (isInstead && open && open.changedAt >= began) open.takeBack();
-        began = performance.now();
+        if (isInstead) await goBack(began);
+        began = Date.now();
         await putRight(text);
-        const plan = await planOf(text, isSpoken);
+        const plan = await planOf(text, isSpoken, onStep);
         if (signal?.aborted) return null;
         if ('line' in plan) return { ...plan, isFailed: true, by: 'claude' };
         const { queue, more, by, cost, read } = plan;
@@ -491,44 +548,25 @@ export function useFilesRobot(files: Files): {
       } catch (cause) {
         if (signal?.aborted) return null;
         return { line: why(cause), isFailed: true, ...FREE };
+      } finally {
+        open?.holds(false);
       }
     }
     /** "Não, na outra": what was just done is taken back before the right thing is done. */
     async function putRight(text: string): Promise<void> {
       if (!talk.current.length || !NOT_SO.test(plainV1(text))) return;
-      const undone = await goBack(performance.now() - PUT_RIGHT_MS);
+      const undone = await goBack(Date.now() - PUT_RIGHT_MS);
       if (!undone) return;
       const last = talk.current.at(-1)!;
       last.said = `${last.said} (${undone.isBack ? 'Já foi desfeito.' : undone.line})`.slice(
         -LONGEST,
       );
     }
-    const backFrom = (entry: (typeof past)[number]) => () => telling(() => goBackOn(entry));
-    async function goBackOn(entry: (typeof past)[number]): Promise<Undone> {
-      if (!past.includes(entry)) return { line: 'Isso já foi desfeito.', isBack: false };
-      const undone = await entry.back();
-      past.splice(past.indexOf(entry), 1);
-      now.current.onChanged();
-      return undone;
+    /** Goes back on the last thing that was done; null when there is nothing since then. */
+    async function goBack(since: number): Promise<Undone | null> {
+      const last = lastPast();
+      return last && last.at >= since ? undoPast(last.id) : null;
     }
-    /** Goes back on the last thing that was done, be it in a text that was not saved yet or in the files; null when
-     * there is nothing since then. */
-    async function goBack(since = 0): Promise<Undone | null> {
-      const last = past.at(-1);
-      const { open } = now.current;
-      const inText = open?.changedAt ?? 0;
-      if (Math.max(inText, last?.at ?? 0) <= since) return null;
-      if (inText > (last?.at ?? 0) && open?.takeBack()) return { line: TOOK_BACK, isBack: true };
-      return last ? goBackOn(last) : null;
-    }
-    const telling = async (work: () => Promise<Undone | null>): Promise<FilesAnswer> => {
-      try {
-        const undone = await work();
-        return { line: undone?.line ?? 'Não há nada para desfazer aqui.', ...FREE };
-      } catch (cause) {
-        return { line: `Não desfiz. ${why(cause)}`, isFailed: true, ...FREE };
-      }
-    };
     const hand: FilesHand = {
       async ask(text, how) {
         const answer = await take(text, how);
@@ -541,10 +579,27 @@ export function useFilesRobot(files: Files): {
         ];
         return answer;
       },
-      undo: (since) => {
+      notice: () => {
         const { open } = now.current;
-        if (!open || open.changedAt <= since || !open.takeBack()) return null;
-        return { line: TOOK_BACK, ...FREE };
+        if (!open) return null;
+        const { told, found } = reviewOf(open);
+        const next = [...mistakesIn(open.seen), ...(found ?? [])].find((line) => !told.has(line));
+        if (!next) return null;
+        told.add(next);
+        // "Corrige", said after it, is of it.
+        const last = talk.current.at(-1);
+        if (last) last.said = `${last.said} ${next}`.slice(-LONGEST);
+        return next;
+      },
+      review: () => {
+        const { open } = now.current;
+        // Only of a test, and of what was already read: what is only seen asks for nothing.
+        if (!open || !canEditHere(open.item) || questionsOf(open.seen).length < 2) return null;
+        if (reviewOf(open).found) return null;
+        return reviewBy(open).then(
+          () => undefined,
+          () => undefined,
+        );
       },
       isOfFiles: (text) => {
         const { open } = now.current;
@@ -558,13 +613,25 @@ export function useFilesRobot(files: Files): {
             atHand(seen),
           ) ||
           (open !== null && isOfDocument(text)) ||
-          (open !== null && inDocument(text, open.seen, { isPending }) !== null)
+          (open !== null && understood(open, text, isPending) !== null)
         );
+      },
+      hasOpen: () => now.current.open !== null,
+      folder: () => {
+        const { trail } = now.current;
+        if (!trail) return null;
+        const folder = knownFolder(trail);
+        return {
+          trail,
+          place: (folder?.way ?? []).map(({ name }) => name).join(' › '),
+          isOwn: isMine(trail) && folder?.isReadOnly === false,
+          names: folder?.items.map(({ name }) => name) ?? [],
+        };
       },
       isAtOnce: (text) => {
         if (expected?.(text)) return true;
         const { open } = now.current;
-        const found = open && canEditHere(open.item) && inDocument(text, open.seen);
+        const found = open && canEditHere(open.item) && understood(open, text);
         return found ? ['edit', 'tell', 'open'].includes(found.do) : false;
       },
       mayBeOfFiles: (text) => {
@@ -583,7 +650,6 @@ export function useFilesRobot(files: Files): {
       drop: () => {
         expected = null;
         offered = [];
-        setProposals([]);
       },
     };
     /** What is already on the page, without waiting for it. */
@@ -598,7 +664,14 @@ export function useFilesRobot(files: Files): {
       return { trail, where: [], things };
     };
     lendHand(hand);
-    return () => lendHand(null);
+    seePasts({
+      onThere: (id, into) => now.current.onThere(id, into),
+      onNamed: (id, name) => now.current.onNamed(id, name),
+      onChanged: () => now.current.onChanged(),
+    });
+    return () => {
+      lendHand(null);
+      seePasts(null);
+    };
   }, []);
-  return { proposals, drop: () => setProposals([]) };
 }

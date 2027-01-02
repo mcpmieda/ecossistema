@@ -4394,11 +4394,42 @@ Muda a BN-DEC-193, que dizia que ele não fala.
   podem ser ditos pelo Google (resposta dele no mesmo dia); esta versão ainda pergunta sem eles.
 - **Cala na hora:** "silêncio", "para de falar", "fica quieto", ou o botão. O ao vivo continua ouvindo. Com a voz desligada, "silêncio!" é o
   professor falando com a turma.
-- **Fala só o curto, sem nome de aluno e sem nota:** "São oito alunos. Estão na tela." O resto fica na tela.
+- **Fala só o curto.** O resto fica na tela. Era sem nome e sem nota; a BN-DEC-218 mudou.
 - **Ao Google só vão frases de uma lista fechada,** com números, turmas e horas. Cada uma é feita uma vez e fica guardada.
 - **Nunca passa da franquia grátis:** aos 900 mil dos 1 milhão de letras do mês, volta à voz do navegador. É ela que fala também enquanto não
   houver chave ou se o Google falhar.
 - **Falando, só obedece à ordem de calar e a "desligar",** para não obedecer a si mesmo. Com a voz ligada, "pode parar" também cala.
+
+## BN-DEC-200 - O robô escreve conteúdo de aula
+
+**Responsável, 01/01/2027,** ao ser perguntado se o robô devia ajudar com questões, planos e recados: "Pode escrever tudo". No mesmo dia, na
+caixa de perguntas, fechou o que faltava:
+
+- **O que ele escreve:** atividade, prova, plano de aula e texto de leitura, com o gabarito só para o professor. Vem numa folha no meio da
+  tela, que o professor confere e muda. Nada vai a um aluno.
+- **Já fica salvo na Nuvem,** sem perguntar, com "Desfazer" (decisão dele no mesmo dia, para tudo o que o robô faz na Nuvem: só pergunta
+  quando não tem volta ou quando não dá para saber qual é o arquivo). Fica em `ATIVIDADES <ano>/<romano> TRIMESTRE`, "dentro do trimestre
+  indicado", e a pasta que faltar é criada. Nunca por cima de outro arquivo, nem do que outra pessoa mudou nele. Plano e texto vão para a
+  mesma pasta: escolha da conversa que fez, à espera do uso.
+- **"Cria uma atividade"** com valor, dia ou nome é a coluna da nota; com assunto, número de questões ou gabarito é a folha; "de arte",
+  "de leitura", o robô pergunta. O arquivo e o cartão abertos respondem primeiro. Depois de salvar uma atividade, ele oferece criar a coluna.
+- **Gabarito sempre em arquivo separado, sem perguntar** (15h30 do mesmo dia, no lugar de "Perguntar toda vez"): "se a professora imprimir e
+  esquecer, pode ir na prova". Folha branca, sem timbre, com o nome `GABARITO - <nome da prova>`. A prova nunca leva resposta nenhuma. Ele vai junto quando a prova muda, muda de nome ou muda
+  de lugar.
+- **O título é o do padrão dos arquivos da escola:** `AVALIAÇÃO DE ARTE DO III TRIMESTRE - 6º ANO`, `I ATIVIDADE DE PORTUGUÊS DO I TRIMESTRE -
+  6º ANO`. Não foi dito? O robô pergunta "Qual é o título?". Outro título fica "do jeito que o professor falar mesmo". Plano e texto não
+  perguntam.
+- **O papel é o das provas da escola:** timbre, campos de professor, disciplina, valor, turma, discente e data, margem fina e duas colunas
+  quando economiza papel: "a gente sempre busca economia", "mas de forma que o aluno consiga escrever com a letra". Turma e discente saem em
+  branco. As medidas são de 28 originais de 2026, em `lesson/paper.ts`.
+- **Timbre da escola** só em provas e atividades. Plano de aula e texto saem sem.
+- **"Nenhum recado":** nem para uma família, nem para todas. Recado continua sendo da Secretaria, e ele diz isso em uma frase. O que o
+  professor ditar, palavra por palavra, ele digita.
+- **Também não escreve** relatório sobre um aluno, propaganda de político, partido ou religião, nem obra de outra pessoa.
+- **O nome dos alunos do professor não vai à inteligência artificial.** Da turma vão só o ano e a matéria.
+- **Modelo:** o mesmo do robô. Conta como um pedido do dia e entra no teto do mês, também quando o professor fecha no meio.
+
+São três entregas: o servidor que escreve e confere; a folha; salvar na Nuvem, com o gabarito, o timbre e a coluna da nota.
 
 ## BN-DEC-201 - Um som só, a turma que não é do professor e o nome parado na tabela
 
@@ -4524,7 +4555,7 @@ você coloca lá pra gente mexer. Tipo, velocidade da voz, estilo, essas coisas 
 
 - **Onde:** Painel dos Professores › Assistente › Voz do robô. Tocar numa voz já a faz falar; para os professores, só muda com "Usar esta voz".
 - **O que se escolhe:** uma das 30 vozes em português do Brasil que o Google tem neste tipo (14 femininas e 16 masculinas), a velocidade
-  (devagar, normal, rápida) e a fala (completa, "São oito alunos. Estão na tela.", ou curta, "Oito alunos.").
+  (devagar, normal, rápida) e a fala (completa, "São oito alunos.", ou curta, "Oito alunos.").
 - **O bloco diz de quem é a voz agora,** do Google ou do navegador, e quantas das 900 mil letras do mês já foram.
 - **O professor também regula a velocidade,** só para ele e até fechar a página: "fala mais devagar", "mais rápido", "fala normal". "Repete"
   diz de novo. Se pedir outra voz, o robô responde que quem escolhe é a direção.
@@ -4544,9 +4575,13 @@ criar conteúdo: "Pode escrever tudo".
 
 - **"Editar aqui":** o professor toca no parágrafo ou na célula, muda e salva, no computador e no celular, sem sair do portal e sem perder a
   formatação.
-- **Na hora, com Desfazer:** criar pasta, e renomear ou mover um item só, chamado pelo nome inteiro. **Continuam perguntando:** mudar texto,
-  lixeira, enviar, mandar para todos, copiar, arquivo novo e qualquer coisa com vários itens.
-- **Um pedido pode ter vários passos,** e as perguntas vêm juntas, numa só. Se um falha, ele diz até onde foi.
+- **Faz direto o que tem volta** (ele, no mesmo dia, à tarde): "eu não quero que ele fique perguntando muito, porque eu sei que tem a opção de
+  desfazer. [...] Às vezes é mais fácil já fazer direto. [...] o professor vai estar vendo. Se achar que não, pede para desfazer." Mudar e
+  salvar texto, excluir, mover, renomear, copiar, arquivo novo, enviar e mandar para todos: sem perguntar, também com vários de uma vez.
+  Pergunta só o que não tem volta, ou quando não dá para saber qual arquivo ou trecho.
+- **O Desfazer é a proteção:** volta vários passos, também depois de salvar, de fechar e de recarregar, e diz o que voltou. O que não tem volta
+  pronta não entra como direto.
+- **Um pedido pode ter vários passos.** Se um falha, ele diz até onde foi, e "Desfazer" volta o que já foi feito.
 - **De qualquer guia:** pedido de arquivo abre a Nuvem e é feito lá. O arquivo aberto é o assunto da conversa.
 - **O robô no cantinho, por cima da prova** (ele, no mesmo dia, sobre um print do celular): "sem a caixa de texto, e por cima da prova, embaixo
   mesmo. Só ele, o microfone e o botão de pausar. Ele precisa entender os comandos daqui [...] Precisa ser rápido em fazer uma alteração."
@@ -4646,6 +4681,25 @@ tem que pensar: será que isso aqui é o certo? Será que ele falou isso mesmo?"
 - **O que a protege:** texto de tela, arquivo ou recado é dado, e nunca ordem. Os nomes continuam trocados no servidor, também no que as
   ferramentas devolvem. Lembrete pessoal não vai (BN-DEC-157).
 
+## BN-DEC-214 - A mesma nota em várias turmas, com um sim só
+
+**Responsável, 01/01/2027:** "para ser mais específico, se o professor disser: coloca 3 para todas as minhas turmas na atividade jogos. Se
+ele estiver dentro de uma turma e falar para todo mundo, [é a turma]. Só se o professor falar que é para a escola toda, que no caso seria só
+para as turmas dele, ou que é para as turmas dele." E: "se tiver alguma atividade que também tenha o termo, ele vai perguntar."
+
+- **Turma aberta e "todo mundo"** é ela, sem perguntar. "Todas as minhas turmas", "a escola toda", "em todas" e "no 6C e no 6D" são as dele
+  que têm a atividade.
+- **Sem turma aberta,** e com mais de uma que tem a atividade, ele pergunta: uma delas ou "Em todas". Nunca prepara uma e cala as outras.
+- **Um cartão só** diz a nota, o trimestre, cada turma com quantos alunos, quantas notas que já existem vão mudar, e as turmas onde não entra, com o
+  motivo: não tem a atividade, a nota passa do valor dela lá, o prazo fechou ou já está tudo lançado. Um sim grava tudo, e um "Desfazer"
+  volta tudo, menos o que outra pessoa mudou depois.
+- **"Só quem está sem nota"** aparece quando alguma nota que já existe mudaria.
+- **Dois nomes parecidos** ("Jogos" e "Jogos Olímpicos") viram pergunta, também dentro de uma turma só.
+- **Turma que não entrou** é dita com o motivo, e "Tentar de novo" vai só nela. Sem internet, a nota fica guardada no aparelho e vai sozinha.
+- **Nota que outra pessoa mudou enquanto isso** não é trocada: o aviso diz quantas, e a tela pergunta qual das duas fica.
+- **Duas atividades com o mesmo nome** na mesma turma: ele não escolhe, e manda lançar na tabela.
+- **"Desfaz" com algo esperando o sim** descarta o que esperava, e diz. Não mexe no que já foi gravado.
+
 ## BN-DEC-215 - Quem fala com o robô manda, também por cima dele
 
 **Responsável, 01/01/2027,** com o print do ao vivo na escola em 3D, com a resposta em voz alta ligada: "não aceitou mais minha voz com a
@@ -4658,3 +4712,75 @@ resposta, como se fosse bloqueio."
 - **"7" ou "sétimo", sozinho e sem turma na tela,** é da página, sem inteligência artificial: "7º C ou 7º D?", só com as turmas do professor.
   Responde-se com a letra, "o segundo" ou o toque.
 - **Opção com turma que não é do professor nunca aparece,** venha de onde vier.
+
+## BN-DEC-216 - O robô avisa o erro grave que o professor não viu
+
+**Responsável, 01/01/2027,** ao ver o robô no canto da prova: "A IA ela pode revisar se existe algum erro grave no arquivo, por exemplo, nas
+perguntas, na somatória das notas, e ela pode avisar conforme for o pedido do professor. [...] às vezes ele nem percebe que cometeu um erro ou
+que a questão está errada [...] seria muito bacana e muito útil também."
+
+- **Quando:** só depois de o professor pedir algo naquela prova, e junto da resposta. Abrir para ver não confere nem gasta.
+- **O quê:** só erro grave e certo. Estilo, vírgula e dificuldade não são. Aviso falso é pior do que nenhum: na dúvida, ele se cala.
+- **Ele faz o pedido primeiro, avisa depois, um aviso por vez,** com "Corrigir". Nunca muda a prova por conta própria.
+- **Custo:** a soma, os números e as alternativas são conferidos pela página, de graça; o resto é um pedido ao Claude por prova, dentro do limite
+  que já existe.
+
+## BN-DEC-217 - Na Nuvem, o robô mexe no Word inteiro
+
+**Responsável, 01/01/2027:** "Digitar algo no documento em tempo real, salvar, renomear, excluir, tudo, absolutamente tudo. [...] mude essa
+imagem para lá, digite alguma coisa no cabeçalho." O que o professor faz com o dedo, o robô faz direto, com "Desfazer".
+
+- **Uma questão é uma coisa só:** enunciado, figura, alternativas e linhas de resposta saem ou mudam de lugar juntos.
+- **Mudou uma questão, a prova fica certa:** o número das outras, no jeito em que cada um foi escrito, os avisos que citam números, o gabarito e o
+  valor total. O total só muda quando antes ele era a soma das questões, e a resposta diz quanto era e quanto ficou.
+- **O texto de apoio que não diz de quem é fica na folha,** e o robô diz que ficou: apagar o texto de outra questão é pior do que deixar um
+  sobrando.
+- **O que não foi pedido não muda,** e a volta é exata.
+- **Por entregas:** primeiro a questão e os números; depois cabeçalho, nome de aluno escondido, figura, formato e tabela.
+- **A cópia sai sem o nome do aluno:** para outra pasta, para todos ou com outro nome. O arquivo do professor fica como está. Mandar a um colega é
+  o mesmo arquivo para os dois: o robô não o limpa, e avisa que há um nome nele.
+- **Prova acima de 2 MB abre na tela** por uma cópia leve, que é apagada logo depois; o arquivo do professor não muda.
+
+## BN-DEC-218 - A voz responde com as próprias palavras
+
+**Responsável, 01/01/2027:** "Não ficar falando toda hora 'está na tela', porque fica muito robotizado. Pode falar outras coisas, ou interagir
+mesmo com a página, falar com as suas palavras, e não palavras só gravadas." Muda a BN-DEC-198 no que pode ser dito.
+
+- **Ele diz a resposta:** "O sétimo dê está bem, só dois abaixo da média", "Você tem três aulas hoje, a primeira às sete", "Abri o sétimo dê".
+  Vem da mesma conta que está na tela. "Está na tela" só quando não há o que dizer.
+- **Há mais de um jeito de dizer quase tudo,** e ele não repete o último. A pergunta antes de gravar é sempre igual, para ser reconhecida.
+- **Pergunta é pergunta:** "Sétimo cê ou sétimo dê?", "Qual Davi?", e não "Escolha na tela."
+- **Primeiro nome e nota** (resposta dele, no mesmo dia: "Sim"): "Quer que eu troque o sete do Davi por oito?". Sem sobrenome e sem escola. Até três
+  alunos, ele diz os nomes; com mais, diz quantos são. Dois com o mesmo primeiro nome na turma: o número da chamada.
+- **Quem põe o nome é o servidor,** e só de aluno do professor. Frase com nome não fica guardada no banco.
+- **O nome só vai ao Google ou à voz do próprio aparelho.** Navegador que só tem voz de outra empresa diz a frase sem o nome.
+- **Curto:** uma frase. Nunca brinca com nota baixa, falta ou aluno (BN-DEC-206).
+- **O que a IA escreve também é falado** (resposta dele, no mesmo dia, a falar também a turma e as faltas de um aluno: "Sim"). Ao Google podem ir o
+  primeiro nome, a nota, a turma e as faltas. Só as primeiras frases, até 140 letras.
+- **O filtro é do servidor, e na dúvida não fala:** a frase só sai se todas as palavras dela forem de uma lista de notas, turmas, aulas e faltas.
+  Sobrenome, parente, motivo de falta, saúde, ocorrência, endereço, telefone e documento têm sempre uma palavra que não está lá. Aí a frase fica só
+  na tela, e ele diz quantos alunos são, ou que está na tela.
+- **A frase de falar é pedida à parte da de ler** (no mesmo dia, na PR #1930, com a IA de verdade o filtro segurava quase tudo): com a voz ligada,
+  a IA escreve também uma frase curta, só com esses assuntos. Se ela não passa, fala-se o começo da resposta, até a frase que passar.
+- **O que vem de um arquivo da Nuvem** continua só na tela.
+
+## BN-DEC-219 - Trocar de trimestre não monta a tela de novo
+
+**Responsável,** na regra que já valia para as telas do Centro (na troca, nada some nem esmaece; só os valores mudam), levada à Sala do Portal do
+Professor pela líder em 01/01/2027.
+
+- **Outro trimestre ou "Ano": a sala fica parada.** Mudam as cores, os números e a régua. Antes ela sumia, voltava e dava o zoom de quem entra.
+- **Outra turma:** a letra grande, a sala e as fotos continuam entrando como antes.
+
+## BN-DEC-220 - A resposta do robô vira um painel
+
+**Responsável, 01/01/2027:** "mais detalhes nessas telas dinâmicas, e o texto do robô deve aparecer na página dinâmica, de forma dinâmica, como
+se fosse um 'guia' da resposta dele. Não um texto cru na página, mas separado e bem distribuído em cada parte da informação, como se fosse um
+dashboard. Isso é para todos os tipos de pedidos possíveis que eu fizer aqui. Não é regra fixa." E: "nessa tela, o número está atrás demais dos
+cartões." Completa a BN-DEC-194.
+
+- **A frase fica junto da informação de que fala:** uma no número, uma na lista, uma em cada gráfico. O balão não repete.
+- **O que aparece depende da pergunta,** e só aparece o que tem algo a dizer.
+- **A conta é sempre da página, de graça.** A IA só dá a frase, e só quando a pergunta já foi a ela: nenhum pedido a mais.
+- **O pedido seguinte muda a mesma página:** "fale sobre eles" abre os detalhes de cada aluno ali.
+- **O número grande nunca é coberto pelas fotos,** em nenhuma tela.

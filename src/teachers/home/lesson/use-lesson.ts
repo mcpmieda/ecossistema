@@ -1,0 +1,344 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  withChangeV1,
+  type LessonKindV1,
+  type LessonPieceV1,
+  type LessonSheetV1,
+} from '../../../../shared/teachers/lesson-sheet-v1';
+import { SCHOOL } from '../../school';
+import { writeLesson, type LessonEnd } from '../../server';
+import { deviceOwner, deviceStore, keepIn } from '../device';
+import { file, takeOut, whyNotFiled, type Filed, type Sheet } from './filing';
+import { USUAL, type Look } from './paper';
+
+/** What is on the page. */
+type Kept = Sheet & {
+  /** Which one it is: with each new one that is asked it is another. */
+  id: number;
+  /** The teacher took it out of the Nuvem: it goes back there only when they say so. */
+  isOut: boolean;
+};
+const NOTHING: Kept = {
+  sheet: [],
+  about: null,
+  year: 0,
+  term: 1,
+  look: USUAL,
+  room: null,
+  into: null,
+  id: 0,
+  isOut: false,
+};
+/** On this device, with where it is in the Nuvem, and whether that is how it is now. */
+type OnDevice = Kept & { filed?: Filed | null; isBehind?: boolean };
+/** Whether it is in the Nuvem; `why` it is not, or not as it is now. */
+export type Filing = { state: 'none' | 'going' | 'there'; why: string | null };
+const NOT_THERE: Filing = { state: 'none', why: null };
+const THERE: Filing = { state: 'there', why: null };
+/** After the last of what is changed by hand, for all of it to go at once. */
+const SETTLES_MS = 2500;
+const keptName = () => `folha ${deviceOwner()}`;
+/** What was there when the page closed. The class may be of nobody by now: the sheet stays, without it. */
+function keptBefore(): OnDevice {
+  try {
+    const kept = JSON.parse(deviceStore()?.getItem(keptName()) ?? 'null') as OnDevice | null;
+    if (!kept?.sheet.length) return NOTHING;
+    const isHere = SCHOOL.classes.some(({ id }) => id === kept.about);
+    return { ...NOTHING, ...kept, about: isHere ? kept.about : null };
+  } catch {
+    return NOTHING;
+  }
+}
+const UNDONE_MOST = 30;
+/** Why it did not come, or not all of it. */
+function whyNot(end: LessonEnd, isAnything: boolean): string {
+  if (end.state === 'written')
+    return end.isWhole ? '' : 'Não veio tudo o que você pediu. Peça o que falta.';
+  if (end.state === 'stopped') return '';
+  if (end.state === 'off') return 'A escola desligou a inteligência artificial por aqui.';
+  if (end.state === 'over')
+    return end.left.until === 'day'
+      ? 'Os pedidos de hoje acabaram. Amanhã tem mais.'
+      : 'Os pedidos da escola acabaram neste mês.';
+  if (isAnything) return 'Parou no meio. O que já veio está aqui: peça o que falta.';
+  return end.state === 'offline'
+    ? 'Sem conexão. Tente de novo.'
+    : 'Não consegui escrever agora. Tente de novo.';
+}
+/** What came of a request: what the robot says of it, and what it cost. `going` is while it goes to the Nuvem for the
+ * first time: why it did not, or null once it is there. */
+export type Wrote = {
+  line: string;
+  isDone: boolean;
+  cost: number;
+  going: Promise<string | null> | null;
+};
+
+/** Whose a new one is, and where it goes. */
+export type Asked = Pick<Sheet, 'about' | 'term' | 'room' | 'into'>;
+/** A new one, or a change in what is there. The title is as it is to be, whatever Claude would call it. */
+export type Ask = { isSpoken: boolean; title?: string | null } & (
+  { isNew: false } | { isNew: true; its: Asked }
+);
+type Blank = Asked & { text: string; of: LessonKindV1 };
+/** The sheet the robot writes for a lesson, and what the teacher does to it. It stays on this device until they close
+ * it. */
+export function useLesson() {
+  const [onDevice] = useState(keptBefore);
+  const [kept, setKept] = useState<Kept>(onDevice);
+  const [filing, setFiling] = useState<Filing>(onDevice.filed ? THERE : NOT_THERE);
+  const [isWriting, setIsWriting] = useState(false);
+  /** The answers show. */
+  const [hasKey, setHasKey] = useState(true);
+  /** The first piece that the last request changed, among the ones that were there. */
+  const [changed, setChanged] = useState<number | null>(null);
+  /** As it is now, for what comes before the page is drawn again. */
+  const latest = useRef(kept);
+  /** As it was before each change, the last of them at the end. */
+  const before = useRef<Kept[]>([]);
+  const call = useRef<AbortController | null>(null);
+  /** What was there when something was asked, until the first of it comes. */
+  const waiting = useRef<Kept | null>(null);
+  /** Where each of the sheets is in the Nuvem, by its id: the ones of before come back too. */
+  const filed = useRef(new Map(onDevice.filed ? [[onDevice.id, onDevice.filed]] : []));
+  const isBehind = useRef(onDevice.isBehind ?? false);
+  const keep = () => {
+    const { current } = latest;
+    const whole: OnDevice = {
+      ...current,
+      filed: filed.current.get(current.id),
+      isBehind: isBehind.current,
+    };
+    keepIn(deviceStore(), keptName(), JSON.stringify(whole));
+  };
+  const put = (next: Kept) => {
+    latest.current = next;
+    setKept(next);
+    keep();
+  };
+  /** What goes to the Nuvem, one after the other. */
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const settles = useRef(0);
+  /** Puts it in the Nuvem as it is now, whatever comes to the page meanwhile. Gives why it could not. */
+  const save = (): Promise<string | null> => {
+    clearTimeout(settles.current);
+    const now = latest.current;
+    setFiling({ state: 'going', why: null });
+    /** Only of the one that is on the page, and with no other on the way. */
+    const tell = (why: string | null) => {
+      if (latest.current.id !== now.id) return;
+      isBehind.current = latest.current !== now || why !== null;
+      keep();
+      if (queue.current !== going) return;
+      setFiling({ state: filed.current.has(now.id) ? 'there' : 'none', why });
+    };
+    const going = queue.current.then(async () => {
+      try {
+        await file(now, filed.current.get(now.id) ?? null, (its) => {
+          filed.current.set(now.id, its);
+          keep();
+        });
+        tell(null);
+        return null;
+      } catch (cause) {
+        const { line, isLost } = whyNotFiled(cause);
+        if (isLost) filed.current.delete(now.id);
+        tell(line);
+        return line;
+      }
+    });
+    queue.current = going;
+    return going;
+  };
+  /** What changed goes there too, when it is there. */
+  const settle = () => {
+    if (!filed.current.has(latest.current.id)) return;
+    isBehind.current = true;
+    keep();
+    clearTimeout(settles.current);
+    settles.current = window.setTimeout(() => void save(), SETTLES_MS);
+  };
+  /** Takes the files of a sheet out of there, for the bin; why it could not. */
+  const unfile = async (id: number): Promise<string | null> => {
+    clearTimeout(settles.current);
+    await queue.current;
+    const its = filed.current.get(id);
+    if (!its) return null;
+    try {
+      await takeOut(its);
+    } catch (cause) {
+      return whyNotFiled(cause).line;
+    }
+    filed.current.delete(id);
+    keep();
+    return null;
+  };
+  // What was changed just before the page closed.
+  useEffect(() => {
+    if (onDevice.filed && onDevice.isBehind) settle();
+    return () => clearTimeout(settles.current);
+  }, []);
+  const remember = (was: Kept) => {
+    before.current = [...before.current, was].slice(-UNDONE_MOST);
+  };
+  /** Another sheet is on the page. */
+  const turn = (next: Kept) => {
+    put(next);
+    setFiling(filed.current.has(next.id) ? THERE : NOT_THERE);
+  };
+  /** Nothing that was asked comes any more. */
+  const leave = () => {
+    call.current?.abort();
+    call.current = null;
+    waiting.current = null;
+    setIsWriting(false);
+  };
+  const change = (to: (sheet: LessonSheetV1) => LessonSheetV1) => {
+    remember(latest.current);
+    put({ ...latest.current, sheet: to(latest.current.sheet) });
+    settle();
+  };
+  return {
+    ...kept,
+    isWriting,
+    hasKey,
+    changed,
+    filing,
+    /** Where it is in the Nuvem. */
+    filed: filed.current.get(kept.id) ?? null,
+    showKey: setHasKey,
+    canUndo: isWriting || before.current.length > 0,
+    isOpen: () => latest.current.sheet.length > 0,
+    /** As it is now, for what comes before the page is drawn again. */
+    now: () => ({ ...latest.current, filed: filed.current.get(latest.current.id) ?? null }),
+    /** Asks for a new one, for the class `about`, or for a change in what is there. Another request takes the place of
+     * the one that was being written. */
+    async ask(text: string, { isSpoken, title = null, ...how }: Ask): Promise<Wrote> {
+      const { isNew } = how;
+      const was = waiting.current ?? latest.current;
+      leave();
+      // What was changed by hand in the one that goes away is not left behind.
+      if (isNew && isBehind.current && filed.current.has(latest.current.id)) void save();
+      clearTimeout(settles.current);
+      if (isNew) isBehind.current = false;
+      const own = new AbortController();
+      call.current = own;
+      waiting.current = was;
+      const { year } = SCHOOL;
+      const start = how.isNew ? { ...NOTHING, ...how.its, year, id: Date.now() } : was;
+      turn(start);
+      setChanged(null);
+      setIsWriting(true);
+      let line = '';
+      const end = await writeLesson(
+        { text, isSpoken, about: start.about, sheet: start.sheet },
+        (event) => {
+          if (call.current !== own) return;
+          if (event.do === 'say') {
+            line = event.line;
+            return;
+          }
+          if (waiting.current) {
+            remember(waiting.current);
+            if (event.do === 'put' && start.sheet.length) setChanged(event.id);
+          }
+          waiting.current = null;
+          const isNamed = title && event.do === 'put' && event.piece.is === 'title';
+          const change = isNamed ? { ...event, piece: { ...event.piece, text: title } } : event;
+          put({
+            ...latest.current,
+            sheet: withChangeV1(latest.current.sheet, change as typeof event),
+          });
+        },
+        own.signal,
+      );
+      const isOwn = call.current === own;
+      const isAnything = isOwn && !waiting.current;
+      const said = [line, whyNot(end, isAnything)].filter(Boolean).join(' ');
+      if (isOwn) {
+        // With nothing of the new one, what was there comes back.
+        if (waiting.current) turn(waiting.current);
+        leave();
+      }
+      const isDone = end.state === 'written';
+      const { id, isOut } = latest.current;
+      const isFiled = filed.current.has(id);
+      const goes = SCHOOL.cloud && isOwn && isAnything && isDone && !isOut;
+      if (isOwn && isFiled) settle();
+      return {
+        line: said,
+        isDone,
+        cost: 'cost' in end ? end.cost : 0,
+        going: goes && !isFiled ? save() : null,
+      };
+    },
+    /** A new one with its title alone, for the teacher to write in, with nothing asked of Claude. */
+    begin({ text, of, ...asked }: Blank): Wrote {
+      const was = waiting.current ?? latest.current;
+      leave();
+      if (isBehind.current && filed.current.has(was.id)) void save();
+      if (was.sheet.length) remember(was);
+      const title = { id: 1, piece: { is: 'title', text, of } } as const;
+      turn({ ...NOTHING, ...asked, year: SCHOOL.year, id: Date.now(), sheet: [title] });
+      const going = SCHOOL.cloud ? save() : null;
+      return { line: 'Só o cabeçalho, com a folha em branco.', isDone: true, cost: 0, going };
+    },
+    /** Puts it in the Nuvem, because the teacher says so. */
+    save() {
+      put({ ...latest.current, isOut: false });
+      return save();
+    },
+    /** Takes this one out of the Nuvem, and it stays here. */
+    async takeOut(id: number): Promise<string | null> {
+      const why = await unfile(id);
+      if (why || latest.current.id !== id) return why;
+      put({ ...latest.current, isOut: true });
+      setFiling(NOT_THERE);
+      return null;
+    },
+    isFiled: (id: number) => filed.current.has(id),
+    stop: () => call.current?.abort(),
+    /** On paper as it was asked for; what was not said stays. Gives how it is now. */
+    lay(look: Partial<Look>): Look {
+      remember(latest.current);
+      put({ ...latest.current, look: { ...latest.current.look, ...look } });
+      settle();
+      return latest.current.look;
+    },
+    write: (id: number, piece: LessonPieceV1) =>
+      change((sheet) => withChangeV1(sheet, { do: 'put', id, after: null, piece })),
+    drop: (id: number) => change((sheet) => withChangeV1(sheet, { do: 'drop', id })),
+    /** Changes places with the question before it, or after it. */
+    move: (id: number, by: -1 | 1) =>
+      change((sheet) => {
+        const at = sheet.findIndex((one) => one.id === id);
+        let to = at + by;
+        while (sheet[to] && sheet[to]!.piece.is !== 'question') to += by;
+        if (!sheet[to]) return sheet;
+        const next = [...sheet];
+        [next[at], next[to]] = [sheet[to]!, sheet[at]!];
+        return next;
+      }),
+    /** Takes back the last change or, while nothing of what was asked came, the request. A sheet that goes takes its files
+     * out of the Nuvem: gives why they stayed there. */
+    async undo(): Promise<string | null> {
+      const last = waiting.current ?? before.current.pop();
+      if (!last) return null;
+      const { id } = latest.current;
+      leave();
+      if (last.id !== id) {
+        turn(last);
+        return unfile(id);
+      }
+      put(last);
+      settle();
+      return null;
+    },
+    close() {
+      leave();
+      before.current = [];
+      put(NOTHING);
+    },
+  };
+}
+export type Lesson = ReturnType<typeof useLesson>;

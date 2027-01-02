@@ -1,7 +1,10 @@
 // @vitest-environment node
 import type { PGlite } from '@electric-sql/pglite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { emptyOldBinsV1 } from '../../../server/gradebook/application/teachers/cloud/bin-v1';
+import {
+  CLOUD_BIN_V1,
+  emptyOldBinsV1,
+} from '../../../server/gradebook/application/teachers/cloud/bin-v1';
 import {
   memoryDriveV1,
   type MemoryDriveV1,
@@ -13,6 +16,7 @@ import {
 import {
   CLOUD_MINE_V1,
   CLOUD_PART_BYTES_V1,
+  CLOUD_PDF_BYTES_V1,
   TEACHERS_CLOUD_FILE_PATH_V1,
   TEACHERS_CLOUD_PANEL_PATH_V1,
   TEACHERS_CLOUD_PATH_V1,
@@ -210,6 +214,7 @@ describe("a teacher's own folder", () => {
       expect(await open(IS.helena, way)).toEqual(REFUSED);
       for (const how of ['file', 'show', 'pdf', 'picture'])
         expect((await content(IS.helena, way, how)).status).toBe(409);
+      expect((await content(IS.helena, way, 'file&versao=1.0')).status).toBe(409);
       for (const request of [
         { operation: 'rename', at: way, name: 'meu.docx' },
         { operation: 'move', items: [way], into: mine() },
@@ -361,6 +366,40 @@ describe('what a teacher changes', () => {
     ]);
   });
 
+  it('takes the answers of a test where it goes, called as it is, and nothing else', async () => {
+    const key = drive.add(at.term, 'GABARITO - Prova do 7A.docx', { bytes: text('as respostas') });
+    drive.add(at.term, 'GABARITO - Prova do 7B.docx', { bytes: text('de outra') });
+    const term = mine(at.tests, at.term);
+    const exam = mine(at.tests, at.term, at.exam);
+    expect(
+      reasons(await change(IS.helena, { operation: 'rename', at: exam, name: 'Prova nova.docx' })),
+    ).toEqual(['done']);
+    expect(names(await open(IS.helena, term))).toEqual([
+      'GABARITO - Prova do 7B.docx',
+      'GABARITO - Prova nova.docx',
+      'Prova nova.docx',
+    ]);
+    const moved = await change(IS.helena, { operation: 'move', items: [exam], into: mine() });
+    // What came of it is of what was asked alone.
+    expect(reasons(moved)).toEqual(['done']);
+    expect(drive.things.get(key)!.parent).toBe(at.helena);
+    expect(names(await open(IS.helena, term))).toEqual(['GABARITO - Prova do 7B.docx']);
+    // And back, as the undo of the page asks it.
+    await change(IS.helena, { operation: 'move', items: [mine(at.exam)], into: term });
+    expect(drive.things.get(key)!.parent).toBe(at.term);
+    // Asked for with the test, they go once.
+    const both = [exam, mine(at.tests, at.term, key)];
+    expect(
+      reasons(await change(IS.helena, { operation: 'move', items: both, into: mine() })),
+    ).toEqual(['done', 'done']);
+    // Alone they go alone.
+    await change(IS.helena, { operation: 'move', items: [mine(key)], into: term });
+    expect(drive.things.get(at.exam)!.parent).toBe(at.helena);
+    const { rows } = await school.query<{ nome: string }>(
+      `SELECT nome FROM gradebook.nuvem_mudanca WHERE tipo='rename' ORDER BY id`,
+    );
+    expect(rows.map(({ nome }) => nome)).toEqual(['Prova nova.docx', 'GABARITO - Prova nova.docx']);
+  });
   it('deletes to a bin of its own, and brings back to where it was', async () => {
     const bin = async (who: Who) =>
       (await (await ask(who, `${TEACHERS_CLOUD_PATH_V1}?lixeira=1`)).json()) as CloudDroppedV1[];
@@ -441,6 +480,11 @@ describe('what a teacher changes', () => {
       );
     expect([await over(list.version), await over(list.version)]).toEqual([['done'], ['changed']]);
     expect(await (await content(IS.helena, mine(at.tests, list.id))).text()).toBe('três');
+    // As it was in one of before, to go back on a change.
+    const was = (version: string) =>
+      content(IS.helena, mine(at.tests, list.id), `file&versao=${version}`);
+    expect(await (await was('1.0')).text()).toBe('um');
+    expect([(await was('99.0')).status, (await was('../1')).status]).toEqual([409, 400]);
     // What the robot wrote is undone only while nobody saved after it.
     const undo = async (over: string) =>
       reasons(
@@ -493,6 +537,69 @@ describe('what a teacher changes', () => {
     ]).toEqual([206, `bytes 0-9/${whole.length}`, 'video/mp4']);
   }, 30_000);
 
+  it('takes back whole what was changed in a large file', async () => {
+    const [exam] = (await open(IS.helena, mine(at.tests, at.term))).items;
+    const large = new Uint8Array(CLOUD_PART_BYTES_V1 + 3).fill(7);
+    const query = `${queryOf(mine(at.tests, at.term, at.exam))}&versao=${exam!.version}`;
+    const answer = (await (await put(IS.helena, query, large)).json()) as CloudAnswerV1;
+    expect(reasons(answer)).toEqual(['done']);
+    expect(drive.things.get(at.exam)!.bytes).toHaveLength(large.length);
+  });
+  it('shows a large one out of a copy that is nowhere afterwards, whatever comes of it', async () => {
+    const before = drive.things.size;
+    const pages = vi.spyOn(drive, 'asPdf');
+    const seen: string[] = [];
+    pages.mockImplementation(async (id) => {
+      const copy = drive.things.get(id)!;
+      const way = [copy, drive.things.get(copy.parent!)!];
+      seen.push([...way, drive.things.get(way[1]!.parent!)!].map(({ name }) => name).join(' < '));
+      return new Response(copy.bytes);
+    });
+    const show = (who: Who, trail: CloudTrailV1, bytes = text('leve')) =>
+      put(who, `${queryOf(trail)}&como=leve`, bytes);
+    const exam = mine(at.tests, at.term, at.exam);
+    const shown = await show(IS.helena, exam);
+    expect([shown.status, await shown.text()]).toEqual([200, 'leve']);
+    expect(seen).toEqual([`${at.exam}.docx < PARA MOSTRAR < ${CLOUD_BIN_V1}`]);
+    // Only the two folders stay, and the file of the teacher is as it was.
+    expect(drive.things.size).toBe(before + 2);
+    expect(await (await content(IS.helena, exam)).text()).toBe('a prova');
+
+    // Of nobody else, and no larger than Microsoft takes.
+    expect((await show(IS.paulo, exam)).status).toBe(409);
+    const large = new Uint8Array(CLOUD_PDF_BYTES_V1 + 1);
+    expect((await show(IS.helena, exam, large)).status).toBe(413);
+    expect(await (await show(IS.helena, exam, text(''))).json()).toMatchObject({ reason: 'empty' });
+    expect(seen).toHaveLength(1);
+
+    // When Microsoft does not draw it, and where it does not let it be erased at once.
+    pages.mockRejectedValueOnce(new GraphError(406, 'x'));
+    expect((await show(IS.helena, exam)).status).toBe(503);
+    expect(drive.things.size).toBe(before + 2);
+    const change = drive.change.bind(drive);
+    vi.spyOn(drive, 'change').mockImplementation((all) =>
+      all[0]!.kind === 'erase'
+        ? Promise.resolve(all.map(() => ({ done: false, reason: 'away' })))
+        : change(all),
+    );
+    expect((await show(IS.helena, exam)).status).toBe(200);
+    expect(drive.things.size).toBe(before + 2);
+
+    // When it arrives, and only the answer does not.
+    const sends = drive.sendPart.bind(drive);
+    vi.spyOn(drive, 'sendPart').mockImplementationOnce(async (...part) => {
+      await sends(...part);
+      throw new GraphError(503, 'x');
+    });
+    expect((await show(IS.helena, exam)).status).toBe(503);
+    expect(drive.things.size).toBe(before + 2);
+
+    // What one that was cut short left there goes with the next.
+    const place = [...drive.things.values()].find(({ name }) => name === 'PARA MOSTRAR')!;
+    drive.add(place.id, 'OUTRA.docx', { bytes: text('x'), changedAt: '2027-01-01T00:00:00Z' });
+    expect((await show(IS.helena, exam)).status).toBe(200);
+    expect(drive.things.size).toBe(before + 2);
+  });
   it('only shows what cannot run: a page or a drawing with a script comes as a download', async () => {
     const page = drive.add(at.helena, "Aviso d'Ávila.html", { bytes: text('<script>') });
     const drawing = drive.add(at.helena, 'a.svg', { bytes: text('<svg onload>') });
@@ -644,6 +751,9 @@ describe('a folder of everybody', () => {
     expect(reasons(await sent(IS.helena, 'Do Paulo.txt', inAll(books), 'replace'))).toEqual([
       'read-only',
     ]);
+    // What is somebody else's may be seen, and not what it was before.
+    expect((await content(IS.helena, his, 'file')).status).toBe(200);
+    expect((await content(IS.helena, his, 'file&versao=1.0')).status).toBe(409);
     const over = `${queryOf(his)}&versao=v1`;
     expect(await (await put(IS.helena, over, text('x'))).json()).toMatchObject({
       reason: 'read-only',

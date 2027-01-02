@@ -2,12 +2,20 @@ import { useState, type CSSProperties, type ReactNode } from 'react';
 import { nameWords } from '../../school';
 import type { Light } from '../../school-picture';
 import { Face } from '../../ui';
+import type { Period } from '../measures';
+import { Bars, Columns, Pieces, Said } from './board';
 import type { Block, Drawn, Figure, Person } from './drawn';
+import type { Guide } from './guide';
 import { LitSchool } from './lit-school';
 import { Portraits, type Act } from './living';
+import { detailsOf, FEW, type Piece } from './pieces';
 
 /** More than these in the answer and each one is a photo with what they have under it, a few of each class. */
 const IN_CARDS = 24;
+/** How the cards are: a line of each, with all that there is of them, a card, or only the photo and the number. */
+type Size = 'line' | 'card' | 'photo';
+/** What all of them are shown with. */
+type Of = { period: Period; guide: Guide; isWhole: boolean };
 const OF_EACH = 8;
 /** Of whoever needs help, of what goes well and of anything else. */
 const LOOKS = { low: 'ajuda', high: 'aula', plain: 'escola' } as const;
@@ -37,9 +45,20 @@ function Drawing({ figure }: Readonly<{ figure: Figure }>) {
   }
   return null;
 }
-/** A student with what was asked; touched, also with the rest. */
-function Card({ one, at, place }: Readonly<{ one: Person; at: number; place: number | null }>) {
-  const [isOpen, setOpen] = useState(false);
+/** A student with what was asked and, of a few or once touched, the rest. */
+function Card({
+  one,
+  at,
+  place,
+  size,
+  of: { period, guide, isWhole },
+}: Readonly<{ one: Person; at: number; place: number | null; size: Size; of: Of }>) {
+  /** As the teacher left it; otherwise as all of them are. */
+  const [own, setOwn] = useState<boolean | null>(null);
+  const isOpen = own ?? isWhole;
+  const isLine = size === 'line';
+  const details = isLine || isOpen ? detailsOf(one, period) : null;
+  const said = guide.people[one.id];
   return (
     <li
       className="la-card"
@@ -48,7 +67,7 @@ function Card({ one, at, place }: Readonly<{ one: Person; at: number; place: num
       data-open={isOpen}
       style={{ '--at': Math.min(at, 12) } as CSSProperties}
     >
-      <button type="button" aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}>
+      <button type="button" aria-expanded={isOpen} onClick={() => setOwn(!isOpen)}>
         <Face student={one.student} isEager />
         <span className="la-said">
           <span className="la-name">
@@ -57,7 +76,7 @@ function Card({ one, at, place }: Readonly<{ one: Person; at: number; place: num
           </span>
           {/* To be asked for by it, when a name is not understood. */}
           <small className="la-call">
-            {place ? `${one.label} · ` : ''}nº {one.student.number}
+            {place || isLine ? `${one.label} · ` : ''}nº {one.student.number}
           </small>
           {one.lines.map(({ subject, before, value, after }) => (
             <span key={subject} className="la-value">
@@ -69,15 +88,25 @@ function Card({ one, at, place }: Readonly<{ one: Person; at: number; place: num
           ))}
         </span>
       </button>
-      {isOpen ? (
+      {details ? (
         <div className="la-more">
-          <p>{one.student.name}</p>
-          {one.lines.map(({ subject, figure }) => (
-            <Drawing key={subject} figure={figure} />
-          ))}
-          {one.notes.map((note) => (
-            <p key={note}>{note}</p>
-          ))}
+          {isLine ? null : <p>{one.student.name}</p>}
+          {details.terms.length ? <Columns bars={details.terms} /> : <Bars bars={details.marks} />}
+          <p className="la-facts">
+            {details.facts.map(({ text, level }) => (
+              <span key={text} data-level={level}>
+                {text}
+              </span>
+            ))}
+          </p>
+          {isOpen && details.terms.length ? <Bars bars={details.marks} /> : null}
+          {[said, isOpen && details.say].map((text) =>
+            text ? (
+              <p key={text}>
+                <Said text={text} />
+              </p>
+            ) : null,
+          )}
         </div>
       ) : null}
     </li>
@@ -87,18 +116,20 @@ function Part({
   block: { label, title, people, text, figure },
   from,
   isRanked,
-  isDense,
-}: Readonly<{ block: Block; from: number; isRanked: boolean; isDense: boolean }>) {
-  const [isWhole, setWhole] = useState(false);
-  const shown = isDense && !isWhole ? people.slice(0, OF_EACH) : people;
+  size,
+  of,
+}: Readonly<{ block: Block; from: number; isRanked: boolean; size: Size; of: Of }>) {
+  const [isAll, setAll] = useState(false);
+  const shown = size === 'photo' && !isAll ? people.slice(0, OF_EACH) : people;
   return (
     <section
       className="la-block"
       data-class={label || undefined}
-      data-dense={isDense}
+      data-size={size}
       data-alone={people.length === 1}
+      data-whole={of.isWhole}
     >
-      {label ? (
+      {label && size !== 'line' ? (
         <h3>
           {label}
           {text ? (
@@ -116,27 +147,59 @@ function Part({
       ) : null}
       <ul>
         {shown.map((one, at) => (
-          <Card key={one.id} one={one} at={from + at} place={isRanked ? at + 1 : null} />
+          <Card
+            key={one.id}
+            one={one}
+            at={from + at}
+            place={isRanked ? at + 1 : null}
+            size={size}
+            of={of}
+          />
         ))}
       </ul>
       {shown.length < people.length ? (
-        <button type="button" className="la-all" onClick={() => setWhole(true)}>
+        <button type="button" className="la-all" onClick={() => setAll(true)}>
           Mais {people.length - shown.length}
         </button>
       ) : null}
     </section>
   );
 }
+/** Each in a line of their own, when they are a few. */
+const sizeOf = (fits: number): Size => {
+  if (fits > IN_CARDS) return 'photo';
+  return fits && fits <= FEW ? 'line' : 'card';
+};
 
-/** Many students, or the classes side by side: who they are on the stage and, under it, each one in their class. */
-export function actOfMany(answer: Drawn, id: string, light: Light, ways?: ReactNode): Act {
+/** Many students, or the classes side by side: who they are on the stage and, under it, what there is to say of them, and
+ * each one. */
+export function actOfMany(
+  answer: Drawn,
+  id: string,
+  light: Light,
+  { pieces, ways, ...of }: Of & { pieces: readonly Piece[]; ways?: ReactNode },
+): Act {
   const { title, line, big, fits, blocks, isRanked, front, tone } = answer;
+  const size = sizeOf(fits);
+  const isLine = size === 'line';
+  // A few are one list, whatever their classes.
+  const lists = isLine ? [{ label: '', people: blocks.flatMap(({ people }) => people) }] : blocks;
   let from = 0;
-  const firsts = blocks.map(({ people }) => {
+  const firsts = lists.map(({ people }) => {
     const first = from;
     from += Math.min(people.length, OF_EACH);
     return first;
   });
+  const parts = lists.map((block, at) => (
+    <Part
+      key={`${block.label} ${at}`}
+      block={block}
+      from={firsts[at]!}
+      isRanked={isRanked}
+      size={size}
+      of={of}
+    />
+  ));
   return {
     id,
     look: LOOKS[tone],
@@ -147,18 +210,12 @@ export function actOfMany(answer: Drawn, id: string, light: Light, ways?: ReactN
       <Portraits students={blocks.flatMap(({ people }) => people.map(({ student }) => student))} />
     ),
     title,
-    line,
+    line: of.guide.lead || line,
     under: (
       <>
-        {blocks.map((block, at) => (
-          <Part
-            key={`${block.label} ${at}`}
-            block={block}
-            from={firsts[at]!}
-            isRanked={isRanked}
-            isDense={fits > IN_CARDS}
-          />
-        ))}
+        {isLine ? parts : null}
+        <Pieces pieces={pieces} isBeside={isLine && !of.isWhole} more={of.guide.pieces} />
+        {isLine ? null : <div className="la-parts">{parts}</div>}
         {ways}
       </>
     ),

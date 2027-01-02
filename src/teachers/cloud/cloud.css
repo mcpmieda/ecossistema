@@ -931,72 +931,6 @@ body:has(.ta-answer[data-on='true']) .nv-told {
   font-weight: 600;
 }
 
-/* What the robot will write: what goes, and what comes in its place. */
-.nv-proposal {
-  overflow: hidden;
-  border-radius: 16px;
-  margin: 4px 0 16px;
-  animation: th-rise 0.35s var(--ease) both;
-  box-shadow: 0 0 0 2px var(--accent);
-}
-.nv-proposal > header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 7px 8px 7px 16px;
-  background: linear-gradient(100deg, #14175a, #2f36a8);
-  color: #fff;
-  font-size: 14px;
-}
-.nv-proposal > header button {
-  display: grid;
-  width: 32px;
-  height: 32px;
-  border-radius: 99px;
-  place-items: center;
-}
-.nv-proposal > header button:hover {
-  background: rgb(255 255 255 / 0.2);
-}
-.nv-proposal ol {
-  overflow-y: auto;
-  max-height: min(46dvh, 420px);
-  padding: 6px 16px;
-  margin: 0;
-  list-style: none;
-}
-.nv-proposal li {
-  display: grid;
-  gap: 2px;
-  padding: 8px 0;
-  font-size: 14px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-.nv-proposal li[data-cell='true'] {
-  display: flex;
-  gap: 12px;
-}
-.nv-proposal li b {
-  min-width: 2.6rem;
-  color: var(--quiet);
-  font-size: 12.5px;
-  font-weight: 600;
-  line-height: 1.7;
-}
-.nv-proposal li + li {
-  border-top: 1px solid #eff0f6;
-}
-.nv-proposal del {
-  color: #a1222f;
-  text-decoration-color: rgb(161 34 47 / 0.5);
-}
-.nv-proposal ins {
-  color: #0d6b43;
-  font-weight: 550;
-  text-decoration: none;
-}
-
 /* The windows (the same as of an activity: `.ac`). */
 .nv-window :is(button, dd, h3, strong) {
   color: var(--ink);
@@ -1583,6 +1517,11 @@ body:has(.ta-answer[data-on='true']) .ne-panel {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+.nv-text p {
+  margin: 0 0 16px;
+  color: #5b5f80;
+  font-size: 13.5px;
+}
 .nv-nothere {
   display: grid;
   gap: 18px;
@@ -1654,7 +1593,7 @@ body:has(.ta-answer[data-on='true']) .ne-panel {
     padding-bottom: 12px;
   }
   /* Large enough for a finger to find a line: it goes to the sides too. */
-  .nv-viewer .ne-pages {
+  .nv-viewer .ne-pages[data-large='true'] {
     width: 165%;
     padding-bottom: calc(110px + var(--under));
     justify-self: start;

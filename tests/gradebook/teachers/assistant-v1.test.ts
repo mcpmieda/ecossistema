@@ -308,6 +308,42 @@ describe('a request that Claude reads', () => {
     // It takes no other in its place, and refuses a request that asks for one.
     expect(await asks('haiku')).toEqual(['claude-haiku-5-5', undefined, 150]);
   });
+  it('comes with what of it may be said out loud, sealed by the school, and with nothing when it may not', async () => {
+    const aloud = async (action: { do: string } & Record<string, unknown>) => {
+      back = () => said(action);
+      const request = { ...REQUEST, about: offer };
+      const answer = await askAssistantV1(
+        database(),
+        'chave',
+        person,
+        HERE,
+        request,
+        'segredo-inventado',
+      );
+      expect(answer).toMatchObject({ state: 'read' });
+      // What is made for the voice is not to be read.
+      expect((answer as Read).line).not.toContain('VOZ');
+      return (answer as Read).aloud?.text;
+    };
+    const say = (line: string) => aloud({ do: 'say', line });
+    expect([
+      await say('O {6A:2} tirou 6,5 e faltou 2 vezes.'),
+      await aloud({ do: 'ask', line: 'Da prova ou do ano?', choices: ['Prova', 'Ano'] }),
+      await say('O {6A:2} faltou porque a mãe adoeceu.'),
+      await say('Faça em duplas, com calma.\nVOZ: Retome em duplas.'),
+      await say('São 2 abaixo.\n\nVOZ: O {6A:2} adoeceu.'),
+      await aloud({ do: 'open', page: 'notas', line: 'Ainda faltam 5 notas.', next: 'end' }),
+      await aloud(GRADE),
+    ]).toEqual([
+      'O Breno tirou 6,5 e faltou 2 vezes.',
+      'Da prova ou do ano?',
+      undefined,
+      'Retome em duplas.',
+      'São 2 abaixo.',
+      'Ainda faltam 5 notas.',
+      undefined,
+    ]);
+  });
   it('gives a grade to who was not said only when a group was, and it read who is in it', async () => {
     const grade = { ...GRADE, marks: [{ who: '6A:2', value: 8 }] };
     const all = [said(grade), said({ do: 'say', line: 'De quem é o oito?' })];

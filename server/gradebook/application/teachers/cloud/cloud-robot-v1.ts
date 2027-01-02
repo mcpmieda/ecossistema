@@ -7,10 +7,14 @@ import {
   type CloudAskV1,
   type CloudOrderedV1,
   type CloudOrderV1,
+  type CloudReadV1,
+  type CloudReviewedV1,
+  type WordOrderV1,
 } from '../../../../../shared/teachers/cloud-v1';
 import { maskerV1, PRIVATE_V1 } from '../../../../../shared/teachers/names-v1';
 import { payAskV1 } from '../asks-v1';
 import { readRequestV1, takeTurnV1, withNamesV1 } from '../assistant-v1';
+import { CLOUD_REVIEW_RULES_V1 } from './cloud-review-rules-v1';
 import { CLOUD_RULES_V1 } from './cloud-robot-rules-v1';
 import type { CloudEntryV1 } from './folders-v1';
 
@@ -34,6 +38,75 @@ const placing = {
   up: or(z.boolean(), false),
   folder: or(words(200), ''),
 };
+const line = words(200);
+const lines = z.array(line).min(1).max(400);
+const figure = z.number().int().min(1).max(500);
+const maybe = <Kind extends z.ZodType>(kind: Kind) =>
+  kind.nullish().transform((value): z.output<Kind> | undefined => value ?? undefined);
+const points = maybe(z.number().min(0).max(200));
+/** From 5 mm, which a printer still reaches, to half of the paper. */
+const edge = maybe(z.number().min(5).max(100));
+const wordOrder = z.union([
+  z.object({ do: z.literal('take'), questions: lines }),
+  z.object({ do: z.literal('move'), question: line, to: z.enum(['before', 'after']), of: line }),
+  z.object({ do: z.literal('number') }),
+  z.object({ do: z.literal('clear'), lines }),
+  z.object({
+    do: z.literal('head'),
+    name: z.enum(['student', 'class', 'worth', 'date', 'teacher', 'subject', 'year']),
+    value: or(words(200), ''),
+  }),
+  z.object({ do: z.literal('clean') }),
+  z.object({
+    do: z.literal('put-figure'),
+    figure,
+    of: line,
+    to: z.enum(['before', 'after', 'beside']),
+    side: maybe(z.enum(['left', 'center', 'right'])),
+  }),
+  z.object({ do: z.literal('size-figure'), figure, by: z.number().min(0.1).max(10) }),
+  z.object({ do: z.literal('take-figure'), figure }),
+  z.object({
+    do: z.literal('dress'),
+    lines,
+    words: maybe(words(2000)).transform((value) => value || undefined),
+    looks: z.object({
+      bold: maybe(z.boolean()),
+      italic: maybe(z.boolean()),
+      underline: maybe(z.boolean()),
+      size: maybe(z.number().min(4).max(100)),
+      larger: maybe(z.number().min(-40).max(40)),
+      // Without one it is not spoken of: "" is the one of the document.
+      color: maybe(z.string().regex(/^(?:#?[\dA-F]{6})?$/iu)).transform((value) =>
+        value === '' ? null : value?.replace('#', ''),
+      ),
+      align: maybe(z.enum(['left', 'center', 'right', 'both'])),
+      over: points,
+      under: points,
+      tall: maybe(z.number().min(0.5).max(5)),
+      isOnNewPage: maybe(z.boolean()),
+    }),
+  }),
+  z.object({
+    do: z.literal('list'),
+    lines,
+    kind: or(z.enum(['bullet', 'number', 'letter', '']), '' as const).transform((kind) =>
+      kind === '' ? null : kind,
+    ),
+  }),
+  z.object({ do: z.literal('rule'), question: line, more: z.number().int().min(-60).max(60) }),
+  z.object({ do: z.literal('columns'), many: z.union([z.literal(1), z.literal(2)]) }),
+  z.object({
+    do: z.literal('edges'),
+    edges: z.object({ top: edge, right: edge, bottom: edge, left: edge }),
+  }),
+  z.object({
+    do: z.literal('table'),
+    at: line,
+    what: z.enum(['row', 'column']),
+    to: z.enum(['before', 'after', 'out']),
+  }),
+]) satisfies z.ZodType<WordOrderV1>;
 const order = z.union([
   z.object({ do: z.literal('say'), line: z.string().trim().min(1) }),
   z.object({
@@ -73,6 +146,13 @@ const order = z.union([
     line: or(z.string(), ''),
   }),
   z.object({
+    do: z.literal('arrange'),
+    n: one,
+    orders: z.array(wordOrder).min(1).max(60),
+    ends: or(z.array(z.object({ first: line, last: line })).max(60), []),
+    line: or(z.string(), ''),
+  }),
+  z.object({
     do: z.literal('make'),
     kind: z.enum(['word', 'excel', 'text']),
     name,
@@ -91,6 +171,7 @@ const AFTER_READING: ReadonlySet<CloudOrderV1['do']> = new Set([
   'say',
   'ask',
   'write',
+  'arrange',
   'make',
   'name',
   'save-as',
@@ -99,6 +180,22 @@ const AFTER_READING: ReadonlySet<CloudOrderV1['do']> = new Set([
 const WITHIN_MS = 75_000;
 
 const LINES = 6000;
+const FILE = z
+  .object({
+    name: words(400),
+    isCells: z.boolean(),
+    lines: z.array(z.tuple([words(200), words(CLOUD_TEXT_V1), words(2000).optional()])).max(LINES),
+    isCut: z.boolean(),
+    isPart: z.boolean().optional(),
+  })
+  .strict();
+const lengthOf = (read: readonly CloudReadV1[]) =>
+  read.flatMap(({ lines }) => lines).reduce((sum, [, text]) => sum + text.length, 0);
+/** Some signs are counted in another way on the page. */
+const ROOM = CLOUD_TEXT_V1 * 1.2;
+export const cloudReviewSchemaV1 = FILE.refine(
+  (file) => lengthOf([file]) <= ROOM,
+) satisfies z.ZodType<CloudReadV1>;
 export const cloudAskSchemaV1 = z
   .object({
     text: z.string().trim().min(1).max(2000),
@@ -110,36 +207,22 @@ export const cloudAskSchemaV1 = z
       .max(CLOUD_LISTED_V1),
     open: one.nullable(),
     done: z.array(words(600)).max(CLOUD_STEPS_V1 * 2),
-    read: z
-      .array(
-        z
-          .object({
-            name: words(400),
-            isCells: z.boolean(),
-            lines: z
-              .array(z.tuple([words(200), words(CLOUD_TEXT_V1), words(20).optional()]))
-              .max(LINES),
-            isCut: z.boolean(),
-            isPart: z.boolean().optional(),
-          })
-          .strict(),
-      )
-      .max(CLOUD_READS_V1),
+    read: z.array(FILE).max(CLOUD_READS_V1),
   })
   .strict()
-  .refine(
-    ({ read }) =>
-      read.flatMap(({ lines }) => lines).reduce((sum, [, text]) => sum + text.length, 0) <=
-      CLOUD_TEXT_V1 * 1.2,
-  ) satisfies z.ZodType<CloudAskV1>;
+  .refine(({ read }) => lengthOf(read) <= ROOM) satisfies z.ZodType<CloudAskV1>;
 
 const MARK = /\{P(\d+)(?:-(\d+))?\}/gu;
 type PersonV1 = { readonly code: string; readonly number: number };
 const keyOfV1 = (who: readonly PersonV1[]) =>
   who.map(({ code, number }) => `${code}:${number}`).join();
 /** Changes each name for a mark and puts them back: one for each person, and another for each way their name is
- * written, so that it goes back letter by letter. */
-function marksV1(circles: readonly (readonly (PersonV1 & { name: string })[])[]) {
+ * written, so that it goes back letter by letter. With `isOf`, only the names it says are theirs. */
+export function marksV1<Named extends PersonV1 & { readonly name: string }>(
+  circles: readonly (readonly Named[])[],
+  isOf: (name: string, who: readonly Named[], before: string, after: string) => boolean = () =>
+    true,
+) {
   const people: string[] = [];
   const written: string[][] = [];
   const placeIn = (list: string[], one: string) => {
@@ -153,7 +236,8 @@ function marksV1(circles: readonly (readonly (PersonV1 & { name: string })[])[])
     const mark = `P${person + 1}`;
     return way ? `{${mark}-${way + 1}}` : `{${mark}}`;
   };
-  const markOf = (name: string, who: readonly PersonV1[]) => markFor(name, keyOfV1(who));
+  const markOf = (...[name, who, ...around]: Parameters<typeof isOf>) =>
+    isOf(name, who, ...around) ? markFor(name, keyOfV1(who)) : name;
   const withoutPrivate = (text: string) =>
     text.replace(PRIVATE_V1, (found) => markFor(found, found));
   const refOf = () => '';
@@ -165,7 +249,7 @@ function marksV1(circles: readonly (readonly (PersonV1 & { name: string })[])[])
   const named = maskerV1(circles, {
     refOf,
     heard: false,
-    markOf: (name, who) => (/^\p{Lu}/u.test(name) ? markOf(name, who) : name),
+    markOf: (name, ...of) => (/^\p{Lu}/u.test(name) ? markOf(name, ...of) : name),
   });
   const inFile = (text: string) => named(withoutPrivate(text));
   const sheets = new Map<string, string>();
@@ -185,38 +269,72 @@ function marksV1(circles: readonly (readonly (PersonV1 & { name: string })[])[])
     );
   return { all, inFile, placed, back };
 }
-/** What the teacher wants of their files: one more of today's requests, and what it cost in the month. */
-export async function askCloudRobotV1(
-  { env, database, person, oid, robot }: CloudEntryV1,
-  asked: CloudAskV1,
-): Promise<CloudOrderedV1> {
+/** One more of today's requests of the teacher, and what goes in the place of each name; or why not. */
+async function enterV1({ env, database, person, oid, robot }: CloudEntryV1) {
   const apiKey = env.ANTHROPIC_API_KEY;
-  if (!apiKey || !robot) return { state: 'off' };
+  if (!apiKey || !robot) return 'off';
   // Whoever is in the Nuvem came in already, also with only the test year's portal open to them.
   const turn = await takeTurnV1(database, { ...person, admin: true, as: oid }, null);
-  if ('state' in turn) return { state: turn.state === 'over' ? 'over' : 'off' };
+  if ('state' in turn) return turn.state === 'over' ? 'over' : 'off';
   const own = turn.students.filter(({ classId, isHere }) => isHere && turn.own.has(classId));
-  const { all, inFile, placed, back } = marksV1([own, turn.students, turn.former]);
-  const typed = all(false);
-  const list = asked.items.map(
-    ({ name: called, isFolder, about }, index) =>
-      `${index + 1}. ${typed(called)}${isFolder ? ' (pasta)' : ''}, ${about}`,
-  );
-  const lineOf = ([at, line, mark]: CloudAskV1['read'][number]['lines'][number]) => {
-    const number = mark ? `[${mark}] ` : '';
-    return `${placed(at)}|${number}${inFile(line)}`;
-  };
-  const files = asked.read.map(({ name: called, lines, isCut, isPart }) =>
+  const marks = marksV1([own, turn.students, turn.former]);
+  /** What is written in a file, each line with its place before it. */
+  const fileIn = ({ name: called, lines, isCut, isPart }: CloudReadV1) =>
     [
-      `<arquivo nome="${typed(called)}">`,
-      ...lines.map(lineOf),
+      `<arquivo nome="${marks.all(false)(called)}">`,
+      ...lines.map(([at, line, mark]) => {
+        const number = mark ? `[${mark}] ` : '';
+        return `${marks.placed(at)}|${number}${marks.inFile(line)}`;
+      }),
       isCut && '(o arquivo continua, mas só veio até aqui)',
       isPart && '(só veio o trecho de que se fala; se faltar o resto, use "read")',
       '</arquivo>',
     ]
       .filter(Boolean)
-      .join('\n'),
+      .join('\n');
+  return { apiKey, model: turn.model, ...marks, fileIn };
+}
+const reviewForm = z.object({
+  action: z.object({ mistakes: z.array(z.string().trim().min(1).max(400)) }),
+});
+/** As many as are told at once. */
+const MISTAKES = 3;
+/** What is gravely wrong in a test that the teacher asked something of. It only tells: nothing is changed by it. */
+export async function reviewFileV1(
+  entry: CloudEntryV1,
+  file: CloudReadV1,
+): Promise<CloudReviewedV1> {
+  const turn = await enterV1(entry);
+  if (typeof turn === 'string') return { state: turn };
+  const { micros, action } = await readRequestV1(turn.apiKey, turn.model, {
+    rules: CLOUD_REVIEW_RULES_V1,
+    school: 'Revise o arquivo abaixo.',
+    request: turn.fileIn(file),
+    form: reviewForm,
+    within: WITHIN_MS,
+  });
+  await payAskV1(entry.database, entry.person.oid, micros);
+  if (!action) return { state: 'away' };
+  return {
+    state: 'read',
+    mistakes: action.mistakes.slice(0, MISTAKES).map(turn.back),
+    cost: micros,
+  };
+}
+/** What the teacher wants of their files: one more of today's requests, and what it cost in the month. */
+export async function askCloudRobotV1(
+  entry: CloudEntryV1,
+  asked: CloudAskV1,
+): Promise<CloudOrderedV1> {
+  const turn = await enterV1(entry);
+  if (typeof turn === 'string') return { state: turn };
+  const { all, back } = turn;
+  const typed = all(false);
+  const list = asked.items.map(
+    ({ name: called, isFolder, about }, index) =>
+      `${index + 1}. ${typed(called)}${isFolder ? ' (pasta)' : ''}, ${about}`,
   );
+  const files = asked.read.map(turn.fileIn);
   const done = asked.done.map((line) => `- ${typed(line)}`).join('\n');
   const open = asked.open === null ? null : asked.items[asked.open - 1];
   const request = [
@@ -235,14 +353,14 @@ export async function askCloudRobotV1(
     done &&
       `Deste pedido a página já fez:\n${done}\nSiga daqui, sem repetir. A lista acima é a de agora.`,
   ];
-  const { micros, action } = await readRequestV1(apiKey, turn.model, {
+  const { micros, action } = await readRequestV1(turn.apiKey, turn.model, {
     rules: CLOUD_RULES_V1,
     school: `Hoje é ${new Date().toLocaleDateString('pt-BR', { dateStyle: 'full', timeZone: 'America/Bahia' })}.`,
     request: request.filter(Boolean).join('\n\n'),
     form,
     within: WITHIN_MS,
   });
-  await payAskV1(database, person.oid, micros);
+  await payAskV1(entry.database, entry.person.oid, micros);
   const steps = action?.steps.filter((step) => !files.length || AFTER_READING.has(step.do)) ?? [];
   if (!action || (!steps.length && !files.length)) return { state: 'away' };
   return {

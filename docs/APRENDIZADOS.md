@@ -23,12 +23,12 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **Conversa que já conhece o assunto vem antes de uma nova.**
 - **O computador tem dois núcleos.** Coisa pesada, uma por vez entre todas; bateria inteira, só no GitHub. Feche a prévia que não usa.
 - **Pasta de trabalho separada não precisa de `npm ci`:** ligue `node_modules` à da pasta principal e, no fim, desfaça só a ligação.
-- **Revisor independente acha o que o autor não vê.** Entregue o código e o que procurar, sem a sua conclusão. Peça o passo a passo de cada achado e confirme no código antes de mexer.
+- **Revisor independente acha o que o autor não vê.** No motor do Word, com 35 testes verdes, ele reproduziu 12 defeitos em 12 minutos, montando documentos para quebrar o código. Entregue o código e o que procurar, sem a sua conclusão. Peça o passo a passo de cada achado e confirme no código antes de mexer.
 - **Conferir no site gasta o limite das outras conversas:** a mesma conta tem 120 gravações por minuto, somando todas as abas. Muitos pedidos em seguida (ouvir todas as vozes, rodar um roteiro) fazem o site responder 429 a quem estiver gravando em outra conversa.
 
 ## Testes, CI e publicação
 
-- **Tipos: `npm run typecheck`.** `npx tsc --noEmit -p .` e `-p tsconfig.app.json` saem limpos mesmo com erro.
+- **Tipos: `npm run typecheck`.** `npx tsc --noEmit -p .` e `-p tsconfig.app.json` saem limpos mesmo com erro. Antes da bateria final, refaça do zero (`npx tsc -b tsconfig.server.json --force`): o que ele guarda de uma vez para a outra já deixou passar um erro que só o CI viu.
 - **Sonar com zero apontamento antes de a análise terminar não prova nada.** Espere "SonarCloud Code Analysis" aparecer como aprovado.
 - **Teste que não fecha o banco de mentira** come vários GB: feche no `afterEach`.
 - **Teste que depende do dia: prove com `scripts/ci/clock-ahead.sh <dias>`,** e não lendo o código. Um conserto revisado e com CI verde continuou falhando em 01/01/2028, porque ninguém o rodou naquela data.
@@ -37,8 +37,12 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **Papel do PostgreSQL é do servidor inteiro, não do banco:** nas suítes do Portal, ele nasce em `tests/student-portal/admin/server-roles-v1.ts`, e não em cada teste.
 - **Medir tempo na prévia: alterne as versões** (antes, depois, antes, depois), cada uma numa porta. A mesma versão deu 130 e 430 ms em minutos diferentes, só por causa da máquina.
 - **A prévia engana:** nomes curtos, turmas pequenas, banco rápido. Antes de dar uma tela por pronta, use nome comprido, sete avaliações, 33 alunos, três com o mesmo nome e semana sem aula.
+- **Medir o que se redesenha à toa:** antes de o React carregar, ponha na página um `__REACT_DEVTOOLS_GLOBAL_HOOK__` de mentira e, em cada `onCommitFiberRoot`, conte os componentes com `flags & 1`. O nome de quem redesenhou e o de quem o contém apontam a causa. Conte também na versão de produção (`vite build` com `professores-preview.html` de entrada): a contagem é a mesma, e o tempo é o que a pessoa sente. `tests/teachers/redraws.test.tsx` segura o resultado. Espere uns 6 segundos depois de abrir a página: a escola em 3D se prepara na primeira pausa, e o segundo que ela leva cai na conta do primeiro gesto. Nota digitada na medição fica no banco da prévia: reinicie antes de comparar telas.
 - **Gravar um gesto liso na prévia:** `Animation.setPlaybackRate` a 1/6, o dedo seis vezes mais devagar, com o `timestamp` no tempo de verdade, e o vídeo acelerado depois. Duas páginas no mesmo navegador não recebem toque ao mesmo tempo: um navegador para cada.
+- **Ver um `.docx` como página, na nuvem:** o LibreOffice já está lá (`soffice --headless --convert-to pdf`, e depois `pdftoppm -png`). Mostra figura órfã, coluna sobrando e quebra perdida, que o teste do texto não vê. Na prévia, trocar por ele o desenho inventado (`drawn`, em `adm-preview-cloud-v1.ts`, sem enviar) mostra o pedido inteiro, da fala à folha. Não substitui o Word.
 - **Confira no site depois de publicar,** no ano de teste, no computador e com a largura de um celular.
+- **Resposta que chega por partes continua depois que a função devolveu:** ali o banco já fechou, e quem fecha a página mata o trabalho. O que vem depois (registrar o gasto) vai em `waitUntil`, com um banco só dele (`later`, em `functions/[[path]].ts`).
+- **O `outboundService` do Miniflare não repassa o corte de uma ligação.** Para provar que um pedido para de verdade, ponha um servidor HTTP no lugar do serviço de fora.
 
 ## Celular
 
@@ -49,6 +53,8 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **Campo com letra menor que 16 px** faz o iPhone dar zoom sozinho.
 - **Página que abre abaixo de 100% responde 0,3 s mais tarde no Chrome do Android,** que espera um segundo toque para dar zoom. `touch-action: manipulation` na raiz tira a espera. Atraso sempre igual, em qualquer lugar da tela, é isto, e não a lentidão do código.
 - **Trocar de aluno na Sala redesenha a sala inteira atrás.** Solte a animação antes (`animate`) e mude o estado com `startTransition`: o dedo não espera a página.
+- **Algo pisca ou fica branco quando o dedo começa a andar:** pode ser memória de vídeo, e não o código do gesto. Cada `will-change`, animação em curso e botão da biblioteca (que já vem com `will-change`) vira uma camada, e o que está por cima vira outra. Animação só com `from` termina com `backwards`: com `both`, a camada fica para sempre. Para ver aqui, abra o Chromium com `--force-gpu-mem-available-mb=128` e `--force-device-scale-factor=2.625`, e grave os quadros com a página parada há alguns segundos: gravar também força uma repintura, e engana.
+- **Animação que não acaba só mexe em `transform` e `opacity`.** Sombra, cor e traço de SVG são pintados de novo a cada quadro, com a tela parada: um pontinho com sombra pulsando repintava a Sala inteira 60 vezes por segundo. Um círculo que cresce e some faz o mesmo desenho sem pintar nada.
 - **Gaveta da biblioteca:** ela segue qualquer dedo que desça, e não larga quando o navegador toma o gesto. O que rola dentro dela leva `data-slot="drawer-body"`.
 - **Algo que tem de ser tocado por cima de uma janela da biblioteca** (o robô sobre o cartão) leva `data-react-aria-top-layer`: sem isso, ela o deixa `inert`, e o toque nele fecha a janela.
 - **Barra de rolagem na horizontal sem motivo:** procure filho com margem negativa dentro de quem tem `overflow-y: auto`, que liga as duas direções.
@@ -62,11 +68,29 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **O que a página faz e o Claude não sabe vira "não consigo".** A página rolava com "desce", mas "desce um pouco pra mim ver o restante" foi à IA, que mandou arrastar o dedo. Regra nova na página é ação nova nas regras dele, com um exemplo de palavras diferentes.
 - **Função pequena que todos usam mora num arquivo que não importa nada** (`setOf`, em `wordings.ts`). Num que importa os outros, fecha um círculo: a página abre, e um teste que entra por outro lado quebra.
 - **Antes de propor guardar um histórico, procure se ele já existe:** cada horário de aulas que uma turma teve já ficava em `attendance.schedule_version_v2`, e a migration que parecia necessária não era.
+- **Voz "do navegador" nem sempre é do aparelho:** as "Natural" do Edge mandam o texto à Microsoft, e as "Google" do Chrome, ao Google. Texto com dado de aluno só vai a voz com `localService`, ou ao serviço autorizado.
+- **Filtro de dado pessoal em texto livre é lista do que pode, e nunca do que não pode:** com palavras proibidas, 26 de 32 frases feitas para furar passavam. Com só as permitidas, nenhuma. Mas texto livre quase nunca passa por uma lista dessas: peça à IA uma frase escrita para ela, em vez de afrouxar o filtro.
 - **Função escondida é função que não existe:** se ele perguntou onde fica, o lugar está errado.
 - **`SELECT id::text … ORDER BY id` ordena como texto:** no PostgreSQL o nome vale para a coluna que sai. Escreva `ORDER BY m.id`. O "O que mudou" do OneDrive ficou fora de ordem por isso.
 - **Prove com arquivo de verdade, e não só com o inventado.** As provas da escola usam muito a numeração automática do Word, que não está no texto: sem ela, o robô não achava "a questão 3" em um terço delas.
+- **No Word, a caixa de texto está escrita duas vezes** (`mc:Choice` e `mc:Fallback`): mudar só uma deixa o texto velho em quem lê a outra. Use `bothOf`, em `robot/pages.ts`.
+- **Lugar de linha vale só para o arquivo lido.** O robô salva sozinho 6 segundos depois da última mudança, e a IA leva mais do que isso: se o arquivo for salvo no meio, com uma linha a mais, a resposta cai na linha errada. Segure o salvamento enquanto alguém pensa (`Paper.holds`), e não traduza lugar comparando listas de linhas: com uma caixa de texto a ordem muda, e a conta fecha errada. Dê nome às linhas dentro do documento (`writeIn`).
+- **Verbo de pedido não leva qualquer final.** `bot[a-z]*` também é "botei" e "botou": "você passou a 3 para o fim?" mudava a prova. Escreva só as formas de pedir.
+- **`node_modules/` no `.gitignore` não pega atalho.** Num worktree com `node_modules` ligado ao da pasta principal, o `git add -A` levava o atalho. Agora é `node_modules`.
+- **Dois limites para a mesma coisa enganam:** o "Editar aqui" abria até 12 MB, e salvar por cima parava em 5, com "O OneDrive não respondeu". Hoje é um número só, `CLOUD_EDIT_BYTES_V1`.
+- **Apagar de vez no OneDrive** existe no Graph v1.0 (`POST …/permanentDelete`, 204, sem passar pela lixeira). Use só no que o próprio portal criou.
+- **Um `.docx` de mala direta guarda o nome do último aluno** em cinco lugares: o campo (duas vezes, na caixa de texto), o topo da página, o título nas propriedades e a miniatura. Antes de copiar ou mandar, `clean` (`robot/cleaning.ts`).
+- **A figura solta de uma prova costuma estar presa ao parágrafo da questão de cima.** De quem ela é se sabe por onde aparece, e não por quem a segura (`robot/figures.ts`).
+- **Ler um `.docx` sem entrar em `rPr` e `pPr`** corta metade do tempo: o Word põe cada palavra num pedaço, com o formato repetido.
 - **Uma cópia que a Microsoft faz não devolve o id na resposta:** ele vem depois, no endereço de `Location`. Quem precisa saber de quem é a cópia tem de esperar por ele.
 - **Uma tela redimensionada fica preta até acabar o desenho:** o pdf.js desenha num `canvas` opaco. Desenhe num que ninguém vê e copie pronto, e a folha não pisca ao ser atualizada.
 - **Ver e mudar na mesma tela usam os mesmos elementos:** trocar de componente ao entrar na edição redesenhava a folha inteira e custava um segundo na primeira mudança.
+- **O LibreOffice ignora a altura exata de linha do Word** (`w:lineRule="exact"`): a linha de resposta saía com 0,47 cm no lugar de 0,75. Espaço antes do parágrafo vale nos dois. Meça no papel, com `pdftotext -bbox`, e não no arquivo.
+- **Um menu é desenhado por um instante embaixo do ponteiro,** antes de ter lugar, e o fim do mesmo clique escolhia o primeiro item. `.dropdown__popover:not([data-placement])` não recebe toque.
+- **Botão que muda de nome embaixo do dedo perde o toque:** com a `key` no nome, o React troca o botão por outro entre apertar e soltar. Se o nome pode chegar depois, a `key` é outra coisa (`id`, em `Card`).
+- **O que só é dito "se a frase de antes ainda está lá" some quando a rede demora:** a frase já foi lida e saiu. Teste também com a Nuvem lenta.
+- **Erro de montagem não é erro de rede:** `whyOf` chama de "O OneDrive não respondeu" tudo o que não conhece. Quem monta o arquivo antes de mandar separa os dois, ou um defeito nosso vira culpa da Microsoft.
 - **Com a voz ao vivo, o que se desfaz pode ser feito antes do silêncio inteiro** (`isFree`): cai de 1 s para 0,4 s. Exige saber voltar atrás quando a pessoa continua a frase (`isInstead`).
-- **Aviso de "acabou" do navegador pode nunca chegar** (som, microfone, voz): quando algo fica desligado à espera dele, ponha também um tempo máximo. O robô esperava o fim do próprio som para voltar a ouvir: se o celular tirasse o som no meio, ficava surdo até fechar a página.
+- **Aviso de "acabou" do navegador pode nunca chegar** (som, microfone, voz): quando algo fica desligado à espera dele, ponha também um tempo máximo. O robô esperava o fim do próprio som para voltar a ouvir: se o celular tirasse o som no meio, ficava surdo até fechar a página. O microfone é igual: pode ficar aberto e surdo, e só a falta de resultado mostra isso.
+- **Aviso automático se prova com documento de verdade antes de ir ao ar.** Em 168 provas de 2026, a conferência deu 24 com aviso: 22 eram erro mesmo, um era falso (a questão estava escrita "2" sem ponto, e ela disse que faltava; já não acontece) e um ficou em dúvida. As primeiras versões davam avisos falsos: "(3)" lido como valor, lista numerada dentro da questão, instrução "cada questão vale 1,5" somada junto, "0,25 )" sem abrir o parêntese e "O,25" com a letra O.
+- **`animation: … both` numa entrada deixa o elemento como camada de vídeo para sempre:** o navegador considera a animação em curso enquanto ela segura o fim. Quando o último quadro é o estado normal, use `backwards`. A página que o robô desenha caiu de 212 camadas para 22 só com isso; conte pelo `LayerTree`, no protocolo de depuração do Chrome.

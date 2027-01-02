@@ -1,3 +1,4 @@
+import type { AloudV1 } from '../../../shared/teachers/aloud-v1';
 import type { ActionV1, AskedV1, AssistantActionV1 } from '../../../shared/teachers/assistant-v1';
 import { plainV1, withoutNamesV1 } from '../../../shared/teachers/names-v1';
 import {
@@ -13,12 +14,22 @@ import { subjectName, SUBJECTS } from '../subjects';
 import { RESOURCES } from './bookings';
 import { calendarIn } from './calendar-said';
 import type { Draws } from './living/drawn';
+import type { Plan } from './many/plan';
 import type { Arrangement } from './seating';
 import type { Lens } from './standing';
 import { asWords, setOf } from './wordings';
 
 export type Page =
-  'hoje' | 'sala' | 'mapa' | 'notas' | 'semana' | 'calendario' | 'nuvem' | 'escola' | 'resposta';
+  | 'hoje'
+  | 'sala'
+  | 'mapa'
+  | 'notas'
+  | 'semana'
+  | 'calendario'
+  | 'nuvem'
+  | 'escola'
+  | 'folha'
+  | 'resposta';
 /** How a request comes: written by the teacher, by whoever heard it, or to be read by somebody else, as the
  * robot took it for what it is not. */
 export type How = 'typed' | 'heard' | 'else';
@@ -33,6 +44,8 @@ export type Came = Pick<AskedV1, 'said' | 'by' | 'did' | 'cost'> & {
  * the label or what it `says`, with what else the microphone thought it was (`others`) and what was asked
  * about it that it is not (`refused`). */
 export type Card = {
+  /** When what it is called may change while a finger is on it. */
+  id?: string;
   label: string;
   action: AssistantActionV1 | null;
   says?: string;
@@ -82,10 +95,14 @@ export type Reading = {
   work?: ActionV1<'activity'>;
   /** To answer out loud from now on, or only here. */
   aloud?: boolean;
+  /** The same as the `line`, as the robot says it out loud; without it, it is only read. */
+  says?: AloudV1;
   line: string;
   cards: readonly Card[];
   /** What the answer is drawn from, when it has no page of its own (`living/`). */
   draws?: Draws;
+  /** One grade for several classes at once, for the teacher to say yes to. */
+  many?: Plan;
   /** The class as it sits and as it would sit, for the teacher to say yes to. */
   plan?: { from: Arrangement; to: Arrangement };
   /** What was said and is not understood. Then nothing of the request is taken: half of it could be the
@@ -355,7 +372,10 @@ export function askYear(text: string): string | Pick<Reading, 'line' | 'cards'> 
   const called = own.map((label) => label.replace(/^\d/u, '$&º '));
   return {
     line: `${EITHER.format(called)}?`,
-    cards: own.map((label) => ({ label, action: null })),
+    cards: own.map((label) => ({
+      label,
+      action: { do: 'open', page: '', class: label, term: 0, lens: '', day: '' },
+    })),
   };
 }
 

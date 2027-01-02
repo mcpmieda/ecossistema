@@ -14,6 +14,7 @@ import {
 } from '../../../../../shared/teachers/cloud-v1';
 import { isNamedV1 } from '../../../../../shared/teachers/file-names-v1';
 import { seal, unseal } from '../../../../auth/sealed';
+import { NO_STORE_HEADERS_V1 } from '../../../../http/security';
 import { textOrNullV1, yesV1 } from '../agenda-v1';
 import { calledV1, isWithV1, sharedOnDriveV1 } from './cloud-index-v1';
 import { cloudItemV1, type DriveItemV1 } from './drive-v1';
@@ -363,15 +364,32 @@ export async function readSharedV1(entry: CloudEntryV1): Promise<CloudSharedV1> 
   };
 }
 
+/** A file that the teacher may change: of somebody else's, what it was before is not for them to see. */
+function theirFileV1(entry: CloudEntryV1, { from, ids }: CloudTrailV1): Promise<DriveItemV1> {
+  return inBaseV1(entry, from, async (base) => {
+    const { item } = await followOneV1(entry.drive, base, ids);
+    if (!(await areTheirsV1(entry, base, [item.id]))) throw new CloudRefusedV1('read-only');
+    return item;
+  });
+}
 export async function readVersionsV1(
   entry: CloudEntryV1,
-  { from, ids }: CloudTrailV1,
+  trail: CloudTrailV1,
 ): Promise<readonly CloudVersionV1[]> {
-  const item = await inBaseV1(entry, from, async (base) => {
-    const followed = await followOneV1(entry.drive, base, ids);
-    if (!(await areTheirsV1(entry, base, [followed.item.id])))
-      throw new CloudRefusedV1('read-only');
-    return followed.item;
-  });
+  const item = await theirFileV1(entry, trail);
   return item.kind === 'file' ? entry.drive.versions(item.id) : [];
+}
+/** What was in a file in one of before, for the page to go back on a change of it. */
+export async function openVersionV1(
+  entry: CloudEntryV1,
+  trail: CloudTrailV1,
+  version: string,
+): Promise<Response> {
+  const { id, kind } = await theirFileV1(entry, trail);
+  if (kind !== 'file') throw new CloudRefusedV1('gone');
+  const { ok, body } = await entry.drive.openVersion(id, version);
+  if (!ok) throw new CloudRefusedV1('gone');
+  return new Response(body, {
+    headers: { ...NO_STORE_HEADERS_V1, 'Content-Type': 'application/octet-stream' },
+  });
 }

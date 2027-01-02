@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { Known } from '../../src/teachers/home/answers';
 import { withNames } from '../../src/teachers/home/asked';
 import { useAssistant } from '../../src/teachers/home/assistant';
+import { useLesson } from '../../src/teachers/home/lesson/use-lesson';
 import { useNotebook } from '../../src/teachers/home/notebook';
 import { listener } from '../../src/teachers/home/hearing';
 import { desksOf } from '../../src/teachers/home/plans';
@@ -212,8 +213,15 @@ const robot = () => {
       onSeats,
       onOpen,
     },
-    ...{ onSave: () => true, onBook: () => ({ line: '' }), onParts: () => undefined, onSeatsBack },
+    ...{
+      onSave: () => true,
+      onSaveMany: () => null,
+      onBook: () => ({ line: '' }),
+      onParts: () => undefined,
+      onSeatsBack,
+    },
     student: null,
+    lesson: renderHook(useLesson).result.current,
   };
   const { result, rerender } = renderHook(
     (props: typeof initialProps) => useAssistant({ ...props, notebook: useNotebook() }),

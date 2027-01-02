@@ -6,6 +6,7 @@ import {
   type AssistantActionV1,
   type AssistantCallV1,
 } from '../../../../shared/teachers/assistant-v1';
+import { LESSON_KINDS_V1 } from '../../../../shared/teachers/lesson-sheet-v1';
 
 /*
  * What the robot of the teachers' portal can do (BN-DEC-213): each tool of Claude is an action of the page, which does it
@@ -73,7 +74,18 @@ const KINDS = {
   open: z.object({
     do: z.literal('open'),
     page: or(
-      z.enum(['', 'hoje', 'sala', 'mapa', 'notas', 'semana', 'calendario', 'nuvem', 'escola']),
+      z.enum([
+        '',
+        'hoje',
+        'sala',
+        'mapa',
+        'notas',
+        'semana',
+        'calendario',
+        'nuvem',
+        'escola',
+        'folha',
+      ]),
       '' as const,
     ),
     class: words,
@@ -106,6 +118,9 @@ const KINDS = {
     all: flag,
     except: list(z.string()),
     doubt: words,
+    classes: or(z.array(z.string()), undefined),
+    // The page's own, of what the teacher touched.
+    exact: or(z.boolean(), undefined),
   }),
   activity: z.object({
     do: z.literal('activity'),
@@ -116,6 +131,10 @@ const KINDS = {
     max: whole,
     from: day,
     to: day,
+  }),
+  lesson: z.object({
+    do: z.literal('lesson'),
+    of: or(z.enum(['', ...LESSON_KINDS_V1, 'doubt']), '' as const),
   }),
   seat: z.object({
     do: z.literal('seat'),
@@ -161,7 +180,7 @@ const ABOUT: Readonly<Record<Exclude<KindV1, 'say'>, string>> = {
   study:
     'Lê as notas para você pensar ou usar: aluno por aluno, com cada avaliação, as faltas e como o ano terminou. Use antes de dar conselho, comparar o que as outras ferramentas não comparam, copiar ou mudar notas que já existem. who são os alunos; sem eles, as turmas em classes.',
   look: 'Lê tudo o que está escrito na tela agora: histórico, calendário, janela, mapa, aviso. Use para saber o que há ali, responder sobre isso ou conferir se o que você fez deu certo.',
-  open: 'Abre uma página, uma turma, um trimestre (4 é a recuperação final; 5, o ano inteiro), um dia da agenda ou um jeito de ver a sala: ajuda, quem precisa; falta, quem está sem nota; regua, todos numa régua de pontos. Páginas: hoje, sala, mapa (lugares da sala), notas (tabela), semana (agenda e reservas), calendario (o ano em meses: feriados, sábados letivos, atividades), nuvem (os arquivos dele), escola (em 3D). day, como 2027-03-12, vai com page semana. line é o que dizer ao abrir.',
+  open: 'Abre uma página, uma turma, um trimestre (4 é a recuperação final; 5, o ano inteiro), um dia da agenda ou um jeito de ver a sala: ajuda, quem precisa; falta, quem está sem nota; regua, todos numa régua de pontos. Páginas: hoje, sala, mapa (lugares da sala), notas (tabela), semana (agenda e reservas), calendario (o ano em meses: feriados, sábados letivos, atividades), nuvem (os arquivos dele), folha (o que você escreveu para a aula), escola (em 3D). day, como 2027-03-12, vai com page semana. line é o que dizer ao abrir.',
   touch:
     'Toca no que está em <tela>, pelo número, como ele faria com o dedo: aba, filtro, histórico, janela, opção, próxima semana. Num campo, text é o que escrever nele. Apagar e sair a página pergunta antes, sozinha. line é o que dizer quando der certo. Nota, atividade nova, reserva e lugares têm ferramenta própria, mais certa.',
   press:
@@ -169,14 +188,19 @@ const ABOUT: Readonly<Record<Exclude<KindV1, 'say'>, string>> = {
   move: 'Rola e fecha: down (mostra o resto), up, start (o começo), end (o fim), back (a página de antes), close (fecha a resposta ou o cartão). little é true para só um pouco.',
   grade: `Prepara as notas que ele mandou lançar, corrigir ou apagar. A página põe cada uma no lugar, mostra o que havia antes e pergunta: nada é gravado aqui.
 - marks: uma por aluno. "Não fez", "faltou", "NF" é "NF"; apagar a que existe é "apagar". rest é a nota do "resto", dos "outros" ou de "todos", sem contar quem foi citado; all é true quando ele diz todos ou a turma toda, e false quando é só quem ainda não tem nota; except, quem fica de fora.
-- class, part e when só quando ele ou a conversa disseram. Uma turma e uma avaliação em cada chamada.
+- class, part e when só quando ele ou a conversa disseram. Uma avaliação em cada chamada.
+- A mesma nota em mais de uma turma vai numa chamada só, e nunca uma por turma: rest com a nota, marks vazio e, em classes, as turmas que ele disse ou ["todas"] ("todas as minhas turmas", "a escola toda", "em todas"). Com uma turma na tela, "todo mundo" é ela, e classes fica vazio; sem nenhuma, a página pergunta.
 - Com "Notas que esperam o sim" ou "Notas que ele acabou de gravar", a correção é delas: quem não era vai com "tirar", e quem era, com a nota. "Também" só acrescenta.
 - Nota que depende de outra ("a mesma do {8A:4}", "mais meio ponto", "arredonda"): leia com study, calcule e mande a nota final de cada um.
 - Faltou a nota ou o aluno, ou o nome não foi entendido: não adivinhe. Mande o trecho em doubt, sem marks.`,
   activity: `Prepara uma atividade nova (trabalho, tarefa, seminário, lista: outra coluna de nota) ou muda o cartão que está aberto. A página mostra o cartão, pergunta o que faltar e só grava com o sim dele.
 - name: só o nome, como ele disse. max: quantos pontos vale. from e to: os dias, como 2027-03-15, contados pela data de "Agora"; um dia só vai em from. O que ele não disse fica vazio.
 - Com "Cartão aberto na tela", o pedido quase sempre corrige o cartão: preencha só o que muda; em classes, todas as turmas que ficam. Se ele pede ideia de nome, ponha três ou quatro em ideas, curtos, sobre o assunto, para 6º a 9º ano. Não quer o nome que está lá: name "apagar". Letras ditas uma a uma são uma palavra soletrada.
-- A prova, o simulado e a paralela já existem e não se criam. Uma atividade que já existe se muda em Notas, em "Mudar a atividade", com touch.`,
+- A prova, o simulado e a paralela já existem e não se criam. Uma atividade que já existe se muda em Notas, em "Mudar a atividade", com touch.
+- "Cria uma atividade" com valor, data ou nome dito é aqui, mesmo com assunto. Sem nada disso, com o assunto ou o número de questões, é lesson.`,
+  lesson: `Escreve, ou muda, o que vai para a aula, numa folha que aparece na tela e vai para a Nuvem dele. Quem escreve é a página, com as palavras do pedido: não escreva as questões nem pergunte o assunto, o título ou quantas são.
+- of: test (prova, simulado), activity (atividade, lista, exercícios, questões), plan (plano de aula) ou text (texto de leitura). Com "Há uma folha", mudar o que está nela é of vazio. Se não dá para saber se é a folha ou a coluna de nota ("cria uma atividade de arte"), doubt, e a página pergunta.
+- Recado ou bilhete, só quando ele dita o que escrever, e é text; sem isso, e também relatório sobre um aluno, é com a secretaria.`,
   seat: `Prepara a mudança de alunos de carteira, ou diz quem senta onde. A sala tem 6 filas (a 1ª é a da porta) de 6 carteiras (a 1ª é a da frente). A página mostra no mapa e só grava com o sim dele.
 - moves, uma mudança de cada vez: who é quem muda; to é swap (troca de lugar com of), beside, ahead ou behind (ao lado, na frente ou atrás de of), desk (a carteira desk da fila line; 0 é a que ele não disse), front, back, free (a carteira vazia mais perto) ou alphabetical (a turma toda, com who vazio).
 - asks é true quando ele só pergunta: onde senta who, ou quem senta naquele lugar; com free e who vazio, quais estão vazias. Mandar o próprio aluno sentar é conversa com outra pessoa.`,
@@ -191,7 +215,7 @@ const ABOUT: Readonly<Record<Exclude<KindV1, 'say'>, string>> = {
 };
 /** What only serves to go on, and what is the end by itself. */
 const READS: ReadonlySet<KindV1> = new Set(['study', 'look']);
-const ENDS: ReadonlySet<KindV1> = new Set(['ask']);
+const ENDS: ReadonlySet<KindV1> = new Set(['ask', 'lesson']);
 /** Of these the page has little to say by itself. */
 const TOLD: ReadonlySet<KindV1> = new Set(['open', 'touch', 'press']);
 
@@ -211,7 +235,7 @@ const withoutNull = (value: unknown): unknown => {
 };
 function toolOf(name: Exclude<KindV1, 'say'>) {
   const { properties = {}, required = [] } = z.toJSONSchema(KINDS[name], { io: 'input' });
-  const { do: _, ...fields } = withoutNull(properties) as Record<string, unknown>;
+  const { do: _, exact: __, ...fields } = withoutNull(properties) as Record<string, unknown>;
   const isMiddle = READS.has(name) || ENDS.has(name);
   const next = { type: 'string', enum: ['end', 'see'] };
   const line = { type: 'string' };

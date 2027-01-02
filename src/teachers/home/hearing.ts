@@ -4,7 +4,10 @@ import { SCHOOL, type ClassTerm, type Part, type SchoolClass, type Student } fro
 import { readAction } from './actions';
 import { notTheirs, type Known } from './answers';
 import { calledOnPage } from './living/called';
+import { askedOfOne, isOfMany } from './many/plan';
+import { manyIn } from './many/said';
 import { capital, nameOf } from './measures';
+import { besideIn } from './side-by-side';
 import { severalOf, spokenOf, THIS_CLASS_SAID } from './question-text';
 import { questionIn } from './questions';
 import {
@@ -358,6 +361,16 @@ function askedFor(
   const did = ask(said.list?.rest ?? said.masked) ?? numberOfWhom(said, known, ask);
   return did && { isRead: true, reading: readAction(did, known, said.exact), did };
 }
+/** "Compara o 4 com o 7 do 8A": each by the name or by the number. */
+function besides({ masked, named }: Said, { term }: Aim, known: Known): Alone | null {
+  const label = named?.label ?? (known.inSight ? known.group.label : undefined);
+  const isThere = (of: string, number: number) => {
+    const group = SCHOOL.classes.find((one) => one.label === of);
+    return group !== undefined && known.grades[group.id]!.some((one) => one.number === number);
+  };
+  const did = besideIn(masked, label, isThere, term);
+  return did && { isRead: true, reading: readAction(did, known), did };
+}
 /** "Sétimo": which class of it, or that there is none. With a class in sight "o 7" may be somebody in it. */
 function yearAlone({ request }: Said, { inSight }: Known): Alone | null {
   const year = inSight ? null : askYear(request);
@@ -365,7 +378,19 @@ function yearAlone({ request }: Said, { inSight }: Known): Alone | null {
   const told = typeof year === 'string' ? { line: notTheirs(year) } : year;
   return { isRead: true, reading: { ...NOTHING, ...told }, did: null };
 }
-function aloneIn(said: Said, { students, term, part }: Aim, known: Known, talk: Talk): Alone {
+/** One grade for everybody, or for who has none: of several classes at once, or where it may be of two assessments. In the
+ * class in sight, what is understood in its own words goes on as it was. */
+function gradeOfAll(said: Said, { students, term, part }: Aim, known: Known): Alone | null {
+  const did = manyIn(said, known);
+  if (!did) return null;
+  const isAsked = isOfMany(did, known) || askedOfOne(did, known) !== null;
+  const words = said.request.replace(THIS_CLASS_SAID, ' ');
+  const { reading } = understand(words, students, term, part, said.isSpoken);
+  if (!isAsked && reading?.unread === null && isGrades(reading)) return null;
+  return { isRead: true, reading: readAction(did, known, said.exact), did };
+}
+function aloneIn(said: Said, aim: Aim, known: Known, talk: Talk): Alone {
+  const { students, term, part } = aim;
   const { isSpoken, request, named, isSaid, exact, masked, list, isApart } = said;
   if (isToThem(masked, said.text)) return UNREAD;
   const label = exact ? nameOf(exact) : (named?.label ?? '');
@@ -380,7 +405,9 @@ function aloneIn(said: Said, { students, term, part }: Aim, known: Known, talk: 
       ...talk,
     });
   const asked =
+    besides(said, aim, known) ??
     yearAlone(said, known) ??
+    gradeOfAll(said, aim, known) ??
     inSheet(said, known, ask) ??
     askedFor(said, known, ask) ??
     gradeOfHim(said, known, talk);

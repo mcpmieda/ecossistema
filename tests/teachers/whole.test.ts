@@ -1,4 +1,5 @@
-// @vitest-environment node
+// @vitest-environment jsdom
+import './invented-school';
 import { expect, it } from 'vitest';
 import type { Hearing } from '../../src/teachers/home/hearing';
 import { NOTHING, type Reading } from '../../src/teachers/home/understand';

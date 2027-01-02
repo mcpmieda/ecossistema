@@ -22,6 +22,7 @@ import type { Place } from './papers/where';
 import type { Seating } from './seating';
 import { Sheet } from './sheet';
 import type { Lens } from './standing';
+import { steady } from './steady';
 import { YearSheet } from './year-sheet';
 
 /*
@@ -34,8 +35,28 @@ const LENSES: { id: Lens; label: string; short?: string }[] = [
   { id: 'regua', label: 'Régua' },
 ];
 
+/** What the room is seen by. What is still to be typed is of a trimester. */
+const Lenses = steady(function Lenses({
+  phone,
+  isYear,
+  value,
+  onChange,
+}: Readonly<{ phone: boolean; isYear: boolean; value: Lens; onChange: (lens: Lens) => void }>) {
+  return (
+    <DeskChoiceV1
+      label="Ver na sala"
+      strong
+      items={LENSES.filter(({ id }) => id !== 'falta' || !isYear).map(
+        ({ id, label, short = label }) => ({ id, label: phone ? short : label }),
+      )}
+      value={value}
+      onChange={onChange}
+    />
+  );
+});
+
 /** Beside the sheet while no student is open: the class in numbers and the keys that help. */
-function SheetPanel({
+const SheetPanel = steady(function SheetPanel({
   students,
   term,
   types,
@@ -75,7 +96,7 @@ function SheetPanel({
       ) : null}
     </aside>
   );
-}
+});
 
 type ClassPageProps = Readonly<{
   group: SchoolClass;
@@ -170,13 +191,9 @@ export function ClassroomPage({
           </div>
           {term.state !== 'ahead' && !pictures.length ? (
             <div className="tr-lenses" data-off={shown !== null}>
-              <DeskChoiceV1
-                label="Ver na sala"
-                strong
-                // What is still to be typed is of a trimester.
-                items={LENSES.filter(({ id }) => id !== 'falta' || !term.year).map(
-                  ({ id, label, short = label }) => ({ id, label: phone ? short : label }),
-                )}
+              <Lenses
+                phone={phone}
+                isYear={term.year !== undefined}
                 value={lens}
                 onChange={onLens}
               />

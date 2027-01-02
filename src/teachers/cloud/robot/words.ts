@@ -1,4 +1,5 @@
 import {
+  CLOUD_EDIT_BYTES_V1,
   CLOUD_TEXT_V1,
   type CloudEditV1,
   type CloudItemV1,
@@ -12,9 +13,10 @@ import { linesOfText, plainTextOf } from './plain-text';
  * What is written in a file of the teacher, for the robot to answer or to change it. All of it is done on the page:
  * the school only keeps the file, and Claude only sees the lines.
  */
-/** A larger one is for its own program. */
-const MOST = 12 * 1024 * 1024;
 export const WORDS = new Set(['docx', 'docm', 'pptx', 'pptm']);
+/** Where there is more to change than what is written: an exam, with its questions and figures. */
+export const isWord = ({ name }: Pick<CloudItemV1, 'name'>) =>
+  ['docx', 'docm'].includes(endOf(name));
 export const CELLS = new Set(['xlsx', 'xlsm']);
 const ONLY_READ = new Set(['xls', 'xlsb', 'ods', 'pdf']);
 const PLAIN = new Set(['txt', 'md', 'csv']);
@@ -41,7 +43,11 @@ export const isCells = ({ name }: Pick<CloudItemV1, 'name'>) =>
   CELLS.has(endOf(name)) || ['xls', 'xlsb', 'ods'].includes(endOf(name));
 
 async function linesOf(end: string, bytes: ArrayBuffer): Promise<Line[]> {
-  if (WORDS.has(end)) return (await import('./pages')).linesOfPages(bytes);
+  if (WORDS.has(end)) {
+    const { linesOfPages, linesOfHeads } = await import('./pages');
+    const exam = await (await import('./word')).examOfWord(bytes);
+    return exam ? [...(await linesOfHeads(bytes)), ...exam.lines] : linesOfPages(bytes);
+  }
   if (end === 'pdf') {
     const { grids } = await (await import('../../home/papers/pdf')).pagesOfPdf(bytes);
     if (!grids.length)
@@ -63,7 +69,7 @@ export const canRead = ({ name, kind }: Pick<CloudItemV1, 'name' | 'kind'>) =>
 export function fitting(all: readonly Line[], room: number): Pick<CloudReadV1, 'lines' | 'isCut'> {
   const lines: Line[] = [];
   let left = room;
-  for (const line of all.filter(([, text]) => text.trim())) {
+  for (const line of all.filter(([, text, mark]) => text.trim() || mark)) {
     left -= line[1].length;
     if (left < 0) break;
     lines.push(line);
@@ -78,7 +84,7 @@ export async function readWords(
 ): Promise<CloudReadV1> {
   const end = endOf(item.name);
   if (!canRead(item)) throw new NotReadable('é de um tipo que eu não leio');
-  if (item.size > MOST) throw new NotReadable('é grande demais para eu ler');
+  if (item.size > CLOUD_EDIT_BYTES_V1) throw new NotReadable('é grande demais para eu ler');
   let all: Line[];
   try {
     all = await linesOf(end, await bring());
@@ -93,6 +99,8 @@ export const CANNOT = {
   gone: 'não achei esse lugar no arquivo',
   formula: 'essa célula tem uma fórmula, e nela eu não mexo',
   equation: 'esse trecho tem uma equação, e nela só se mexe no Word',
+  head: 'não achei esse nome no cabeçalho',
+  tied: 'isso está preso numa tabela ou num campo, e só sai pelo Word',
 };
 /** The file with the changes, ready to go over the one there is. */
 export async function editWords(

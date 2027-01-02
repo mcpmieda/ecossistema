@@ -12,6 +12,8 @@ import {
   type SpokenV1,
   type WrittenV1,
 } from '../../shared/teachers/assistant-v1';
+import type { LessonAskV1, LessonEventV1 } from '../../shared/teachers/lesson-sheet-v1';
+import { SCHOOL_LETTERHEAD_PATH_V1 } from '../../shared/school-letterhead-v1';
 import type { AfterV1 } from '../../shared/teachers/moment-v1';
 import { PAPER_PATH_V1, type PaperPhotoV1, type PaperReadV1 } from '../../shared/teachers/paper-v1';
 import {
@@ -190,6 +192,60 @@ export const stepClaude = (step: AssistantStepV1, signal: AbortSignal) =>
 /** What is written in the photo of a paper. */
 export const readPhoto = (photo: PaperPhotoV1, signal: AbortSignal) =>
   reading<PaperReadV1>(address({}, PAPER_PATH_V1), photo, signal);
+
+/** The school's letterhead, for what is printed; null when there is none, or it could not be read. */
+export const readLetterhead = () =>
+  fetch(SCHOOL_LETTERHEAD_PATH_V1, { credentials: 'same-origin' })
+    .then(async (response) => (response.ok ? new Uint8Array(await response.arrayBuffer()) : null))
+    .catch(() => null);
+export type LessonEnd =
+  Extract<LessonEventV1, { do: 'end' }> | { do: 'end'; state: 'offline' | 'stopped' };
+/** Longer than the school takes to write the longest there is. */
+const LESSON_MS = 100_000;
+/** What the robot writes for a lesson: each piece as it comes, and how it ended. */
+export async function writeLesson(
+  asked: LessonAskV1,
+  onEvent: (event: Exclude<LessonEventV1, { do: 'end' }>) => void,
+  signal: AbortSignal,
+): Promise<LessonEnd> {
+  const control = new AbortController();
+  const stop = () => control.abort();
+  signal.addEventListener('abort', stop);
+  const timer = setTimeout(stop, LESSON_MS);
+  let end: LessonEnd | null = null;
+  const take = (line: string) => {
+    if (!line) return;
+    const event = JSON.parse(line) as LessonEventV1;
+    if (event.do === 'end') end = event;
+    else onEvent(event);
+  };
+  try {
+    const response = await fetch(address({ folha: '1' }), {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(asked),
+      signal: control.signal,
+    });
+    if (!response.ok || !response.body) return { do: 'end', state: 'offline' };
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let rest = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      const lines = (rest + decoder.decode(value, { stream: !done })).split('\n');
+      rest = lines.pop()!;
+      lines.forEach(take);
+      if (done) break;
+    }
+    return end ?? { do: 'end', state: 'offline' };
+  } catch {
+    return { do: 'end', state: signal.aborted ? 'stopped' : 'offline' };
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', stop);
+  }
+}
 
 /** An answer said later than this is not of the question any more. */
 const SAYING_MS = 3500;

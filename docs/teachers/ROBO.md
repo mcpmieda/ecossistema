@@ -33,6 +33,7 @@ Quem põe a mudança no degrau é o código da página, pelo que ela muda. Nunca
 |---|---|---|
 | Abrir, procurar, comparar, rolar, ler arquivo ou foto, baixar, voz alta | na hora | **0** |
 | Preencher ou corrigir o cartão e as notas que esperam; descartar o que espera | na hora | **1** |
+| Escrever, mudar e salvar conteúdo de aula do próprio professor (BN-DEC-200) | | **1** |
 | Cancelar a própria reserva | na hora | **1** |
 | Criar pasta; renomear, mover ou copiar **um** item; arquivo novo com o que ele ditou | pergunta | **1** |
 | Trocar dois alunos de lugar, ou um para carteira vazia (padrinho) | pergunta | **1** |
@@ -64,7 +65,7 @@ Sempre nesta ordem: **o quê, de quem ou onde, de quanto para quanto, quantos**,
 | apagar muitas | Isso apaga 12 notas já gravadas da Prova do 7B. | Apagar 12 notas |
 | arquivo | "Prova 7B.docx" vai para a lixeira, e dá para trazer de volta. Excluo? | Excluir |
 
-Em voz alta vai só o resumo, sem nome e sem nota: "São nove notas. Confira na tela."
+Em voz alta, uma nota só vai com o primeiro nome ("Quer que eu troque o sete do Davi por oito?"); de várias, quantas são: "São nove notas. Quer que eu lance?"
 
 ### O que vale como sim
 
@@ -332,11 +333,11 @@ Para a IA, a personalidade cabe em seis linhas nas regras, com três exemplos s�
 
 ### Em voz alta
 
-O que ele fala sai de uma lista fechada (`ALOUD_LINES_V1`), sem nome nem nota, e ele se ouve pelo microfone. Por isso:
+O que ele fala sai de modelos fechados (`aloud-v1.ts`), com o primeiro nome e a nota quando são poucos alunos (BN-DEC-218), e ele se ouve pelo microfone. Por isso:
 
 - Nenhum pedaço da frase pode ser ordem que ele obedeça. "Gravo?" e "Reservo?" ficam só na tela; falando, é "Confira na tela". O teste que já existe recusa a frase errada.
 - A lista de ordens cresce: "sim", "pode", "reserva", "muda", "exclui", "envia" e "refaz" entram nesse teste. Com "sim" e "pode" valendo no ao vivo, isso passa a ser obrigatório.
-- Variações em voz alta: duas ou três por situação. Cada uma é gerada uma vez e fica guardada.
+- Variações em voz alta: duas ou três por situação. Cada uma sem nome é gerada uma vez e fica guardada.
 - Frase curta e sem parênteses, sigla ou barra, que soam mal.
 
 ## 7. Como medir

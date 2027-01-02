@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react';
+import { createContext, use, type ReactNode } from 'react';
 import { SCHOOL, type ClassTerm, type Grades, type SchoolClass, type Term } from '../school';
 import { subjectName, subjectObjects } from '../subjects';
 import { Choices } from '../ui';
 import type { Tab } from './pages';
 import { stillToType } from './standing';
+import { steady } from './steady';
 
 /*
  * What is chosen on the wall: the subject, the class and the trimester.
@@ -44,11 +45,11 @@ const SUBJECT_OPTIONS = SUBJECT_IDS.map((id) => ({
 }));
 
 /** The classes there are to choose from beside this one. */
-export const classesBeside = ({ subject }: SchoolClass) =>
+export const classesBeside = ({ subject }: Pick<SchoolClass, 'subject'>) =>
   BY_SUBJECT ? SCHOOL.classes.filter((item) => item.subject === subject) : SCHOOL.classes;
 
 /** Nothing with a few classes: they are all on the bar. */
-export function SubjectChoices({
+export const SubjectChoices = steady(function SubjectChoices({
   group,
   onChange,
 }: Readonly<{ group: SchoolClass; onChange: (id: string) => void }>) {
@@ -65,12 +66,12 @@ export function SubjectChoices({
       }}
     />
   );
-}
+});
 
 /** A trimester, the whole year or, without either, the final recoveries. */
 export type TermPicked = Term | 'year' | undefined;
 /** The trimesters, the year and, in the grades page once they begin, the final recoveries. */
-export function TermChoices({
+export const TermChoices = steady(function TermChoices({
   tab,
   term,
   isYear,
@@ -85,7 +86,7 @@ export function TermChoices({
 }>) {
   const recovers = tab === 'notas' && SCHOOL.recovery.state !== 'ahead';
   // The files are of no trimester.
-  if (tab === 'nuvem') return null;
+  if (tab === 'nuvem' || tab === 'folha') return null;
   const seen = isYear ? YEAR.id : String(term.id);
   return (
     <Choices
@@ -98,36 +99,48 @@ export function TermChoices({
       }
     />
   );
+});
+
+/** The class in a lesson, in place of how many grades it waits for. */
+const NOW = 'agora';
+/** What is happening or missing in each class, in their order. In words, to be the same while nothing changes, and out of
+ * the buttons: for one that changes the library draws them all again. */
+const Told = createContext('');
+function Badge({ at }: Readonly<{ at: number }>) {
+  const told = use(Told).split(' ')[at];
+  if (told === NOW) return <em data-now="true">Agora</em>;
+  return told === '0' ? null : <em title={`Faltam ${told} notas`}>{told}</em>;
 }
-
-/** The class buttons: the subject's objects, and what is happening or missing in each. */
-const classOptions = (
-  classes: SchoolClass[],
-  grades: Grades,
-  termOf: (group: string) => ClassTerm,
-  current?: string,
-) =>
-  classes.map((group) => {
-    const missing = stillToType(group, grades[group.id]!, termOf(group.id));
-    let badge: ReactNode = null;
-    if (group.id === current) badge = <em data-now="true">Agora</em>;
-    else if (missing) badge = <em title={`Faltam ${missing} notas`}>{missing}</em>;
-    return {
-      id: group.id,
-      name: `${group.label}, ${subjectName(group.subject)}`,
-      node: (
-        <>
-          {BY_SUBJECT ? null : <img src={subjectObjects(group.subject)} alt="" />}
-          <p data-class={group.id}>
-            {group.label}
-            <small>{subjectName(group.subject)}</small>
-          </p>
-          {badge}
-        </>
-      ),
-    };
-  });
-
+/** The class buttons, with the subject's objects. */
+const ClassChoices = steady(function ClassChoices({
+  subject,
+  value,
+  onChange,
+}: Readonly<{ subject: string; value: string; onChange: (id: string) => void }>) {
+  const options = classesBeside({ subject }).map((group, at) => ({
+    id: group.id,
+    name: `${group.label}, ${subjectName(group.subject)}`,
+    node: (
+      <>
+        {BY_SUBJECT ? null : <img src={subjectObjects(group.subject)} alt="" />}
+        <p data-class={group.id}>
+          {group.label}
+          <small>{subjectName(group.subject)}</small>
+        </p>
+        <Badge at={at} />
+      </>
+    ),
+  }));
+  return (
+    <Choices
+      label="Turma"
+      className="tp-choices--classes tr-classes"
+      options={options}
+      value={value}
+      onChange={onChange}
+    />
+  );
+});
 /** The second line of the wall: the subject, the school (`children`) and the class, in the pages of one,
  * and on a phone the trimester. */
 export function ClassBar({
@@ -167,13 +180,15 @@ export function ClassBar({
         <>
           <SubjectChoices group={group} onChange={onChange} />
           {children}
-          <Choices
-            label="Turma"
-            className="tp-choices--classes tr-classes"
-            options={classOptions(classes, grades, termOf, current)}
-            value={group.id}
-            onChange={onChange}
-          />
+          <Told
+            value={classes
+              .map((one) =>
+                one.id === current ? NOW : stillToType(one, grades[one.id]!, termOf(one.id)),
+              )
+              .join(' ')}
+          >
+            <ClassChoices subject={group.subject} value={group.id} onChange={onChange} />
+          </Told>
         </>
       ) : null}
       {phone && !['mapa', 'escola'].includes(tab) ? terms : null}

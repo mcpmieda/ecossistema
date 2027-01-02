@@ -9,6 +9,10 @@ import type { Draws } from './drawn';
 type Asked = Draws['action'];
 /** What was asked in this visit. Read again, the portal begins anew. */
 const asked: Asked[] = [];
+/** What was asked besides of one of them: each student with all there is of them, and what Claude wrote of it. */
+export type Besides = { isWhole: boolean; line: string };
+const PLAIN: Besides = { isWhole: false, line: '' };
+const besides = new Map<number, Besides>();
 const AT = /^#resposta-(\d+)$/u;
 const stepNow = () => Number(AT.exec(location.hash)?.[1] ?? 0);
 
@@ -38,10 +42,21 @@ export function openAnswer(action: Asked): number {
   return asked.length;
 }
 const watching = new Set<() => void>();
-/** The one in sight is asked in another way, and is the same page. */
+const tellAll = () => {
+  for (const tell of watching) tell();
+};
+/** The one in sight is asked in another way, and is the same page. What was written of it was of the other. */
 export function askAnew(action: Asked): void {
   asked[stepNow() - 1] = action;
-  for (const tell of watching) tell();
+  besides.set(stepNow(), { ...besidesNow(), line: '' });
+  tellAll();
+}
+const besidesNow = () => besides.get(stepNow()) ?? PLAIN;
+/** More of the one in sight, on the same page. */
+export function tellBesides(more: Partial<Besides>): void {
+  besides.set(stepNow(), { ...besidesNow(), ...more });
+  openedAt = -Infinity;
+  tellAll();
 }
 const onAsked = (tell: () => void) => {
   addEventListener('hashchange', tell);
@@ -53,7 +68,11 @@ const onAsked = (tell: () => void) => {
 };
 export const actionNow = () => asked[stepNow() - 1];
 /** The answer in the address, and which one it is. */
-export function useAnswer(): { step: number; action: Asked | undefined } {
+export function useAnswer(): { step: number; action: Asked | undefined; more: Besides } {
   const step = useSyncExternalStore(onAsked, stepNow);
-  return { step, action: useSyncExternalStore(onAsked, actionNow) };
+  return {
+    step,
+    action: useSyncExternalStore(onAsked, actionNow),
+    more: useSyncExternalStore(onAsked, besidesNow),
+  };
 }

@@ -12,6 +12,8 @@ import {
   type CloudFoundV1,
   type CloudItemV1,
   type CloudOrderedV1,
+  type CloudReadV1,
+  type CloudReviewedV1,
   type CloudPicturesV1,
   type CloudRefusalV1,
   type CloudRequestV1,
@@ -134,25 +136,38 @@ export async function change(request: CloudRequestV1) {
 
 /** What the teacher wants of their files, as Claude reads it. */
 export const askRobot = (asked: CloudAskV1) => post<CloudOrderedV1>(asked, { robo: '1' });
+/** What is wrong in a test, as Claude sees it. */
+export const askReview = (file: CloudReadV1) => post<CloudReviewedV1>(file, { revisa: '1' });
 
 /** Where the content of a file is, for the page to show or for the browser to save, or all of a folder (`zip`). */
 export const contentOf = (
   trail: CloudTrailV1,
   how: 'file' | 'show' | 'pdf' | 'picture' | 'zip' = 'file',
-) => addressOf(TEACHERS_CLOUD_FILE_PATH_V1, { ...trailIn(trail), como: how });
-export async function readContent(
-  trail: CloudTrailV1,
-  how: 'file' | 'pdf',
-  signal?: AbortSignal,
-): Promise<ArrayBuffer> {
-  const response = await fetch(contentOf(trail, how), {
+  /** As it was in one of before. */
+  version: string | null = null,
+) => addressOf(TEACHERS_CLOUD_FILE_PATH_V1, { ...trailIn(trail), como: how, versao: version });
+async function bytesOf(address: string, init: RequestInit): Promise<ArrayBuffer> {
+  const response = await fetch(address, {
     credentials: 'same-origin',
     cache: 'no-store',
-    signal,
+    ...init,
   });
   if (!response.ok) await answerOf(response);
   return response.arrayBuffer();
 }
+export const readContent = (
+  trail: CloudTrailV1,
+  how: 'file' | 'pdf',
+  signal?: AbortSignal,
+  version?: string,
+): Promise<ArrayBuffer> => bytesOf(contentOf(trail, how, version), { signal });
+/** The pages of a file that is too large for Microsoft to draw, out of a copy of it that is not. */
+export const showLight = (trail: CloudTrailV1, copy: Blob): Promise<ArrayBuffer> =>
+  bytesOf(addressOf(TEACHERS_CLOUD_FILE_PATH_V1, { ...trailIn(trail), como: 'leve' }), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: copy,
+  });
 /** The browser saves it, as any other download. */
 export function save(trail: CloudTrailV1, name: string, how: 'file' | 'zip' = 'file'): void {
   const link = document.createElement('a');

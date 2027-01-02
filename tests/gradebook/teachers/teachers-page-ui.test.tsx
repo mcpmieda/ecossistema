@@ -845,6 +845,22 @@ describe('what to make better in the robot', () => {
     return { user, box };
   };
 
+  it('tells of the Nuvem how far down the folder was and how much was in it', async () => {
+    const [one] = group.cases;
+    const { moment } = one!;
+    const at = {
+      ...moment!.at,
+      page: 'nuvem',
+      class: null,
+      subject: null,
+      student: null,
+      waits: null,
+    };
+    const inFolder = { ...moment!, at: { ...at, folder: { deep: 2, many: 14 } } };
+    groups = [{ ...group, cases: [{ ...one!, moment: inFolder }] }];
+    const { box } = await begin();
+    expect(box.getByText('Nuvem · 1º trimestre · 2 pastas abaixo, 14 itens')).toBeTruthy();
+  });
   it('has each case with what there was around it, in plain words', async () => {
     groups = [group];
     const { box } = await begin();

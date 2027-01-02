@@ -71,6 +71,11 @@ const THINGS: readonly Thing[] = [
     line: 'Sou eu, o seu assistente. Com a lanterna, mostro onde está o que você pediu.',
   },
   {
+    on: ['folha'],
+    said: asWords('pontinhos'),
+    line: 'São as opções da questão: trocar por outra, mais fácil, mais difícil, mudar de lugar ou tirar.',
+  },
+  {
     said: asWords('bol(?:a|as|inha|inhas)|pontos? (?:amarel|vermelh)[a-z]+|pontinhos?'),
     on: ['calendario'],
     line: 'O ponto verde é uma atividade sua naquele dia.',
