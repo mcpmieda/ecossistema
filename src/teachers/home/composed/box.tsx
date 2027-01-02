@@ -34,37 +34,38 @@ export function heldIn(box: BoxV1, stage: Pick<Stage, 'data' | 'says' | 'counts'
   return isLeft || (held.title && !box.draw && !box.has.length) ? { ...held, ways } : null;
 }
 
-/** Each of them in its place, and only one in sight: what is under them does not move. */
+/** One at a time. What turns them is over them: whatever the size of each, it stays under the finger. */
 function Steps({ boxes }: Readonly<{ boxes: readonly BoxV1[] }>) {
   const [step, setStep] = useState(0);
-  const now = Math.min(step, boxes.length - 1);
+  const last = boxes.length - 1;
+  const now = Math.min(step, last);
   return (
     <div className="cp-steps">
-      <p className="cp-progress" aria-live="polite">
-        <span>
-          <b>{now + 1}</b> de {boxes.length}
-        </span>
-        {boxes.map((_, index) => (
-          <i key={index} data-past={index <= now} />
-        ))}
-      </p>
-      <div>
-        {boxes.map((box, index) => (
-          <div key={index} data-state={index === now ? 'in' : 'out'} inert={index !== now}>
-            <Box box={box} at={0} />
-          </div>
-        ))}
-      </div>
-      <p className="cp-turn">
-        <button type="button" disabled={now === 0} onClick={() => setStep(now - 1)}>
-          <ArrowLeft size={18} aria-hidden="true" />
-          Anterior
+      <div className="cp-turn">
+        <button
+          type="button"
+          aria-label="Anterior"
+          disabled={now === 0}
+          onClick={() => setStep(now - 1)}
+        >
+          <ArrowLeft size={20} aria-hidden="true" />
         </button>
-        <button type="button" disabled={now === boxes.length - 1} onClick={() => setStep(now + 1)}>
+        <p aria-live="polite">
+          <span>
+            <b>{now + 1}</b> de {boxes.length}
+          </span>
+          {boxes.map((_, index) => (
+            <i key={index} data-past={index <= now} />
+          ))}
+        </p>
+        <button type="button" disabled={now === last} onClick={() => setStep(now + 1)}>
           Próxima
           <ArrowRight size={18} aria-hidden="true" />
         </button>
-      </p>
+      </div>
+      <div key={now} className="cp-chosen">
+        <Box box={boxes[now]!} at={0} />
+      </div>
     </div>
   );
 }

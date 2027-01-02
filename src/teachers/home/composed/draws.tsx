@@ -139,7 +139,11 @@ function Columns({ box, sets }: Of) {
   return (
     <>
       <Legend sets={sets} />
-      <ol className="cp-columns" data-many={places.length * sets.length > 7}>
+      <ol
+        className="cp-columns"
+        data-many={places.length * sets.length > 7}
+        data-crowd={places.length * sets.length > 10 && places.some(({ text }) => text.length > 2)}
+      >
         {places.map((row, index) => (
           <li
             key={row.id}
@@ -382,11 +386,19 @@ function Way({ box, sets }: Of) {
 /** Two things of the same rows, one across and the other up. */
 function Cross({ box, sets }: Of) {
   const [across, up] = sets;
-  const dots = across!.set.rows.flatMap((row, index) => {
-    const other = up!.set.rows.find(({ id }) => id === row.id);
-    return row.value === null || !other || other.value === null
+  // Of what is counted, whoever has none of it is not in the list, and is at the beginning of the line.
+  const none = ({ series }: Drawn, like: Row): Row | null =>
+    ['absences', 'undone', 'blank'].includes(series.measure.of)
+      ? { ...like, value: 0, text: '0', share: 0, level: 'none' }
+      : null;
+  const ids = new Map([...across!.set.rows, ...up!.set.rows].map((row) => [row.id, row]));
+  const dots = [...ids.values()].flatMap((like) => {
+    const place = across!.set.rows.findIndex(({ id }) => id === like.id);
+    const row = across!.set.rows[place] ?? none(across!, like);
+    const other = up!.set.rows.find(({ id }) => id === like.id) ?? none(up!, like);
+    return !row || !other || row.value === null || other.value === null
       ? []
-      : [{ row, other, isLit: isLit(box.lit, row, index + 1) }];
+      : [{ row, other, isLit: isLit(box.lit, row, place + 1) }];
   });
   const isOfSome = dots.some((one) => one.isLit);
   return (

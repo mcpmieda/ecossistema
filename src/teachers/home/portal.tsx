@@ -759,6 +759,7 @@ export function HomePortal({
         return (
           <LivingPage
             known={assistant.known}
+            onAsk={(text) => void assistant.ask(text)}
             onOpen={(id, page, who, of) => {
               pickClass(id);
               if (of) pickTerm(SCHOOL.terms.find((one) => one.id === of));

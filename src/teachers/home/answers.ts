@@ -937,7 +937,7 @@ export function studentTold(action: ActionV1<'student'>, known: Known): Told {
 }
 
 /** What a class has of something: of the points the average, and of the rest how many. */
-function classValue(group: SchoolClass, look: MeasureV1, period: Period, known: Known) {
+export function classValue(group: SchoolClass, look: MeasureV1, period: Period, known: Known) {
   const [own] = termsOf(group, period).flatMap((term) => partCalled(look.part, term) ?? []);
   if (look.of === 'mark') return own ? meanOf(known.grades[group.id]!, own) : null;
   const values = eachIn(group, known).flatMap((one) => valueOf(one, look, period) ?? []);

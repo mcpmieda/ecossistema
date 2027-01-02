@@ -459,49 +459,40 @@
   display: grid;
   gap: 14px;
 }
-.cp-progress {
+.cp-turn p {
   display: flex;
-  align-items: center;
-  gap: 5px;
+  flex-wrap: wrap;
+  gap: 4px;
   font-size: 15px;
   font-weight: 600;
 }
-.cp-progress span {
-  margin-right: 6px;
-  white-space: nowrap;
+.cp-turn p span {
+  flex: 1 0 100%;
 }
-.cp-progress b {
+.cp-turn b {
   font-size: 30px;
   font-weight: 900;
   letter-spacing: -0.05em;
+  line-height: 1;
 }
-.cp-progress i {
-  height: 7px;
+.cp-turn i {
+  height: 6px;
   flex: 1;
   border-radius: 9px;
   background: rgb(var(--on) / 0.24);
   transition: background-color 0.25s;
 }
-.cp-progress i[data-past='true'] {
+.cp-turn i[data-past='true'] {
   background: var(--hot);
-}
-.cp-steps > div {
-  display: grid;
-}
-.cp-steps > div > div {
-  grid-area: 1 / 1;
-  transition:
-    opacity 0.25s,
-    visibility 0.25s;
-}
-.cp-steps > div > [data-state='out'] {
-  opacity: 0;
-  visibility: hidden;
 }
 .cp-turn {
   display: grid;
-  gap: 10px;
-  grid-template-columns: 1fr 1.35fr;
+  align-items: center;
+  gap: 12px;
+  grid-template-columns: 50px minmax(0, 1fr) auto;
+}
+.cp-turn button:last-child {
+  padding: 0 18px;
 }
 .cp :is(.cp-turn button, .cp-send) {
   display: flex;
@@ -558,8 +549,7 @@
 .cp-box[data-look='paper'] .cp-choose > [role='group'] button[aria-pressed='true'] {
   color: #fff;
 }
-.cp :is(.cp-chosen, .cp-steps) > .cp-box,
-.cp .cp-steps > div > div > .cp-box {
+.cp .cp-chosen > .cp-box {
   padding: 0;
   background: none;
   box-shadow: none;
@@ -734,6 +724,9 @@
   gap: 7px;
 }
 .cp-bar {
+  /* What is at the end of it is never over the bar. */
+  --said: 74px;
+
   position: relative;
   display: flex;
   overflow: hidden;
@@ -753,11 +746,11 @@
     color-mix(in srgb, var(--lit) 34%, transparent),
     color-mix(in srgb, var(--lit) 62%, transparent)
   );
-  border-right: 4px solid var(--lit);
+  box-shadow: inset -4px 0 0 var(--lit);
   border-radius: 14px 9px 9px 14px;
   inset: 0 auto 0 0;
   transition: width 0.5s var(--ease);
-  width: max(8px, 100% * var(--share));
+  width: max(8px, (100% - var(--said)) * var(--share));
 }
 .cp-bar > s,
 .cp-track > s,
@@ -770,7 +763,7 @@
 }
 .cp-bar > s {
   border-left-width: 2px;
-  inset: 5px auto 5px calc(100% * var(--share));
+  inset: 5px auto 5px calc((100% - var(--said)) * var(--share));
 }
 .cp-bar > .tp-face {
   z-index: 1;
@@ -857,6 +850,7 @@
 }
 .cp-stand > i {
   position: relative;
+  z-index: 1;
   min-width: 0;
   height: calc(100% * var(--share));
   min-height: 5px;
@@ -884,7 +878,18 @@
 .cp-columns[data-many='true'] .cp-stand > i > b {
   font-size: 13px;
 }
+/* With no room for all of them, only of the ones at the ends and of who it is about. */
+.cp-columns[data-crowd='true'] > li:not(:first-child, :last-child, [data-lit='true']) b {
+  display: none;
+}
+.cp-columns[data-crowd='true'] > li > span:last-child {
+  overflow: visible;
+  font-size: 12px;
+  letter-spacing: -0.05em;
+  text-overflow: clip;
+}
 .cp-stand > s {
+  z-index: 0;
   bottom: calc((100% - 22px) * var(--share));
   border-top-width: 2px;
   inset-inline: -4px;
@@ -928,7 +933,7 @@
 .cp-lines > div {
   position: relative;
   height: 130px;
-  margin: 26px 20px 4px;
+  margin: 30px 22px 30px;
 }
 .cp-box[data-size='3'] .cp-lines > div {
   height: 180px;
@@ -1499,6 +1504,7 @@
   font-weight: 750;
   letter-spacing: -0.03em;
   line-height: 1.1;
+  text-shadow: 0 1px 8px rgb(5 8 40 / 0.5);
 }
 .cp-podium .tp-face {
   width: 84%;
@@ -1528,7 +1534,8 @@
 }
 .cp-podium > li:first-child > i {
   height: 126px;
-  background: linear-gradient(#ffd75e, rgb(255 190 60 / 0.16));
+  background: linear-gradient(#ffdc6b, rgb(255 190 60 / 0.3));
+  color: #4a2704;
 }
 .cp-podium > li:nth-child(3) > i {
   height: 56px;
@@ -1613,7 +1620,9 @@
   aspect-ratio: 3 / 2;
 }
 .cp-school > strong {
-  margin-top: -26px;
+  z-index: 1;
+  margin-top: -58px;
+  text-shadow: 0 6px 22px rgb(5 8 40 / 0.7);
   font-size: 84px;
   font-weight: 900;
   letter-spacing: -0.07em;
@@ -1706,9 +1715,8 @@
   .cp-comes[data-seen='true'] .cp-stand > i {
     animation: cp-tall 0.7s calc(0.1s + min(var(--at, 0), 12) * 0.05s) var(--ease) backwards;
   }
-  .cp-comes[data-seen='true'] .cp-lines polyline {
-    animation: cp-draws 1s 0.15s ease-out backwards;
-    stroke-dasharray: 1;
+  .cp-comes[data-seen='true'] .cp-lines svg {
+    animation: cp-draws 0.9s 0.1s ease-out backwards;
   }
   .cp-comes[data-seen='true'] .cp-ring circle + circle {
     animation: cp-round 0.9s 0.1s var(--ease) backwards;
@@ -1747,10 +1755,10 @@
 }
 @keyframes cp-draws {
   from {
-    stroke-dashoffset: 1;
+    clip-path: inset(-12px 100% -12px -12px);
   }
   to {
-    stroke-dashoffset: 0;
+    clip-path: inset(-12px);
   }
 }
 @keyframes cp-round {

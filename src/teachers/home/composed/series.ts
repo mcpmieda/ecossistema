@@ -13,7 +13,8 @@ import {
   type Student,
 } from '../../school';
 import {
-  classesTold,
+  ALL,
+  classValue,
   endOf,
   groupsOf,
   peopleOf,
@@ -207,7 +208,7 @@ function ofStudents(asked: CountedV1, known: Known): Counted {
   const counted = told?.kind === 'students' ? told.counted.seen : [];
   const rows = named.length
     ? named.map((one) => ({ ...one, value: valueOf(somebody(one, known), asked, period) }))
-    : counted.filter(({ fits }) => fits);
+    : counted.filter(({ fits }) => fits).slice(0, asked.top || EVERYBODY);
   const groups = [...new Set((named.length ? named : counted).map(({ group }) => group))];
   const everybody = groups.length ? groups : groupsOf(asked.classes, known);
   const values = rows.flatMap(({ value }) => value ?? []);
@@ -238,30 +239,23 @@ function ofStudents(asked: CountedV1, known: Known): Counted {
   };
 }
 
-/** What each class has of something, as the robot says it. */
-function classValues(asked: CountedV1, classes: readonly string[], when: Period, known: Known) {
-  const { of, part, first } = asked;
-  const action: ActionV1<'classes'> = {
-    do: 'classes',
-    classes: [...classes],
-    when,
-    of,
-    part,
-    first,
-    why: false,
-    open: false,
-  };
-  const { draws } = classesTold(action, { ...known, isDrawn: true });
-  return draws?.kind === 'classes' ? draws.rows : [];
-}
+/** What a class has of something: of the points the average, and of the rest how many. */
+const ofClass = (group: SchoolClass, asked: CountedV1, period: Period, known: Known) =>
+  asked.of === 'size' ? known.grades[group.id]!.length : classValue(group, asked, period, known);
 function ofClasses(asked: CountedV1, known: Known): Counted {
   const period = periodOf(asked, known);
-  const found = classValues(asked, asked.classes.length ? asked.classes : ['todas'], period, known);
-  const rows = (asked.top ? found.slice(0, asked.top) : found).filter(
-    ({ value }) => value !== undefined,
-  );
+  const isOfRooms = asked.of === 'absences' || asked.of === 'size';
+  const asOne = groupsOf(asked.classes.length ? asked.classes : [ALL], known);
+  const way = asked.first === 'most' ? -1 : 1;
+  const rows = (isOfRooms ? roomsOf(asOne) : asOne)
+    .flatMap((group) => {
+      const value = ofClass(group, asked, period, known);
+      return value === null ? [] : [{ group, value }];
+    })
+    .sort((one, other) => way * (one.value - other.value))
+    .slice(0, asked.top || EVERYBODY);
   const groups = rows.map(({ group }) => group);
-  const values = rows.map(({ value }) => value!);
+  const values = rows.map(({ value }) => value);
   // So many of a class is of how many they are.
   const sizes = groups.map(({ id }) => known.grades[id]!.length);
   const isOfSome = isEither(asked) || asked.of === 'undone';
@@ -273,14 +267,14 @@ function ofClasses(asked: CountedV1, known: Known): Counted {
         id: '',
         name: '',
         rows: rows.map(({ group, value }, at) => {
-          const share = Math.abs(value!) / (isOfSome ? sizes[at]! : full);
+          const share = Math.abs(value) / (isOfSome ? sizes[at]! : full);
           const isLow = least !== null && share < least;
           return {
             id: nameOf(group),
             name: nameOf(group),
             group,
-            value: value!,
-            text: textOf(asked)(round(value!)),
+            value,
+            text: textOf(asked)(round(value)),
             share,
             level: least === null ? 'none' : isLow ? 'below' : 'passing',
             beside: isOfSome ? `de ${sizes[at]}` : '',
@@ -316,8 +310,7 @@ function ofTerms(asked: CountedV1, known: Known): Counted {
   const valuesOf = terms.map(({ id }) => {
     const when = String(id) as Period;
     if (named.length) return named.map((one) => valueOf(somebody(one, known), asked, when));
-    const rows = classValues(asked, groups.map(nameOf), when, known);
-    return groups.map((group) => rows.find((one) => one.group === group)?.value ?? null);
+    return groups.map((group) => ofClass(group, asked, when, known));
   });
   const values = valuesOf.flat().filter((value) => value !== null);
   const fulls = terms.map(({ id }) => fullOf(asked, groups, String(id) as Period, values));

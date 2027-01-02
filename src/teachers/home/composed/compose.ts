@@ -16,6 +16,11 @@ export type Composed = {
   places: readonly number[];
   lost: readonly Lost[];
 };
+/** How many things there are in each part of a page. */
+const partsIn = (boxes: readonly BoxV1[]): readonly number[] => [
+  boxes.length,
+  ...boxes.flatMap(({ has, items, rows }) => [items.length, rows.length, ...partsIn(has)]),
+];
 export const countsIn = (data: Composed['data']) => (token: string) => countedIn(token, data);
 
 export function compose(shown: ShownV1, { asked, told }: From, known: Known): Composed {
@@ -26,7 +31,7 @@ export function compose(shown: ShownV1, { asked, told }: From, known: Known): Co
     if (series?.sets.some(({ rows }) => rows.length)) data.set(name, series);
     else lost.push({ text: name, why: 'não há nada para mostrar nisso' });
   }
-  const truth = truthOf(data, { known, told, asked });
+  const truth = truthOf(data, { known, told, asked, parts: partsIn(shown.page) });
   const stage = { data, says: truth.says, counts: countsIn(data) };
   const held = shown.page.flatMap((box, index) => {
     const own = heldIn(box, stage);

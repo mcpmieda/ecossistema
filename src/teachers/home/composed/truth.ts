@@ -31,7 +31,7 @@ const numbersIn = (text: string): number[] =>
 const OF_LESSON =
   /\b(?:\d+ (?:minutos?|min)\b|(?:grupos|duplas|trios|equipes|times|partes|etapas|passos) de \d+|(?:em|faça|monte|forme) \d+ (?:grupos|partes|etapas|passos|equipes|times|estações))\b/giu;
 const ABOUT_SOMEBODY =
-  /\b(?:falt\p{L}*|pontos?|notas?|médias?|abaixo|acima|aprov\p{L}*|reprov\p{L}*)\b/iu;
+  /(?<!\p{L})(?:alun\p{L}*|estudant\p{L}*|menin\p{L}*|turmas?|quem|falt\p{L}*|pontos?|notas?|médias?|abaixo|acima|aprov\p{L}*|reprov\p{L}*)(?!\p{L})/iu;
 
 const close = (one: number, other: number) => Math.abs(one - other) < 0.005;
 /** A number of the page, and the same as it is written. */
@@ -133,8 +133,8 @@ function calledBy(token: string, known: Known): Said | null {
 }
 const TOKEN = /\{([^{}]+)\}/gu;
 /** With each sentence by itself, and the lines as they are. */
-const sentencesIn = (text: string) =>
-  text.match(/[^.!?\n]+(?:[.!?]+(?=\s|$)|[.!?](?=\S)|\n|$)[ ]*/gu) ?? [];
+const SENTENCE = /(?:\{[^{}]*\}|[.!?]+(?=[^\s.!?])|[^.!?\n])+(?:[.!?]+|\n|$) *|\n/gu;
+const sentencesIn = (text: string): readonly string[] => text.match(SENTENCE) ?? [];
 
 const withNumbers = (text: string): Said[] =>
   text
@@ -148,16 +148,19 @@ export function truthOf(
     known,
     told,
     asked,
+    parts = [],
   }: {
     known: Known;
     /** What the tools said for this page, and what the teacher asked: with their numbers. */
     told: readonly string[];
     asked: string;
+    /** How many things there are in each part of the page: "três jeitos". */
+    parts?: readonly number[];
   },
 ): Truth {
   const series = [...data.values()];
   const facts = factsIn(series, known);
-  const always = [...ofSchool(), ...numbersIn(inDigitsV1(asked))];
+  const always = [...ofSchool(), ...numbersIn(inDigitsV1(asked)), ...parts];
   const sizes = series.flatMap(({ sets, all }) => [
     all,
     sets.length,
@@ -200,7 +203,10 @@ export function truthOf(
     if (isOfNobody) return loses(sentence, 'aluno se escreve {8A:4}, e não pelo nome');
     const labels = [...plain.matchAll(/\b(\d)\s?º?\s?([A-H])\b/gu)].map(([, a, b]) => `${a}${b}`);
     const isOfLesson = !whom.length && !labels.length && !ABOUT_SOMEBODY.test(plain);
-    const numbers = numbersIn(isOfLesson ? plain.replace(OF_LESSON, ' ') : plain);
+    // In words, and of nobody, it is a way of speaking: "os dois se abraçam".
+    const numbers = numbersIn(
+      isOfLesson ? sentence.replace(TOKEN, ' ').replace(OF_LESSON, ' ') : plain,
+    );
     const theirs = () => {
       if (whom.length)
         return [

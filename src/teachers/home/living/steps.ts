@@ -7,14 +7,15 @@ import type { Draws } from './drawn';
  * back and the browser's go from one to the one before it, and from the first to where the teacher was.
  */
 type Asked = Draws['action'];
-/** What was asked in this visit. Read again, the portal begins anew. */
-const asked: Asked[] = [];
+/** What was asked in this visit, and nothing where Claude drew the page (`composed/`). Read again, the portal begins
+ * anew. */
+const asked: (Asked | null)[] = [];
 /** What was asked besides of one of them: each student with all there is of them, and what Claude wrote of it. */
 export type Besides = { isWhole: boolean; line: string };
 const PLAIN: Besides = { isWhole: false, line: '' };
 const besides = new Map<number, Besides>();
 const AT = /^#resposta-(\d+)$/u;
-const stepNow = () => Number(AT.exec(location.hash)?.[1] ?? 0);
+export const stepNow = () => Number(AT.exec(location.hash)?.[1] ?? 0);
 
 /** Whether an answer of this visit is in the address. */
 export const isOnAnswer = () => asked.length >= stepNow() && stepNow() > 0;
@@ -29,12 +30,12 @@ export const showsThem = (people: readonly string[]) => {
 const READ_MS = 4000;
 let openedAt = -Infinity;
 /** Which one it is. */
-export function openAnswer(action: Asked): number {
-  const now = isOnAnswer() ? asked[stepNow() - 1]! : null;
-  const isBrief = now !== null && performance.now() - openedAt < READ_MS;
+export function openAnswer(action: Asked | null): number {
+  const now = isOnAnswer() ? asked[stepNow() - 1] : undefined;
+  const isBrief = now !== undefined && performance.now() - openedAt < READ_MS;
   openedAt = performance.now();
   // Asked again, it is there already.
-  if (JSON.stringify(now) === JSON.stringify(action)) return stepNow();
+  if (action && JSON.stringify(now) === JSON.stringify(action)) return stepNow();
   asked.push(action);
   const hash = `#resposta-${asked.length}`;
   if (isBrief) location.replace(hash);
@@ -42,7 +43,7 @@ export function openAnswer(action: Asked): number {
   return asked.length;
 }
 const watching = new Set<() => void>();
-const tellAll = () => {
+export const tellAll = () => {
   for (const tell of watching) tell();
 };
 /** The one in sight is asked in another way, and is the same page. What was written of it was of the other. */
@@ -58,7 +59,7 @@ export function tellBesides(more: Partial<Besides>): void {
   openedAt = -Infinity;
   tellAll();
 }
-const onAsked = (tell: () => void) => {
+export const onAsked = (tell: () => void) => {
   addEventListener('hashchange', tell);
   watching.add(tell);
   return () => {
@@ -66,7 +67,7 @@ const onAsked = (tell: () => void) => {
     watching.delete(tell);
   };
 };
-export const actionNow = () => asked[stepNow() - 1];
+export const actionNow = () => asked[stepNow() - 1] ?? undefined;
 /** The answer in the address, and which one it is. */
 export function useAnswer(): { step: number; action: Asked | undefined; more: Besides } {
   const step = useSyncExternalStore(onAsked, stepNow);

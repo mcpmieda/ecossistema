@@ -10,6 +10,8 @@ import { withNames } from '../asked';
 import type { TermPicked } from '../class-bar';
 import { termsOf, type Period } from '../measures';
 import type { Tab } from '../pages';
+import { ComposedPage } from '../composed/page';
+import { useShown } from '../composed/show';
 import type { Mood } from '../robot/moods';
 import { shownIn } from './called';
 import { drawn, type Draws } from './drawn';
@@ -142,9 +144,14 @@ function actOf(
 
 /** The answer in the address. It is counted again at each time it is seen: whoever comes back to it has the grades as
  * they are, and not as they were. */
-export function LivingPage({ known, onOpen }: Readonly<{ known: Known; onOpen: OnOpen }>) {
+export function LivingPage({
+  known,
+  onOpen,
+  onAsk,
+}: Readonly<{ known: Known; onOpen: OnOpen; onAsk: (text: string) => void }>) {
   const { step, action, more } = useAnswer();
   const light = lightAt(known.now);
+  const drawnByIt = useShown();
   const { grades, termOf } = known;
   /** How the year ended, with the grades as they were when it was read. */
   const [ended, setEnded] = useState<Pick<Known, 'grades' | 'finals'>>();
@@ -178,5 +185,16 @@ export function LivingPage({ known, onOpen }: Readonly<{ known: Known; onOpen: O
   /** What was there stays until there is something else to show. */
   const last = useRef<Act>(null);
   if (found && typeof found !== 'string') last.current = found.act;
+  if (drawnByIt)
+    return (
+      <ComposedPage
+        key={step}
+        {...drawnByIt}
+        known={{ ...known, finals }}
+        light={light}
+        onOpen={({ group, student }) => onOpen(group.id, 'notas', student?.id ?? null, null)}
+        onAsk={onAsk}
+      />
+    );
   return last.current ? <Living act={last.current} light={light} /> : null;
 }
