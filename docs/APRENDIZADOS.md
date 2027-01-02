@@ -32,6 +32,8 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **Sonar com zero apontamento antes de a análise terminar não prova nada.** Espere "SonarCloud Code Analysis" aparecer como aprovado.
 - **Teste que não fecha o banco de mentira** come vários GB: feche no `afterEach`.
 - **Teste que depende do dia: prove com `scripts/ci/clock-ahead.sh <dias>`,** e não lendo o código. Um conserto revisado e com CI verde continuou falhando em 01/01/2028, porque ninguém o rodou naquela data.
+- **`live-talk.test.tsx`, "is never deaf after it", falha às vezes no CI** sem defeito: o relógio dele anda junto com o de verdade. Confirme que passa aqui e rode de novo só o que falhou (`gh run rerun --failed`).
+- **`HomePortal` está no limite de complexidade do Sonar:** estado novo entra numa função `use…`, no arquivo do assunto, e não direto em `portal.tsx`.
 - **Agendamento do GitHub atrasa até 7 horas.** Não conte com a hora, só com o dia.
 - **`student-photo-codec-provenance-mismatch` no CI** é outra PR que entrou na `main` no mesmo minuto, não defeito: traga a `main` e envie de novo.
 - **Papel do PostgreSQL é do servidor inteiro, não do banco:** nas suítes do Portal, ele nasce em `tests/student-portal/admin/server-roles-v1.ts`, e não em cada teste.
