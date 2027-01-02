@@ -260,7 +260,7 @@ function ofStudents(asked: CountedV1, known: Known): Counted {
         })),
       },
     ],
-    many: fits.length || rows.length,
+    many: where.length ? fits.length : rows.length,
     all: counted.length || total(roomsOf(everybody).map(({ id }) => known.grades[id]!.length)),
     least: leastOf(asked, everybody, period, full),
     mean: mean(values),

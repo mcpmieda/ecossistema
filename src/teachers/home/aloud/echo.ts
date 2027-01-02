@@ -216,6 +216,7 @@ export function earsBeside(ears: LiveEars, mouth: Mouth): LiveEars {
     // Only its own words until now, which may be the first ones of a request too: what comes will tell. What was given
     // before is taken back.
     drop(heard);
+    told.nothing?.();
     if (given) give({ ...heard, text, others: [] }, its.taken);
   };
   const during = (heard: Heard, echo: Echo) => {
@@ -237,6 +238,7 @@ export function earsBeside(ears: LiveEars, mouth: Mouth): LiveEars {
     );
     if (!own || isWrong) {
       forget();
+      told.nothing?.();
       if (newIn(heard.text, said)) drop(heard);
       return;
     }

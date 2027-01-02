@@ -1,4 +1,4 @@
-import type { AsksLeftV1, AssistantEarsV1 } from './assistant-v1';
+import type { AsksLeftV1, AssistantEarsV1, AssistantWayV1 } from './assistant-v1';
 import type { YearPointsV1 } from '../gradebook-contracts/settings/year-points-v1';
 import type { SchoolBellsDaysV1 } from '../student-portal-contracts/school-bells-v1';
 import type { SchoolDayOffV1 } from '../student-portal-contracts/school-calendar-v1';
@@ -184,6 +184,7 @@ export type TeachersPortalV1 = {
     bookings: boolean;
     voice: boolean;
     keeps: boolean;
+    way: AssistantWayV1;
     ears: AssistantEarsV1;
   } & Pick<RobotVoiceV1, 'pace' | 'brief'>;
   /** Whether the teacher has their files here, in the Nuvem. */
@@ -191,6 +192,9 @@ export type TeachersPortalV1 = {
   /** What this person may still ask of Claude; nothing while the assistant is off. */
   asks?: AsksLeftV1;
 };
+
+/** What a page that is open is told from time to time: whoever asks is still in, and who understands them by now. */
+export type StillInV1 = { state: 'in'; way?: AssistantWayV1 };
 
 /** Who changed something: the name in the account they were in, and as what. Of a teacher, also the
  * account itself, for the picture. */

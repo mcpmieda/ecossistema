@@ -173,10 +173,17 @@ it('gives place to the door by itself once the account is closed, and not for a 
     if (!String(address).includes('presente')) return Response.json(invented());
     asked.push(String(address));
     if (!status) throw new TypeError('offline');
-    return Response.json({}, { status });
+    return Response.json({ state: 'in', way: 'claude' }, { status });
   }) as typeof fetch);
   await screen.findByText('Dentro');
-  for (status of [0, 200, 503]) await act(() => vi.advanceTimersByTimeAsync(30_000));
+  const { SCHOOL } = await import('../../src/teachers/school');
+  const ways: string[] = [];
+  for (status of [0, 200, 503]) {
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    ways.push(SCHOOL.assistant.way);
+  }
+  // Who understands the robot changes with the page open.
+  expect(ways).toEqual(['both', 'claude', 'claude']);
   expect(asked).toEqual(new Array(3).fill('/api/gradebook/teachers-portal?presente=1&ano=2026'));
   expect(screen.getByText('Dentro')).toBeTruthy();
   expect(forget).not.toHaveBeenCalled();

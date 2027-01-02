@@ -1,45 +1,12 @@
-/* The live voice. The field is edged in red while it listens, brighter while somebody speaks, and fills up from the
-   left in the silence after which what was said goes: the teacher sees that there is time to go on (BN-DEC-205). */
-/* In a conversation nothing changes its place, whatever is said or answered: there is room for two lines, and the robot is
-   in the middle of what it takes when it grows. */
-.ta[data-live='true'] textarea {
+/* The live voice: its place, and the buttons at the end of the field. What is seen in the field is in `spoken.css`. */
+/* In a conversation nothing changes its place, whatever is said or answered: there is room for two lines and, of what
+   comes word by word, no more. The robot is in the middle of what it takes when it grows. */
+.ta[data-live='true'] .ta-field[data-voice='false'] textarea {
   height: calc(2 * 20px + 14px);
-  align-content: center;
 }
 .ta[data-live='true'] .tb-robot[data-small='true'] {
   transform: translateX(calc(var(--robot) * (1 - var(--robot-small)) * 0.36))
     scale(var(--robot-small));
-}
-.ta-field:is([data-live='listening'], [data-live='hearing']) textarea {
-  box-shadow: inset 0 0 0 1.5px rgb(255 90 98 / 0.6);
-}
-.ta-field[data-live='hearing'] textarea {
-  box-shadow: inset 0 0 0 2px #ff5a62;
-}
-/* It only slides and fades, for a phone to keep up with it. What goes before it is full finishes filling it. */
-.ta-field i {
-  position: absolute;
-  background: rgb(255 90 98 / 0.45);
-  inset: 0;
-  opacity: 0;
-  transform: scaleX(0);
-  transform-origin: 0 0;
-  transition:
-    opacity 0.16s,
-    transform 0s 0.16s;
-}
-.ta-field[data-goes='true'] i {
-  opacity: 1;
-  transform: scaleX(1);
-  transition: transform var(--goes) linear;
-}
-/* A hair more than whole: to the same end as before it would not go any faster. */
-.ta-field[data-goes='gone'] i {
-  opacity: 0;
-  transform: scaleX(1.001);
-  transition:
-    transform 0.2s ease-out,
-    opacity 0.28s 0.2s;
 }
 .ta form .ta-live-hold[data-hears='true'] {
   background: #d32f3e;

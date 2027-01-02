@@ -193,7 +193,7 @@ Como o do WhatsApp: segurar grava, soltar envia, arrastar para a esquerda cancel
 |---|---|
 | Toque rápido | ensina a segurar, e onde fica a voz ao vivo (abaixo) |
 | Solta no meio da última palavra | ouve mais 0,3 s antes de parar |
-| Pausa longa, no Android | o navegador para sozinho; o botão fica branco até ele voltar a ouvir |
+| Pausa longa, no Android | o navegador para sozinho; se não voltar a ouvir em 0,6 s, o botão fica branco até voltar |
 | Arrasta para a esquerda até o fim | cancela na hora, sem esperar o navegador |
 | Arrasta para a esquerda, até a metade, e solta | não envia: o que foi dito fica na caixa |
 | O celular tira o dedo (aviso, gesto) | trava, em vez de enviar; no caminho de cancelar, fica na caixa |
@@ -204,6 +204,24 @@ Como o do WhatsApp: segurar grava, soltar envia, arrastar para a esquerda cancel
 | Primeira vez | o toque só pede a permissão, e a gravação começa no seguinte |
 | O navegador demora a começar e não perguntou nada (iPhone) | começa travada, porque não se sabe se o dedo ainda está lá |
 | "Bloquear" no aviso do navegador | só o professor libera, no próprio navegador: nenhum site pode perguntar de novo |
+
+### O que a caixa mostra da fala (BN-DEC-224)
+
+Decidido num lugar só, `spoken.ts`, para o botão de segurar e para o ao vivo, a partir de quem escreve (`ears`). O desenho está em `spoken-field.tsx` e `spoken.css`.
+
+| Passo (`step`) | Cloudflare | Navegador |
+|---|---|---|
+| `hearing`, alguém fala | onda pelo volume da voz, sem texto | as palavras, conforme chegam |
+| `writing`, calou | o vermelho enche e fica: "Escrevendo…" | o vermelho enche por baixo do texto |
+| `said`, foi pedido | o texto entra inteiro | o mesmo texto fica |
+| `answered`, há resposta | fica de 1 a 3 s, conforme o tamanho, e some devagar | fica 1,2 s, e some devagar |
+
+- **Quem mostra não manda.** A fala é pedida no mesmo instante de antes (`turn.ts`); o vermelho e o texto seguem o próprio tempo. Não ponha espera de tela no caminho do pedido.
+- **Nada aparece por menos de 0,25 s** (`useLook`): o que muda antes disso espera, e só o último vale. Tocar, desligar, pausar e a resposta não esperam.
+- **A tela muda 0,04 s antes de a página trabalhar na resposta** (`drawn`): entender a primeira pergunta pode prender um celular fraco, e sem isso o texto e o vermelho só apareciam junto com ela. No ao vivo esse tempo sai do silêncio, e o pedido é feito na mesma hora de antes.
+- **Nada muda de lugar com as palavras:** a caixa já abre com duas linhas, e o clipe só volta quando o texto sai.
+- **Falar de novo enquanto a anterior é escrita** mostra a onda; o que já foi escrito fica atrás dela.
+- **O volume não passa pelo React:** `onVolume` (`recording.ts`) muda só a altura da onda, sem redesenhar nada. Com movimento reduzido não há onda, e a caixa diz "Ouvindo…".
 
 ### A voz ao vivo (BN-DEC-193 e BN-DEC-205)
 
@@ -217,7 +235,7 @@ No menu do clipe, "Voz ao vivo" abre a conversa contínua: o professor fala um p
 | `take.ts` | o que se faz com cada fala |
 | `chime.ts` | o som único de quando liga |
 | `use-live.ts` | o relógio: uma fala por vez, na ordem, sem esperar pela que foi à IA; o pedido que continua é refeito no lugar do que já saiu (`instead`); 2 minutos sem pedido encerram, com aviso aos 90 segundos |
-| `live-field.tsx` | o vermelho que enche o campo enquanto o silêncio corre e termina junto com a ação, e os botões Pausar e Desligar |
+| `live-field.tsx` | os botões Pausar e Desligar; o que se vê no campo está em `spoken.ts`, acima |
 
 - **A página decide se entendeu** com as mesmas regras de sempre (`readLive`, em `assistant.tsx`), sem fazer nada. O que ela entende, obedece; o que não entende vai à IA. Enquanto a pessoa ainda fala, as imagens da sala da turma que ela disse já vêm (`bringRoom`, em `plans.ts`); as notas de todas as turmas já estão na página.
 - **Pergunta sobre a tela,** em três lugares:
@@ -326,7 +344,13 @@ Para onde o robô vai (escada de risco, desfazer, passos, segurança, jeito de f
 | `does` e `withClaude`, em `assistant.tsx` | fazem a ação pelo mesmo caminho do pedido que a página entende sozinha |
 
 - **Uma ida quando basta uma.** Em cada ferramenta ele diz `next`: `end`, dando certo o pedido está atendido, ou `see`, quer ver o resultado. Com `end`, a página confirma que deu certo e responde ela mesma. Não deu? O motivo volta para ele. Duas perguntas no mesmo pedido: ele junta as respostas.
-- **A página só age sozinha com certeza do pedido inteiro** (`readAlone`): o que só parece, pelo som ou por uma palavra, vai à IA. "Você quis dizer?" e "Era outra?" aparecem só quando a IA não responde (`guessed`).
+- **Quem entende é a chave do Painel (BN-DEC-226):** Assistente › Quem entende o pedido, em `painel_professores.assistente_caminho`. Em "Só IA", o padrão, `ask` manda tudo o que foi escrito ou falado por `byClaude`, e nenhuma regra da página é consultada. A escolha é feita nesse lugar só, por `isForClaude`: **regra nova da página entra depois dele, em `byPage`.**
+  - **Fica na página:** botão, "desfaz" e, com algo esperando na tela, o sim e o não ditos sozinhos. "Certo" não vale como título.
+  - **Com a Nuvem aberta,** o pedido vai primeiro à IA dos arquivos, que devolve o que não é de arquivo: nesse caso são duas idas. De outra página, se a IA abre a Nuvem com mais coisa a fazer, `inNuvem` passa o pedido à IA dos arquivos.
+  - **No ao vivo,** nada começa antes de a frase acabar: metade de um pedido seria uma ida paga à toa.
+  - **Sem resposta da IA** (`Unanswered`), segue por `byPage`, sem perguntar de novo, e `withoutClaude` avisa.
+  - **Página aberta:** a pergunta de cada meio minuto (`?presente=1`), e a de quem volta à aba, traz a escolha.
+- **Em "Grátis + IA", a página só age sozinha com certeza do pedido inteiro** (`readAlone`): o que só parece, pelo som ou por uma palavra, vai à IA. "Você quis dizer?" e "Era outra?" aparecem só quando a IA não responde (`guessed`).
 - **Pergunta aberta não engole a resposta.** Com o robô perguntando algo (`asks`), a página só aceita o que é exatamente uma das opções (`cardsMeant`) ou uma resposta curta e limpa (`isPlainAnswer`): título da folha e nome de atividade. Todo o resto vai à IA, com a pergunta e as opções na ordem da tela, e ela pode escolher uma delas (`choose`), menos a que grava ou apaga. **Pergunta nova que aceita texto livre passa por `isPlainAnswer`.**
 - **O que ele recebe da conversa:** as doze últimas trocas, também as que a página resolveu sozinha, com as opções oferecidas (`chat`, em `assistant.tsx`), e tudo o que está escrito na tela. Nota continua valendo só para quem foi citado no pedido ou nas três últimas trocas (`NAMED_IN`).
 - **Ferramenta nova** é uma entrada em `assistant-tools-v1.ts` (nome, formato e para que serve) e o que a página faz com ela (`readAction` ou `obeyed`). O formato que ele recebe sai do mesmo esquema que o servidor confere.
