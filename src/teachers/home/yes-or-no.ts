@@ -5,20 +5,22 @@ import { fluent } from './speech';
  * What the page takes by itself, when it is all that was said (BN-DEC-232): the yes and the no to what waits on it, and to go
  * back on what was just done. Everything else is for Claude.
  */
-const ANSWERS = {
-  yes: /^(?:sim|ok|certo|ta(?: bom)?|beleza|isso(?: mesmo)?|(?:sim )?(?:quero|pode)(?: sim)?|confirm(?:a|ar|e|o|ado)|(?:sim |ok |pode )?(?:grav|salv)(?:a|ar|e))$/u,
-  no: /^(?:nao(?: grav\w*| salv\w*)?|deixa(?: pra la)?|(?:cancel|descart)(?:a|ar|e)(?: tudo| isso| as? notas?| a atividade)?)$/u,
-  undo: /^(?:desfa(?:z|zer|ca)|volta atras)(?: tudo| isso)?$/u,
-} as const;
+type Answer = 'yes' | 'no' | 'undo';
+const SAID: Readonly<Record<Answer, string>> = {
+  yes: `sim, ok, certo, ta, ta bom, beleza, isso, isso mesmo, quero, pode, sim quero, sim pode, quero sim, pode sim, confirma, confirmo, confirmar,
+    confirmado, grava, grave, gravar, salva, salve, salvar, pode gravar, pode salvar, sim grava, sim salva, sim pode gravar, ok grava`,
+  no: `nao, nao grava, nao salva, deixa, deixa pra la, cancela, cancelar, cancela isso, cancela tudo, cancela a atividade, descarta, descartar,
+    descarta isso, descarta tudo, descarta a nota, descarta as notas`,
+  undo: 'desfaz, desfazer, desfaca, desfaz isso, desfaca isso, desfaz tudo, desfaca tudo, volta atras',
+};
+const ANSWERS: ReadonlyMap<string, Answer> = new Map(
+  (Object.keys(SAID) as Answer[]).flatMap((answer) =>
+    SAID[answer].split(/,\s+/u).map((one) => [one, answer] as const),
+  ),
+);
 /** Only the words. */
 export const bare = (text: string): string =>
   plainV1(fluent(text))
     .replace(/[^a-z\d]+/gu, ' ')
     .trim();
-export function answerIn(text: string): keyof typeof ANSWERS | null {
-  const said = bare(text);
-  return (
-    (Object.keys(ANSWERS) as (keyof typeof ANSWERS)[]).find((one) => ANSWERS[one].test(said)) ??
-    null
-  );
-}
+export const answerIn = (text: string): Answer | null => ANSWERS.get(bare(text)) ?? null;

@@ -311,7 +311,12 @@ describe('the copy', () => {
       copy,
       teacher,
       askedSchemaV1.parse({
-        ...{ from: 'typed', text: 'abre a sala do porão', said: 'Não sei qual é.', by: 'claude' },
+        ...{
+          from: 'typed',
+          text: 'abre a sala do porão',
+          said: 'Não consigo abrir.',
+          by: 'claude',
+        },
         ...{ did: null, where: '6A, notas', cost: 900, answered: 2100 },
         ...{ opened: null, spoken: null, written: null },
         moment: {
@@ -320,7 +325,6 @@ describe('the copy', () => {
             ...{ page: 'notas', class: '6A', subject: 'Português', term: 3 },
             ...{ student: '6A:1', window: null, file: null, waits: null },
           },
-          read: { as: null, extra: null, unknown: ['porão'], several: false },
           voice: null,
           device: { kind: 'phone', system: 'Android', browser: 'Chrome 143', version: 'abc12345' },
         },
@@ -332,7 +336,7 @@ describe('the copy', () => {
     expect(await one(`${kept} teste_gradebook.assistente_pedido`)).toEqual({ many: 1, told: 1 });
     expect(await one(`${kept} gradebook.assistente_pedido`)).toEqual({ many: 0, told: 0 });
     expect(await copy.transaction((tx) => readImproveV1(tx, 2026))).toMatchObject([
-      { reason: 'unknown', words: ['porão'] },
+      { reason: 'denied', many: 1 },
     ]);
     await pg.exec(`UPDATE teste_gradebook.assistente_pedido SET em=now()-interval '91 days'`);
     await forgetAskedV1({} as RuntimeEnv, copy);

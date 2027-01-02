@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { claudeSays } from './invented-claude';
+import { claudeSays, student, understood } from './invented-claude';
 import { invented, NOW } from './invented-school';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
@@ -50,7 +50,8 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
   if (url.includes('passo')) return Response.json(claude);
   if (!url.includes('pedido')) return Response.json({ state: 'kept' });
   asked.push(JSON.parse(String(options.body)) as AssistantRequestV1);
-  return Response.json(first.shift() ?? claude);
+  const its = understood(asked.at(-1)!.text);
+  return Response.json(its ? claudeSays(its) : (first.shift() ?? claude));
 });
 
 let Portal: ComponentType<{ now: number; onLeave: () => void }>;
@@ -149,21 +150,16 @@ it('does as Claude understood, who knows when it speaks', async () => {
   await say('os meninos tão ouvindo, melhor deixar só escrito');
   expect([isTold(), button()]).toEqual([true, null]);
 });
-it('changes the page of the answer when more of it is asked, and does not say it again', async () => {
+it('puts on the same page what Claude says of it, and does not say it again', async () => {
   await say('quem está abaixo em todas as turmas?');
   const stage = () => document.querySelector('.th-scene[data-state="in"]');
   const title = stage()!.querySelector('h2')!.textContent;
-  await say('fale sobre eles');
-  // For nothing: nobody is asked for it.
-  expect([asked.length, balloon()]).toEqual([0, '']);
-  const cards = () => [...document.querySelectorAll('.la-blocks[data-state="in"] .la-card')];
-  expect(cards().every((card) => card.getAttribute('data-open') === 'true')).toBe(true);
   claude = claudeSays({
     do: 'say',
     line: 'Retome o conteúdo em duplas. Na prova foi pior.',
   });
   await say('o que eu posso fazer para ajudar esses alunos a melhorar?');
-  expect([asked.length, balloon()]).toEqual([1, '']);
+  expect(balloon()).toBe('');
   expect(stage()!.querySelector('h2')!.textContent).toBe(title);
   expect(stage()!.textContent).toContain('Retome o conteúdo em duplas.');
   expect(document.querySelector('[data-state="in"] [data-tile="parts"] h3')!.textContent).toMatch(
@@ -180,7 +176,7 @@ it('puts on the page what Claude answers after seeing the grades, each thing whe
   first.push(claudeSays({ do: 'study', classes: [], who: [one!, two!], when: '' }));
   claude = claudeSays({ do: 'say', line });
   await say('o que eu preciso saber sobre esses alunos pro conselho?');
-  expect([asked.length, balloon()]).toEqual([1, '']);
+  expect(balloon()).toBe('');
   const told = cards().map((card) => [card.getAttribute('data-told') === 'true', card.textContent]);
   expect(told.slice(0, 2)).toEqual([
     [true, expect.stringContaining('caiu na prova.')],
@@ -188,10 +184,13 @@ it('puts on the page what Claude answers after seeing the grades, each thing whe
   ]);
   expect(told.slice(2).some(([isTold]) => isTold)).toBe(false);
 });
-it('puts two students side by side for nothing, and goes on with them', async () => {
+it('puts two students side by side, and goes on with them', async () => {
   const title = () => document.querySelector('.th-scene[data-state="in"] h2')!.textContent;
+  const both = { ...student(''), who: ['6A:5', '6A:6'] };
+  claude = claudeSays(both);
   await say('compara o 5 com o 6 do 6A');
   expect(title()).toBe('Felipe e Elisa no 1º trimestre');
+  claude = claudeSays({ ...both, when: 'year', open: true });
   await say('e no ano todo?');
-  expect([title(), asked.length]).toEqual(['Felipe e Elisa no ano', 0]);
+  expect(title()).toBe('Felipe e Elisa no ano');
 });

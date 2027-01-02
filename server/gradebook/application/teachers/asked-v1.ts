@@ -109,8 +109,7 @@ export const askedSchemaV1 = z
       .optional()
       .transform((around) => momentSchemaV1.safeParse(around).data ?? null),
   })
-  // What a page that was open from before still sends, and is no more, is left out.
-  .strip() satisfies z.ZodType<AskedV1>;
+  .strict() satisfies z.ZodType<AskedV1>;
 
 /** Keeps a request, unless the school does not: by what number, when it did. */
 export const keepAskedV1 = (

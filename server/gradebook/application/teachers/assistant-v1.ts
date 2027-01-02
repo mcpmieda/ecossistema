@@ -80,6 +80,8 @@ export const assistantRequestSchemaV1 = z
     text: text(2000),
     isSpoken: z.boolean(),
     maybe: z.array(text(2000)).max(12),
+    // shortcut: only a page that was open from before 2027-01-02 sends it; it goes with the next change here.
+    refused: z.string().optional(),
     before: z
       .array(
         z
@@ -102,8 +104,7 @@ export const assistantRequestSchemaV1 = z
     touch: z.array(text(4000)).max(60),
     seen: z.array(text(4000)).max(40),
   })
-  // What a page that was open from before still sends, and is no more, is left out.
-  .strip() satisfies z.ZodType<AssistantRequestV1>;
+  .strict() satisfies z.ZodType<AssistantRequestV1>;
 /** All that is on the page, and the conversation until now. */
 export const ASKED_MOST_V1 = 250_000;
 /** All the steps of a request, with what was read of a few classes in each. */

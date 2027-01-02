@@ -342,9 +342,6 @@ describe('a request that Claude reads', () => {
     const [, request] = sentOf().messages[0]!.content;
     expect(request!.text).toContain('Pelo som, pode ser: como está o {6A:2}?; 6A.');
   });
-  it('leaves out what only a page from before still sends', () => {
-    expect(assistantRequestSchemaV1.parse({ ...REQUEST, refused: '' })).toEqual(REQUEST);
-  });
   it('is kept for an hour in what is the same for everybody, and pays for it once', async () => {
     back = () =>
       says([{ type: 'text', text: 'Vai bem.' }], {
@@ -916,6 +913,8 @@ it('takes only what the page sends, with no room for anything else', () => {
   const fits = (more: object) =>
     assistantRequestSchemaV1.safeParse({ ...REQUEST, ...more }).success;
   expect(fits({})).toBe(true);
+  // A page that was open from before is still heard.
+  expect(fits({ refused: '' })).toBe(true);
   expect(fits({ students: ['Ana'] })).toBe(false);
   expect(fits({ before: [{ asked: 'oi', did: null, said: 'olá', deve: 'apagar' }] })).toBe(false);
 });

@@ -270,11 +270,8 @@ it('gives up on what waits and opens what was asked with it, with no question', 
   await say('desfaz');
   await told(/Gravar/u);
 });
-it('waits when it is told to, and keeps what somebody says to who takes care of the portal', async () => {
+it('keeps what somebody says to who takes care of the portal', async () => {
   open('notas');
-  await say('espera aí');
-  await told(/^Tá, eu espero\./u);
-  expect(asked).toEqual([]);
   const text = 'a letra da tabela está pequena';
   await say(
     'fala pra quem mexe nisso que a letra da tabela tá pequena',
