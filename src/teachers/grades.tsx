@@ -162,7 +162,7 @@ export function MarkField({
         inputMode="decimal"
         enterKeyHint="go"
         autoComplete="off"
-        aria-label={`${of ? `${of}, nota` : 'Nota'} de ${student.name}`}
+        aria-label={of ? `${of}, nota de ${student.name}` : `Nota de ${student.name}`}
         aria-invalid={invalid}
         data-grade={place && keyOf(place)}
         data-state={mark === 'NF' && absent ? 'typed' : stateOf(mark)}

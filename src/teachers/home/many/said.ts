@@ -32,7 +32,7 @@ const MINE = asWords(
     'em todas(?: elas)?',
   ].join('|'),
 );
-/** "Todo mundo que fez" is only who did it, and the page does not know who that is. */
+/** "A turma toda que fez" is only who did it, and the page does not know who that is. */
 const NOT_ONLY =
   '(?! que (?:[a-z]+ )?(?:fez|fizeram|tirou|tiraram|ganhou|ganharam|ganha|ganham|recebeu|receberam|ficou|ficaram|leva|levam))';
 /** And everybody in them. Only the girls, "as alunas", are not everybody. */
@@ -76,9 +76,9 @@ const AROUND = setOf(
 );
 /** What a number after it is the name of, and not a grade: "a atividade 2", "a lista 4". */
 const isNamed = (text: string, { index }: RegExpExecArray) => {
-  const [, before] = /([a-z]+) *$/u.exec(text.slice(0, index)) ?? [];
+  const before = text.slice(0, index).trimEnd().split(' ').at(-1)!;
   return (
-    before !== undefined &&
+    /^[a-z]+$/u.test(before) &&
     (/^(?:atividade|avaliacao|chamada)$/u.test(before) || !AROUND.has(before))
   );
 };
@@ -88,6 +88,16 @@ function isAllOf(said: string, groups: readonly SchoolClass[]): boolean {
   if (!word) return true;
   const many = Number(word) || NUMBERS.indexOf(word) + 2;
   return [groups.length, roomsOf(groups).length].includes(many);
+}
+/** The classes it is for: the ones that are said, also with "todos os meus alunos do 6A", or all of the teacher's, as
+ * `mine` says it. Null when which ones they are is for the teacher to say. */
+function classesOf(
+  mine: string | false,
+  labels: string[],
+  having: readonly SchoolClass[],
+): string[] | null {
+  if (mine === false || labels.length) return labels;
+  return [SCHOOL.classes, having].some((some) => isAllOf(mine, some)) ? [ALL] : null;
 }
 
 /** The grade for everybody, or for who has none, that is said; null when it is another request. */
@@ -130,16 +140,12 @@ export function manyIn(
   const having = SCHOOL.classes.filter(({ id }) => partsCalled(part, known.termOf(id)).length > 0);
   // Nobody has one of that name here: it may have been heard wrong, and what it is is not for the page to guess.
   if (!part || !having.length) return null;
-  // The classes that are said are the ones, also with "todos os meus alunos do 6A".
-  const isOfAllMine = isMine && !labels.length;
-  if (isOfAllMine && ![SCHOOL.classes, having].some((some) => isAllOf(mine?.[0] ?? '', some)))
-    return null;
+  const classes = classesOf(isMine && (mine?.[0] ?? ''), labels, having);
+  const isOfMany = classes !== null && (classes[0] === ALL || classes.length > 1);
   // "As turmas de Português", of who teaches two subjects, are not all of theirs.
-  const isOfSubject = new Set(SCHOOL.classes.map(({ subject }) => subject)).size > 1;
-  if (isOfSubject && (isOfAllMine || labels.length > 1) && classIn(whole, known.group).isOfSubject)
-    return null;
+  const isOfTwo = new Set(SCHOOL.classes.map(({ subject }) => subject)).size > 1;
+  if (!classes || (isOfMany && isOfTwo && classIn(whole, known.group).isOfSubject)) return null;
   const points = grade[1] === 'zero' ? 0 : Number(grade[1]!.replace(',', '.'));
-  const classes = isOfAllMine ? [ALL] : labels;
   return {
     do: 'grade',
     class: labels.length === 1 ? labels[0]! : '',
@@ -150,6 +156,6 @@ export function manyIn(
     all: !isOfBlanks,
     except: [],
     doubt: '',
-    ...(isOfAllMine || classes.length > 1 ? { classes } : {}),
+    ...(isOfMany ? { classes } : {}),
   };
 }

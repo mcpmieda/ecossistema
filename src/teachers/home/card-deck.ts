@@ -129,7 +129,7 @@ export function useCardDeck(order: readonly string[], id: string, onPass: (id: s
     const from = last.current;
     last.current = id;
     held.current = null;
-    const isFlown = going.current !== null && going.current.from === from;
+    const isFlown = going.current?.from === from;
     const { to = [] } = going.current ?? {};
     const left = to.includes(id) ? to.slice(to.lastIndexOf(id) + 1) : [];
     going.current = left.length ? { from: going.current!.from, to: left } : null;
