@@ -207,6 +207,8 @@ function Content({
           src={contentOf(trail, 'show')}
           controls
           autoPlay
+          // Without it an iPhone takes the whole screen by itself.
+          playsInline
         />
       );
     case 'audio':
