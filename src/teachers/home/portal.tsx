@@ -365,7 +365,8 @@ export function HomePortal({
     past: [],
   });
   const past = opened.classId === classId ? opened.past : [];
-  const setPast = (all: readonly HistoryOf[], id = classId) => setOpened({ classId: id, past: all });
+  const setPast = (all: readonly HistoryOf[], id = classId) =>
+    setOpened({ classId: id, past: all });
   useEffect(() => {
     if (opened.classId !== classId) setPast([]);
   }, [classId]);
