@@ -141,14 +141,16 @@ async function figuresOfV1(
     },
   });
 }
-/** What Claude writes for the sheet of a lesson; null when it is another thing. */
+/** What Claude writes for the sheet of a lesson, and the figures of it; null when it is another thing. */
 async function lessonOfV1(
   request: Request,
   env: RuntimeEnv,
   person: PortalPersonV1,
   later: LaterV1<RuntimeEnv>,
 ): Promise<Response | null> {
-  const { searchParams } = new URL(request.url);
+  const { pathname, searchParams } = new URL(request.url);
+  if (pathname === FIGURES_PATH_V1) return figuresOfV1(request, env, person);
+  if (pathname !== TEACHERS_PORTAL_PATH_V1 || request.method !== 'POST') return null;
   const key = env.ANTHROPIC_API_KEY;
   if (!searchParams.has('folha')) return null;
   const asked = await sentV1(request, lessonAskSchemaV1, LESSON_MOST_V1);
@@ -290,7 +292,8 @@ export async function handleTeachersPortalRequestV1(
     const person = personOf(await requireAuth(request, env), url.searchParams);
     // Asked by a page that is open: whoever gets here is still in, also with the database out of reach.
     if (url.searchParams.has('presente')) return answer({ state: 'in' });
-    if (url.pathname === FIGURES_PATH_V1) return await figuresOfV1(request, env, person);
+    const lesson = await lessonOfV1(request, env, person, later);
+    if (lesson) return lesson;
     const database = databaseOf(env);
     if (url.searchParams.has('registro')) return await keepOfV1(request, env, database, person);
     if (url.pathname === TEACHER_PHOTO_PATH_V1) return await photoAnswerV1(env, database, person);
@@ -329,8 +332,6 @@ export async function handleTeachersPortalRequestV1(
         stepAssistantV1(open, key, person, of, step, secret, tell),
       );
     }
-    const lesson = await lessonOfV1(request, env, person, later);
-    if (lesson) return lesson;
     const change = teachersPortalChangeSchemaV1.safeParse(await readBoundedJson(request, 65_536));
     if (!change.success)
       return answer({ state: 'refused', reason: 'invalid' } satisfies TeachersPortalAnswerV1, 400);
