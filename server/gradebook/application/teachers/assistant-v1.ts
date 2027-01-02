@@ -621,7 +621,10 @@ export async function askAssistantV1(
         `Antes, o professor disse: ${earlier[at]}`,
         did && `Você fez: ${mask(JSON.stringify(did))}`,
         `A resposta foi: ${mask(answered)}`,
-        ways.length && ['E você ofereceu:', ...ways.map(inPlace)].map(mask).join(' '),
+        ways.length &&
+          ['E você ofereceu:', ...ways.map((way, index) => inPlace(way, index))]
+            .map(mask)
+            .join(' '),
       ]
         .filter(Boolean)
         .join('\n'),
