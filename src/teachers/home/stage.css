@@ -54,7 +54,7 @@
 
   display: grid;
   overflow: hidden;
-  padding: 50px 24px var(--foot);
+  padding: calc(50px + var(--over)) 24px var(--foot);
   column-gap: 26px;
   grid-area: 1 / 1;
   grid-template-columns: minmax(0, 1fr) 272px;
@@ -579,7 +579,7 @@
       var(--own) calc(100% - var(--foot) - 130px)
     );
 
-    padding: 142px 16px var(--foot);
+    padding: calc(142px + var(--over)) 16px var(--foot);
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(calc(68 * var(--vw)), 1fr) auto;
   }

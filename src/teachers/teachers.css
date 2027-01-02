@@ -42,6 +42,8 @@
   /* What the phone keeps at the foot of the screen for a bar of its own, in the px of a page at 90%:
    * whatever ends there goes up this much. */
   --under: calc(env(safe-area-inset-bottom) / 0.9);
+  /* The same at the head of it, where the clock is: what begins there goes down this much. */
+  --over: calc(env(safe-area-inset-top) / 0.9);
   /* Sheets of glass over the wall. */
   --glass-thin: rgb(255 255 255 / 0.13);
   --glass: rgb(255 255 255 / 0.16);

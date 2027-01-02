@@ -183,3 +183,33 @@ it('comes back from the sign-in to the place of the same teacher', async () => {
   backInPlace();
   expect(location.search).toBe('');
 });
+it('goes, after the sign-in, to the page that was asked for before it', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  const { backInPlace, signIn } = await import('../../src/teachers/session');
+  const assign = vi.fn();
+  const askedFor = async (hash: string) => {
+    vi.stubGlobal('location', { search: '', hash, assign });
+    await signIn();
+    vi.unstubAllGlobals();
+    expect(assign).toHaveBeenLastCalledWith('/auth/login?para=professores');
+    // The tab is another one by then: an Android closed it to make room for the sign-in.
+    sessionStorage.clear();
+  };
+  const back = (address: string) => {
+    history.replaceState(null, '', address);
+    backInPlace();
+    return location.pathname + location.search + location.hash;
+  };
+  await askedFor('#notas');
+  expect(back('/professores')).toBe('/professores#notas');
+  // Once: opened again, it is the portal's first page.
+  expect(back('/professores')).toBe('/professores');
+  await askedFor('#robo');
+  expect(back('/professores?authError=1')).toBe('/professores?authError=1#robo');
+  // Another was asked for meanwhile, or the sign-in was left halfway some time ago.
+  await askedFor('#notas');
+  expect(back('/professores#semana')).toBe('/professores#semana');
+  await askedFor('#notas');
+  vi.advanceTimersByTime(11 * 60_000);
+  expect(back('/professores')).toBe('/professores');
+});

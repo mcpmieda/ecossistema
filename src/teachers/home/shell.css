@@ -51,6 +51,16 @@ body {
   position: sticky;
   z-index: 20;
   top: 0;
+  padding-top: var(--over);
+}
+/* Nothing of the page passes under the phone's clock. */
+.tr:not([data-page='hoje'], [data-page='resposta'])::before {
+  position: fixed;
+  z-index: 21;
+  height: var(--over);
+  background: var(--navy);
+  content: '';
+  inset: 0 0 auto;
 }
 .tr:not([data-page='hoje'], [data-page='resposta']) .th-top::before {
   position: absolute;
@@ -366,7 +376,7 @@ body {
   }
   .tr[data-typing='true'] .th-top {
     top: 0;
-    padding-top: calc(10px + env(safe-area-inset-top) / 0.9);
+    padding-top: calc(10px + var(--over));
   }
   /* The pages at the foot, in the wall's own glass. */
   .tp-bar {

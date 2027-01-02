@@ -1,0 +1,84 @@
+{
+  "id": "/professores",
+  "name": "Portal do Professor",
+  "short_name": "Professor",
+  "description": "Turmas, notas, semana e Nuvem dos professores da escola.",
+  "lang": "pt-BR",
+  "start_url": "/professores",
+  "scope": "/professores",
+  "display": "standalone",
+  "background_color": "#181d62",
+  "theme_color": "#181d62",
+  "icons": [
+    {
+      "src": "/portal-do-professor/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/portal-do-professor/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/portal-do-professor/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/portal-do-professor/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Falar com o robô",
+      "url": "/professores#robo",
+      "icons": [
+        {
+          "src": "/portal-do-professor/shortcut-robot.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Lançar nota",
+      "url": "/professores#notas",
+      "icons": [
+        {
+          "src": "/portal-do-professor/shortcut-grades.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Minha semana",
+      "url": "/professores#semana",
+      "icons": [
+        {
+          "src": "/portal-do-professor/shortcut-week.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Nuvem",
+      "url": "/professores#nuvem",
+      "icons": [
+        {
+          "src": "/portal-do-professor/shortcut-cloud.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

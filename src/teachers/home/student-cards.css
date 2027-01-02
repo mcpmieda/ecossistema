@@ -645,14 +645,14 @@
 }
 /* From the top of the phone to the buttons, whoever it is of. */
 .tr-drawer[data-placement='bottom'] {
-  height: calc(100% - env(safe-area-inset-top) / 0.9);
+  height: calc(100% - var(--over));
   max-height: none;
   padding-top: 5px;
 }
 /* With nothing yet to fill it, it is only as high as it needs. */
 .tr-drawer[data-placement='bottom']:has(> .sc[data-low='true']) {
   height: auto;
-  max-height: calc(100% - env(safe-area-inset-top) / 0.9);
+  max-height: calc(100% - var(--over));
 }
 .tr-drawer .drawer__handle {
   padding-bottom: 0;

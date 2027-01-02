@@ -20,6 +20,24 @@ O que fica fora do repositório, feito em 29/12/2026:
 3. **Cloudflare › Regras › Redirecionamento:** quando `(http.host eq "professor.escolaieda.com") or (http.host eq "pro.escolaieda.com" and http.request.uri.path eq "/")`, ir para `https://pro.escolaieda.com/professores`, 302.
 4. **Entra › app `Ecossistema Escolar - Web` › Autenticação:** somar o retorno `https://pro.escolaieda.com/auth/callback`. A auditoria do Entra (`scripts/entra/operations-audit.ts`) confere os dois.
 
+## Como aplicativo no celular
+
+O portal se instala pelo navegador e abre sem a barra de endereço, com o brasão no azul do portal. O Centro tem o manifesto dele, e o Portal do Aluno não tem: os três não se misturam, porque o do portal só vale de `/professores` para dentro (`scope`).
+
+| | Android e computador (Chrome, Edge) | iPhone (Safari) |
+|---|---|---|
+| Instalar | menu do navegador › **Instalar aplicativo** | **Compartilhar** › **Adicionar à Tela de Início** |
+| Segurar o ícone | Falar com o robô, Lançar nota, Minha semana e Nuvem | não existe |
+
+- **Onde fica:** `public/portal-do-professor/` (`manifest.webmanifest`, os ícones e os dos atalhos). O brasão ocupa 74% do quadro, para o Android recortar em círculo sem cortar o nome da escola; o do iPhone (`icon-180.png`), 82%.
+- **O Android mostra só os três primeiros atalhos;** o computador, todos. Por isso a Nuvem é a última. Mudou a ordem ou um nome? O celular leva até um dia para trocar.
+- **Cada atalho é um endereço da página** (`/professores#notas`): com o portal aberto, só a tela troca, e nada do que foi digitado se perde. Página nova com atalho entra no manifesto e em `tests/teachers/as-app.test.tsx`.
+- **"Falar com o robô"** (`#robo`) abre Hoje com o robô dizendo como pedir. O microfone não liga sozinho: quem liga é o dedo.
+- **Quem ainda precisa entrar** vai, depois da Microsoft, para a tela que pediu. Ela fica no aparelho por 10 minutos, o tempo que a escola espera a entrada (`session.ts`). Vale também para quem abre um endereço do portal com a sessão vencida.
+- **Sem service worker:** o Chrome não pede um para instalar, e página guardada mostraria versão velha. Sem internet, o aplicativo não abre.
+- **O alto da tela:** `--over` é o espaço do relógio do telefone, como `--under` é o do pé. O iPhone fica com a barra do relógio à parte, na cor do portal (`theme_color`); `black-translucent` não, porque no iOS 26 e no 27 ele deixa faixas na tela.
+- **Conferir instalado:** na prévia, pelo Chrome ou pelo Edge, que instalam também de `127.0.0.1`.
+
 ## A ficha do professor (BN-DEC-191)
 
 Tocar num professor, em Painel › Professores, ou em alguém de Assistente › "Quem usou" abre a ficha na aba lateral (`record.tsx`), no desenho da do aluno: as mesmas classes de `account-detail-v1.css`, sem estilo próprio.

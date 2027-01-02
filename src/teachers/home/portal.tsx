@@ -74,7 +74,7 @@ import { LivingPage, useTermAsked } from './living/page';
 import { fromTop, pageBack } from './moves';
 import { offerAt } from './offers';
 import { usePageMenu } from './page-menu';
-import { go, tabNow, type Tab } from './pages';
+import { go, ROBOT, tabNow, type Tab } from './pages';
 import type { SetMark } from './panels';
 import { Recoveries } from './recoveries';
 import { Saving } from './saving';
@@ -671,12 +671,23 @@ export function HomePortal({
     />
   );
 
+  /** How many times the robot was called from the icon. It answers once the page is there: what it says goes with the
+   * page before. */
+  const [calls, setCalls] = useState(() => Number(location.hash === ROBOT));
+  useEffect(() => {
+    if (!calls) return;
+    // Called again, the address changes again.
+    history.replaceState(history.state, '', '#hoje');
+    const how = SCHOOL.assistant.voice ? 'Segure o microfone e fale, ou escreva' : 'Escreva';
+    assistant.note(`Oi! ${how} aqui o que você quer.`, 'greet', true);
+  }, [calls]);
   const stopFlight = useRef(flight.stop);
   stopFlight.current = flight.stop;
   useEffect(() => {
     const change = () => {
       const next = tabNow();
       setTab(next);
+      if (location.hash === ROBOT) setCalls((before) => before + 1);
       if (next !== 'sala') stopFlight.current();
       setStudentId(coming.current);
       coming.current = null;
