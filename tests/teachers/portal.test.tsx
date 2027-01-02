@@ -781,14 +781,14 @@ describe('the robot’s field', () => {
     const field = screen.getByLabelText<HTMLTextAreaElement>('Peça ao portal');
     await userEvent.click(screen.getByRole('button', { name: 'Voz, foto ou documento' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Voz ao vivo' }));
-    expect(field.placeholder).toBe('Pode falar');
+    await vi.waitFor(() => expect(field.placeholder).toBe('Pode falar'));
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Desligar o ao vivo' }));
     });
     expect(field.placeholder).toBe('Peça algo aqui');
 
     await ask('liga o modo ao vivo');
-    expect(field.placeholder).toBe('Pode falar');
+    await vi.waitFor(() => expect(field.placeholder).toBe('Pode falar'));
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Desligar o ao vivo' }));
     });
@@ -1120,6 +1120,9 @@ describe('the robot’s field', () => {
     vi.useFakeTimers();
     try {
       await act(async () => void fireEvent(microphone, finger('pointerdown')));
+      // It may be only a touch.
+      expect(document.querySelector('.ta-hearing')).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(300));
       const row = document.querySelector('.ta-hearing')!;
       expect(row.textContent).toContain('0:00');
       await say('abrir a semana');

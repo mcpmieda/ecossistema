@@ -63,7 +63,10 @@ const unheard = vi.fn<(why: Unheard) => void>();
 function Box({ dictation }: Readonly<{ dictation: ReturnType<typeof browserDictation> }>) {
   const voice = useVoice(dictation, {
     write: (text) => heard.push(text),
-    send: (text, { others }) => sent(text, ...others),
+    send: async (text, { others }) => {
+      sent(text, ...others);
+      return true;
+    },
     words: () => '',
     unheard,
   });
@@ -310,7 +313,8 @@ it('is only open when it hears, and says so each time', async () => {
   // On Android it stops by itself at a pause, and opens again.
   await act(async () => ears.at(-1)!.say('na prova o Davi'));
   await act(async () => ears.at(-1)!.stop());
-  expect(state()).toBe('abrindo');
+  // In less than a moment nobody would know that it was closed.
+  expect(state()).toBe('ouvindo');
   await wait(400);
   await act(async () => ears.at(-1)!.say('tirou 8'));
   await release();

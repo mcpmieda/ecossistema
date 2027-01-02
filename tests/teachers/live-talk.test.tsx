@@ -304,6 +304,7 @@ it('asks by itself which class of a year is meant, and only of theirs', async ()
 it('is written to where it is touched, with what was heard until then', async () => {
   const field = screen.getByLabelText<HTMLTextAreaElement>('Peça ao portal');
   act(() => Listener.now!.hear('abre o', false));
+  await pass(300);
   expect([field.readOnly, field.value]).toEqual([true, 'abre o']);
   fireEvent.click(field);
   expect([field.readOnly, field.value, document.activeElement]).toEqual([false, 'abre o', field]);
