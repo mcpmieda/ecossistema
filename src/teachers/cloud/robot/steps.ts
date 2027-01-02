@@ -207,7 +207,12 @@ class Run {
     const isSeen = this.isSeen && !said;
     const { by, cost } = plan;
     return {
-      ...{ line: said || 'Pronto.', by, cost, done, read, past },
+      line: said || 'Pronto.',
+      by,
+      cost,
+      done,
+      read,
+      past,
       ...(isSeen && { isSeen }),
       ...more,
     };
