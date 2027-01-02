@@ -22,6 +22,7 @@ import {
   TEACHERS_CLOUD_PANEL_PATH_V1,
   TEACHERS_CLOUD_PATH_V1,
 } from '../../shared/teachers/cloud-v1';
+import { TEACHERS_KEEP_PATH_V1 } from '../../shared/teachers/keep-v1';
 import { PAPER_PATH_V1 } from '../../shared/teachers/paper-v1';
 import { TEACHER_PHOTO_PATH_V1, TEACHERS_PORTAL_PATH_V1 } from '../../shared/teachers/portal-v1';
 import type {
@@ -86,6 +87,8 @@ export const ADMIN_OPERATION_ROUTES_V1: Readonly<Record<string, RouteV1>> = {
   [TEACHERS_CLOUD_PATH_V1]: { methods: ['GET', 'POST'], operation: 'write' },
   // The parts of a file have a budget of their own: sending a large one never takes that of the grades.
   [TEACHERS_CLOUD_FILE_PATH_V1]: { methods: ['GET', 'PUT'], operation: 'import' },
+  // So do the boards and the experiments, which are saved as they change: their own handler reads them, bounded.
+  [TEACHERS_KEEP_PATH_V1]: { methods: ['GET', 'PUT', 'DELETE'], operation: 'import' },
   [TEACHERS_CLOUD_PANEL_PATH_V1]: { methods: ['GET', 'POST'], operation: 'write' },
   '/api/gradebook/performance': { methods: ['POST'], operation: 'read', bodyBytes: 32768 },
   '/api/gradebook/student-records': { methods: ['POST'], operation: 'read', bodyBytes: 1024 },

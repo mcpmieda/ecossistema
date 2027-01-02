@@ -57,6 +57,12 @@
   "ai": {
     "binding": "AI"
   },
+  "r2_buckets": [
+    {
+      "binding": "ACERVO",
+      "bucket_name": "ecossistema-acervo"
+    }
+  ],
   "hyperdrive": [
     {
       "binding": "PROD_DB",

@@ -6,6 +6,7 @@ import {
   TEACHERS_CLOUD_FILE_PATH_V1,
   TEACHERS_CLOUD_PATH_V1,
 } from '../../shared/teachers/cloud-v1';
+import { TEACHERS_KEEP_PATH_V1 } from '../../shared/teachers/keep-v1';
 import { PAPER_PATH_V1 } from '../../shared/teachers/paper-v1';
 import { TEACHER_PHOTO_PATH_V1, TEACHERS_PORTAL_PATH_V1 } from '../../shared/teachers/portal-v1';
 import type { RuntimeEnv } from '../env';
@@ -23,6 +24,7 @@ const OWN_PATHS = new Set<string>([
   PAPER_PATH_V1,
   TEACHERS_CLOUD_PATH_V1,
   TEACHERS_CLOUD_FILE_PATH_V1,
+  TEACHERS_KEEP_PATH_V1,
   PHOTO_AVATAR_BATCH_PATH_V1,
 ]);
 

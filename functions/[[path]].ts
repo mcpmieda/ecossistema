@@ -72,8 +72,10 @@ import {
   handleTeachersCloudPanelRequestV1,
   handleTeachersCloudRequestV1,
 } from '../server/gradebook/http/teachers-cloud-routes-v1';
+import { handleTeachersKeepRequestV1 } from '../server/gradebook/http/teachers-keep-routes-v1';
 import type { LaterV1 } from '../server/gradebook/application/teachers/lesson-sheet-v1';
 import { handleTeachersPortalRequestV1 } from '../server/gradebook/http/teachers-portal-routes-v1';
+import { TEACHERS_KEEP_PATH_V1 } from '../shared/teachers/keep-v1';
 import { TEACHER_PHOTO_PATH_V1 } from '../shared/teachers/portal-v1';
 import { handleOneDriveSyncRequestV1 } from '../server/gradebook/http/onedrive-sync-routes-v1';
 import { withOfficialGradebookDatabaseV1 } from '../server/gradebook/persistence/postgres/official-gradebook-database-v1';
@@ -242,6 +244,8 @@ async function routeOfficialGradebookRequestV1(
     (await handleTeachersCloudRequestV1(request, env)) ??
     (await handleTeachersCloudPanelRequestV1(request, env));
   if (teachersCloudResponse) return teachersCloudResponse;
+  const teachersKeepResponse = await handleTeachersKeepRequestV1(request, env);
+  if (teachersKeepResponse) return teachersKeepResponse;
 
   const oneDriveSyncResponse = await handleOneDriveSyncRequestV1(request, env);
   if (oneDriveSyncResponse) return oneDriveSyncResponse;
@@ -630,12 +634,14 @@ function errorMessageOf(status: number, error: unknown) {
   return error instanceof Error ? error.message : 'Request failed';
 }
 
+/** They have pictures that stay in the browser, and say of each answer whether it does. */
+const SAY_THEIR_OWN = new Set<string>([TEACHER_PHOTO_PATH_V1, TEACHERS_KEEP_PATH_V1]);
 export const onRequest: PagesFunction<RuntimeEnv> = async (context) => {
   const correlationId = crypto.randomUUID();
   try {
     const pathname = new URL(context.request.url).pathname;
     const noStore =
-      (pathname.startsWith('/api/') && pathname !== TEACHER_PHOTO_PATH_V1) ||
+      (pathname.startsWith('/api/') && !SAY_THEIR_OWN.has(pathname)) ||
       pathname.startsWith('/auth/') ||
       pathname.startsWith('/frequency-collector/');
     const response = await route(context as Context, correlationId);
