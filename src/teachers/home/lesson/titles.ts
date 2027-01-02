@@ -37,6 +37,11 @@ export function titleOf({ kind, way, number, term, year }: Made, of: Of): string
 }
 const ofYear = ({ subject, label }: SchoolClass) =>
   SCHOOL.classes.filter((one) => one.subject === subject && one.label.startsWith(label[0]!));
+/** Of a title in the way of the school; null of any other. */
+export function gradedOf(title: string): Graded | null {
+  if (/^(?:[IVX]+ )?ATIVIDADE\b/u.test(title)) return 'activity';
+  return /^AVALIAÇÃO(?: |$)/u.test(title) ? 'test' : null;
+}
 /** "C e D", of the classes that were said, when the teacher has others of that year. */
 export function roomsOf(labels: readonly string[], group: SchoolClass): string {
   const own = ofYear(group);
@@ -154,10 +159,10 @@ const withoutTail = (text: string): string => {
 const IS_TALK = [
   /\?/u,
   asWords(
-    'voce|robo|opcao|opcoes|titulo|sugeriu|sugestao|nenhuma?|desses|dessas|acho|aquele|aquela|outro nome|outra coisa',
+    'questoes|perguntas|voce|robo|opcao|opcoes|titulo|sugeriu|sugestao|nenhuma?|desses|dessas|acho|aquele|aquela|outro nome|outra coisa',
   ),
   asStart(
-    'abre|abrir|mostra|mostre|volta|fecha|cancela|apaga|tira|faz|faca|cria|monta|deixa|espera|calma|me|nao|sim|quem|qual|quais|quanto|como|onde|porque|por que',
+    'sobre|abre|abrir|mostra|mostre|volta|fecha|cancela|apaga|tira|faz|faca|cria|monta|deixa|espera|calma|me|nao|sim|quem|qual|quais|quanto|como|onde|porque|por que',
   ),
 ];
 const WORDS_MOST = 8;

@@ -12,7 +12,6 @@ import {
 import { useRef } from 'react';
 import { PAPER_TYPES_V1 } from '../../../../shared/teachers/paper-v1';
 import type { Aloud } from '../aloud/use-aloud';
-import { go } from '../pages';
 
 /** By the type and by the end of the name: a phone knows some files only by one of them. */
 const DOCUMENTS = Object.entries(PAPER_TYPES_V1)
@@ -26,7 +25,7 @@ const FILES = [
 ].filter(({ id }) => id !== 'camera' || 'capture' in HTMLInputElement.prototype);
 const LIVE = { id: 'live', label: 'Voz ao vivo', icon: Mic };
 const SPEAK = { id: 'aloud', label: 'Responder em voz alta', icon: Volume2 };
-/** The sheet that is there, or a blank one that says what may be asked. */
+/** A new sheet, whatever one is there. */
 const WRITE = { id: 'write', label: 'Criar prova ou atividade', icon: FilePenLine };
 const HUSH = { id: 'aloud', label: 'Parar de falar', icon: VolumeX };
 
@@ -37,18 +36,20 @@ export function Clip({
   aloud,
   onLive,
   onFile,
+  onWrite,
 }: Readonly<{
   isDisabled: boolean;
   aloud: Aloud;
   onLive: (() => void) | null;
   onFile: ((file: File) => void) | null;
+  onWrite: () => void;
 }>) {
   const input = useRef<HTMLInputElement>(null);
   const isQuiet = aloud.voice === 'off';
   const ways = [...(onLive ? [LIVE] : []), isQuiet ? SPEAK : HUSH, WRITE, ...(onFile ? FILES : [])];
   const choose = (id: unknown) => {
     if (id === LIVE.id) return onLive!();
-    if (id === WRITE.id) return go('folha');
+    if (id === WRITE.id) return onWrite();
     if (id === SPEAK.id) return isQuiet ? aloud.speak() : aloud.quiet();
     const field = input.current!;
     field.accept = FILES.find((way) => way.id === id)!.accept;

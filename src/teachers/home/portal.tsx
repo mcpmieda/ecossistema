@@ -71,7 +71,7 @@ import { useClearOfKeyboard } from './keyboard';
 import { LessonPage } from './lesson/lesson-page';
 import { useLesson, type Lesson } from './lesson/use-lesson';
 import { LivingPage, useTermAsked } from './living/page';
-import { fromTop, pageBack } from './moves';
+import { fromTop } from './moves';
 import { offerAt } from './offers';
 import { usePageMenu } from './page-menu';
 import { go, ROBOT, tabNow, type Tab } from './pages';
@@ -737,7 +737,13 @@ export function HomePortal({
           />
         );
       case 'folha':
-        return <LessonPage lesson={lesson} onAsk={assistant.askLesson} onClose={pageBack} />;
+        return (
+          <LessonPage
+            lesson={lesson}
+            onAsk={assistant.askLesson}
+            onClose={() => void assistant.closeLesson()}
+          />
+        );
       case 'resposta':
         return (
           <LivingPage

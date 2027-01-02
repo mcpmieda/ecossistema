@@ -77,8 +77,13 @@ function nuvemV1() {
             return request.items.map((one) =>
               done(Object.assign(thingAt(one), { parent: idOf(request.into) })),
             );
-          case 'drop':
-            return request.items.map((one) => done(Object.assign(thingAt(one), { parent: 'bin' })));
+          case 'drop': {
+            const gone = request.items.map((one) =>
+              done(Object.assign(thingAt(one), { parent: 'bin' })),
+            );
+            real.tellDrops(request, gone);
+            return gone;
+          }
           default:
             throw new CloudError('off');
         }

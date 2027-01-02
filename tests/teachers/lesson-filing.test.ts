@@ -132,6 +132,7 @@ describe('the sheet in the Nuvem', () => {
     expect(whyNotFiled(cause)).toEqual({
       line: 'O arquivo mudou na Nuvem, e eu não escrevi por cima.',
       isLost: true,
+      isGone: false,
     });
     expect(test.version).toBe(7);
   });
@@ -145,6 +146,7 @@ describe('the sheet in the Nuvem', () => {
     expect(whyNotFiled(cause)).toEqual({
       line: 'O OneDrive não respondeu. Tente de novo.',
       isLost: false,
+      isGone: false,
     });
     NUVEM.now.isAway = false;
     await filed(sheetOf(), seen.at(-1)!);

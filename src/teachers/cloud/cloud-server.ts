@@ -16,7 +16,8 @@ import {
   type CloudReviewedV1,
   type CloudPicturesV1,
   type CloudRefusalV1,
-  type CloudRequestV1,
+  type CloudOutcomeV1,
+  CloudRequestV1,
   type CloudSharedV1,
   type CloudTrailV1,
   type CloudVersionV1,
@@ -127,11 +128,23 @@ export const readPictures = (trail: CloudTrailV1, ids: readonly string[]) =>
 export const search = (at: CloudTrailV1, text: string, next: string | null) =>
   post<CloudFoundV1>({ at, text, next }, { procura: '1' });
 
+/** Whoever has to know what went to the bin: a sheet that is open here may be of that file. */
+let hearsDrops: ((ids: ReadonlySet<string>) => void) | null = null;
+export const hearDrops = (next: typeof hearsDrops): void => {
+  hearsDrops = next;
+};
+export function tellDrops(request: CloudRequestV1, outcomes: readonly CloudOutcomeV1[]): void {
+  if (request.operation !== 'drop') return;
+  const gone = request.items.filter((_, at) => outcomes[at]?.done).map(({ ids }) => ids.at(-1)!);
+  if (gone.length) hearsDrops?.(new Set(gone));
+}
 /** Asks for a change; what came of each thing, in the order they were asked. */
 export async function change(request: CloudRequestV1) {
   const answer = await post<CloudAnswerV1>(request);
   if (answer.state === 'refused') throw new CloudError(answer.reason);
-  return answer.state === 'done' ? answer.outcomes : [];
+  const outcomes = answer.state === 'done' ? answer.outcomes : [];
+  tellDrops(request, outcomes);
+  return outcomes;
 }
 
 /** What the teacher wants of their files, as Claude reads it. */
