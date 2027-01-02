@@ -87,6 +87,7 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **Verbo de pedido não leva qualquer final.** `bot[a-z]*` também é "botei" e "botou": "você passou a 3 para o fim?" mudava a prova. Escreva só as formas de pedir.
 - **`node_modules/` no `.gitignore` não pega atalho.** Num worktree com `node_modules` ligado ao da pasta principal, o `git add -A` levava o atalho. Agora é `node_modules`.
 - **Dois limites para a mesma coisa enganam:** o "Editar aqui" abria até 12 MB, e salvar por cima parava em 5, com "O OneDrive não respondeu". Hoje é um número só, `CLOUD_EDIT_BYTES_V1`.
+- **Versão nova no OneDrive não quer dizer que alguém escreveu:** renomear também muda o `cTag`, e o portal renomeia o gabarito junto da prova. Medido em 01/01/2027 num arquivo de verdade: a Microsoft não trocou um byte do que enviamos. Para saber se alguém mexeu, compare o conteúdo com o último gravado.
 - **Apagar de vez no OneDrive** existe no Graph v1.0 (`POST …/permanentDelete`, 204, sem passar pela lixeira). Use só no que o próprio portal criou.
 - **Um `.docx` de mala direta guarda o nome do último aluno** em cinco lugares: o campo (duas vezes, na caixa de texto), o topo da página, o título nas propriedades e a miniatura. Antes de copiar ou mandar, `clean` (`robot/cleaning.ts`).
 - **A figura solta de uma prova costuma estar presa ao parágrafo da questão de cima.** De quem ela é se sabe por onde aparece, e não por quem a segura (`robot/figures.ts`).

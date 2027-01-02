@@ -24,6 +24,8 @@ const termOf = (id: string) =>
   classTerm(SCHOOL.terms[0]!, SCHOOL.classes.find((one) => one.id === id)!.parts);
 /** How many questions come, each with room to write. */
 let questions = 0;
+/** With it there is a file of answers too. */
+let expected = '';
 /** What Claude takes the words that the page does not know for, and what it was told of the page. */
 let meant: AssistantActionV1;
 let told: AssistantRequestV1[] = [];
@@ -34,6 +36,7 @@ beforeEach(() => {
   location.hash = '#notas';
   asked = [];
   questions = 0;
+  expected = '';
   told = [];
   NUVEM.clear();
   vi.stubGlobal('Blob', NodeBlob);
@@ -61,7 +64,7 @@ beforeEach(() => {
           text: 'Explique com as suas palavras.',
           options: [],
           lines: 4,
-          answer: '',
+          answer: expected,
           why: '',
         },
       })),
@@ -590,6 +593,48 @@ describe('a new sheet', () => {
     await doing(() => lesson().save());
     expect(NUVEM.all()).toHaveLength(1);
   }, 12_000);
+  it('is one file, with its answers, however it is called and changed', async () => {
+    const { ask, shut, lesson } = withHands('folha');
+    expected = 'Resposta pessoal.';
+    await ask(first);
+    expect(NUVEM.all()).toHaveLength(2);
+    await ask('o título é Treino de maio');
+    await vi.waitFor(() => expect(NUVEM.all()).toContain(file('Treino de maio')), 5000);
+    await vi.waitFor(() => expect(lesson().filing.state).not.toBe('going'));
+    questions = 3;
+    await ask('agora me dá mais duas');
+    await shut();
+    expect(lesson().sheet).toEqual([]);
+    expect(NUVEM.all()).toEqual([file('Treino de maio'), file('GABARITO - Treino de maio')]);
+  }, 12_000);
+  it('is never put in a second file by itself when somebody else changed the first', async () => {
+    const { ask, answer, lesson, doing } = withHands('folha');
+    await ask(first);
+    const [thing] = [...NUVEM.things.values()].filter(({ body }) => body);
+    const theirs = new Blob(['de outra pessoa']);
+    Object.assign(thing!, { body: theirs, version: 9 });
+    await act(async () => lesson().write(1, { is: 'title', text: 'Outra', of: 'test' }));
+    await vi.waitFor(
+      () => expect(answer().line).toMatch(/Salvo esta folha em outro arquivo\?$/u),
+      5000,
+    );
+    await ask('a primeira questão mais difícil');
+    expect(NUVEM.all()).toHaveLength(1);
+    await doing(() => lesson().save());
+    expect(NUVEM.all()).toHaveLength(2);
+    expect(thing!.body).toBe(theirs);
+  }, 12_000);
+  it('is of what its title says, also in small letters', async () => {
+    const { ask, clip, lesson } = withHands('folha');
+    const kind = () => lesson().sheet[0]!.piece;
+    await clip();
+    await ask('atividade treino de maio');
+    expect(kind()).toMatchObject({ text: 'Atividade treino de maio', of: 'activity' });
+    await ask('o título é prova de maio');
+    expect(kind()).toMatchObject({ of: 'test' });
+    await ask('faz uma prova chamada Atividade de junho, duas questões');
+    expect(kind()).toMatchObject({ text: 'Atividade de junho', of: 'activity' });
+  });
   it('is asked for when what is said may not be of the one out of sight', async () => {
     const { ask, answer, touch } = withHands();
     await ask(first);

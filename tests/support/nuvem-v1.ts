@@ -5,6 +5,7 @@ import type {
   CloudRequestV1,
   CloudTrailV1,
 } from '../../shared/teachers/cloud-v1';
+import { LESSON_KEY_V1 } from '../../shared/teachers/lesson-sheet-v1';
 import type * as CloudServer from '../../src/teachers/cloud/cloud-server';
 
 /*
@@ -71,8 +72,16 @@ function nuvemV1() {
         switch (request.operation) {
           case 'folder':
             return [done(things.get(add(idOf(request.into), request.name))!)];
-          case 'rename':
-            return [done(Object.assign(thingAt(request.at), { name: request.name }))];
+          case 'rename': {
+            const thing = thingAt(request.at);
+            const key = [...things.values()].find(
+              (one) => one.parent === thing.parent && one.name === LESSON_KEY_V1 + thing.name,
+            );
+            // The answers of a test get its name too. Nothing is written in them, and the version is another one.
+            if (key)
+              Object.assign(key, { name: LESSON_KEY_V1 + request.name, version: key.version + 1 });
+            return [done(Object.assign(thing, { name: request.name, version: thing.version + 1 }))];
+          }
           case 'move':
             return request.items.map((one) =>
               done(Object.assign(thingAt(one), { parent: idOf(request.into) })),
@@ -96,6 +105,10 @@ function nuvemV1() {
         for (let more = 1; taken.has(free); more += 1)
           free = name.replace(/(\.\w+)$/u, ` ${more}$1`);
         return itemOf(things.get(add(idOf(into), free, body))!);
+      },
+      readContent: async (at: CloudTrailV1) => {
+        answering();
+        return thingAt(at).body!.arrayBuffer();
       },
       writeOver: async (at: CloudTrailV1, version: string, body: Blob) => {
         answering();

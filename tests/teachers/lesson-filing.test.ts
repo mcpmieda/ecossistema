@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LessonPieceV1 } from '../../shared/teachers/lesson-sheet-v1';
 import { seePasts } from '../../src/teachers/cloud/past';
 import type { Filed, Sheet } from '../../src/teachers/home/lesson/filing';
-import { file, takeOut, whyNotFiled } from '../../src/teachers/home/lesson/filing';
+import { file, papersOf, takeOut, whyNotFiled } from '../../src/teachers/home/lesson/filing';
 import { USUAL } from '../../src/teachers/home/lesson/paper';
 import { SCHOOL } from '../../src/teachers/school';
 import { NUVEM } from '../support/nuvem-v1';
@@ -123,18 +123,50 @@ describe('the sheet in the Nuvem', () => {
       `${YEAR}/III TRIMESTRE/GABARITO - ${name}.docx`,
     ]);
   });
+  const other = (text: string) => sheetOf(text, { ...question, text: `Outra, ${text}?` });
+  it('goes over its own files after the portal gave them another name, which makes another version', async () => {
+    const first = await filed(sheetOf());
+    const second = await filed(other('Treino de maio'), first);
+    expect(NUVEM.all().map((way) => way.split('/').at(-1))).toEqual([
+      'Treino de maio.docx',
+      'GABARITO - Treino de maio.docx',
+    ]);
+    // Both have what is in the sheet by now.
+    const marks = async () =>
+      Promise.all(
+        second.papers.map(
+          async ({ item }) => (await NUVEM.things.get(item.id)!.body!.text()).length,
+        ),
+      );
+    const before = await marks();
+    for (const thing of NUVEM.things.values()) thing.version += 5;
+    await filed(other('Treino de maio, com mais palavras do que antes'), second);
+    expect(await marks()).not.toEqual(before);
+    expect(NUVEM.all()).toHaveLength(2);
+  });
+  const asking = (text: string) => sheetOf(TITLE, { ...question, text });
+  it('knows what it wrote also when nobody told that it got there', async () => {
+    const first = await filed(sheetOf());
+    const test = NUVEM.things.get(first.papers[0]!.item.id)!;
+    const [lost] = await papersOf(asking('Um?'));
+    NUVEM.now.isAway = true;
+    await filed(asking('Um?'), first).catch(() => undefined);
+    NUVEM.now.isAway = false;
+    Object.assign(test, { body: lost!.body, version: 2 });
+    await filed(asking('Dois?'), first);
+    expect(NUVEM.all()).toHaveLength(2);
+  });
   it('leaves what somebody else wrote in the file as it is', async () => {
     const first = await filed(sheetOf());
     const test = NUVEM.things.get(first.papers[0]!.item.id)!;
-    test.version = 7;
-    const changed = sheetOf(TITLE, { ...question, text: 'Outra?' });
-    const cause = await filed(changed, first).catch((error: unknown) => error);
-    expect(whyNotFiled(cause)).toEqual({
-      line: 'O arquivo mudou na Nuvem, e eu não escrevi por cima.',
-      isLost: true,
-      isGone: false,
+    const theirs = new Blob(['de outra pessoa']);
+    Object.assign(test, { body: theirs, version: 7 });
+    const cause = await filed(asking('Um?'), first).catch((error: unknown) => error);
+    expect(whyNotFiled(cause)).toMatchObject({
+      line: 'Outra pessoa mudou o arquivo na Nuvem, e eu não escrevi por cima.',
+      lost: { asks: 'Salvo esta folha em outro arquivo?' },
     });
-    expect(test.version).toBe(7);
+    expect([test.version, test.body]).toEqual([7, theirs]);
   });
   it('tells how far it went, for the test not to go twice', async () => {
     const seen: Filed[] = [];
@@ -145,8 +177,7 @@ describe('the sheet in the Nuvem', () => {
     const cause = await going.catch((error: unknown) => error);
     expect(whyNotFiled(cause)).toEqual({
       line: 'O OneDrive não respondeu. Tente de novo.',
-      isLost: false,
-      isGone: false,
+      lost: null,
     });
     NUVEM.now.isAway = false;
     await filed(sheetOf(), seen.at(-1)!);
