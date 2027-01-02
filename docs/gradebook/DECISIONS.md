@@ -4971,5 +4971,7 @@ própria."
 - **Atividade de sala** é a folha do Laboratório: assunto, título, questões, texto, papel. Vale também quando ele diz quanto vale.
 - **Coluna de atividade** é onde a nota entra, em Notas: valor, dia, nota ou diário, sem nada do que escrever.
 - **Nem uma coisa nem outra,** em qualquer tela: ele pergunta, com as duas para tocar. Antes, fazia a folha.
+- **Folha sem assunto** (responsável, no mesmo dia, "Sim" à pergunta): ele pergunta "Sobre qual assunto?", com três temas para tocar, antes
+  de escrever. Antes, inventava o tema. Se a resposta é "tanto faz", ele escolhe.
 - Prova e lista de exercícios são sempre a folha. Com uma folha ou um cartão aberto, o pedido é dele, e não há pergunta.
 - Quem decide é a IA. Criar atividade não entra no grátis novo (BN-DEC-232), e toda rodada de testes mede os dois lados.
