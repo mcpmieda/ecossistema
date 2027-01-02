@@ -89,10 +89,7 @@ const Years = steady(function Years({ onYear }: Readonly<{ onYear: (year: number
   );
 });
 
-export const Tabs = memo(function Tabs({
-  tab,
-  short = false,
-}: Readonly<{ tab: Tab; short?: boolean }>) {
+const Tabs = memo(function Tabs({ tab }: Readonly<{ tab: Tab }>) {
   // The calendar of the year opens from the week.
   const on = tab === 'calendario' ? 'semana' : tab;
   return tabsHere().map(([id, name, Icon]) => (
@@ -103,7 +100,7 @@ export const Tabs = memo(function Tabs({
       onClick={() => go(id)}
     >
       <Icon aria-hidden="true" />
-      {short ? name.split(' ')[0] : name}
+      {name}
       {id === on ? <i aria-hidden="true" /> : null}
     </button>
   ));

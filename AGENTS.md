@@ -23,6 +23,7 @@ Aqui fica só o que vale para tudo. Antes de mexer numa área, leia também o gu
 | Banco de Notas: cálculo, importação, Desempenho, Conselho, Boletim | [`docs/gradebook/README.md`](docs/gradebook/README.md) |
 | Portal do Aluno | [`docs/student-portal/README.md`](docs/student-portal/README.md) |
 | Painel dos Professores e Portal do Professor | [`docs/teachers/README.md`](docs/teachers/README.md) |
+| Lousa e Laboratório | [`docs/teachers/LOUSA-E-LABORATORIO.md`](docs/teachers/LOUSA-E-LABORATORIO.md) |
 | Frequência, Horário, Ocorrências e Coletor | [`docs/attendance/README.md`](docs/attendance/README.md) |
 | Conciliação e identidade do aluno | [`docs/student-identity/README.md`](docs/student-identity/README.md) |
 | Fotos: envio e armazenamento | [`docs/student-photos/README.md`](docs/student-photos/README.md) |

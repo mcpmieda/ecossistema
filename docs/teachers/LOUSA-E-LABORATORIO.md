@@ -336,7 +336,7 @@ Três modelos para ele escolher, com o timbre da escola (está no banco; **nunca
 
 ## 8. A barra com "Mais"
 
-- A barra de baixo mostra o que cabe pela **largura dela** (60 px por página), e não pelo tipo do aparelho. Não coube tudo: quatro páginas e **Mais**, que abre as outras em ícones grandes.
+- A barra de baixo mostra o que cabe pela **largura dela** (64 px por página), e não pelo tipo do aparelho. Não coube tudo: quatro páginas e **Mais**, que abre as outras em ícones grandes.
 - As quatro **[dele]**: Hoje, Sala, Notas e Lousa. Enquanto a Lousa não existe, a quarta é a Semana (`STAY`, em `foot-bar.tsx`).
 - Estando numa página de dentro do Mais, o botão mostra o ícone e o nome dela.
 - No computador, todas aparecem em cima.

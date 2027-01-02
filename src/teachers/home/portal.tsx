@@ -9,7 +9,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type ComponentProps,
   type CSSProperties,
   type ReactNode,
@@ -67,11 +66,13 @@ import { find, Finder } from './finder';
 import { HistoryDrawer, WHOLE_CLASS, type HistoryOf } from './history';
 import type { Here, Undo } from './history-undo';
 import { recoveryTerm, type KeeperState, type Place } from './keeper';
+import { FootBar } from './foot-bar';
 import { useClearOfKeyboard } from './keyboard';
 import { LessonPage } from './lesson/lesson-page';
 import { useLesson, type Lesson } from './lesson/use-lesson';
 import { AnswerPage } from './composed/answer-page';
 import { useTermAsked } from './living/page';
+import { useMedia } from './media';
 import { fromTop } from './moves';
 import { offerAt } from './offers';
 import { usePageMenu } from './page-menu';
@@ -90,7 +91,7 @@ import { StuckGrades } from './stuck';
 import { StudentCards } from './student-cards';
 import { tipsFor } from './tips';
 import { Today } from './today';
-import { MainBar, Tabs, useBarsHeight } from './top-bar';
+import { MainBar, useBarsHeight } from './top-bar';
 import { YEAR_TERM } from './reading';
 import { filesDone, useFilesDone } from './files-done';
 import { useNotebook } from './notebook';
@@ -105,18 +106,9 @@ const CloudPage = lazy(async () => ({
   default: (await import('../cloud/cloud-page')).CloudPage,
 }));
 
-const PHONE = matchMedia('(max-width: 759px)');
 /** Back on the page after this long, the school is read again: this same teacher may have typed on
  * another device, and the teacher of another class for who came from it. */
 const AGAIN_MS = 60_000;
-const usePhone = () =>
-  useSyncExternalStore(
-    (changed) => {
-      PHONE.addEventListener('change', changed);
-      return () => PHONE.removeEventListener('change', changed);
-    },
-    () => PHONE.matches,
-  );
 const LEAVING = 'Aperte Voltar outra vez para sair do portal.';
 const currentLesson = (now: number) =>
   lessonsToday().find(({ start, end }) => start <= now && now < end);
@@ -300,7 +292,7 @@ export function HomePortal({
   now: number;
   onLeave: () => void;
 }>) {
-  const phone = usePhone();
+  const phone = useMedia('(max-width: 759px)');
   useClearOfKeyboard();
   const [tab, setTab] = useState(tabNow);
   /** A file is over the page, and the robot makes way for it. */
@@ -998,11 +990,7 @@ export function HomePortal({
             isOverCard={isOverCard}
           />
         ) : null}
-        {phone && !typing && !isOverFile && !isOverSheet ? (
-          <nav className="tp-bar" aria-label="Páginas">
-            <Tabs tab={tab} short />
-          </nav>
-        ) : null}
+        {phone && !typing && !isOverFile && !isOverSheet ? <FootBar tab={tab} /> : null}
         <StudentDrawer
           panel={studentPanel}
           isOpen={!besideRoom && !typing && studentPanel !== null}

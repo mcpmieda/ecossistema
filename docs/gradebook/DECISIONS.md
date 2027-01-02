@@ -4975,3 +4975,25 @@ própria."
   de escrever. Antes, inventava o tema. Se a resposta é "tanto faz", ele escolhe.
 - Prova e lista de exercícios são sempre a folha. Com uma folha ou um cartão aberto, o pedido é dele, e não há pergunta.
 - Quem decide é a IA. Criar atividade não entra no grátis novo (BN-DEC-232), e toda rodada de testes mede os dois lados.
+
+## BN-DEC-237 - Lousa e Laboratório
+
+**Responsável, 02/01/2027:** "É como se o professor fosse criar uma aula explicada para o aluno e projetasse no projetor para o aluno ver." "Meu foco
+mesmo é que nenhum conteúdo pareça desenhado igual." E: "a cada tarefa realizada para esse novo projeto PROVE INTEGRALMENTE que tudo funciona".
+
+- **Lousa:** o professor escolhe o assunto, o tempo, a dificuldade e o jeito da aula, e o Claude Sonnet desenha as telas, paradas, em movimento ou
+  interativas. Ele ajusta, marca como aprovado e apresenta no projetor, com laser, caneta e o celular de controle.
+- **Laboratório:** tela própria, com desenho novo, para pesquisar o conteúdo, ajustar o texto, escolher figuras e criar a atividade no Word, com
+  título e pasta obrigatórios. A Nuvem passa a ser só os arquivos.
+- **A IA desenha livre só na Lousa,** e só dentro de uma caixa fechada, sem conta, sem internet e sem dado de aluno. Fora dela continua valendo a
+  BN-DEC-228: nada de código vindo da IA.
+- **Conteúdo de aula sai das páginas que o robô desenha:** ele pergunta se leva para o Laboratório. As páginas sobre aluno, turma e escola continuam.
+- **Nada se perde:** tudo se salva a cada mudança, também sem internet. Quadros e experimentos ficam no depósito `ecossistema-acervo`, da Cloudflare
+  ("Sim autorizo"); as figuras, na Nuvem do professor, na pasta ARQUIVOS.
+- **Uma segunda IA confere,** a pedido ou sozinha. Nunca muda nada nem impede de salvar ou apresentar.
+- **Gasto:** sem limite separado; vale o do portal inteiro. Um quadro conta como um pedido do dia.
+- **Celular como controle:** a sala ao vivo só liga durante a apresentação e se desliga sozinha.
+- **Barra de baixo do celular:** Hoje, Sala, Notas, Lousa e "Mais", quando as páginas não cabem.
+- **Depois da base:** quadro que vira atividade e o contrário, versão adaptada, prova A e B, quadro em PDF, sorteio de aluno e, por último,
+  compartilhar entre professores.
+- O projeto inteiro, com o que é escolha de quem constrói, está em [`LOUSA-E-LABORATORIO.md`](../teachers/LOUSA-E-LABORATORIO.md).
