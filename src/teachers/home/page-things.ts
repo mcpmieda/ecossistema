@@ -92,7 +92,7 @@ const THINGS: readonly Thing[] = [
   {
     on: ['notas', 'resposta'],
     said: asWords('nf|n f|ene efe'),
-    line: 'NF é “não fez”: conta como zero, menos na paralela.',
+    line: 'NF é “não fez”: conta como zero, menos na paralela. No campo da nota, marque com N, # ou *, ou com duas vírgulas.',
   },
   {
     on: ['resposta'],

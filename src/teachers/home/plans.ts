@@ -8,9 +8,8 @@ const PICTURES = import.meta.glob<string>('./assets/salas/*.webp', {
 });
 
 /** From where a room is seen, and what its pictures are called. Always from its door, which is what
- * whoever comes in sees first (owner request of 31/12/2026), and on a phone from higher up; from above
- * only to arrange who sits where. */
-const VIEW_FILES = { door: 'porta', phone: 'celular', above: 'cima' };
+ * whoever comes in sees first (owner request of 31/12/2026), and on a phone from higher up. */
+const VIEW_FILES = { door: 'porta', phone: 'celular' };
 type RoomView = keyof typeof VIEW_FILES;
 
 type Measures = {
@@ -131,6 +130,21 @@ export function seatsFor({ desks }: Pick<Plan, 'desks'>, count: number): readonl
   return places.slice(0, Math.max(count, SEATS));
 }
 
+/** What is beside a seat and under it on the screen: how many seats on it is, for a room may be seen from its side, and
+ * how far where they are closest, in % of the picture's width and height. */
+export function besideSeats(seats: readonly Point[]) {
+  const along = (axis: 0 | 1) => {
+    const far = (step: number) => seats[step]![axis] - seats[0]![axis];
+    const by = Math.abs(far(1)) > Math.abs(far(LINES)) ? 1 : LINES;
+    const near = seats.slice(0, SEATS - by).flatMap((seat, at) => {
+      const isInLine = by === LINES || at % LINES < LINES - 1;
+      return isInLine ? [Math.abs(seats[at + by]![axis] - seat[axis])] : [];
+    });
+    return { step: by * Math.sign(far(by)), near: Math.min(...near) };
+  };
+  return { right: along(0), down: along(1) };
+}
+
 /** Takes a square, from 0 to 1 each way, to four corners seen in perspective. */
 export function squareTo([a, b, c, d]: Corners) {
   const [dx1, dy1] = [b[0] - c[0], b[1] - c[1]];
@@ -168,10 +182,6 @@ const MEASURES: Record<number, { screenRatio: number } & Record<RoomView, Measur
       screen: [[7.34, 57.97], [11.24, 29.33], [13.43, 37.34], [9.98, 64.95]],
       desks: [[32.09, 85.34], [35.57, 17.61], [80.27, 17.61], [88.11, 85.34]],
       cell: [-101, -62, 152, 240] },
-    above: { width: 1002, height: 805, around: [-79.14, -33.42, 257.98], grown: [1.264, 1],
-      screen: [[32.39, 5.59], [64.22, 5.59], [63.64, 14.35], [33.09, 14.35]],
-      desks: [[14.66, 34.48], [85.04, 34.48], [87.76, 88.15], [11.94, 88.15]],
-      cell: [-102, -62, 231, 145] },
   },
   2: { screenRatio: 0.3873,
     door: { width: 1302, height: 818, around: [-56.84, -40.34, 218.36], grown: [1.243, 1],
@@ -182,10 +192,6 @@ const MEASURES: Record<number, { screenRatio: number } & Record<RoomView, Measur
       screen: [[9.34, 56.42], [12.52, 32.45], [14.26, 38.77], [11.37, 62.07]],
       desks: [[32.9, 85.21], [36.42, 17.9], [82.19, 17.9], [89.92, 85.21]],
       cell: [-102, -61, 154, 241] },
-    above: { width: 1002, height: 805, around: [-75.65, -30.19, 251.1], grown: [1.299, 1],
-      screen: [[35.74, 7.55], [61.11, 7.55], [60.76, 14.23], [36.19, 14.23]],
-      desks: [[14.75, 34.98], [85.05, 34.98], [87.92, 90.12], [11.88, 90.12]],
-      cell: [-101, -64, 229, 143] },
   },
   3: { screenRatio: 0.3992,
     door: { width: 1302, height: 818, around: [-54.3, -38.39, 212.67], grown: [1.265, 1],
@@ -196,10 +202,6 @@ const MEASURES: Record<number, { screenRatio: number } & Record<RoomView, Measur
       screen: [[8.12, 57.9], [11.61, 31.5], [13.55, 38.67], [10.42, 64.24]],
       desks: [[32.04, 85.46], [35.59, 17.94], [82.3, 17.94], [90.03, 85.46]],
       cell: [-104, -61, 157, 246] },
-    above: { width: 1002, height: 805, around: [-75.45, -30.43, 250.8], grown: [1.249, 1],
-      screen: [[34.63, 6.73], [61.94, 6.73], [61.53, 14.14], [35.17, 14.14]],
-      desks: [[14.59, 34.31], [85.31, 34.31], [88.25, 90.25], [11.65, 90.25]],
-      cell: [-100, -66, 228, 145] },
   },
   4: { screenRatio: 0.3989,
     door: { width: 1299, height: 814, around: [-47.73, -34.28, 199.15], grown: [1.131, 1],
@@ -210,10 +212,6 @@ const MEASURES: Record<number, { screenRatio: number } & Record<RoomView, Measur
       screen: [[10.51, 49.53], [13.54, 28.28], [15.24, 34.37], [12.5, 55.02]],
       desks: [[36.86, 86.81], [39.81, 15.88], [80.45, 15.88], [89.34, 86.81]],
       cell: [-91, -63, 139, 229] },
-    above: { width: 999, height: 803, around: [-59.76, -21.3, 218.92], grown: [1.288, 1],
-      screen: [[41.57, 5.9], [63.8, 5.9], [63.34, 12.1], [41.84, 12.1]],
-      desks: [[13.84, 37.33], [85.56, 37.33], [88.79, 90.35], [10.61, 90.35]],
-      cell: [-86, -63, 201, 131] },
   },
   5: { screenRatio: 0.3949,
     door: { width: 1302, height: 818, around: [-38.48, -27.38, 180.11], grown: [1.682, 1],
@@ -224,10 +222,6 @@ const MEASURES: Record<number, { screenRatio: number } & Record<RoomView, Measur
       screen: [[33.75, 7.37], [63.57, 7.37], [62.92, 15.07], [34.47, 15.07]],
       desks: [[18.84, 36.25], [79.96, 36.25], [85.41, 89.53], [13.39, 89.53]],
       cell: [-120, -83, 274, 188] },
-    above: { width: 1001, height: 805, around: [-57.74, -19.5, 214.49], grown: [1.626, 1],
-      screen: [[37.64, 6.67], [60.84, 6.67], [60.46, 13.09], [38.04, 13.09]],
-      desks: [[14.75, 37.16], [84.25, 37.16], [87.48, 90.72], [11.52, 90.72]],
-      cell: [-85, -62, 198, 131] },
   },
   6: { screenRatio: 0.3826,
     door: { width: 1302, height: 819, around: [-37.56, -26.98, 179.8], grown: [1.633, 1],
@@ -238,10 +232,6 @@ const MEASURES: Record<number, { screenRatio: number } & Record<RoomView, Measur
       screen: [[36.67, 7.84], [65.63, 7.84], [64.98, 15.09], [37.27, 15.09]],
       desks: [[19.95, 36.39], [81.35, 36.39], [86.82, 89.62], [14.47, 89.62]],
       cell: [-121, -84, 274, 192] },
-    above: { width: 1001, height: 804, around: [-56.74, -19.4, 214.19], grown: [1.577, 1],
-      screen: [[39.53, 6.99], [62.08, 6.99], [61.7, 13.04], [39.88, 13.04]],
-      desks: [[15.42, 37.22], [85.28, 37.22], [88.52, 90.78], [12.18, 90.78]],
-      cell: [-84, -62, 185, 131] },
   },
   7: { screenRatio: 0.4791,
     door: { width: 1301, height: 818, around: [-46.89, -33.37, 197.69], grown: [1.133, 1],
@@ -250,9 +240,6 @@ const MEASURES: Record<number, { screenRatio: number } & Record<RoomView, Measur
     phone: { width: 1083, height: 1142, around: [-38.41, -64.27, 177.01], grown: [0.715, 1],
       screen: [[24.92, 7.21], [58.44, 7.21], [57.97, 17.41], [26.33, 17.41]],
       desks: [[18.35, 30.97], [81.84, 30.97], [86.84, 82.37], [13.35, 82.37]] },
-    above: { width: 1001, height: 805, around: [-69.23, -26.96, 238.36], grown: [1.061, 1],
-      screen: [[30.29, 6.5], [56.31, 6.5], [56.04, 14.97], [31.11, 14.97]],
-      desks: [[13.72, 30.9], [86.18, 30.9], [89.2, 83.88], [10.7, 83.88]] },
   },
   8: { screenRatio: 0.3878,
     door: { width: 1301, height: 816, around: [-42.58, -30.15, 187.86], grown: [1.61, 1],
@@ -261,8 +248,5 @@ const MEASURES: Record<number, { screenRatio: number } & Record<RoomView, Measur
     phone: { width: 1080, height: 1139, around: [-34.54, -58.21, 167.31], grown: [1.024, 1],
       screen: [[33.47, 8.66], [62.53, 8.66], [61.97, 15.95], [34.13, 15.95]],
       desks: [[19.38, 34.09], [78.86, 34.09], [83.59, 83.46], [14.65, 83.46]] },
-    above: { width: 1000, height: 803, around: [-62.7, -22.29, 224], grown: [1.54, 1],
-      screen: [[37.25, 7.95], [59.8, 7.95], [59.47, 14], [37.63, 14]],
-      desks: [[15.22, 34.67], [83.38, 34.67], [86.23, 84.97], [12.37, 84.97]] },
   },
 };

@@ -65,7 +65,7 @@ A FRASE DE FALAR, EM "aloud"
 - Sem barra, aspas, parênteses nem sigla, e a data por extenso: "quinze de dezembro", "trinta por cento".
 
 COMO SE FAZ NO PORTAL
-- Lançar nota: em Notas ou na ficha do aluno, tocar no campo e digitar; salva sozinho. Ou dizer a você: "na prova, Davi tirou 8 e o 4 não fez".
+- Lançar nota: em Notas ou na ficha do aluno, tocar no campo e digitar, com vírgula ou ponto; salva sozinho. Quem não fez: N ou um sinal (#, *, -) no campo ou, no celular que só mostra números, duas vírgulas seguidas. Ou dizer a você: "na prova, Davi tirou 8 e o 4 não fez".
 - Passar de um aluno para o outro, com a ficha aberta: deslizar o cartão para a esquerda (o próximo) ou para a direita (o anterior), tocar em Próximo ou Anterior, ou as setas do teclado. Ou dizer a você: "próximo", "volta um".
 - Ver o ano inteiro: tocar em Ano, ao lado dos trimestres. Em Notas, cada aluno vem com os três trimestres, a soma, quanto falta para passar, as faltas do ano e a situação, e tocar num trimestre abre ele. Em Hoje e na Sala, os números são os do ano. É só para ver: nota se digita no trimestre. Ou pedir a você: "mostra o ano todo do 7A".
 - Prova, atividade, plano de aula e texto: pedir a você, ou Criar prova ou atividade, no clipe. Vem numa folha, que ele muda falando ou com o dedo e fica salva na nuvem dele, na pasta das atividades do trimestre, com o gabarito em outro arquivo.

@@ -555,10 +555,6 @@
   opacity: 0;
   transition: none;
 }
-/* From above, the board is right under the top of the wall. */
-.tm-stage {
-  --up: -12px;
-}
 .tr-school {
   position: absolute;
   z-index: -1;
@@ -757,8 +753,9 @@
   background: #f3c04b;
   color: #3b2a00;
 }
+/* Almost gone: only who is in the light is to be seen (owner request of 01/01/2027). */
 .tr-students li[data-lit='false'] {
-  opacity: 0.2;
+  opacity: 0.07;
 }
 .tr-students li[data-picked='true'] {
   z-index: 202;

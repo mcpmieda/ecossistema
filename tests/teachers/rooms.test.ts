@@ -1,7 +1,14 @@
 import './invented-school';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { bareDesk, desksOf, planOf, seatsFor, type Point } from '../../src/teachers/home/plans';
+import {
+  bareDesk,
+  besideSeats,
+  desksOf,
+  planOf,
+  seatsFor,
+  type Point,
+} from '../../src/teachers/home/plans';
 import { CAMERA, landingIn, SCHOOL_ROOMS } from '../../src/teachers/home/school-rooms';
 import {
   freeDesks,
@@ -40,7 +47,7 @@ describe('the eight rooms', () => {
     expect(seats).toHaveLength(desks.seats);
     expect(seats.filter(Boolean)).toHaveLength(35);
     expect(seats[desks.sheriff]).toBeNull();
-    for (const view of ['door', 'phone', 'above'] as const) {
+    for (const view of ['door', 'phone'] as const) {
       const plan = planOf(room, view);
       expect(plan.seats).toHaveLength(desks.seats);
       expect(Math.min(...plan.seats.flat())).toBeGreaterThan(0);
@@ -93,6 +100,24 @@ describe('the eight rooms', () => {
       expect(Math.max(...down)).toBeCloseTo(0.98, 1);
     },
   );
+  it.each(ROOMS)('room %i has each seat beside another as they are on the screen', (room) => {
+    for (const view of ['door', 'phone'] as const) {
+      const { seats } = planOf(room, view);
+      const { right, down } = besideSeats(seats);
+      const middle = 14;
+      const [x, y] = seats[middle]!;
+      const [toRight, under] = [right, down].map(({ step }) => seats[middle + step]!) as [
+        Point,
+        Point,
+      ];
+      expect(toRight[0] - x).toBeGreaterThanOrEqual(right.near);
+      expect(Math.abs(toRight[1] - y)).toBeLessThan(down.near);
+      expect(under[1] - y).toBeGreaterThanOrEqual(down.near);
+      expect(Math.abs(under[0] - x)).toBeLessThan(right.near);
+      // From the door of the first four the rows go from left to right, and of the others from the top down.
+      expect(Math.abs(right.step)).toBe(room < 5 ? 6 : 1);
+    }
+  });
   it('draws a class without a room in one of them', () => {
     expect(planOf(undefined, 'door').light).toBeTruthy();
     expect(planOf(99, 'phone').light).toBeTruthy();
@@ -124,7 +149,7 @@ describe('the desks nobody sits at', () => {
   });
   it('are bare from wherever a room with desks is seen, each one in its own place', () => {
     for (const room of ROOMS)
-      for (const view of ['door', 'phone', 'above'] as const) {
+      for (const view of ['door', 'phone'] as const) {
         const plan = planOf(room, view);
         // The chairs of rooms 7 and 8 never had anything on them.
         expect(Boolean(plan.bare)).toBe(room < 7);
@@ -146,7 +171,7 @@ describe('the desks nobody sits at', () => {
 
 describe('a class larger than its room', () => {
   it.each(ROOMS)('puts nobody over anybody in room %i, from wherever it is seen', (room) => {
-    for (const view of ['door', 'above', 'phone'] as const) {
+    for (const view of ['door', 'phone'] as const) {
       const plan = planOf(room, view);
       const closest = (points: readonly Point[]) =>
         Math.min(
