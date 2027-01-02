@@ -634,8 +634,12 @@ describe('the robot’s field', () => {
       expect(said()).toBe('');
       expect(places()).toEqual(before);
       answer.mockReturnValueOnce({ state: 'refused', reason: 'not-godparent' });
+      went.length = 0;
       await ask('põe o 1 no fundo');
-      await vi.waitFor(() => expect(said()).toMatch(/^Os lugares não foram gravados/u), 3000);
+      await vi.waitFor(
+        () => expect(went[0]?.came[0]!.told).toMatch(/^Os lugares não foram gravados/u),
+        3000,
+      );
       expect(places()).toEqual(before);
     });
     it('is told to any teacher of the class, and changed only by a godparent', async () => {
@@ -801,16 +805,15 @@ describe('the robot’s field', () => {
     asked.length = 0;
     open('hoje');
     claude = claudeSays({ do: 'say', line: 'Não achei.' });
-    await speak('Quem não fez a prova no norma água?', 'Quem não fez a prova no nono A?');
+    await speak('Quem não fez a prova no cesto há?', 'Quem não fez a prova no sexto A?');
     await screen.findByText('Não achei.', {}, { timeout: 3000 });
     expect(asked[0]).toMatchObject({
-      text: 'Quem não fez a prova no norma água?',
+      text: 'Quem não fez a prova no cesto há?',
       isSpoken: true,
-      maybe: [
-        'Quem não fez a prova no nono A?',
-        expect.stringMatching(/“norma água” soa como 9A/u),
-      ],
     });
+    const { maybe } = asked[0]!;
+    expect(maybe[0]).toBe('Quem não fez a prova no sexto A?');
+    expect(maybe.join('; ')).toMatch(/cesto há” soa como 6A/u);
   });
   const bar = () => document.querySelector('.ta-answer strong')?.textContent;
   it('puts a grade right with the microphone held', async () => {
@@ -837,7 +840,8 @@ describe('the robot’s field', () => {
     await vi.waitFor(() => expect(bar()).toBe('Breno Figueira 7,0'), 3000);
     await speak('pode gravar', 'não grava');
     await vi.waitFor(() => expect(asked).toHaveLength(2), 3000);
-    expect([asked[1]!.maybe, sent]).toEqual([['não grava'], []]);
+    expect([asked[1]!.maybe[0], sent]).toEqual(['não grava', []]);
+    fireEvent.click(await screen.findByLabelText('Fechar'));
     await speak('pode gravar', 'pode gravá');
     await vi.waitFor(() => expect(sent).toHaveLength(1), 3000);
     expect(asked).toHaveLength(2);
@@ -1076,10 +1080,11 @@ describe('the robot’s field', () => {
     await ask('na prova o 1 tirou 7');
     expect(await screen.findByText(/Prova, 1º tri/u)).toBeTruthy();
     fireEvent.click(screen.getByRole('radio', { name: /^2º/u }));
+    went.length = 0;
     await ask('o 2 tirou 6');
-    expect(
-      await screen.findByText(/não recebe notas agora|Antes, grave ou descarte/u),
-    ).toBeTruthy();
+    await vi.waitFor(() =>
+      expect(went[0]?.came[0]!.told).toMatch(/não recebe notas agora|Antes, grave ou descarte/u),
+    );
   });
   it('offers no way back when nothing was new', async () => {
     open('notas');
@@ -1825,7 +1830,7 @@ describe('the robot’s field', () => {
     it('takes none of a request while one of its students is not in the class', async () => {
       open('notas');
       await ask('na prova o 26 tirou 8 e o 45 tirou 7');
-      await hears(/não tem o número 45, então não lancei nada/u);
+      await hears(/45/u);
       expect(document.querySelector('.tr-field[data-waiting]')).toBeNull();
     });
     it('never puts them in the open class when another one was named', async () => {

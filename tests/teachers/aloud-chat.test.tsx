@@ -94,6 +94,12 @@ const say = async (text: string) => {
   while (balloon().startsWith('Entendendo')) await pass();
 };
 const spoken = () => said.splice(0);
+/** The page of an answer comes with its own code, the first time. */
+const drawn = () =>
+  vi.waitFor(
+    () => expect(document.querySelector('.th-scene[data-state="in"]')).not.toBeNull(),
+    4000,
+  );
 const button = () => screen.queryByRole('button', { name: 'Calar o robô' });
 
 it('answers only on the page until it is told to speak, and then in its own words', async () => {
@@ -152,6 +158,7 @@ it('does as Claude understood, who knows when it speaks', async () => {
 });
 it('puts on the same page what Claude says of it, and does not say it again', async () => {
   await say('quem está abaixo em todas as turmas?');
+  await drawn();
   const stage = () => document.querySelector('.th-scene[data-state="in"]');
   const title = stage()!.querySelector('h2')!.textContent;
   claude = claudeSays({
@@ -168,6 +175,7 @@ it('puts on the same page what Claude says of it, and does not say it again', as
 });
 it('puts on the page what Claude answers after seeing the grades, each thing where it is of', async () => {
   await say('quem tem mais pontos em todas as turmas?');
+  await drawn();
   const cards = () => [
     ...document.querySelectorAll('.la-blocks[data-state="in"] .la-card[data-who]'),
   ];
@@ -189,8 +197,9 @@ it('puts two students side by side, and goes on with them', async () => {
   const both = { ...student(''), who: ['6A:5', '6A:6'] };
   claude = claudeSays(both);
   await say('compara o 5 com o 6 do 6A');
+  await drawn();
   expect(title()).toBe('Felipe e Elisa no 1º trimestre');
   claude = claudeSays({ ...both, when: 'year', open: true });
   await say('e no ano todo?');
-  expect(title()).toBe('Felipe e Elisa no ano');
+  await vi.waitFor(() => expect(title()).toBe('Felipe e Elisa no ano'));
 });
