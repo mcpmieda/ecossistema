@@ -15,6 +15,8 @@ export type Claim = {
   isPointed: boolean;
   /** "Nº 7". */
   isNumber: boolean;
+  /** "Três jeitos": of something that the school does not count. */
+  isOfThings: boolean;
 };
 
 const TENS: Readonly<Record<string, number>> = {
@@ -50,12 +52,9 @@ const AFTER: readonly (readonly [RegExp, Unit])[] = [
   [ofStart('dias?$'), 'dia'],
   [ofStart('semanas?$'), 'semana'],
   [ofStart('trimestres?$'), 'trimestre'],
-  // "9 abaixo", "5 não entregaram": whoever does something is somebody.
-  [
-    ofStart('abaixo', 'acima', 'del[ea]s', 'que$', 'nao$', 'ainda$', 'ja$', 'est(?:a|ao)$'),
-    'aluno',
-  ],
-  [ofStart('[a-z]+(?:aram|eram|iram)$', 'tem$', 'precisam$', 'passam$', 'vao$', 'sao$'), 'aluno'],
+  // "9 abaixo", "5 não entregaram", "3 seguram": whoever does something is somebody.
+  [ofStart('abaixo', 'acima', 'del[ea]s', 'que$', 'nao$', 'ainda$', 'ja$'), 'aluno'],
+  [ofStart('[a-z]{2,}(?:am|em|[rtv]ao)$', 'vao$', 'sao$', 'esta$', 'tem$'), 'aluno'],
 ];
 const unitOf = (word: string): Unit | null =>
   AFTER.find(([start]) => start.test(word))?.[1] ?? null;
@@ -65,7 +64,10 @@ const BEFORE: readonly (readonly [RegExp, Unit])[] = [
   [/\bfaltas?(?: no mes)?(?: sao)?[ :]*$/u, 'falta'],
 ];
 const RULE = /\b(?:minimo|maximo|val(?:e|em|ia)|cheg\w+)\b[^\d.,;]{0,14}$/u;
-const POINTED = /\b(?:est[ea]s|ess[ea]s|aquel[ea]s|[oa]s|todos os) $/u;
+/** "Faltam 2 semanas" is so or not, and "duas semanas para" is a plan. */
+const PLANNED = new Set<Unit | null>(['dia', 'semana']);
+const LEFT = /\b(?:falt\w+|rest\w+|ha|daqui a|em|so|apenas) $/u;
+const POINTED = /\b(?:est[ea]s|ess[ea]s|aquel[ea]s|d?[oa]s|todos os) $/u;
 /** How a lesson goes, and what is of it. */
 const OF_LESSON = [
   /\b\d+ ?(?:minut\w*|min)\b/gu,
@@ -88,11 +90,13 @@ export function claimsIn(plain: string): Claim[] {
     const own = whole ? unitOf(word) : unitOf(next);
     const isShare = next === '%' || next === 'por cento';
     const unit = isShare ? '%' : (own ?? BEFORE.find(([end]) => end.test(before))?.[1] ?? null);
+    if (PLANNED.has(unit) && !LEFT.test(before)) return [];
     const claim = {
       value: numberOf(number),
       unit,
       isRule: RULE.test(before),
       isPointed: POINTED.test(before),
+      isOfThings: !unit && /^[a-z]{3,}/u.test(next),
       isNumber: /\b(?:n[ºo°.]?|numero) ?$/u.test(before),
     };
     // "8 de 30 pontos", "9 de 24": the second is of all there is.

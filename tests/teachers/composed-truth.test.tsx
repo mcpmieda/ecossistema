@@ -153,6 +153,8 @@ describe('a number that is not so', () => {
     '100% da turma passou.',
     'Vinte e cinco não entregaram o caderno.',
     'Dezessete ficaram para trás.',
+    'Dezenove seguram o 8A.',
+    'Faltam 2 semanas para o fim.',
   ])('is in words: %s', (text) => expect(said(text, { a: SUM })).toBe(''));
   it.each([
     'Alana tem 6 faltas.',
@@ -218,6 +220,8 @@ describe('a sentence that is right', () => {
     ['A Revolução Francesa começou em 1789.', { a: SUM }, ''],
     ['A prova é dia 22/03, às 9h.', { a: SUM }, ''],
     ['Chame 4 alunos ao quadro.', { a: SUM }, ''],
+    ['Duas semanas para virar o 8A.', { a: SUM }, ''],
+    ['A linha que importa é a dos 15.', { a: SUM }, ''],
   ])('stays: %s', (text, data, told) =>
     expect(said(text, data, { asked: '', told: told ? [told] : [] })).not.toBe(''),
   );

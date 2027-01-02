@@ -153,6 +153,11 @@ export function factsIn(
     ): boolean {
       if (claim.isRule && has(school, { ...claim, unit: claim.unit ?? 'ponto' }, 0)) return true;
       if (claim.isPointed && claim.unit === 'aluno' && inSight.has(claim.value)) return true;
+      // "Três jeitos de dividir o 8A", with the three of them under it.
+      if (claim.isOfThings && !students.length && inSight.has(claim.value)) return true;
+      // "A linha dos 18".
+      if (claim.isPointed && !claim.unit && has(school, { ...claim, unit: 'ponto' }, 0))
+        return true;
       const [one, ...others] = students;
       const isOfPeople = claim.unit === 'aluno' || claim.unit === 'turma';
       if (one && !isOfPeople) {
