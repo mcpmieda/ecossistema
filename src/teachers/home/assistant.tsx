@@ -151,7 +151,6 @@ import {
   reducedMotion,
 } from './device';
 import { alikeIn } from './soundalikes';
-import { fluent } from './speech';
 import { firstName, nameIn, partToType, standingOf, withoutMark, type Lens } from './standing';
 import { TimeLeft } from './time-left';
 import { NEAR, type Tip } from './tips';
@@ -498,9 +497,6 @@ type Made = Pick<Card, 'act' | 'first'> & {
   action?: AssistantActionV1;
   spoken?: Spoken;
   isCard?: boolean;
-  /** The piece of the page that is to be seen, and the class it is of, when it was said. */
-  brings?: string | null;
-  of?: SchoolClass | null;
 };
 /** When a request began, and how the page was then. */
 type Begun = { at: number; moment: MomentV1 };
@@ -1474,7 +1470,7 @@ export function useAssistant({
   };
   /** Does what a card says, or what Claude makes of a request: what came of it, or nothing when it was given up on. */
   const take = async (text: string, made: Made): Promise<Came | null> => {
-    const { action, of = null, spoken, brings } = made;
+    const { action, spoken } = made;
     call.current?.abort();
     if (!text.trim()) return null;
     // Out loud, what is only said while thinking is no request.
@@ -1491,18 +1487,16 @@ export function useAssistant({
     const isSpoken = spoken !== undefined;
     const heard = hear(text, isSpoken, known);
     const byCard = async (action: AssistantActionV1): Promise<Came | null> => {
-      const reading = await withEnd(known, (seen) => readAction(action, seen, of), signal);
+      const reading = await withEnd(known, (seen) => readAction(action, seen), signal);
       if (signal.aborted) return null;
       clearTimeout(thinks);
       const read: Read = { ...UNREAD, reading, did: action };
       return obeyed(text, read, isSpoken) ?? settle(text.trim(), heard, openedAgain(read));
     };
     try {
-      const came = await (action
+      return await (action
         ? byCard(action)
         : withClaude(text, heard, spoken?.others ?? [], signal));
-      if (brings && came) bringInSight(brings);
-      return came;
     } catch (cause) {
       // The robot does not stay at a request it cannot get through.
       fail('Não consegui ler o pedido agora. Tente de novo.');
@@ -2474,10 +2468,9 @@ export function useAssistant({
     const isSure = (made.spoken?.others ?? []).every((other) =>
       [answerIn(text), null].includes(answerIn(other)),
     );
-    const came =
-      (made.act && (await made.act())) ||
-      (isSaid && isSure && (await replied(text))) ||
-      (await takeAfter(text, made));
+    const came = made.act
+      ? await made.act()
+      : (isSaid && isSure && (await replied(text))) || (await takeAfter(text, made));
     if (came) {
       talked(text, came, answer);
       report(text, came, from, made);

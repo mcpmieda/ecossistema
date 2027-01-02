@@ -78,7 +78,7 @@ const seat = (moves: Move[], asks = false): ActionV1<'seat'> => ({
   moves: moves.map((move) => ({ who: '', to: 'swap', of: '', line: 0, desk: 0, ...move })),
   asks,
 });
-const [ANA, DAVI, FABIO, GINA, HUGO] = ['6A:1', '6A:2', '6A:6', '6A:7', '6A:8'] as const;
+const [ANA, DAVI, GINA, HUGO] = ['6A:1', '6A:2', '6A:7', '6A:8'] as const;
 const SWAP = seat([{ who: DAVI, of: GINA }]);
 const IN_ORDER = seat([{ to: 'alphabetical' }]);
 const told = (action: ActionV1<'seat'>) => {
