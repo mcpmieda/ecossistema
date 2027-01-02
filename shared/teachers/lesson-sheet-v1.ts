@@ -19,6 +19,7 @@ export const LESSON_WORTH_V1 = 100;
 export const FIGURE_WIDE_V1 = { least: 2, most: 20 } as const;
 /** In the question it is of: over what is asked, between that and the answers, or under them. */
 export const FIGURE_PLACES_V1 = ['over', 'in', 'under'] as const;
+export type FigurePlaceV1 = (typeof FIGURE_PLACES_V1)[number];
 /** A picture on the sheet (BN-DEC-234). Its bytes are kept apart, by their `mark`: the sheet goes to the robot and to the
  * story of what was done to it, and they never do. */
 export type FigureV1 = {
@@ -33,7 +34,7 @@ export type FigureV1 = {
   /** In centimetres: what does not fit in the column is made smaller there. */
   wide: number;
   /** In which place of the question beside it; without one it is of no question. */
-  at?: (typeof FIGURE_PLACES_V1)[number];
+  at?: FigurePlaceV1;
 };
 export type LessonPieceV1 =
   /** `worth`: what all of it is worth, in points, when that was said. */

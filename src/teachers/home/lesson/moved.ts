@@ -2,6 +2,7 @@ import {
   besideV1,
   blocksV1,
   FIGURE_PLACES_V1,
+  type FigurePlaceV1,
   type FigureV1,
   type LessonSheetV1,
 } from '../../../../shared/teachers/lesson-sheet-v1';
@@ -19,7 +20,7 @@ function questionMoved(sheet: LessonSheetV1, id: number, by: -1 | 1): LessonShee
   return blocks.flat();
 }
 /** Where a figure may be: beside a piece and, when it is a question, in which place of it. */
-type Spot = { beside: number; at?: FigureV1['at'] };
+type Spot = { beside: number; at?: FigurePlaceV1 };
 function figureMoved(
   sheet: LessonSheetV1,
   { id, piece }: { id: number; piece: FigureV1 },

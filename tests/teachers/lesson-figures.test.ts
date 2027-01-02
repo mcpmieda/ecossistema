@@ -228,7 +228,8 @@ describe('in the Word', () => {
     expect(xml).toContain('A &amp; B');
     expect(xml).toContain('descr="um &quot;rio&quot;"');
     const numbers = [...xml.matchAll(/<wp:docPr id="(\d+)"/gu)].map(([, id]) => id);
-    expect(numbers).toEqual(['2', '3']);
+    // The first is of the letterhead.
+    expect(numbers).toEqual(['5', '7']);
     expect([...parts.keys()].filter((name) => name.includes('media/figura'))).toHaveLength(1);
   });
   it('it fits in the column, and is never taller than the page', async () => {

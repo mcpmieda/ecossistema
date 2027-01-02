@@ -2356,13 +2356,11 @@ export function useAssistant({
       goToHashV1('#folha');
       // Of the last question when it says no piece: also of one that was just written.
       const now = lesson.now().sheet;
-      lesson.pick(
-        waits.map(({ n, after, figure }) =>
-          n
-            ? { beside: null, instead: sheet[n - 1]?.id }
-            : spotAt(after ? sheet : now, after, figure?.at),
-        ),
-      );
+      const spotOf = ({ n, after, figure }: SheetPieceV1) => {
+        if (n) return { beside: null, instead: sheet[n - 1]?.id };
+        return spotAt(after ? sheet : now, after, figure?.at);
+      };
+      lesson.pick(waits.map(spotOf));
       note(PICK, 'show');
       return cameOf(PICK, read, true);
     };

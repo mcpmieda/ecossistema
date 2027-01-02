@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   besideV1,
   withChangeV1,
+  type FigurePlaceV1,
   type FigureV1,
   type LessonAskV1,
   type LessonKindV1,
@@ -127,7 +128,7 @@ type Blank = Asked & { text: string; of: LessonKindV1; pieces?: readonly LessonP
 /** Where the figure that the teacher chooses goes, or the one in whose place it goes. */
 export type Picking = {
   readonly beside: number | null;
-  readonly at?: FigureV1['at'];
+  readonly at?: FigurePlaceV1;
   readonly instead?: number;
 };
 /** The sheet the robot writes for a lesson, and what the teacher does to it. It stays on this device until they close
@@ -140,7 +141,7 @@ export function useLesson() {
   /** The answers show. */
   const [hasKey, setHasKey] = useState(true);
   /** The figures that wait to be chosen, one at a time. */
-  const [picks, pick] = useState<readonly Picking[]>([]);
+  const [picks, setPicks] = useState<readonly Picking[]>([]);
   /** The first piece that the last request changed, among the ones that were there. */
   const [changed, setChanged] = useState<number | null>(null);
   /** As it is now, for what comes before the page is drawn again. */
@@ -277,7 +278,7 @@ export function useLesson() {
   /** Another sheet is on the page. */
   const turn = (next: Kept) => {
     put(next);
-    pick([]);
+    setPicks([]);
     setFiling(filed.current.has(next.id) ? THERE : NOT_THERE);
   };
   /** Nothing that was asked comes any more. */
@@ -335,10 +336,10 @@ export function useLesson() {
     ...kept,
     /** A figure is being chosen, and for where. */
     picking: picks[0] ?? null,
-    pick,
+    pick: setPicks,
     /** The one that was chosen goes there, and the next one is asked for; gives its number. */
     putPicked(figure: FigureV1, { beside, at, instead }: Picking): number {
-      pick(picks.slice(1));
+      setPicks(picks.slice(1));
       const old = latest.current.sheet.find(({ id }) => id === instead)?.piece;
       if (old?.is !== 'figure') return add(beside, { ...figure, at });
       const { mark, tall, alt } = figure;

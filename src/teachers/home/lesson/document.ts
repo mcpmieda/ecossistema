@@ -1,6 +1,7 @@
 import {
   blocksV1,
   LESSON_KEY_V1,
+  type FigurePlaceV1,
   type FigureV1,
   type LessonPieceV1,
   type LessonSheetV1,
@@ -118,12 +119,12 @@ const together = (all: readonly Written[]) =>
     )
     .join('');
 const linkOf = ({ mark }: Pick<FigureV1, 'mark'>) => `figura-${mark}`;
-/** A figure and what is written under it, the `number` of them that there is before it. */
-function figureOf(figure: FigureV1, number: number, { wide, letter }: OnPaper): Written[] {
+/** A figure, by the number of its piece, and what is written under it. */
+function figureOf(figure: FigureV1, id: number, { wide, letter }: OnPaper): Written[] {
   const size = sizeIn(wide, figure);
   const looks = { isCentred: true, over: letter / 2, under: figure.text ? 0 : letter / 3 };
   // The first one is of the letterhead.
-  const picture = drawing(linkOf(figure), { ...size, alt: figure.alt, number: number + 1 });
+  const picture = drawing(linkOf(figure), { ...size, alt: figure.alt, number: id + 1 });
   const caption = figure.text && run({ text: figure.text, letter: CAPTION });
   return [
     [picture, looks],
@@ -164,30 +165,34 @@ function plainOf(piece: Exclude<LessonPieceV1, Question | FigureV1>, { letter }:
   const text = piece.is === 'item' ? `• ${piece.text}` : piece.text;
   return paragraph(run({ text, letter }), { over: piece.is === 'item' ? 2 : letter / 2 });
 }
+/** A question with the figures of it, or a piece alone. */
+function blockOf(block: LessonSheetV1, number: number, on: OnPaper): string {
+  const figuresAt = (at?: FigurePlaceV1) =>
+    block.flatMap(({ id, piece }) =>
+      piece.is === 'figure' && (!at || piece.at === at) ? figureOf(piece, id, on) : [],
+    );
+  const [question] = questionsIn(block);
+  if (question) {
+    const [asked, answers] = questionOf(question, number, on);
+    return together([
+      ...figuresAt('over'),
+      asked,
+      ...figuresAt('in'),
+      ...answers,
+      ...figuresAt('under'),
+    ]);
+  }
+  const { piece } = block[0]!;
+  return piece.is === 'figure' || piece.is === 'question'
+    ? together(figuresAt())
+    : plainOf(piece, on);
+}
 function piecesOf(sheet: LessonSheetV1, on: OnPaper): string {
-  let [asked, drawn] = [0, 0];
+  let asked = 0;
   return blocksV1(sheet)
     .map((block) => {
-      const question = questionsIn(block)[0];
-      const [what, answers] = question ? questionOf(question, (asked += 1), on) : [null, []];
-      const figuresAt = (at?: FigureV1['at']) =>
-        block.flatMap(({ piece }) =>
-          piece.is === 'figure' && (!question || piece.at === at)
-            ? figureOf(piece, (drawn += 1), on)
-            : [],
-        );
-      if (what)
-        return together([
-          ...figuresAt('over'),
-          what,
-          ...figuresAt('in'),
-          ...answers,
-          ...figuresAt('under'),
-        ]);
-      const { piece } = block[0]!;
-      return piece.is === 'figure' || piece.is === 'question'
-        ? together(figuresAt())
-        : plainOf(piece, on);
+      asked += questionsIn(block).length;
+      return blockOf(block, asked, on);
     })
     .join('');
 }

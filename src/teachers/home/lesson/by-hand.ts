@@ -7,6 +7,7 @@ import {
   LESSON_TEXT_V1,
   withChangeV1,
   withItsV1,
+  type FigurePlaceV1,
   type FigureV1,
   type LessonChangeV1,
   type LessonPieceV1,
@@ -216,7 +217,7 @@ function titled(sheet: LessonSheetV1, text: string, worth: number | undefined): 
   const piece = { ...named, worth: weight(worth ?? named.worth) };
   return [one({ do: 'put', id: old.id, after: null, piece })];
 }
-type Spot = { beside: number | null; at?: FigureV1['at'] };
+type Spot = { beside: number | null; at?: FigurePlaceV1 };
 const AT = { before: 'over', inside: 'in', after: 'under' } as const;
 /** Where a figure goes, of the piece in the place `n` and of what was said of it. With a place in a question and no piece,
  * it is of the last question: also of one that was just put. */
@@ -225,8 +226,8 @@ export function spotAt(
   n: number,
   said: NonNullable<SheetPieceV1['figure']>['at'],
 ): Spot {
-  const asked = said ? sheet.filter(({ piece }) => piece.is === 'question').at(-1) : undefined;
-  const piece = n ? sheet[n - 1] : asked;
+  const questions = said ? sheet.filter(({ piece }) => piece.is === 'question') : [];
+  const piece = n ? sheet[n - 1] : questions.at(-1);
   if (!piece) return { beside: null };
   const question = blocksV1(sheet)
     .find((block) => block.includes(piece))

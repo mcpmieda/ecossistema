@@ -173,7 +173,9 @@ function shownV1(sheet: LessonSheetV1, mask: (text: string) => string): string {
   let asked = 0;
   return blocksV1(sheet)
     .flatMap((block) => {
-      const number = block.some(isQuestion) ? (asked += 1) : null;
+      const isAsked = block.some(isQuestion);
+      if (isAsked) asked += 1;
+      const number = isAsked ? asked : null;
       return block.map((one) => {
         const line = JSON.stringify(withNamesV1(toldV1(one.piece, number), mask));
         return isQuestion(one) ? `(questão ${number}) ${line}` : line;

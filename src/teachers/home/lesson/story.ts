@@ -30,7 +30,9 @@ export function calledIn(sheet: LessonSheetV1): Map<number, string> {
   let questions = 0;
   return new Map(
     blocksV1(sheet).flatMap((block) => {
-      const number = block.some(({ piece }) => piece.is === 'question') ? (questions += 1) : null;
+      const isAsked = block.some(({ piece }) => piece.is === 'question');
+      if (isAsked) questions += 1;
+      const number = isAsked ? questions : null;
       return block.map(({ id, piece }) => [id, called(piece, number)] as const);
     }),
   );

@@ -29,7 +29,9 @@ const addresses = new Map<string, string>();
 const hearers = new Set<() => void>();
 export const hearFigures = (hearer: () => void) => {
   hearers.add(hearer);
-  return () => void hearers.delete(hearer);
+  return () => {
+    hearers.delete(hearer);
+  };
 };
 function know(mark: string, bytes: Bytes | null): void {
   known.set(mark, bytes);
