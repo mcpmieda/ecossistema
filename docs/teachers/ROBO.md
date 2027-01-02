@@ -373,7 +373,7 @@ Uma PR de cada vez, cada uma útil sozinha.
 | **2. Desfazer** (feito para notas, reservas, atividade nova, lugares e descarte; falta a Nuvem) | o caderno único, "desfaz" e "refaz" em qualquer tela | os quatro desfazeres de hoje |
 | **3. Jeito de falar** | as frases num arquivo só, com variações; seis linhas nas regras; frases novas da voz alta | as frases soltas pelos arquivos |
 | **4. Pensar em passos, só olhando** | ferramentas de consulta, até cinco passos, andamento na tela, conferência dos números | a ação `study` e o pedido em duas idas |
-| **5. Pensar em passos, preparando** | ferramentas que propõem; a Nuvem usa o mesmo robô | `cloud-robot-v1.ts` e as regras separadas da Nuvem |
+| **5. Pensar em passos, preparando** | ferramentas que propõem; a Nuvem usa o mesmo robô | feito na BN-DEC-229: `files-tool-v1.ts` |
 | **6. Rotina** | o banco rodando a cada mudança de regra, alimentado pelo Painel | |
 
 - As etapas 1 e 2 não usam IA e não mudam o custo.

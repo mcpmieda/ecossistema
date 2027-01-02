@@ -367,7 +367,7 @@ describe('what the robot does with it', () => {
       mentions: () => undefined,
     } as unknown as About;
     const queue = inTurn(orders).map((order): Queued => ({ order, seen, isOnly: true }));
-    const answer = await runSteps({ queue, more: false, by: 'claude', cost: 0 }, {
+    const answer = await runSteps({ queue, by: 'claude', cost: 0 }, {
       stepOf: stepsFor(about),
       whyOf: (cause: unknown) => (cause as Error).message,
       isStopped: () => false,

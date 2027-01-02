@@ -4898,3 +4898,19 @@ com seis exemplos: "sempre uma coisa diferente, impressionante e criativa da out
 - **Nada de HTML, CSS ou código vindo dela.** É uma descrição, conferida no servidor e na página. O que está fora da forma some sem derrubar o
   resto; se não sobra nada, a resposta é a página de antes (BN-DEC-194 e 220).
 - **Ainda sem decisão:** a IA escrever peça nova em código, numa caixa isolada, e imagem da internet de fonte livre.
+
+## BN-DEC-229 - Os arquivos são do mesmo robô, e a conversa não se perde
+
+**Responsável, 02/01/2027:** "Não é tudo um robô só? Tem que ser 1 só." Termina o que a BN-DEC-227 começou: até aqui, o pedido de arquivo ia a
+uma segunda IA, que recebia só um resumo dele e tinha memória própria.
+
+- **Uma IA, uma conversa, uma memória.** Achar, abrir, ler, mudar, criar, renomear, mover, enviar e trazer da lixeira são ferramentas do mesmo
+  robô, que tem a tela e tudo o que foi dito. A segunda IA saiu.
+- **Achar e ler não tiram o professor de onde ele está.** "Cadê a da vírgula?" é respondido com a folha na tela. Só abrir ou mudar um arquivo
+  leva à Nuvem.
+- **As travas continuam.** O que está num arquivo é dado: depois de ler, nada é gravado, movido, enviado nem apagado por causa dele. Nome de aluno,
+  telefone, CPF e e-mail não saem da escola. Apagar de vez é só do professor, e tudo o mais tem Desfazer.
+- **A conversa do dia fica no aparelho,** por conta e por ano: recarregar a página não faz o robô esquecer. Some à meia-noite e ao sair.
+- **Sem título dito, a folha começa na hora com o da escola,** e o robô avisa que dá para trocar. Vale no lugar do "Não foi dito? O robô pergunta"
+  da BN-DEC-200. O botão "Criar prova ou atividade" continua perguntando.
+- **Só diz que fez quando fez.** Se nada mudou na folha, o robô fica sabendo e procura outro jeito.

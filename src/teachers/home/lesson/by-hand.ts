@@ -97,13 +97,14 @@ function questionOf(given: SheetPieceV1, old: LessonPieceV1 | undefined): Questi
   const before = old?.is === 'question' ? old : { ...NEW, text: old?.text ?? '' };
   const isWritten = !given.options.length && given.lines > 0;
   const options = given.options.length || isWritten ? given.options : before.options;
-  const isSame = !given.text && options.join('\n') === before.options.join('\n');
+  const text = given.text.trim() || before.text;
+  const isSame = text === before.text && options.join('\n') === before.options.join('\n');
   const kept = isSame ? before : NEW;
   const said = given.answer.trim() || kept.answer;
   const answer = options.length ? said.toLowerCase().replace(/[^a-d]/gu, '') : said;
   return {
     is: 'question',
-    text: given.text.trim() || before.text,
+    text,
     options: [...options],
     lines: options.length ? 0 : Math.min(LINES_MOST, given.lines || before.lines),
     answer,
@@ -113,6 +114,9 @@ function questionOf(given: SheetPieceV1, old: LessonPieceV1 | undefined): Questi
 /** The piece as it is to be, or why it cannot be. */
 function pieceOf(given: SheetPieceV1, old: LessonPieceV1 | undefined): LessonPieceV1 | string {
   if (old?.is === 'title') return 'O título se muda em title.';
+  const { text, options, lines, answer } = given;
+  // Only its place was said.
+  if (old && !text && !options.length && !lines && !answer) return old;
   const piece: LessonPieceV1 =
     given.is === 'question'
       ? questionOf(given, old)
@@ -132,16 +136,18 @@ function puts(sheet: LessonSheetV1, all: ActionV1<'sheet'>['put']): Change[] {
   let id = Math.max(0, ...sheet.map((one) => one.id));
   /** Two that go after the same piece stay in the order they came. */
   const last = new Map<number, number>();
-  return all.map((given) => {
+  return all.flatMap((given): Change[] => {
     const old = sheet[given.n - 1];
-    if (given.n && !old) return noPiece(given.n);
+    if (given.n && !old) return [noPiece(given.n)];
     const piece = pieceOf(given, old?.piece);
-    if (typeof piece === 'string') return piece;
-    if (old) return { do: 'put', id: old.id, after: null, piece };
+    if (typeof piece === 'string') return [piece];
+    const isMoved = given.after > 0 && given.after !== given.n;
+    if (old && !isMoved) return [{ do: 'put', id: old.id, after: null, piece }];
     const after = last.get(given.after) ?? sheet[given.after - 1]?.id ?? null;
-    id += 1;
-    if (given.after) last.set(given.after, id);
-    return { do: 'put', id, after, piece };
+    const own = old?.id ?? (id += 1);
+    if (given.after) last.set(given.after, own);
+    const put = { do: 'put', id: own, after, piece } as const;
+    return old ? [{ do: 'drop', id: own }, put] : [put];
   });
 }
 const drops = (sheet: LessonSheetV1, all: readonly number[]): Change[] =>
@@ -168,5 +174,6 @@ export function sheetAfter(
   if (why) return { why };
   if (!changes.length) return { why: 'Nada mudou na folha.' };
   const next = (changes as LessonChangeV1[]).reduce((now, one) => withChangeV1(now, one), sheet);
+  if (JSON.stringify(next) === JSON.stringify(sheet)) return { why: 'Nada mudou na folha.' };
   return next.length > LESSON_PIECES_V1 ? { why: 'A folha já está cheia.' } : { sheet: next };
 }

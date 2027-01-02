@@ -24,13 +24,17 @@ import {
   type MemoryDriveV1,
 } from '../../server/gradebook/application/teachers/cloud/memory-drive-v1';
 import { CloudRefusedV1 } from '../../server/gradebook/application/teachers/cloud/trail-v1';
-import type { AssistantAnswerV1 } from '../../shared/teachers/assistant-v1';
 import type {
-  CloudAskV1,
+  AssistantActionV1,
+  AssistantAnswerV1,
+  AssistantRequestV1,
+  AssistantStepV1,
+} from '../../shared/teachers/assistant-v1';
+import type {
   CloudReadV1,
   CloudClashV1,
-  CloudOrderV1,
   CloudRequestV1,
+  FilesOrderV1,
 } from '../../shared/teachers/cloud-v1';
 import { openSchool, understoodBy } from '../../src/teachers/school';
 
@@ -98,18 +102,25 @@ const entry = (): CloudEntryV1 => ({
   robot: true,
   mine: { ids: [folder], within: null, only: null, changes: 'all', opens: true, hides: null },
 });
-/** What Claude was asked, and what it says for each. */
-const asked: CloudAskV1[] = [];
-const orders: CloudOrderV1[][] = [];
-/** What it takes a request for, in any other page. */
-let claude: AssistantAnswerV1 | null = null;
+/** What Claude was told, with each request and after each step of it, and what it says for each: what to do with the files,
+ * and with `see` only to go on, another thing or its last words. */
+const asked: (Partial<AssistantRequestV1> & Partial<AssistantStepV1>)[] = [];
+const orders: (FilesOrderV1[] | { see: FilesOrderV1[] } | AssistantActionV1)[] = [];
+function claudeNext(): AssistantAnswerV1 {
+  const said = orders.shift();
+  if (!said) return { state: 'away' };
+  if ('do' in said) return claudeSays(said, { ends: said.do !== 'undo' });
+  const steps = 'see' in said ? said.see : said;
+  const ends = !('see' in said) && steps.every((step) => step.do !== 'read');
+  return claudeSays({ do: 'files', steps }, { ends, cost: 2000 });
+}
+/** All that Claude was told of the files there are to choose from. */
+const listed = (at: number) => asked[at]!.seen!.join('\n');
 /** What Claude looked through for what is wrong in it, and what it found. */
 const reviewed: CloudReadV1[] = [];
 let wrong: string[] = [];
 /** What is written in every file. */
 let content = 'Linha um\nLinha dois';
-/** Whether Claude asks to go on, with what will be on the page by then. */
-let mayGoOn = false;
 /** What the OneDrive itself shares with the teacher. */
 let lent: string[] = [];
 /** The cloud is closed to the teacher. */
@@ -151,12 +162,6 @@ async function cloud(url: URL, options?: RequestInit): Promise<unknown> {
     reviewed.push(body as CloudReadV1);
     return { state: 'read', mistakes: wrong, cost: 9000 };
   }
-  if (has('robo')) {
-    asked.push(body as CloudAskV1);
-    const said = orders.shift();
-    const more = mayGoOn && orders.length > 0;
-    return { state: 'read', orders: said, more, isWhole: true, cost: 2000 };
-  }
   return changeCloudV1(entry(), body as CloudRequestV1);
 }
 globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestInit) => {
@@ -182,12 +187,11 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
     return new Response(bytes.some(Boolean) ? bytes : content);
   }
   if (!url.pathname.includes('/teachers-portal')) return new Response(null, { status: 404 });
-  // The robot is one: what the page does not know alone, Claude says that is of the files.
-  if (url.search.includes('pedido')) {
-    const { text } = JSON.parse(String(options!.body)) as { text: string };
-    return Response.json(claude ?? claudeSays({ do: 'files', wish: text }));
+  // The robot is one: of the files too, it is the same Claude.
+  if (/pedido|passo/u.test(url.search)) {
+    asked.push(JSON.parse(String(options!.body)) as AssistantRequestV1);
+    return Response.json(claudeNext());
   }
-  if (url.search.includes('passo')) return Response.json({ state: 'away' });
   return Response.json(url.search.includes('faltas') ? {} : invented());
 });
 const textOf = (body: Blob) =>
@@ -269,7 +273,6 @@ beforeEach(async () => {
   openSchool({ ...school, assistant: { ...school.assistant, on: true } });
   localStorage.clear();
   closed = null;
-  claude = null;
   isAway = false;
   lent = [];
   everybodys = null;
@@ -281,7 +284,6 @@ beforeEach(async () => {
   reviewed.length = 0;
   wrong = [];
   content = 'Linha um\nLinha dois';
-  mayGoOn = false;
   drive = memoryDriveV1();
   // Each test has files of its own: the page keeps what it read of a folder, by its id.
   for (let index = 0; index < made; index += 1) drive.add(null, `antes ${index}`);
@@ -576,7 +578,7 @@ it('the robot goes back on what it did, and says when it could not', async () =>
 
 it('the robot reads a file to change it, and opens it with what will be', async () => {
   const at = names().indexOf('Recados.txt') + 1;
-  const write = (n: number): CloudOrderV1 => ({
+  const write = (n: number): FilesOrderV1 => ({
     do: 'write',
     n,
     edits: [{ at: '2', text: 'Linha 2', after: false }],
@@ -585,7 +587,7 @@ it('the robot reads a file to change it, and opens it with what will be', async 
   orders.push([{ do: 'read', n: [at] }], [write(at)]);
   await say('troca dois por 2 nos recados');
   await screen.findByText('Troquei dois por 2.');
-  expect(asked[1]!.read[0]!.lines).toEqual([
+  expect(asked[1]!.came![0]!.files![0]!.lines).toEqual([
     ['1', 'Linha um'],
     ['2', 'Linha dois'],
   ]);
@@ -753,21 +755,75 @@ it('does not go back over what somebody else saved meanwhile', async () => {
   expect(written('Recados.txt')).toBe('Linha um\nLinha três');
 });
 
-it('sends Claude what is open, and puts right what was not so', async () => {
+it('tells Claude what is open, and what was done before is for it to put right', async () => {
   await say('abre os recados');
   await screen.findByRole('dialog', { name: 'Recados.txt' });
-  // What takes Claude goes with what is written in it, and is put right when it was not so.
-  const write = (at: string, line: string): CloudOrderV1[] => [
+  const write = (at: string, line: string): FilesOrderV1[] => [
     { do: 'write', n: 3, edits: [{ at, text: 'Com ponto.', after: false }], line },
   ];
-  orders.push(write('1', 'Pus o ponto na primeira.'), write('2', 'Pus o ponto na segunda.'));
+  orders.push([{ do: 'read', n: [3] }], write('1', 'Pus o ponto na primeira.'));
   await say('põe um ponto naquela linha');
   await screen.findByText('Pus o ponto na primeira.');
-  expect(asked[0]!.read[0]!.lines).toHaveLength(2);
+  expect(listed(0)).toContain('Aberto por cima da página: 3. Recados.txt');
+  expect(asked[1]!.came![0]!.files![0]!.lines).toHaveLength(2);
+  orders.push({ do: 'undo' }, [{ do: 'read', n: [3] }], write('2', 'Pus o ponto na segunda.'));
   await say('não, na outra linha');
   await screen.findByText('Pus o ponto na segunda.');
-  expect(asked[1]!.before.at(-1)!.said).toContain('Já foi desfeito');
-  expect(asked[1]!.read[0]!.lines[0]).toEqual(['1', 'Linha um']);
+  // It hears all the conversation, whatever it was of.
+  expect(asked[2]!.before!.at(-1)!.said).toBe('Pus o ponto na primeira.');
+  expect(asked[4]!.came![0]!.files![0]!.lines[0]).toEqual(['1', 'Linha um']);
+});
+
+it('does what was asked along with a reading once what was read is changed, or nothing more is', async () => {
+  const [exams, notes] = ['Provas', 'Recados.txt'].map((name) => names().indexOf(name) + 1);
+  const away = { do: 'move', n: [notes!], into: exams!, up: false, folder: '' } as const;
+  orders.push(
+    [
+      { do: 'read', n: [notes!] },
+      { ...away, n: [notes!] },
+    ],
+    [
+      {
+        do: 'write',
+        n: notes!,
+        edits: [{ at: '2', text: 'Linha 2', after: false }],
+        line: 'Troquei dois por 2.',
+      },
+    ],
+  );
+  await say('troca dois por 2 nos recados e guarda lá nas provas');
+  await screen.findByText('Troquei dois por 2. Recados.txt: agora em Provas.');
+  expect(asked[1]!.came![0]!.told).toContain('a página faz no fim');
+  expect(thingOf('Recados.txt').parent).toBe(thingOf('Provas').id);
+});
+
+it('does what was asked along with a reading after the last words, when nothing had to be changed', async () => {
+  const notes = names().indexOf('Recados.txt') + 1;
+  orders.push(
+    [
+      { do: 'read', n: [notes] },
+      { do: 'drop', n: [notes] },
+    ],
+    { do: 'say', line: 'Só havia duas linhas.' },
+  );
+  await say('vê o que tem nos recados e joga fora');
+  await screen.findByText('Só havia duas linhas. Recados.txt: na lixeira.');
+  await waitFor(() => expect(names()).not.toContain('Recados.txt'));
+  await say('desfaz');
+  await waitFor(() => expect(names()).toContain('Recados.txt'));
+  // What could not be read is left as it is.
+  const list = names().indexOf('Lista.docx') + 1;
+  orders.push(
+    [
+      { do: 'read', n: [list] },
+      { do: 'drop', n: [list] },
+    ],
+    { do: 'say', line: 'Não consegui ler a lista.' },
+  );
+  await say('vê o que tem na lista e joga fora');
+  await screen.findByText('Não consegui ler a lista.');
+  expect(asked.at(-1)!.came![0]!.isDone).toBe(false);
+  expect(names()).toContain('Lista.docx');
 });
 
 it('is only itself over a file, and does at once what the page knows', async () => {
@@ -835,12 +891,13 @@ it('tells what is wrong in the test with what is asked of it, each thing once', 
 
 it('does several things of one request, and looks again when the page changes', async () => {
   const exams = names().indexOf('Provas') + 1;
-  mayGoOn = true;
   orders.push(
-    [
-      { do: 'folder', name: 'Março' },
-      { do: 'open', n: exams },
-    ],
+    {
+      see: [
+        { do: 'folder', name: 'Março' },
+        { do: 'open', n: exams },
+      ],
+    },
     [
       { do: 'name', n: 1, name: 'Prova nova' },
       { do: 'drop', n: [1] },
@@ -848,10 +905,12 @@ it('does several things of one request, and looks again when the page changes', 
   );
   await say('faz uma pasta março, entra nas provas, troca o nome da que tem lá e joga fora');
   await screen.findByText(
-    'Criei a pasta Março. Prova do 7A.docx agora é Prova nova.docx. Prova do 7A.docx: na lixeira.',
+    'Prova do 7A.docx agora é Prova nova.docx. Prova do 7A.docx: na lixeira.',
   );
-  expect(asked[1]!.items.map(({ name }) => name)).toEqual(['Prova do 7A.docx']);
-  expect(asked[1]!.done).toEqual(['Criei a pasta Março.', 'Abri Provas.']);
+  expect(listed(1)).toMatch(
+    /^Arquivos, na pasta aberta \(Meus arquivos › Provas\):\n1\. Prova do 7A\.docx, /mu,
+  );
+  expect(asked[1]!.came![0]!.told).toBe('Criei a pasta Março.\nAbri Provas.');
   await waitFor(() => expect(names()).toEqual([]));
   // All of the request goes back.
   await say('desfaz');
@@ -875,7 +934,7 @@ it('says how much there is, and takes "essa" and "a do sexto" for what was just 
   await waitFor(() => expect(names()).toHaveLength(5));
   // Which of the two, it is Claude who asks.
   const choices = ['Abrir Atividade de Arte 6º ANO.docx', 'Abrir Atividade de Arte 7º ANO.docx'];
-  orders.push([{ do: 'ask', line: 'Qual deles?', choices }]);
+  orders.push({ do: 'ask', line: 'Qual deles?', choices });
   await say('atividade');
   await screen.findByText('Qual deles?');
   await say('a do sexto ano');
@@ -889,33 +948,41 @@ it('says how much there is, and takes "essa" and "a do sexto" for what was just 
 
 it('with only Claude to understand what is asked, does nothing of the files by itself', async () => {
   understoodBy('claude');
-  orders.push([{ do: 'say', line: 'Está na lista.' }]);
+  orders.push({ do: 'say', line: 'Está na lista.' });
   await say('abre os recados');
   await screen.findByText('Está na lista.');
   expect(asked.map(({ text }) => text)).toEqual(['abre os recados']);
   expect(document.querySelector('.nv-viewer')).toBeNull();
   // Without an answer, it is done as before, and that is said.
-  claude = { state: 'away' };
   await say('exclui a lista');
   await screen.findByText(/^A IA não respondeu agora\. Fiz só o que a página entende sozinha\./u);
   await waitFor(() => expect(names()).not.toContain('Lista.docx'));
   await say('desfaz');
   await waitFor(() => expect(names()).toContain('Lista.docx'));
-  expect(asked).toHaveLength(1);
+  expect(asked).toHaveLength(2);
 });
 
-it('comes to the files from any other page', async () => {
+it('finds and reads from any other page with nobody taken out of it, and comes to the files to open one', async () => {
   await act(async () => {
     location.hash = '#notas';
   });
   await waitFor(() => expect(document.querySelector('.nv')).toBeNull());
-  // It is in another folder, and only one has that name.
-  // What was found goes after the three of the first folder.
-  orders.push([{ do: 'open', n: 4 }]);
-  await say('abre o arquivo prova do 7A');
-  await screen.findByRole('dialog', { name: 'Prova do 7A.docx' });
+  drive.add(thingOf('Provas').id, 'Simulado do 7A.txt', { bytes: new Uint8Array(9) });
+  orders.push({ see: [{ do: 'find', text: 'simulado 7A' }] }, [{ do: 'read', n: [1] }], {
+    do: 'say',
+    line: 'Está na pasta Provas, com duas linhas.',
+  });
+  await say('cadê aquele simulado do 7A? tinha o que nele?');
+  await screen.findByText('Está na pasta Provas, com duas linhas.');
+  expect(location.hash).toBe('#notas');
+  expect(listed(0)).not.toContain('Arquivos');
+  expect(listed(1)).toMatch(/Arquivos achados na Nuvem.+\n1\. Simulado do 7A\.txt, .+, em Provas/u);
+  expect(asked[2]!.came![0]!.files![0]!.name).toBe('Simulado do 7A.txt');
+  // What was found is still at hand for the next request.
+  orders.push([{ do: 'open', n: 1 }]);
+  await say('abre o arquivo pra mim');
+  await screen.findByRole('dialog', { name: 'Simulado do 7A.txt' });
   expect(location.hash).toBe('#nuvem');
-  expect(asked.map(({ text }) => text)).toEqual(['abre o arquivo prova do 7A']);
 });
 
 it('what is not of the files is answered as in any other page', async () => {

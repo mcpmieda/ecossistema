@@ -1,4 +1,4 @@
-import { deviceStore, keepIn, tabStore } from './home/device';
+import { deviceStore, forgetChats, keepIn, tabStore } from './home/device';
 import { SCHOOL } from './school';
 import { inPlaceOf } from './server';
 
@@ -21,6 +21,7 @@ const YEAR = 'portal-do-professor ano';
  * that is written down and it is closed before the portal opens again to anybody (`closeLeft`). */
 export async function signOut(): Promise<boolean> {
   keepIn(deviceStore(), LEFT, '1');
+  forgetChats();
   const answer = await fetch(SIGN_OUT, { method: 'POST', redirect: 'manual' }).catch(() => null);
   const isClosed = answer !== null && (answer.ok || answer.type === 'opaqueredirect');
   if (isClosed) deviceStore()?.removeItem(LEFT);

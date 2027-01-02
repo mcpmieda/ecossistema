@@ -1,7 +1,6 @@
 import { splitNameV1, type CloudItemV1 } from '../../../../shared/teachers/cloud-v1';
 import { fileWordsV1, mainWordsV1 } from '../../../../shared/teachers/file-names-v1';
 import { plainV1 } from '../../../../shared/teachers/names-v1';
-import { fluent } from '../../home/speech';
 import { bareOf } from './asks';
 
 /* Which of the things on the page is called by what was said. They are told by their places in the list, from 1. */
@@ -153,38 +152,3 @@ export function amongThese(items: readonly CloudItemV1[], text: string): number[
     return wanted.every(has) ? [at + 1] : [];
   });
 }
-/** Whether one of the list was called by its name, all of it, and none of the others was: then it is sure. */
-export function isNamedIn(text: string, item: Named, others: readonly Named[]): boolean {
-  const said = new Set(wordsIn(fluent(text)));
-  const isSaid = (words: readonly string[]) =>
-    words.length > 0 && words.every((one) => said.has(one));
-  const own = wordsIn(stemOf(item));
-  if (!isSaid(own)) return false;
-  return others.every((other) => {
-    const words = wordsIn(stemOf(other));
-    // "Prova" is said in "a prova do 7B", which is the one that is meant.
-    return !isSaid(words) || (words.length < own.length && words.every((one) => own.includes(one)));
-  });
-}
-/** "A do sexto ano", "a do dia 30/10", "a de arte": one of some requests that were just offered, when only it has that. */
-export function choiceIn(text: string, choices: readonly string[]): string | null {
-  if (!choices.length) return null;
-  const as = (name: string): CloudItemV1 => ({ ...NOTHING, name });
-  const said = bareOf((plainV1(fluent(text)).match(/[a-z\d]+/gu) ?? []).join(' '));
-  const found = amongThese(choices.map(as), said.replace(WHICH, ''));
-  return found.length === 1 ? choices[found[0]! - 1]! : null;
-}
-const WHICH = /^(?:(?:e|eh|quero|abre|ess[ea]|aquel[ea]|[oa]) )+/u;
-const NOTHING: CloudItemV1 = {
-  id: '',
-  name: '',
-  kind: 'folder',
-  children: null,
-  size: 0,
-  changedAt: '',
-  changedBy: null,
-  version: '',
-  web: null,
-  program: null,
-  canChange: false,
-};

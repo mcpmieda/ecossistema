@@ -2,15 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { CloudOrderV1 } from '../../shared/teachers/cloud-v1';
 import { linesNow, withEdits, type Written } from '../../src/teachers/cloud/editor/paper';
 import { isNamedV1 } from '../../shared/teachers/file-names-v1';
-import { isOfFilesFromAfar } from '../../src/teachers/cloud/robot/hand';
 import { mistakesIn, sumOf } from '../../src/teachers/cloud/robot/mistakes';
-import { choiceIn } from '../../src/teachers/cloud/robot/names';
-import {
-  isOfDocument,
-  inDocument,
-  partOf,
-  questionsOf,
-} from '../../src/teachers/cloud/robot/in-document';
+import { isOfDocument, inDocument, questionsOf } from '../../src/teachers/cloud/robot/in-document';
 import { runSteps, type Step, type Tools } from '../../src/teachers/cloud/robot/steps';
 import type { Line } from '../../src/teachers/cloud/robot/pages';
 import { plainTextOf } from '../../src/teachers/cloud/robot/plain-text';
@@ -271,33 +264,6 @@ describe('what the page understands of the document that is open', () => {
     expect(ask('troca cordel por repente na questão 1')).toBeNull();
     expect(ask('troca prova por avaliação no título')).toBeNull();
   });
-  it('sends Claude only the questions that are spoken of', () => {
-    const of = (text: string) => partOf(text, EXAM)?.map(([at]) => at);
-    expect(of('põe mais uma alternativa na 3')).toEqual(['8', '9', '10', '12']);
-    expect(of('deixa a questão 2 mais fácil')).toEqual(['7', '8']);
-    for (const text of ['corrige o português', 'cria mais uma questão depois da 2', 'tira a 9'])
-      expect(of(text), text).toBeUndefined();
-  });
-  it('knows from another page what is of the files', () => {
-    for (const text of [
-      'abre a minha prova do 7º B',
-      'abre a minha planilha de entregas',
-      'cadê meu plano de aula',
-      'abre a pasta de provas',
-      'manda o arquivo pra Marta',
-      'mostra os meus slides do cordel',
-    ])
-      expect(isOfFilesFromAfar(text), text).toBe(true);
-    for (const text of [
-      'quanto a Camila tirou na prova',
-      'abre a prova do 7B',
-      'mostra as notas',
-      'qual a minha próxima aula',
-      'lança 7 na prova',
-      'mostra a pasta do aluno',
-    ])
-      expect(isOfFilesFromAfar(text), text).toBe(false);
-  });
 });
 
 describe('what the page sees to be wrong in a test', () => {
@@ -475,9 +441,8 @@ describe('a request in steps', () => {
   const folder = (name: string): CloudOrderV1 => ({ do: 'folder', name });
   const queue = (...orders: CloudOrderV1[]) => orders.map((order) => ({ order, seen }));
   /** Each folder is a step: with "!" in its name it has no way back, and with "?" it fails. */
-  function school({ rounds = [] as CloudOrderV1[][] } = {}) {
+  function school() {
     const did: string[] = [];
-    const asked: { done: readonly string[]; read: number }[] = [];
     const kept: (readonly [id: string | undefined, line: string])[] = [];
     const tools: Tools = {
       stepOf: async ({ order }): Promise<Step> => {
@@ -496,10 +461,6 @@ describe('a request in steps', () => {
           },
         };
       },
-      goOn: async (done, read) => {
-        asked.push({ done: [...done], read: read.length });
-        return { queue: queue(...(rounds.shift() ?? [])), more: false, cost: 10 };
-      },
       read: async () => [{ name: 'a.txt', isCells: false, lines: [['1', 'a']], isCut: false }],
       onStep: () => undefined,
       whyOf: () => 'O OneDrive não respondeu.',
@@ -510,9 +471,9 @@ describe('a request in steps', () => {
         return id ?? 'pedido';
       },
     };
-    const plan = (orders: CloudOrderV1[], more = false) =>
-      runSteps({ queue: queue(...orders), more, by: 'claude', cost: 1 }, tools);
-    return { did, asked, kept, plan };
+    const plan = (orders: CloudOrderV1[]) =>
+      runSteps({ queue: queue(...orders), by: 'claude', cost: 1 }, tools);
+    return { did, kept, plan };
   }
   it('does at once all that has a way back, and writes it down as one request', async () => {
     const { did, plan, kept } = school();
@@ -551,24 +512,10 @@ describe('a request in steps', () => {
       isFailed: true,
     });
   });
-  it('asks Claude again with what there is by then, and goes on with what was decided before reading', async () => {
-    const looks = school({ rounds: [[folder('dentro')]] });
-    await looks.plan([{ do: 'open', n: 1 }], true);
-    expect(looks.asked).toEqual([{ done: ['Abri a pasta.'], read: 0 }]);
-    expect(looks.did).toEqual(['dentro']);
-
-    const reads = school({ rounds: [[{ do: 'say', line: 'São três questões.' }]] });
-    const answer = await reads.plan([{ do: 'read', n: [1] }, folder('depois')]);
-    expect(reads.asked).toEqual([{ done: [], read: 1 }]);
-    expect(answer).toMatchObject({ line: 'São três questões. Criei depois.', cost: 11 });
-  });
-  it('does not go on for ever', async () => {
-    const endless = school({
-      rounds: Array.from({ length: 30 }, (): CloudOrderV1[] => [{ do: 'read', n: [1] }]),
-    });
-    const answer = await endless.plan([{ do: 'read', n: [1] }]);
-    expect(endless.asked.length).toBeLessThanOrEqual(5);
-    expect(answer.isFailed).toBe(true);
+  it('tells what was done, also what the page shows by itself, with what was read', async () => {
+    const answer = await school().plan([{ do: 'open', n: 1 }, { do: 'read', n: [1] }, folder('A')]);
+    expect(answer).toMatchObject({ line: 'Criei A.', done: ['Abri a pasta.', 'Criei A.'] });
+    expect(answer.read.map(({ name }) => name)).toEqual(['a.txt']);
   });
 });
 
@@ -607,14 +554,6 @@ describe('the name of a file, as it is said', () => {
       ['Prova do 17.docx', 'sétimo'],
     ] as const)
       expect(isNamedV1(name, said), said).toBe(false);
-  });
-  it('chooses among what was just offered', () => {
-    const choices = ['Abrir ARTE 6A.docx', 'Abrir ARTE 7B.docx', 'Abrir AVALIAÇÃO 30-10.docx'];
-    expect(choiceIn('a do sexto ano', choices)).toBe(choices[0]);
-    expect(choiceIn('a do dia 30/10', choices)).toBe(choices[2]);
-    // Two have it.
-    expect(choiceIn('a de arte', choices)).toBeNull();
-    expect(choiceIn('a do sexto ano', [])).toBeNull();
   });
 });
 

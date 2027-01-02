@@ -27,6 +27,8 @@ const TOUCHED = [
 ].join();
 /** What the robot neither reads nor touches: itself, and what is only of the teacher. */
 const NOT_ITS = '[data-robot="off"], .ta, [aria-hidden="true"], [inert]';
+/** What is told in another way, each thing by its number: the files of a folder. */
+const TOLD_APART = '.nv-things';
 /** Whose grades and seats they are is for the grades and for the seats: here nobody is touched by chance, and a grade, which
  * is saved as it is typed, is never typed. Nor is the yes to what the robot itself asked, nor the sheet of a lesson, which
  * it is told of and changes piece by piece. */
@@ -95,7 +97,8 @@ export function readNow(): string {
   while (walker.nextNode()) {
     const { data, parentElement: parent } = walker.currentNode as Text;
     const line = parent?.closest(LINES);
-    if (!line || !tidy(data) || parent!.closest(`${NOT_ITS}, script, style`)) continue;
+    if (!line || !tidy(data) || parent!.closest(`${NOT_ITS}, ${TOLD_APART}, script, style`))
+      continue;
     if (!parent!.getClientRects().length) continue;
     lines.set(line, [...(lines.get(line) ?? []), tidy(data)]);
   }

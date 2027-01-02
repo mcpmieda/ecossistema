@@ -4,14 +4,12 @@ import {
   TEACHERS_CLOUD_FILE_PATH_V1,
   TEACHERS_CLOUD_PATH_V1,
   type CloudAnswerV1,
-  type CloudAskV1,
   type CloudClashV1,
   type CloudClosedV1,
   type CloudDroppedV1,
   type CloudFolderV1,
   type CloudFoundV1,
   type CloudItemV1,
-  type CloudOrderedV1,
   type CloudReadV1,
   type CloudReviewedV1,
   type CloudPicturesV1,
@@ -147,8 +145,6 @@ export async function change(request: CloudRequestV1) {
   return outcomes;
 }
 
-/** What the teacher wants of their files, as Claude reads it. */
-export const askRobot = (asked: CloudAskV1) => post<CloudOrderedV1>(asked, { robo: '1' });
 /** What is wrong in a test, as Claude sees it. */
 export const askReview = (file: CloudReadV1) => post<CloudReviewedV1>(file, { revisa: '1' });
 

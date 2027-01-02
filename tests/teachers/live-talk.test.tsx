@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { claudeSays } from './invented-claude';
+import { claudeSays, inventedHand } from './invented-claude';
 import { invented, NOW } from './invented-school';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
@@ -346,17 +346,7 @@ it('does what is asked of the files one thing after the other, and tells both', 
     const line = isSlow ? 'São 13 questões.' : 'Tirei a questão 4.';
     return { line, by: 'page' as const, cost: 0 };
   });
-  lendHand({
-    ask: asks,
-    isOfFiles: () => true,
-    mayBeOfFiles: () => true,
-    isAtOnce: () => false,
-    hasOpen: () => true,
-    folder: () => null,
-    notice: () => null,
-    review: () => null,
-    drop: vi.fn(),
-  });
+  lendHand(inventedHand({ ask: asks, hasOpen: () => true }));
   onTestFinished(() => lendHand(null));
   await say('quantas questões tem essa prova');
   await pass(2000);

@@ -286,12 +286,34 @@ it('takes no number of a grade that was counted by heart', async () => {
   );
   expect(balloon()).toMatch(/^Faltam 7 pontos/u);
 });
-it('has the titles of the school when none was said, and it is Claude who asks', async () => {
+it('begins at once with the title of the school when none was said, and hears another after', async () => {
   open('notas');
-  const ask = { do: 'ask', line: 'É a prova ou a atividade?', choices: ['A prova', 'A atividade'] };
-  await say('faz uns exercícios de crase', does(writes({ of: 'activity' })), does(ask as never));
-  expect(balloon()).toMatch(/^É a prova ou a atividade\?/u);
-  expect(wanted).toEqual([]);
+  questions = 3;
+  await say('faz uns exercícios de crase', does(writes({ of: 'activity' })));
+  await vi.waitFor(() =>
+    expect(title()).toMatch(/ATIVIDADE DE PORTUGUÊS DO I TRIMESTRE – 6º ANO$/u),
+  );
+  expect(pieces()).toHaveLength(3);
+  await say('é… o título é Crase', does(puts([], { title: 'Crase' })));
+  expect([title(), pieces().length]).toEqual(['Crase', 3]);
+});
+it('goes on with the conversation of the day once the page is read again, until whoever it is leaves', async () => {
+  open('notas', 'claude');
+  await say('quantos pontos vale o trimestre?', tells('Vale 30 pontos.'));
+  cleanup();
+  open('notas', 'claude');
+  expect(await say('e o outro?', tells('Também vale 30.'))).toContain('Vale 30 pontos.');
+  // Of another day, it is not told any more.
+  const [name] = Object.keys(localStorage).filter((one) => one.includes('conversa'));
+  const { chat } = JSON.parse(localStorage.getItem(name!)!) as { chat: unknown[] };
+  expect(chat).toHaveLength(2);
+  localStorage.setItem(name!, JSON.stringify({ day: 'ontem', chat }));
+  cleanup();
+  open('notas', 'claude');
+  expect(await say('e no ano?', tells('Vale 100.'))).not.toContain('Vale 30 pontos.');
+  const { signOut } = await import('../../src/teachers/session');
+  await signOut();
+  expect(Object.keys(localStorage).filter((one) => one.includes('conversa'))).toEqual([]);
 });
 it('1: the second button, then another trimester, then what goes in it', async () => {
   open('notas');

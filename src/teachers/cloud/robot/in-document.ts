@@ -733,31 +733,3 @@ const OF_FILES = asWords(
 /** Whether it may be: with it open, whatever is asked is of it, unless it is of files. */
 export const mayBeOfDocument = (text: string) =>
   isOfDocument(text) || !OF_FILES.test(plainV1(text));
-
-/** What takes more than the questions that were said. */
-const OF_ALL = asWords(
-  'outras?|tod[ao]s?|nov[ao]s?|ordem|lugar|inteir[ao]|tudo|titulo|cabecalho|total|numer[a-z]*|antes|depois',
-  String.raw`mais (?:uma?s?|duas|dois|tres|\d+) (?:quest|pergunt)[a-z]*|restante|gabarito`,
-);
-const SAID = new RegExp(
-  String.raw`\b(?:${QUESTIONS} ?|(?:d|n)?a )(\d{1,2})\b(?:(?:,| e)(?: a)? (\d{1,2})\b)?`,
-  'gu',
-);
-/** The part of the document that is spoken of, for Claude to answer sooner: the questions that were said, each with the
- * line that comes after it; null when it is of all of it. */
-export function partOf(
-  text: string,
-  lines: readonly Line[],
-  all: readonly Question[] = questionsOf(lines),
-): readonly Line[] | null {
-  const said = inDigitsV1(beside(text));
-  if (OF_ALL.test(said)) return null;
-  const numbers = [...said.matchAll(SAID)].flatMap(([, one, other]) =>
-    other ? [one, other] : [one],
-  );
-  const some = numbers.map((number) => questionIn(number!, all));
-  if (!some.length || some.includes(null)) return null;
-  const placeOf = (line: Line) => lines.findIndex(([at]) => at === line[0]);
-  const parts = some.map((one) => [placeOf(one!.lines[0]!), placeOf(one!.lines.at(-1)!) + 1]);
-  return lines.filter((_, at) => parts.some(([first, last]) => at >= first! && at <= last!));
-}

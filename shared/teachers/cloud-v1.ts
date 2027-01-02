@@ -296,13 +296,6 @@ export const splitNameV1 = (name: string): readonly [string, string] => {
 /** As much of a file as goes to Claude, and as many of the things in a folder. */
 export const CLOUD_TEXT_V1 = 60_000;
 export const CLOUD_LISTED_V1 = 250;
-/** What the robot is told of something on the page; it is called by its place in the list, from 1. */
-export type CloudSeenV1 = {
-  readonly name: string;
-  readonly isFolder: boolean;
-  /** How large and how old it is, in words. */
-  readonly about: string;
-};
 /** What is written in a file: each line with its place, a number or, of a workbook, 'Sheet!B3'. */
 export type CloudReadV1 = {
   readonly name: string;
@@ -311,23 +304,6 @@ export type CloudReadV1 = {
   readonly lines: readonly (readonly [at: string, text: string, mark?: string])[];
   /** There is more in it than what goes. */
   readonly isCut: boolean;
-  /** Only what the page knows that is spoken of went. */
-  readonly isPart?: boolean;
-};
-export type CloudAskV1 = {
-  readonly text: string;
-  readonly isSpoken: boolean;
-  /** What was asked just before and what was answered, the oldest first. */
-  readonly before: readonly { readonly asked: string; readonly said: string }[];
-  /** The folder on the page, in names, and what is in it. */
-  readonly where: string;
-  readonly items: readonly CloudSeenV1[];
-  /** The one that is open over the page, by its place in the list. */
-  readonly open: number | null;
-  /** What was already done of this same request, and what the school said of it. */
-  readonly done: readonly string[];
-  /** What is written in the one that is open, or in what Claude asked to read, to answer now. */
-  readonly read: readonly CloudReadV1[];
 };
 /** One line of a file as it will be: null takes it out, and `after` puts a new one under it. */
 export type CloudEditV1 = {
@@ -411,15 +387,13 @@ export type WordOrderV1 =
       readonly to: 'before' | 'after' | 'out';
     };
 
-/** As many steps as one request has, how many times Claude is asked along it, and how many files it reads at once. */
+/** As many steps as go at once, and how many files are read at once. */
 export const CLOUD_STEPS_V1 = 12;
-export const CLOUD_ROUNDS_V1 = 5;
 export const CLOUD_READS_V1 = 8;
-/** A step of what the teacher wants of their files. Things are called by their places in the list (`n`). The page
- * says which of them wait for a yes. */
+/** A step of what the teacher wants of their files. Things are called by their places in the list (`n`). */
 export type CloudOrderV1 =
+  /** Only of the page: what Claude says needs no step. */
   | { do: 'say'; line: string }
-  | { do: 'ask'; line: string; choices: string[] }
   | { do: 'open'; n: number }
   | { do: 'go'; to: 'up' | 'top' | 'shared' | 'bin' }
   /** To the folder the school shows to every teacher; `of`, which of them, when it was said by its name. */
@@ -459,21 +433,9 @@ export type CloudOrderV1 =
       ends: { first: string; last: string }[];
       line: string;
     }
-  | { do: 'make'; kind: 'word' | 'excel' | 'text'; name: string; lines: string[] }
-  /** It is not about the files: the rest of the robot takes it. */
-  | { do: 'other' };
-export type CloudOrderedV1 =
-  | {
-      readonly state: 'read';
-      readonly orders: readonly CloudOrderV1[];
-      /** After them there is more to do, with what will be on the page by then. */
-      readonly more: boolean;
-      /** Nothing of what was asked was left out: what is in a file never moves, deletes or sends anything. */
-      readonly isWhole: boolean;
-      readonly cost: number;
-    }
-  /** No more today or this month, or without an answer, or switched off. */
-  | { readonly state: 'over' | 'away' | 'off' };
+  | { do: 'make'; kind: 'word' | 'excel' | 'text'; name: string; lines: string[] };
+/** A step that Claude asks for. */
+export type FilesOrderV1 = Exclude<CloudOrderV1, { do: 'say' }>;
 /** What is wrong in a test, as Claude sees it: each told to the teacher as it is. */
 export type CloudReviewedV1 =
   | { readonly state: 'read'; readonly mistakes: readonly string[]; readonly cost: number }
