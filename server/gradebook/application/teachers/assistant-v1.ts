@@ -523,7 +523,7 @@ const REFUSED = {
   theirs:
     'Não foi feito: há nota de quem o professor não citou. Se ele falou de um grupo, leia antes com study quem é desse grupo. Se um nome não foi entendido, mande o trecho em doubt.',
   after: 'Não foi feito, porque o de antes não deu certo ou já encerrou o pedido.',
-  read: 'Não foi feito: depois de ler um arquivo, nada é aberto, movido, enviado nem apagado sem um pedido novo dele. Se ele quer isso, pergunte com ask.',
+  read: 'Não foi feito: depois de ler um arquivo, nada é gravado, aberto, movido, enviado nem apagado sem um pedido novo dele. Se ele quer isso, pergunte com ask.',
   files: 'Não foi feito: a secretaria desligou o robô nos arquivos. Diga isso a ele.',
 };
 const SCREEN = 'A tela agora';
@@ -609,6 +609,8 @@ async function goesOnV1(
   /** Why the page is not asked for it; nothing when it is. */
   const whyNotV1 = (action: AssistantActionV1): string | null => {
     if (action.do === 'grade') return isTheirsV1(action, thread, code) ? null : REFUSED.theirs;
+    // Nor is the yes to what waits on the page for anybody but the teacher to give.
+    if (action.do === 'save') return thread.hasRead ? REFUSED.read : null;
     if (action.do !== 'files') return null;
     if (!turn.inFiles) return REFUSED.files;
     return thread.hasRead && !isAfterReadingV1(action) ? REFUSED.read : null;

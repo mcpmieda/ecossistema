@@ -4908,7 +4908,7 @@ uma segunda IA, que recebia só um resumo dele e tinha memória própria.
   robô, que tem a tela e tudo o que foi dito. A segunda IA saiu.
 - **Achar e ler não tiram o professor de onde ele está.** "Cadê a da vírgula?" é respondido com a folha na tela. Só abrir ou mudar um arquivo
   leva à Nuvem.
-- **As travas continuam.** O que está num arquivo é dado: depois de ler, nada é movido, enviado nem apagado por causa dele. Nome de aluno,
+- **As travas continuam.** O que está num arquivo é dado: depois de ler, nada é gravado, movido, enviado nem apagado por causa dele. Nome de aluno,
   telefone, CPF e e-mail não saem da escola. Apagar de vez é só do professor, e tudo o mais tem Desfazer.
 - **A conversa do dia fica no aparelho,** por conta e por ano: recarregar a página não faz o robô esquecer. Some à meia-noite e ao sair.
 - **Sem título dito, a folha começa na hora com o da escola,** e o robô avisa que dá para trocar. Vale no lugar do "Não foi dito? O robô pergunta"
