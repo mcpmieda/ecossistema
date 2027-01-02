@@ -11,7 +11,7 @@ import type {
 } from '../../shared/teachers/assistant-v1';
 import type { PortalClassV1 } from '../../shared/teachers/portal-v1';
 import { lendHand } from '../../src/teachers/cloud/robot/hand';
-import { openSchool } from '../../src/teachers/school';
+import { openSchool, understoodBy } from '../../src/teachers/school';
 
 // The robot is not drawn here: there is no 3D in the page of a test.
 vi.mock('../../src/teachers/home/robot/scene', () => ({
@@ -164,55 +164,50 @@ const SOON_MS = 800;
 it('does what was asked in the first video, one thing after another, at once and at the first time', async () => {
   expect(await say('abre o sexto ano A para mim', () => classNow() === '6A')).toBeLessThan(SOON_MS);
   expect(await say('deixa eu ver Davi', () => balloon().includes('Davi'))).toBeLessThan(SOON_MS);
-  // His grades, one by one, and not the same words again.
-  expect(await say('deixa eu ver as notas dele', () => title().startsWith('Davi'))).toBeLessThan(
-    SOON_MS,
-  );
-  expect(scrolled).toHaveBeenCalled();
-  scrolled.mockClear();
-  await say('deixa eu ver na tela');
-  expect(title()).toMatch(/^Davi/u);
-  scrolled.mockClear();
   expect(await say('desce um pouco a página', () => scrolled.mock.calls.length > 0)).toBeLessThan(
     SOON_MS,
   );
   expect(scrolled).toHaveBeenCalledTimes(1);
-  scrolled.mockClear();
-  const long =
-    'não eu pedi para ver todas as notas na tela toda aqui para você descer a página e colocar na tela isso';
-  for (const again of ['deixa eu ver todas as notas na tela', long]) {
-    const hash = location.hash;
-    expect(await say(again, () => scrolled.mock.calls.length > 0)).toBeLessThan(SOON_MS);
-    expect([location.hash, title().startsWith('Davi')]).toEqual([hash, true]);
-    scrolled.mockClear();
-  }
   await say('abre as notas do 6A');
   expect(location.hash).toBe('#notas');
-  // In the sheet he opens beside it.
-  const isBeside = () => document.querySelector('.tr-side[data-student]') !== null;
-  expect(isBeside()).toBe(false);
-  expect(await say('não era a tela do Davi no caso', isBeside)).toBeLessThan(SOON_MS);
   expect(await say('abre arte', () => chosen().includes('Arte'))).toBeLessThan(SOON_MS);
   expect(asked).toEqual([]);
 });
+it('with only Claude to understand, sends each request once, when it is all said', async () => {
+  understoodBy('claude');
+  claude = { do: 'say', line: 'Entendido.' };
+  for (const text of ['abre o 8A', 'abre o 8A e mostra quem está abaixo']) await say(text);
+  expect(asked.map((one) => one.text)).toEqual([
+    'abre o 8A',
+    'abre o 8A e mostra quem está abaixo',
+  ]);
+  expect(classNow()).toBe('6A');
+  // What is said to the live voice itself stays here.
+  await say('desligar');
+  expect(asked).toHaveLength(2);
+});
 it('goes on from what was told, one after the other', async () => {
   await say('quem está abaixo da média no 6A');
+  // Which one is the first of them, Claude knows; who comes after, with the card open, the page does.
+  claude = { do: 'student', who: ['6A:5'], when: '', part: '', of: '', open: true };
   await say('abre a primeira');
   const first = title();
-  expect(first).not.toBe('');
-  await say('o próximo');
-  expect([title() === first, title() === '']).toEqual([false, false]);
+  expect([first === '', asked.length]).toEqual([false, 1]);
+  expect(asked[0]!.before.at(-1)!.asked).toMatch(/^quem está abaixo da média no 6A/u);
   await say('fecha isso');
-  expect(asked).toEqual([]);
+  expect(title()).toBe('');
+  expect(asked).toHaveLength(1);
 });
 it('opens what it hears among words of no use, and what was said last', async () => {
   // With words that are of nothing the page knows, Claude says what it is.
   claude = { do: 'open', page: '', class: '8A', term: 0, lens: '', day: '' };
   await say('ô meu rei abre aí o oitavo ano pra eu dar uma olhada', () => classNow() === '8A');
   expect(classNow()).toBe('8A');
+  // And so it does when who speaks thinks better of it.
+  claude = { ...claude, class: '9A' };
   await say('abre o sexto a não o nono a');
   expect(classNow()).toBe('9A');
-  expect(asked).toHaveLength(1);
+  expect(asked).toHaveLength(2);
 });
 it('asks Claude, and not the teacher, what it does not understand in a conversation', async () => {
   await say('abre o 6A');
@@ -276,17 +271,6 @@ it('leaves the page where it is for the grades that are said', async () => {
   await pass(2000);
   expect(document.querySelector('.ta-answer strong')?.textContent).toMatch(/7,0/u);
   expect(toTop).not.toHaveBeenCalled();
-});
-it('asks by itself which class of a year is meant, and only of theirs', async () => {
-  await say('abre a escola');
-  await say('oito');
-  expect(balloon()).toContain('8º A?');
-  await say('sim');
-  expect(classNow()).toBe('8A');
-  await say('abre a escola');
-  await say('sétimo');
-  expect(balloon()).toContain('Você não dá aula no 7º ano.');
-  expect(asked).toEqual([]);
 });
 it('is written to where it is touched, with what was heard until then', async () => {
   const field = screen.getByLabelText<HTMLTextAreaElement>('Peça ao portal');

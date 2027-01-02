@@ -32,7 +32,7 @@ import type {
   CloudOrderV1,
   CloudRequestV1,
 } from '../../shared/teachers/cloud-v1';
-import { openSchool } from '../../src/teachers/school';
+import { openSchool, understoodBy } from '../../src/teachers/school';
 
 // The robot is not drawn here: there is no 3D in the page of a test.
 vi.mock('../../src/teachers/home/robot/scene', () => ({
@@ -154,6 +154,7 @@ async function cloud(url: URL, options?: RequestInit): Promise<unknown> {
   if (has('robo')) {
     asked.push(body as CloudAskV1);
     const said = orders.shift();
+    if (said === null) return { state: 'away' };
     const more = mayGoOn && orders.length > 0;
     return { state: 'read', orders: said, more, isWhole: true, cost: 2000 };
   }
@@ -880,6 +881,23 @@ it('says how much there is, and takes "essa" and "a do sexto" for what was just 
   await say('deixa eu ver o terceiro trimestre');
   await screen.findByRole('dialog', { name: 'III TRIMESTRE.docx' });
   expect(asked).toHaveLength(1);
+});
+
+it('with only Claude to understand what is asked, does nothing of the files by itself', async () => {
+  understoodBy('claude');
+  orders.push([{ do: 'say', line: 'Está na lista.' }]);
+  await say('abre os recados');
+  await screen.findByText('Está na lista.');
+  expect(asked.map(({ text }) => text)).toEqual(['abre os recados']);
+  expect(document.querySelector('.nv-viewer')).toBeNull();
+  // Without an answer, it is done as before, and that is said.
+  orders.push(null!);
+  await say('exclui a lista');
+  await screen.findByText(/^A IA não respondeu agora\. Fiz só o que a página entende sozinha\./u);
+  await waitFor(() => expect(names()).not.toContain('Lista.docx'));
+  await say('desfaz');
+  await waitFor(() => expect(names()).toContain('Lista.docx'));
+  expect(asked).toHaveLength(2);
 });
 
 it('comes to the files from any other page', async () => {

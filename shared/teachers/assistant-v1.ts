@@ -20,6 +20,9 @@ export type AssistantModelV1 = keyof typeof ASSISTANT_MODELS_V1;
 /** Who writes down what is said to it: the browser's own maker, or Whisper on Cloudflare. */
 export const ASSISTANT_EARS_V1 = { browser: 'Navegador', cloudflare: 'Cloudflare' } as const;
 export type AssistantEarsV1 = keyof typeof ASSISTANT_EARS_V1;
+/** Who understands what is written or said (BN-DEC-226): first the page, for nothing, or only Claude. */
+export const ASSISTANT_WAYS_V1 = { both: 'Grátis + IA', claude: 'Só IA' } as const;
+export type AssistantWayV1 = keyof typeof ASSISTANT_WAYS_V1;
 /** The most the school writes to teach it, in letters. */
 export const LESSONS_MOST_V1 = 3000;
 

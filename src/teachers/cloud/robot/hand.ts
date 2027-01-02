@@ -16,6 +16,8 @@ export type FilesAnswer = {
   readonly isFailed?: boolean;
   /** The page shows it by itself: nothing else has to be said. */
   readonly isSeen?: boolean;
+  /** Why Claude, who was asked, said nothing: nothing was done. */
+  readonly unanswered?: 'over' | 'off' | 'away';
   /** Who understood it and, in millionths of a dollar, what it cost. */
   readonly by: 'page' | 'claude';
   readonly cost: number;
@@ -37,6 +39,8 @@ export type FilesHand = {
       isSpoken: boolean;
       /** Of what was already done of this same request, which went on. */
       isInstead: boolean;
+      /** The page understands nothing of it by itself (BN-DEC-226). */
+      isForClaude?: boolean;
       signal: AbortSignal;
       /** What is being done now, step after step. */
       onStep: (line: string) => void;

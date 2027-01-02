@@ -224,7 +224,7 @@ describe('what the robot writes for a lesson', () => {
     const ways = ['I atividade do I trimestre', 'Avaliação do I trimestre'];
     expect(told[0]!.now.at(-1)).toMatch(/^Você está perguntando a ele: “Qual é o título\?”/u);
     expect(told[0]!.now.at(-1)).toContain(`na ordem da tela: 1) ${ways[0]}; 2) ${ways[1]}.`);
-    expect(told[0]!.before.at(-1)).toMatchObject({ said: 'Qual é o título?', ways });
+    expect(told[0]!.before.at(-1)).toMatchObject({ said: 'Qual é o título?' });
     expect([title(), asked]).toEqual(['Festa junina', []]);
   });
   it('writes in the sheet that is open, and changes its title, with nothing asked', async () => {

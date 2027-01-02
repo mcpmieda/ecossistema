@@ -11,6 +11,7 @@ import type {
   AssistantActionV1,
   AssistantAnswerV1,
   AssistantRequestV1,
+  AssistantWayV1,
   SheetPieceV1,
 } from '../../shared/teachers/assistant-v1';
 import type { LessonAskV1 } from '../../shared/teachers/lesson-sheet-v1';
@@ -19,7 +20,7 @@ import { openSchool } from '../../src/teachers/school';
 
 /*
  * Conversations of two to four things said, each of which is only understood by what is on the page or was said before
- * (BN-DEC-219). Somebody who had never seen the code wrote them. Claude is given all there is to know, the page does what
+ * (BN-DEC-227). Somebody who had never seen the code wrote them. Claude is given all there is to know, the page does what
  * it says, and never asks anything by itself. What Claude understands of them is measured on the site.
  */
 vi.mock('../../src/teachers/home/robot/scene', () => ({
@@ -78,7 +79,9 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
   const change = body as TeachersPortalChangeV1 & { id: string };
   sent.push(change);
   return Response.json(
-    change.operation === 'marks' ? server.take(change) : { state: 'saved', booking: '7' },
+    change.operation === 'marks'
+      ? server.take(change)
+      : { state: 'saved', parts: {}, booking: '7' },
   );
 });
 
@@ -108,8 +111,10 @@ beforeEach(() => {
   localStorage.clear();
 });
 afterEach(cleanup);
-const open = (hash: string) => {
-  openSchool(invented());
+/** With "Grátis + IA" or "Só IA" in the Painel (BN-DEC-226). */
+const open = (hash: string, way: AssistantWayV1 = 'both') => {
+  const school = invented();
+  openSchool({ ...school, assistant: { ...school.assistant, way } });
   history.replaceState(null, '', `#${hash}`);
   render(<Portal now={NOW} onLeave={() => undefined} />);
 };
@@ -233,24 +238,27 @@ const button = async () => {
   await vi.waitFor(() => expect(balloon()).toMatch(/Qual é o título\?/u));
 };
 
-it('writes in the sheet that has only a title, and asks for none again', async () => {
-  open('notas');
-  await button();
-  const told = await say(
-    'Treino de junho',
-    does(writes({ of: 'activity', title: 'Treino de junho', empty: true })),
-  );
-  expect(told).toContain('Você está perguntando a ele: “Qual é o título?”');
-  expect([title(), wanted]).toEqual(['Treino de junho', []]);
-  questions = 3;
-  const text = 'Prepare uma atividade de geografia sobre vulcões para o 9 ano';
-  const seen = await say(text, does(writes({ of: 'activity', classes: ['9A'] })));
-  expect(seen).toContain('1. título: “Treino de junho”');
-  // Even as a new one, it goes in the one that was waiting for it.
-  expect(wanted).toMatchObject([{ text, sheet: [{ piece: { text: 'Treino de junho' } }] }]);
-  expect([title(), pieces().length]).toEqual(['Treino de junho', 3]);
-  expect(balloon()).not.toMatch(/\?/u);
-});
+it.each(['both', 'claude'] as const)(
+  'writes in the sheet that has only a title, and asks for none again: %s',
+  async (way) => {
+    open('notas', way);
+    await button();
+    const told = await say(
+      'Treino de junho',
+      does(writes({ of: 'activity', title: 'Treino de junho', empty: true })),
+    );
+    expect(told).toContain('Você está perguntando a ele: “Qual é o título?”');
+    expect([title(), wanted]).toEqual(['Treino de junho', []]);
+    questions = 3;
+    const text = 'Prepare uma atividade de geografia sobre vulcões para o 9 ano';
+    const seen = await say(text, does(writes({ of: 'activity', classes: ['9A'] })));
+    expect(seen).toContain('1. título: “Treino de junho”');
+    // Even as a new one, it goes in the one that was waiting for it.
+    expect(wanted).toMatchObject([{ text, sheet: [{ piece: { text: 'Treino de junho' } }] }]);
+    expect([title(), pieces().length]).toEqual(['Treino de junho', 3]);
+    expect(balloon()).not.toMatch(/\?/u);
+  },
+);
 it('has the titles of the school when none was said, and it is Claude who asks', async () => {
   open('notas');
   const ask = { do: 'ask', line: 'É a prova ou a atividade?', choices: ['A prova', 'A atividade'] };
