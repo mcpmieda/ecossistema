@@ -97,7 +97,7 @@ export type Question = {
   readonly own: readonly Line[] | null;
 };
 const OF_BEFORE = /^\W*(?:disponivel|fonte|acesso|adaptad[oa])\b/u;
-const isAnswer = ([, text, mark]: Line) => OF_QUESTION.test(mark ?? beside(text));
+export const isAnswer = ([, text, mark]: Line) => OF_QUESTION.test(mark ?? beside(text));
 /** Without where to answer, one more line is what it is about; more of them may be the text of the next ones. */
 function ownOf(lines: readonly Line[]): readonly Line[] | null {
   const last = lines.reduce((found, line, at) => (at > 0 && isAnswer(line) ? at : found), 0);
@@ -438,8 +438,8 @@ function dateIn(said: Said, lines: readonly Line[], thisYear: number): DocumentO
 
 const END =
   'n?o (?:fim|final)(?: d(?:a|o|esse|essa|ele|ela)(?: (?:prova|documento|arquivo|texto|pagina|folha|atividade|trabalho))?)?';
-const PUTS =
-  '(?:po[er]|ponha|bot[ae]r?|coloc[a-z]*|coloque|escrev[a-z]*|acrescent[a-z]*|adicion[a-z]*|inclu[a-z]*)';
+/** Only to be done: "botei" tells of what was. */
+const PUTS = String.raw`(?:po[er]|ponha|bot[ae]r?|colo(?:ca|que|car)|escrev(?:a|e|er)|(?:acrescent|adicion)(?:a|e|ar)|inclu(?:i|a|ir))\b`;
 const AT_END = [
   new RegExp(`^(?:l[ae] )?${PUTS} (?:a[io]?|la|tambem)? ?a?${END}:? ?(.+)$`, 'u'),
   new RegExp(`^a?${END},? ${PUTS}:? ?(.+)$`, 'u'),
@@ -488,7 +488,7 @@ function readQuestion({ plain }: Said, all: readonly Question[]): DocumentOrder 
 function takeQuestions({ plain }: Said, all: readonly Question[]): DocumentOrder | null {
   const words = TAKES.exec(plain);
   const gone = words && questionsIn((words[1] ?? words[2])!, all);
-  if (!gone || gone.some(({ own }) => !own)) return null;
+  if (!gone || gone.some((one) => !one.own || (one.at && !isApart(one, all)))) return null;
   return without(gone, all);
 }
 const numbersOf = (some: readonly Question[]) => some.map(({ number }) => number).join(' e ');
@@ -516,22 +516,27 @@ function without(gone: readonly Question[], all: readonly Question[]): DocumentO
   };
 }
 const THE = String.raw`(?:a )?(?:${QUESTIONS} ?)?(\S+)(?: (?:questao|pergunta))?`;
-/** "Passa a 3 para depois da 5", "põe a questão 2 no fim". */
+/** "Passa a 3 para depois da 5", "põe a questão 2 no fim"; "passei" and "você passou" tell of what was done. */
 const MOVES = whole(
   [
-    `(?:(?:pass|mov|coloc|bot|lev|jog|mud)[a-z]*|poe|por|ponha) ${THE} (?:de lugar )?`,
+    `(?:(?:pass|lev|mud|jog)(?:a|e|ar)|jogue|mov(?:a|e|er)|colo(?:ca|que|car)|bot(?:a|e|ar)|poe|por|ponha) ${THE} (?:de lugar )?`,
     any(
       `(?:(?:la )?(?:para|pra) )?(antes|depois) d${THE}`,
       '(?:para|pra|pro|no|ao) (?:o )?(fim|final|comeco|inicio)(?: da prova)?',
     ),
   ].join(''),
 );
-const TRADES = whole(`(?:troc|invert)[a-z]* ${THE} (?:com|e|pela) ${THE}(?: de lugar)?`);
+const TRADES = whole(
+  `(?:tro(?:ca|que|car)|invert(?:e|a|er)) ${THE} (?:com|e|pela) ${THE}(?: de lugar)?`,
+);
+/** What is over a question may be for it when nothing tells where the one before it ends. */
+const isApart = (one: Question, all: readonly Question[]) =>
+  one.own !== null && all[all.indexOf(one) - 1]?.own !== null;
 /** A question to another place, in a Word document: what is of it goes along. */
 function moveIn({ plain }: Said, all: readonly Question[]): DocumentOrder | null {
   const find = (word: string | undefined) => {
     const one = word ? questionIn(word, all) : null;
-    return one?.own && one.at ? { ...one, at: one.at, place: all.indexOf(one) } : null;
+    return one?.at && isApart(one, all) ? { ...one, at: one.at, place: all.indexOf(one) } : null;
   };
   const [, which, side, other, end] = MOVES.exec(plain) ?? [];
   const one = find(which);

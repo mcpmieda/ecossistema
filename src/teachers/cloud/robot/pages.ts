@@ -316,42 +316,61 @@ const mustStay = (paragraph: Element) =>
   );
 
 export type PageProblem = 'gone' | 'equation';
-/** The file with these paragraphs changed, or what does not let them be: one is not there, or it is an equation. */
-export async function editPages(
-  file: ArrayBuffer,
-  edits: readonly CloudEditV1[],
-): Promise<Blob | PageProblem> {
-  const isOfHead = edits.some(({ at }) => /^(?:head|foot)er/u.test(at));
-  const pages = [...(await pagesOf(file)), ...(isOfHead ? await pagesOf(file, HEADS) : [])];
-  const places = new Map(
+/** The paragraphs of a file by the places they have: '12', 'header1.2'. */
+export const placesOf = (pages: readonly Page[]): Map<string, Element> =>
+  new Map(
     pages.flatMap(({ paragraphs }, page) =>
-      paragraphs.map(
-        (paragraph, index) => [placeOf(pages, page, index), { paragraph, page }] as const,
-      ),
+      paragraphs.map((paragraph, index) => [placeOf(pages, page, index), paragraph] as const),
     ),
   );
-  if (!edits.every(({ at }) => places.has(at))) return 'gone';
-  const touched = new Set<number>();
+/** Whether it is a place at the top or at the foot of the pages. */
+export const isOfHead = (at: string) => /^(?:head|foot)er/u.test(at);
+/** Changes these paragraphs, or tells what does not let them be: one is not there, or it is an equation. Each new one is
+ * called by the one over it: '12+1' is the first under '12'. */
+export function writeIn(
+  places: Map<string, Element>,
+  edits: readonly CloudEditV1[],
+): PageProblem | null {
+  if (!edits.every(({ at }) => places.get(at)?.isConnected)) return 'gone';
   /** The last one put under each: the next goes under it. */
   const last = new Map<Element, Element>();
+  const counts = new Map<string, number>();
   const gone: Element[] = [];
-  const some = edits.flatMap((edit) => {
-    const { paragraph, page } = places.get(edit.at)!;
-    touched.add(page);
-    return bothOf(paragraph).map((one) => ({ ...edit, paragraph: one }));
-  });
-  for (const { paragraph, text, after } of some) {
-    if (after) last.set(paragraph, under(last.get(paragraph) ?? paragraph, text ?? ''));
-    else if (text === null) gone.push(paragraph);
-    else if (!rewrite(paragraph, text)) return 'equation';
+  for (const { at, text, after } of edits) {
+    const own = places.get(at)!;
+    if (after) counts.set(at, (counts.get(at) ?? 0) + 1);
+    for (const one of bothOf(own)) {
+      if (after) {
+        const next = under(last.get(one) ?? one, text ?? '');
+        last.set(one, next);
+        const name = `${at}+${counts.get(at)}`;
+        if (one === own && !places.has(name)) places.set(name, next);
+      } else if (text === null) gone.push(one);
+      else if (!rewrite(one, text)) return 'equation';
+    }
   }
   for (const paragraph of gone) {
     if (!mustStay(paragraph)) paragraph.remove();
     else if (!rewrite(paragraph, '')) return 'equation';
   }
-  return withPages(
-    file,
-    [...touched].map((page) => pages[page]!),
+  return null;
+}
+/** The file with these paragraphs changed. */
+export async function editPages(
+  file: ArrayBuffer,
+  edits: readonly CloudEditV1[],
+): Promise<Blob | PageProblem> {
+  const heads = edits.some(({ at }) => isOfHead(at)) ? await pagesOf(file, HEADS) : [];
+  const pages = [...(await pagesOf(file)), ...heads];
+  const places = placesOf(pages);
+  const changed = new Set(edits.map(({ at }) => places.get(at)?.ownerDocument));
+  const problem = writeIn(places, edits);
+  return (
+    problem ??
+    withPages(
+      file,
+      pages.filter(({ xml }) => changed.has(xml)),
+    )
   );
 }
 /** The file with these of its pages as they are now, and without some of its parts. */

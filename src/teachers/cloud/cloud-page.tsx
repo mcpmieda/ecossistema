@@ -23,7 +23,7 @@ import {
   under,
   WHY,
 } from './cloud-server';
-import { withoutStudent } from './copies';
+import { NAME_IS_OUT, withoutStudent } from './copies';
 import { Empty } from './empty';
 import { Things, ThingsSkeleton, type Look } from './files';
 import { FolderBar, Found, NothingHere } from './folder-view';
@@ -662,11 +662,14 @@ export function CloudPage({
             const { name } = viewed.item;
             try {
               const file = await readContent(viewed.trail, 'file');
-              const body = (await withoutStudent(viewed.item, file)) ?? new Blob([file]);
+              const clean = await withoutStudent(viewed.item, file);
+              const body = clean ?? new Blob([file]);
               const item = await sendFile(TOP, { name, body, clash: 'rename' });
               toEdit.current = item.id;
               setViewed({ trail: trailOf(TOP, item), item });
-              doing.setDone({ line: `${item.name}: cópia em Meus arquivos.` });
+              doing.setDone({
+                line: `${item.name}: cópia em Meus arquivos.${clean ? NAME_IS_OUT : ''}`,
+              });
               void read();
             } catch (cause) {
               doing.tellWhy(cause);

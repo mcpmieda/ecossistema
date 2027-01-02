@@ -33,7 +33,7 @@ import { canEditHere, type Paper } from '../editor/paper';
 import { personText, sizeText, whenText } from '../kinds';
 import { NEW_FILES } from '../new-files';
 import { bringFolder } from '../use-cloud';
-import { toldOf } from './arranging';
+import { arrangedIn, toldOf } from './arranging';
 import type { FilesAnswer } from './hand';
 import type { Way } from '../past';
 import { beginsWith } from './in-document';
@@ -124,6 +124,11 @@ const backFrom = (some: readonly Thing[], now: CloudTrailV1): Way[] =>
 const toBin = (...items: readonly CloudTrailV1[]): Way => ({
   change: { operation: 'drop', items },
 });
+/** What stayed of what was over a question that went out. */
+function leftLine(left: readonly string[], textAt: (at: string) => string): string {
+  const text = left.map(textAt).find((one) => one.trim());
+  return `Ficou na folha o que estava antes: ${text ? `“${beginsWith(text)}”` : 'uma figura'}.`;
+}
 /** To whom it was just sent: each of them is taken back by its own number. */
 async function sendingsOf(item: string, to: readonly string[]): Promise<Way[]> {
   const { sent } = await readShared();
@@ -296,7 +301,7 @@ export function stepsFor(about: About) {
   /** More than the words of a Word document: the questions of an exam, its heading, its figures. It is done on the document
    * itself, one after the other when there are several. */
   async function arrange(
-    { n, orders, ends, line }: Order<'arrange'>,
+    { n, edits, orders, ends, line }: Order<'arrange'>,
     thing: Thing,
     seen: Seen,
   ): Promise<Step> {
@@ -311,23 +316,32 @@ export function stepsFor(about: About) {
       kind: 'change',
       line: said,
       work: async () => {
-        const made = await paper.shape(orders, ends);
+        const made = await paper.shape({ edits, orders, ends });
         if (!made) return { line: 'A numeração já está certa.', isNothing: true };
         const { left } = made.changed;
         return {
           line: toldOf(orders, said, made.changed),
           undone: `${item.name} voltou ao que era`,
           ways: [{ text: made.was }],
-          ...(left.length && { asks: asksOf(n, left, paper, seen) }),
+          ...(left.length && { asks: () => asksOf(n, left, paper, seen) }),
         };
       },
     };
   }
   /** What was over what went out may be of no other question: that only the teacher knows. */
-  function asksOf(n: number, left: readonly string[], paper: Paper, seen: Seen): Done['asks'] {
+  function asksOf(
+    n: number,
+    left: readonly string[],
+    paper: Paper,
+    seen: Seen,
+  ): Pick<FilesAnswer, 'line' | 'ways'> {
+    const { version } = paper.item;
     about.expect((words) => {
       const line = 'Tirei também o que estava antes dela';
       const order = { do: 'arrange', n, orders: [{ do: 'clear', lines: left }], ends: [], line };
+      // Undone, or changed since then, those lines are others.
+      const isSame = now.current.open === paper && paper.item.version === version;
+      if (!isSame || paper.isPending) return null;
       if (IS_YES.test(words.trim())) return { order: order as Order<'arrange'>, seen };
       return IS_NO.test(words.trim())
         ? { order: { do: 'say', line: 'Ficou como está.' }, seen }
@@ -337,10 +351,8 @@ export function stepsFor(about: About) {
       label,
       act: async () => (await about.choose(answer)) ?? NOT_NOW,
     });
-    const text = left.map(paper.textAt).find((one) => one.trim());
-    const what = text ? `“${beginsWith(text)}”` : 'uma figura';
     return {
-      line: `Ficou na folha o que estava antes: ${what}. Tiro também?`,
+      line: `${leftLine(left, paper.textAt)} Tiro também?`,
       ways: [way('Tirar também', 'sim'), way('Deixar', 'não')],
     };
   }
@@ -385,7 +397,8 @@ export function stepsFor(about: About) {
     };
   }
   /** The same file, with what was changed in it, beside it. */
-  function saveAs({ n, name }: Order<'save-as'>, { item, from }: Thing, seen: Seen): Step {
+  function saveAs(order: Order<'save-as'>, { item, from }: Thing, seen: Seen): Step {
+    const { name, as } = order;
     if (item.kind !== 'file') return stop('Isso eu só faço com um arquivo.');
     if (!name.trim()) {
       about.expect((words) => {
@@ -394,7 +407,7 @@ export function stepsFor(about: About) {
           /^(?:pode ser|com o nome(?: de)?|o nome (?:é|vai ser)|chama(?:r)?(?: de)?) /iu,
           '',
         );
-        return wordsOf(said).length <= 8 ? { order: { do: 'save-as', n, name: said }, seen } : null;
+        return wordsOf(said).length <= 8 ? { order: { ...order, name: said }, seen } : null;
       });
       return { kind: 'stop', line: 'Com que nome?' };
     }
@@ -406,16 +419,25 @@ export function stepsFor(about: About) {
       line: `Salvar uma cópia com o nome ${whole}`,
       work: async () => {
         const { open } = now.current;
-        const paper = open?.item.id === item.id && open.isPending ? open : null;
-        const file = paper
-          ? await (await paper.made()).arrayBuffer()
-          : await readContent(under(from, item.id), 'file');
+        const paper = open?.item.id === item.id && (as || open.isPending) ? open : null;
+        const was = paper ? null : await readContent(under(from, item.id), 'file');
+        const changed = as && (paper ? await paper.arranged(as) : await arrangedIn(was!, as));
+        const file =
+          was && !changed ? was : await (changed?.file ?? (await paper!.made())).arrayBuffer();
         const clean = await withoutStudent(item, file);
         // What was changed is in the new one, and the first stays as it was.
         const made = await puts(from, whole, clean ?? new Blob([file]), 'salvo');
         paper?.drop();
         const { item: _, line, ...done } = made;
-        return { ...done, line: clean ? `${line} Nela, o nome do aluno saiu.` : line };
+        const told = [
+          line,
+          changed &&
+            toldOf(as.orders, withoutEnd(as.line || 'Mudei o que você pediu', '. '), changed),
+          changed?.left.length && 'Ficou na folha o que estava antes dela.',
+          changed && `${item.name} ficou como estava.`,
+          clean && 'Nela, o nome do aluno saiu.',
+        ];
+        return { ...done, line: told.filter(Boolean).join(' ') };
       },
     };
   }

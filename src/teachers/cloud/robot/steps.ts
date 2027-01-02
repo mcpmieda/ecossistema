@@ -30,8 +30,8 @@ export type Seen = {
 export type Done = Made & {
   /** It was not needed. */
   readonly isNothing?: boolean;
-  /** What only the teacher knows of what was done, asked once all of the request is. */
-  readonly asks?: Pick<FilesAnswer, 'line' | 'ways'>;
+  /** What only the teacher knows of what was done: it is asked once all of the request is. */
+  readonly asks?: () => Pick<FilesAnswer, 'line' | 'ways'>;
 };
 export type Step =
   /** Tells why not, or asks for more: the request ends there. */
@@ -184,7 +184,7 @@ class Run {
       if (now.isNothing) return null;
       this.past = tools.keeps(now, this.past);
       this.mayGoBack ||= now.ways !== undefined;
-      this.asked = now.asks;
+      this.asked = now.asks ?? this.asked;
       return null;
     } catch (cause) {
       return this.stopped(tools.whyOf(cause), line);
@@ -238,7 +238,7 @@ class Run {
     const isSeen = this.isSeen && !said;
     return { line: said || 'Pronto.', by, cost, ...(isSeen && { isSeen }), ...more };
   }
-  private finish(more: Partial<FilesAnswer> = this.asked ?? {}): FilesAnswer {
+  private finish(more: Partial<FilesAnswer> = this.asked?.() ?? {}): FilesAnswer {
     const undo = this.mayGoBack ? this.past : undefined;
     return this.ended({ ...more, ...(undo && { undo }) });
   }

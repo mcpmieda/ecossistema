@@ -184,7 +184,7 @@ const FILE = z
   .object({
     name: words(400),
     isCells: z.boolean(),
-    lines: z.array(z.tuple([words(200), words(CLOUD_TEXT_V1), words(200).optional()])).max(LINES),
+    lines: z.array(z.tuple([words(200), words(CLOUD_TEXT_V1), words(2000).optional()])).max(LINES),
     isCut: z.boolean(),
     isPart: z.boolean().optional(),
   })

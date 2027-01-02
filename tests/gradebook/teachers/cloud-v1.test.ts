@@ -585,6 +585,15 @@ describe('what a teacher changes', () => {
     expect((await show(IS.helena, exam)).status).toBe(200);
     expect(drive.things.size).toBe(before + 2);
 
+    // When it arrives, and only the answer does not.
+    const sends = drive.sendPart.bind(drive);
+    vi.spyOn(drive, 'sendPart').mockImplementationOnce(async (...part) => {
+      await sends(...part);
+      throw new GraphError(503, 'x');
+    });
+    expect((await show(IS.helena, exam)).status).toBe(503);
+    expect(drive.things.size).toBe(before + 2);
+
     // What one that was cut short left there goes with the next.
     const place = [...drive.things.values()].find(({ name }) => name === 'PARA MOSTRAR')!;
     drive.add(place.id, 'OUTRA.docx', { bytes: text('x'), changedAt: '2027-01-01T00:00:00Z' });

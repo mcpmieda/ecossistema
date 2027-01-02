@@ -20,8 +20,8 @@ import { CloudRefusedV1, followOneV1 } from './trail-v1';
 /** Beside the bins of the teachers, and of none of them. */
 const PLACE = 'PARA MOSTRAR';
 const PDF_BYTES = 40 * 1024 * 1024;
-/** What a request that was cut short left there. */
-const OLD_MS = 5 * 60_000;
+/** No request lives this long: what is older was left there by one that was cut short. */
+const OLD_MS = 60_000;
 /** Somebody else is seeing the same file now: two copies of it are never there at once. */
 const WAITS_MS = [1_500, 3_000, 6_000];
 
@@ -50,7 +50,12 @@ async function putV1(
     const sent =
       'reason' in opened
         ? ({ done: false, reason: opened.reason } as const)
-        : await drive.sendPart(opened.to, 0, bytes.length, bytes);
+        : await drive.sendPart(opened.to, 0, bytes.length, bytes).catch(async (cause) => {
+            // It may have arrived, and only the answer not.
+            const there = await drive.named(into, name).catch(() => null);
+            if (there) await eraseV1(drive, [there]).catch(() => undefined);
+            throw cause;
+          });
     if (sent?.done && sent.item) return sent.item;
     const reason = sent && !sent.done ? sent.reason : 'away';
     if (reason !== 'taken') throw new CloudRefusedV1(reason);

@@ -1,12 +1,35 @@
-import type { CloudOrderV1, WordOrderV1 } from '../../../../shared/teachers/cloud-v1';
-import type { Line } from './pages';
-import type { Changed, examOfWord } from './word';
+import type { CloudEditV1, CloudOrderV1, WordOrderV1 } from '../../../../shared/teachers/cloud-v1';
+import { CANNOT, NotReadable } from './words';
+import type { Changed } from './word';
 
 /*
  * What is done to a Word document beyond its words, as the robot asks for it and tells it.
  */
-const list = (all: readonly (string | number)[]) =>
-  new Intl.ListFormat('pt-BR').format(all.map(String));
+type Order<Do extends CloudOrderV1['do']> = Extract<CloudOrderV1, { do: Do }>;
+export type Arranged = Pick<Order<'arrange'>, 'edits' | 'orders' | 'ends'>;
+/** The file with all of it done, after what was changed `before` and is not in it yet; or why not. */
+export async function arrangedIn(
+  file: ArrayBuffer,
+  { edits = [], orders, ends }: Arranged,
+  before: readonly CloudEditV1[] = [],
+): Promise<Changed> {
+  const { changeWord } = await import('./word');
+  const writes = [before, edits]
+    .filter((some) => some.length > 0)
+    .map((some) => ({ do: 'write', edits: some }) as const);
+  const changed = await changeWord(file, [...writes, ...orders], ends);
+  if (typeof changed !== 'string') return changed;
+  throw new NotReadable(orders.every((one) => one.do === 'head') ? CANNOT.head : CANNOT[changed]);
+}
+/** They were one after the other already. */
+export const isAsItWas = ({ edits, orders }: Arranged, { numbers, notices, total }: Changed) =>
+  !edits?.length &&
+  orders.every((one) => one.do === 'number') &&
+  !numbers.length &&
+  !notices &&
+  !total;
+
+const list = (all: readonly string[]) => new Intl.ListFormat('pt-BR').format(all);
 /** What came along with what was asked for: the numbers, what is said of them and how much it is worth. */
 export function toldOf(
   orders: readonly WordOrderV1[],
@@ -30,55 +53,36 @@ export function toldOf(
     .filter(Boolean)
     .join(' ');
 }
-/** The questions and the figures of a Word document. */
-export type Exam = Awaited<ReturnType<typeof examOfWord>>;
-/** The lines with the figures among them, for each to be called by its number: it is told before the words of its line, as
- * a number that Word draws, or in a line of its own, that has no place. */
-export function withFigures(lines: readonly Line[], { figures, questions }: Exam): Line[] {
-  const marks = figures.map(({ figure, at, question, wide, tall }) => {
-    const number = questions.find((one) => one.at === question)?.number;
-    const of = number === undefined ? '' : ` da questão ${number}`;
-    return { at, mark: `figura ${figure}${of}, ${wide}x${tall} mm` };
-  });
-  const places = new Set(lines.map(([at]) => at));
-  const next = lines.map(([at, text, mark]): Line => {
-    const all = [mark, ...marks.filter((one) => one.at === at).map((one) => one.mark)];
-    const told = all.filter(Boolean).join('; ');
-    return told ? [at, text, told] : [at, text];
-  });
-  for (const { at, mark } of [...marks].reverse()) {
-    if (places.has(at)) continue;
-    const after = lines.findIndex(([place]) => Number(place) > Number(at));
-    next.splice(after < 0 ? lines.length : after, 0, ['', '', mark]);
-  }
-  return next;
+
+/** All that is asked of one file, done at once: the places of all of it are of the file as it was read, and what is more
+ * than words gives others to the lines. */
+function together(all: readonly (Order<'write'> | Order<'arrange'>)[]): Order<'arrange'> {
+  const some = all.flatMap((one) => (one.do === 'arrange' ? [one] : []));
+  return {
+    do: 'arrange',
+    n: all[0]!.n,
+    edits: all.flatMap((one) => one.edits ?? []),
+    orders: some.flatMap((one) => one.orders),
+    ends: some.flatMap((one) => one.ends),
+    line: all
+      .map(({ line }) => line.trim())
+      .filter(Boolean)
+      .join(' '),
+  };
 }
-type Arranged = Extract<CloudOrderV1, { do: 'arrange' }>;
-/** In the turn they can be done: the places of all of them are of the file as it was read, and what is more than words
- * gives others to the lines. It comes after what is written in the same file, and all at once. */
+/** In the turn they can be done. What is saved with another name after it is the one that has the change. */
 export function inTurn(orders: readonly CloudOrderV1[]): CloudOrderV1[] {
-  const arranged = (n: number) =>
-    orders.filter((one): one is Arranged => one.do === 'arrange' && one.n === n);
-  const lastOf = (n: number) =>
-    orders
-      .map((one) => (one.do === 'write' || one.do === 'arrange') && one.n === n)
-      .lastIndexOf(true);
   return orders.flatMap((order, at): CloudOrderV1[] => {
-    if (order.do !== 'write' && order.do !== 'arrange') return [order];
-    const all = at === lastOf(order.n) ? arranged(order.n) : [];
-    const own = order.do === 'write' ? [order] : [];
-    if (!all.length) return own;
-    return [
-      ...own,
-      {
-        ...all[0]!,
-        orders: all.flatMap((one) => one.orders),
-        ends: all.flatMap((one) => one.ends),
-        line: all
-          .map(({ line }) => line.trim())
-          .filter(Boolean)
-          .join(' '),
-      },
-    ];
+    if (order.do !== 'write' && order.do !== 'arrange' && order.do !== 'save-as') return [order];
+    const isOfIt = (one: CloudOrderV1): one is Order<'write'> | Order<'arrange'> =>
+      (one.do === 'write' || one.do === 'arrange') && one.n === order.n;
+    const all = orders.filter(isOfIt);
+    if (!all.some((one) => one.do === 'arrange')) return [order];
+    const last = orders.map(isOfIt).lastIndexOf(true);
+    const saved = orders.findIndex(
+      (one, index) => index > last && one.do === 'save-as' && one.n === order.n,
+    );
+    if (order.do === 'save-as') return at === saved ? [{ ...order, as: together(all) }] : [order];
+    return at === last && saved < 0 ? [together(all)] : [];
   });
 }

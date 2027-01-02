@@ -4,7 +4,6 @@ import {
   type CloudEditV1,
   type CloudItemV1,
   type CloudTrailV1,
-  type WordOrderV1,
 } from '../../../../shared/teachers/cloud-v1';
 import {
   above,
@@ -18,11 +17,11 @@ import {
   writeOver,
 } from '../cloud-server';
 import { endOf } from '../kinds';
-import { withFigures, type Exam } from '../robot/arranging';
+import { arrangedIn, isAsItWas, type Arranged } from '../robot/arranging';
 import { questionsOfExam, type Question } from '../robot/in-document';
 import type { Line } from '../robot/pages';
 import { linesOfText, plainTextOf } from '../robot/plain-text';
-import type { Changed } from '../robot/word';
+import type { Changed, Exam } from '../robot/word';
 import {
   CANNOT,
   canWrite,
@@ -81,9 +80,6 @@ async function read(item: CloudItemV1, bytes: ArrayBuffer): Promise<Written> {
   if (!plain) throw new NotReadable(ONLY_ITS_OWN);
   return { kind: 'text', lines: linesOfText(plain.text) };
 }
-/** All that has a place in it, the top and the foot of the pages first: what is last is the end of the document. */
-const allOf = (written: Exclude<Written, { kind: 'cells' }>): readonly Line[] =>
-  written.kind === 'pages' ? [...written.heads, ...written.lines] : written.lines;
 const cellOf = (sheets: readonly Sheet[], at: string) => {
   const cut = at.lastIndexOf('!');
   const sheet = sheets.find(({ name }) => name === at.slice(0, cut));
@@ -92,7 +88,10 @@ const cellOf = (sheets: readonly Sheet[], at: string) => {
 /** What is written in that place, and undefined when there is no such place. */
 const wasAt = (written: Written | null, at: string): string | undefined => {
   if (!written) return undefined;
-  if (written.kind !== 'cells') return allOf(written).find(([place]) => place === at)?.[1];
+  if (written.kind !== 'cells') {
+    const heads = written.kind === 'pages' ? written.heads : [];
+    return [...written.lines, ...heads].find(([place]) => place === at)?.[1];
+  }
   const { sheet, cell } = cellOf(written.sheets, at);
   return sheet && (cell?.text ?? '');
 };
@@ -103,21 +102,22 @@ const editsOf = (edits: Edits, written: Written): CloudEditV1[] =>
   ]);
 /** A line that is new and was not saved is called by the one over it: '12+1'. */
 const ADDED = /^(.+)\+(\d+)$/u;
-/** All there is in it by now, with what was changed: what has nothing in it is left out. */
+/** Some lines with what was changed in them: what has nothing in it is left out. */
+const withThem = (lines: readonly Line[], edits: Edits): Line[] =>
+  lines
+    .flatMap((one): Line[] => {
+      const [at, , ...mark] = one;
+      const edit = edits.get(at);
+      if (!edit) return [one];
+      return [
+        ...(edit.text === null ? [] : [[at, edit.text, ...mark] as const]),
+        ...edit.below.map((one, index) => [`${at}+${index + 1}`, one] as const),
+      ];
+    })
+    .filter(([, line]) => line.trim());
+/** All there is in it by now, without what is at the top and at the foot of its pages. */
 export function linesNow(written: Written, edits: Edits): Line[] {
-  const now = (one: Line): Line[] => {
-    const [at, , ...mark] = one;
-    const edit = edits.get(at);
-    if (!edit) return [one];
-    return [
-      ...(edit.text === null ? [] : [[at, edit.text, ...mark] as const]),
-      ...edit.below.map((one, index) => [`${at}+${index + 1}`, one] as const),
-    ];
-  };
-  if (written.kind !== 'cells')
-    return allOf(written)
-      .flatMap(now)
-      .filter(([, line]) => line.trim());
+  if (written.kind !== 'cells') return withThem(written.lines, edits);
   return written.sheets.flatMap(({ name, cells }) => {
     const places = new Set([...cells.keys()].map((cell) => `${name}!${cell}`));
     for (const at of edits.keys()) if (at.startsWith(`${name}!`)) places.add(at);
@@ -170,58 +170,12 @@ export function withEdits(
 const isFormulaAt = (written: Written, at: string) =>
   written.kind === 'cells' && cellOf(written.sheets, at).cell?.isFormula === true;
 
+const STALE = 'O arquivo foi salvo enquanto eu pensava. Peça de novo';
 const NONE: Edits = new Map();
 /** A larger one is only brought when it is to be changed: a phone may be out of its own network. */
 const SOON_BYTES = 4 * 1024 * 1024;
-/** A document with what was changed in it and not saved. */
-type Now = {
-  readonly written: Written;
-  readonly edits: Edits;
-  readonly file: ArrayBuffer | null;
-  /** As they are told to Claude: with the figures among them. */
-  readonly lines: readonly Line[];
-  /** Of a Word document. */
-  readonly questions?: readonly Question[];
-  /** Where a line that is called so here is in the file: with a new one over it, or one less, it is in another place. */
-  readonly placeOf: (at: string) => string;
-};
-/** What begins the place of a line with nothing written in it, which has no name here. */
-const UNCALLED = '=';
-/** As it is with what was changed: what is in the file by then, by the places the lines have here. */
-function nowOf(written: Written, edits: Edits, file: ArrayBuffer, next: Written): Now {
-  const [here, there] = [linesNow(written, edits), linesNow(next, NONE)];
-  if (next.kind !== 'pages' || !next.exam)
-    return { written, edits, file, lines: here, placeOf: same };
-  if (here.length !== there.length)
-    throw new NotReadable('Há mudança por salvar. Salve e peça de novo');
-  const to = new Map(here.map(([at], index) => [at, there[index]![0]]));
-  const from = new Map([...to].map(([at, place]) => [place, at]));
-  const called = ([at, ...line]: Line): Line => [at && (from.get(at) ?? UNCALLED + at), ...line];
-  const { questions } = next.exam;
-  return {
-    written,
-    edits,
-    file,
-    lines: [...next.heads, ...withFigures(next.lines, next.exam)].map(called),
-    questions: questionsOfExam(
-      questions.map((one) => ({
-        ...one,
-        at: called([one.at, ''])[0],
-        lines: one.lines.map(called),
-      })),
-    ),
-    placeOf: (at) => (at.startsWith(UNCALLED) ? at.slice(1) : (to.get(at) ?? at)),
-  };
-}
-const PLACES = new Set(['questions', 'question', 'of', 'lines', 'at']);
-const same = (at: string) => at;
-const withPlaces = (order: WordOrderV1, placeOf: Now['placeOf']): WordOrderV1 =>
-  Object.fromEntries(
-    Object.entries(order).map(([name, value]: [string, string | readonly string[]]) => {
-      if (!PLACES.has(name)) return [name, value];
-      return [name, typeof value === 'string' ? placeOf(value) : value.map(placeOf)];
-    }),
-  ) as WordOrderV1;
+/** A Word document with what was changed in it and not saved. */
+type Now = { readonly written: Written; readonly edits: Edits; readonly exam: Exam | null };
 /** What changes in the page because of a document. */
 type Around = {
   /** It is drawn again. */
@@ -258,8 +212,9 @@ export class Paper {
   private told: Edits = NONE;
   private timer = 0;
   private now: Now | null = null;
-  /** Somebody is thinking of what is in it. */
-  private isHeld = false;
+  /** How many are thinking of what is in it, and whether its lines went to other places meanwhile. */
+  private held = 0;
+  private isStale = false;
 
   constructor(
     public trail: CloudTrailV1,
@@ -368,30 +323,46 @@ export class Paper {
     return linesNow(await this.words(), this.edits);
   };
   /** What there is in it for Claude and, of a Word document, its questions. */
-  reads = async (): Promise<Pick<Now, 'lines' | 'questions'>> => this.asItIs();
-  private async asItIs(): Promise<Now> {
+  reads = async (): Promise<{ lines: readonly Line[]; questions?: readonly Question[] }> => {
     await this.saving;
+    this.isStale = false;
+    const { written, edits, exam } = await this.asItIs();
+    if (!exam || written.kind !== 'pages') return { lines: linesNow(written, edits) };
+    return {
+      lines: [...withThem(written.heads, edits), ...exam.lines],
+      questions: questionsOfExam(exam.questions),
+    };
+  };
+  private async asItIs(): Promise<Now> {
     const written = await this.words();
     const { edits, now } = this;
     if (now?.written === written && now.edits === edits) return now;
-    const isExam = written.kind === 'pages' && written.exam !== null;
-    const file = isExam && edits.size ? await (await this.made()).arrayBuffer() : this.bytes;
-    const next = isExam && edits.size ? await read(this.item, file!) : written;
-    this.now = nowOf(written, edits, file!, next);
+    const was = written.kind === 'pages' ? written.exam : null;
+    const { examOfWord } = await import('../robot/word');
+    const exam = was && edits.size ? await examOfWord(this.bytes!, editsOf(edits, written)) : was;
+    // What cannot be changed so is told when it is to be saved.
+    this.now = { written, edits, exam: exam ?? was };
     return this.now;
   }
   /** The questions of a Word document, when they were read already. */
   get questions(): readonly Question[] | undefined {
     const { now, written } = this;
-    if (now?.written === written && now?.edits === this.edits) return now?.questions;
-    return written?.kind === 'pages' && written.exam
-      ? questionsOfExam(written.exam.questions)
-      : undefined;
+    const isNow = now?.written === written && now?.edits === this.edits;
+    const exam = isNow ? now?.exam : written?.kind === 'pages' && written.exam;
+    return exam ? questionsOfExam(exam.questions) : undefined;
   }
-  /** While it is, nothing is saved by itself: the lines would be in other places when the answer comes. */
+  /** While somebody thinks of what is in it, nothing is saved by itself: the lines would be in other places when the
+   * answer comes. The teacher may still save it, or leave: what is thought of by then is of no use. */
   holds = (isHeld: boolean): void => {
-    this.isHeld = isHeld;
+    this.held += isHeld ? 1 : -1;
+    if (!this.held) this.isStale = false;
   };
+  /** One after the other: what is done goes on from what the one before it left. */
+  private queued<Made>(work: () => Promise<Made>): Promise<Made> {
+    const made = this.saving.then(work);
+    this.saving = made.catch(() => undefined);
+    return made;
+  }
   /** What the hand wrote in a place. */
   edit = (at: string, next: Edit): void => {
     const some = new Map(this.edits);
@@ -401,9 +372,11 @@ export class Paper {
   };
   /** Some changes at once, seen on the page and then saved by themselves; how it was before them, or null when none of
    * them changes something. */
-  changes = async (some: readonly CloudEditV1[]): Promise<TextWas | null> => {
-    await this.saving;
+  changes = (some: readonly CloudEditV1[]): Promise<TextWas | null> =>
+    this.queued(() => this.changesNow(some));
+  private async changesNow(some: readonly CloudEditV1[]): Promise<TextWas | null> {
     const written = await this.words();
+    if (this.isStale) throw new NotReadable(STALE);
     const before = this.edits;
     const edits = withEdits(written, before, some);
     if (typeof edits === 'string') throw new NotReadable(edits);
@@ -419,42 +392,45 @@ export class Paper {
     this.put({ edits });
     this.saveSoon();
     return { at: this.trail, item: this.item, edits: [...before] };
+  }
+  /** The file with more than words changed in it, and not saved: a question with its figure, the heading, a table. */
+  arranged = async (what: Arranged): Promise<Changed> => {
+    const written = await this.words();
+    if (this.isStale) throw new NotReadable(STALE);
+    return arrangedIn(this.bytes!, what, editsOf(this.edits, written));
   };
-  /** More than what is written: a question with its figure, the heading, a table. It is saved at once, for the pages to
-   * come as they are by then; null when there was nothing to change. */
-  shape = async (
-    orders: readonly WordOrderV1[],
-    ends: readonly { readonly first: string; readonly last: string }[] = [],
-  ): Promise<{ readonly changed: Changed; readonly was: TextWas } | null> => {
-    const { file, questions = [], placeOf } = await this.asItIs();
-    const { changeWord } = await import('../robot/word');
-    const changed = await changeWord(
-      file!,
-      orders.map((one) => withPlaces(one, placeOf)),
-      ends.map(({ first, last }) => ({ first: placeOf(first), last: placeOf(last) })),
-    );
-    if (typeof changed === 'string') throw new NotReadable(whyNotShaped(orders, changed));
-    if (isAsItWas(orders, changed)) return null;
-    const { trail, item, edits } = this;
-    const taken = new Set(orders.flatMap((one) => (one.do === 'take' ? one.questions : [])));
-    const gone = questions
-      .filter(({ lines }) => lines.some(([at]) => taken.has(at)))
-      .flatMap(({ lines }) => lines.map(([at]) => [at, { text: null, below: [] }] as const));
-    this.isOpen = true;
-    this.rests();
-    const work = this.writes(true, async () => changed.file, new Map([...edits, ...gone]));
-    this.saving = work.catch(() => undefined);
-    const saved = await work;
-    return { changed, was: { at: trail, item, edits: [...edits], saved } };
-  };
+  /** The same, saved at once, for the pages to come as they are by then; null when there was nothing to change. */
+  shape = (what: Arranged): Promise<{ readonly changed: Changed; readonly was: TextWas } | null> =>
+    this.queued(async () => {
+      // Nothing is touched from here on.
+      this.isSaving = true;
+      this.around?.onChange();
+      try {
+        const changed = await this.arranged(what);
+        if (isAsItWas(what, changed)) return null;
+        const { trail, item, edits } = this;
+        const { exam } = await this.asItIs();
+        const taken = new Set(
+          what.orders.flatMap((one) => (one.do === 'take' ? one.questions : [])),
+        );
+        const gone = (exam?.questions ?? [])
+          .filter(({ lines }) => lines.some(([at]) => taken.has(at)))
+          .flatMap(({ lines }) => lines.map(([at]) => [at, { text: null, below: [] }] as const));
+        this.isOpen = true;
+        this.rests();
+        const shown = new Map([...edits, ...gone]);
+        const saved = await this.writes(true, async () => changed.file, shown);
+        return { changed, was: { at: trail, item, edits: [...edits], saved } };
+      } finally {
+        this.isSaving = false;
+        this.around?.onChange();
+      }
+    });
   /** With nothing else asked for a moment: what is asked meanwhile does not wait for the school. */
   private saveSoon(): void {
     clearTimeout(this.timer);
     this.isSoon = true;
-    this.timer = window.setTimeout(
-      () => (this.isHeld ? this.saveSoon() : this.saveNow()),
-      SAVES_MS,
-    );
+    this.timer = window.setTimeout(() => (this.held ? this.saveSoon() : this.saveNow()), SAVES_MS);
   }
   /** What was to be saved by itself goes now. Why not, when it could not, is on the page. */
   saveNow = (): void => {
@@ -499,15 +475,13 @@ export class Paper {
     return editWords(this.item, this.bytes!, editsOf(this.edits, written));
   };
   /** Saves what was changed over the file; whether there was something. How to go back on it is written down. */
-  save = async (isRobot = false): Promise<boolean> => {
-    await this.saving;
-    this.rests();
-    if (!this.isPending) return false;
-    const work = this.writes(isRobot);
-    this.saving = work.catch(() => undefined);
-    await work;
-    return true;
-  };
+  save = (isRobot = false): Promise<boolean> =>
+    this.queued(async () => {
+      this.rests();
+      if (!this.isPending) return false;
+      await this.writes(isRobot);
+      return true;
+    });
   /** `shown`: what is seen on the pages of before until the new ones come. */
   private async writes(
     isRobot: boolean,
@@ -545,6 +519,8 @@ export class Paper {
       this.told = NONE;
       this.isSaving = false;
       this.times += 1;
+      const hasMoved = [...edits.values()].some(({ text, below }) => text === null || below.length);
+      if (this.held && (shown || hasMoved)) this.isStale = true;
       if (shown) {
         this.turn += 1;
         this.sight = firstNew(before, written);
@@ -555,7 +531,9 @@ export class Paper {
     } catch (cause) {
       this.isSaving = false;
       const reason = cause instanceof CloudError ? cause.reason : null;
-      const isLost = reason === 'changed' || reason === 'gone';
+      // With nothing of the teacher in it, it is only read again.
+      const isLost = this.isPending && (reason === 'changed' || reason === 'gone');
+      if (!this.isPending) this.reading = null;
       this.put({ isLost, why: whyNotSaved(cause), ...(shown && { drawn }) });
       throw cause;
     }
@@ -583,11 +561,6 @@ export class Paper {
     }
   };
 }
-const whyNotShaped = (orders: readonly WordOrderV1[], problem: 'gone' | 'tied') =>
-  orders.every((one) => one.do === 'head') ? CANNOT.head : CANNOT[problem];
-/** They were one after the other already. */
-const isAsItWas = (orders: readonly WordOrderV1[], { numbers, notices, total }: Changed) =>
-  orders.every((one) => one.do === 'number') && !numbers.length && !notices && !total;
 /** The first line that is not what it was. */
 function firstNew(before: Written, written: Written): string | undefined {
   if (before.kind !== 'pages' || written.kind !== 'pages') return undefined;

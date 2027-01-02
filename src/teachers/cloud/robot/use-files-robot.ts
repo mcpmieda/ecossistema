@@ -222,16 +222,10 @@ export function useFilesRobot(files: Files): void {
       if (answer.state !== 'read') throw new NotAnswered(AT_MOST[answer.state]);
       const { more, cost, isWhole } = answer;
       const orders = inTurn(answer.orders);
-      const written = orders.flatMap((order) => (order.do === 'write' ? [order.n] : []));
-      const arranged = new Set(
-        orders.flatMap((order) => (order.do === 'arrange' ? [order.n] : [])),
-      );
+      const isOnly = orders.filter((order) => order.do === 'write').length === 1;
       const after = read.length ? read.map(({ name }) => name) : undefined;
-      // What is changed in more than its words is open for it.
-      const isOnly = (order: CloudOrderV1) =>
-        order.do === 'write' && (written.length === 1 || arranged.has(order.n));
       return {
-        queue: orders.map((order) => ({ order, seen, isOnly: isOnly(order), after })),
+        queue: orders.map((order) => ({ order, seen, isOnly, after })),
         more,
         cost,
         isWhole,

@@ -445,13 +445,16 @@ export type CloudOrderV1 =
   | { do: 'give'; n: number[]; of?: number }
   | { do: 'send'; n: number; to: string[] }
   /** The same file, with what was changed in it, beside it and with another name. */
-  | { do: 'save-as'; n: number; name: string }
+  /** `as`, of a Word document: what is done to the new one, and not to the first. */
+  | { do: 'save-as'; n: number; name: string; as?: Extract<CloudOrderV1, { do: 'arrange' }> }
   | { do: 'write'; n: number; edits: CloudEditV1[]; line: string }
   /** In a Word document, what takes more than its words; `ends` is where a question ends, for the ones the page is not
    * sure of. The places of all of them are the ones of the file as it was read. */
   | {
       do: 'arrange';
       n: number;
+      /** What is written in it before all the rest: the page puts them together. */
+      edits?: CloudEditV1[];
       orders: WordOrderV1[];
       ends: { first: string; last: string }[];
       line: string;

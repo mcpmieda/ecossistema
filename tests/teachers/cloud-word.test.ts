@@ -38,8 +38,8 @@ import {
 vi.stubGlobal('Blob', NodeBlob);
 
 const DOCUMENT = 'word/document.xml';
-const questionsOfWord = async (file: ArrayBuffer) => (await examOfWord(file)).questions;
-const figuresOfWord = async (file: ArrayBuffer) => (await examOfWord(file)).figures;
+const questionsOfWord = async (file: ArrayBuffer) => (await examOfWord(file))!.questions;
+const figuresOfWord = async (file: ArrayBuffer) => (await examOfWord(file))!.figures;
 /** For a program of the Office to open them, where there is one. */
 const keep = (name: string, file: ArrayBuffer) =>
   process.env.NUVEM_ARQUIVOS &&

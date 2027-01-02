@@ -6,7 +6,6 @@ import {
   type CloudReadV1,
 } from '../../../../shared/teachers/cloud-v1';
 import { endOf } from '../kinds';
-import { withFigures } from './arranging';
 import type { Line } from './pages';
 import { linesOfText, plainTextOf } from './plain-text';
 
@@ -46,10 +45,8 @@ export const isCells = ({ name }: Pick<CloudItemV1, 'name'>) =>
 async function linesOf(end: string, bytes: ArrayBuffer): Promise<Line[]> {
   if (WORDS.has(end)) {
     const { linesOfPages, linesOfHeads } = await import('./pages');
-    const lines = await linesOfPages(bytes);
-    if (!isWord({ name: `.${end}` })) return lines;
     const exam = await (await import('./word')).examOfWord(bytes);
-    return [...(await linesOfHeads(bytes)), ...withFigures(lines, exam)];
+    return exam ? [...(await linesOfHeads(bytes)), ...exam.lines] : linesOfPages(bytes);
   }
   if (end === 'pdf') {
     const { grids } = await (await import('../../home/papers/pdf')).pagesOfPdf(bytes);

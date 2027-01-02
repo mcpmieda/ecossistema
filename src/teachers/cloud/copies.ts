@@ -7,6 +7,7 @@ import {
 } from '../../../shared/teachers/cloud-v1';
 import { change, CloudError, readContent, sendFile, under } from './cloud-server';
 import type { Way } from './past';
+import { isAnswer } from './robot/in-document';
 import { isWord } from './robot/words';
 import { bringFolder } from './use-cloud';
 
@@ -21,14 +22,17 @@ export function must(outcomes: readonly CloudOutcomeV1[]): readonly CloudOutcome
   if (failed && !failed.done) throw new CloudError(failed.reason);
   return outcomes;
 }
+export const NAME_IS_OUT = ' Na cópia, o nome do aluno saiu.';
 const mayHaveStudent = (item: CloudItemV1) =>
   item.kind === 'file' && isWord(item) && item.size <= CLOUD_EDIT_BYTES_V1;
-/** What opens an exam; null for what is none: a form or a plan has the name it is of, and is nothing without it. */
+/** What opens an exam; null for what is none. A form or a plan of a student has numbers too, and is nothing without whose it
+ * is: an exam is where most of the questions have where to be answered. */
 async function wordOfExam(item: CloudItemV1, file: ArrayBuffer) {
   if (!mayHaveStudent(item)) return null;
   const word = await import('./robot/word');
-  const { questions } = await word.examOfWord(file);
-  return questions.length ? word : null;
+  const all = (await word.examOfWord(file))?.questions ?? [];
+  const answered = all.filter(({ lines }) => lines.slice(1).some(isAnswer));
+  return all.length > 1 && answered.length * 2 >= all.length ? word : null;
 }
 /** An exam without the name of a student; null when there is none in it, or when it does not open here. */
 export async function withoutStudent(item: CloudItemV1, file: ArrayBuffer): Promise<Blob | null> {
@@ -106,7 +110,7 @@ export async function copyInto(
       )
     : Promise.resolve([]);
   return {
-    told: made.length ? ' Na cópia, o nome do aluno saiu.' : '',
+    told: made.length ? NAME_IS_OUT : '',
     ways: found.then((others) => {
       const ids = [...others, ...made];
       return ids.length
