@@ -52,8 +52,9 @@ export function toldPast(sheet: LessonSheetV1, past: readonly LessonSheetV1[]): 
   const now = new Set(sheet.map(({ piece }) => JSON.stringify(piece)));
   const gone = last.filter(({ piece }) => !now.has(JSON.stringify(piece)));
   const kept = `Está guardado como a folha era antes de cada mudança (${past.length}), e undo volta uma.`;
-  const were = gone.map(({ piece }) => wordsOf(piece).slice(0, PIECE_MOST)).join('\n');
-  return [`${kept}${were && `\nAntes da última mudança havia:\n${were}`}`.slice(0, LINE_MOST)];
+  const were = gone.map(({ piece }) => wordsOf(piece).slice(0, PIECE_MOST));
+  const before = were.length ? ['Antes da última mudança havia:', ...were] : [];
+  return [[kept, ...before].join('\n').slice(0, LINE_MOST)];
 }
 /** "Aquela de antes era melhor, volta ela": what was there is wanted again, and nothing new. */
 const WANTS_PAST = asWords(
