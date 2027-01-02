@@ -1,5 +1,6 @@
 import type { ActionV1, SheetPieceV1 } from '../../../../shared/teachers/assistant-v1';
 import {
+  LESSON_LINES_V1,
   LESSON_PIECES_V1,
   LESSON_TEXT_V1,
   withChangeV1,
@@ -79,10 +80,10 @@ export function toldPast(sheet: LessonSheetV1, past: readonly LessonSheetV1[]): 
 /** What was done to it, each thing with its number: to any of them it may go back. */
 export function toldStory(all: readonly Done[]): string[] {
   if (all.length < 2) return [];
-  const lines = all.map(({ at, by, line }, index) => {
+  const lines = all.map(({ id, at, by, line }) => {
     const when = new Date(at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     const who = by && (by === 'robot' ? 'você' : 'o professor');
-    return `${index + 1}) ${[when, who].filter(Boolean).join(', ')}: ${line}`;
+    return `${id + 1}) ${[when, who].filter(Boolean).join(', ')}: ${line}`;
   });
   const told = `Histórico da folha, e back em sheet volta a qualquer ponto:\n${lines.join('\n')}`;
   return [told.slice(0, LINE_MOST)];
@@ -102,8 +103,14 @@ function wrongIn({ options, answer }: Question): string | null {
 }
 /** The lines there are to answer in, when nobody said how many. */
 const ROOM = 4;
-const LINES_MOST = 40;
-const NEW: Question = { is: 'question', text: '', options: [], lines: ROOM, answer: '', why: '' };
+export const NEW: Question = {
+  is: 'question',
+  text: '',
+  options: [],
+  lines: ROOM,
+  answer: '',
+  why: '',
+};
 /** With what was said of it; what was not stays as it was, but for the answer of a question that is another one. */
 function questionOf(given: SheetPieceV1, old: LessonPieceV1 | undefined): Question {
   const before = old?.is === 'question' ? old : { ...NEW, text: old?.text ?? '' };
@@ -118,7 +125,7 @@ function questionOf(given: SheetPieceV1, old: LessonPieceV1 | undefined): Questi
     is: 'question',
     text,
     options: [...options],
-    lines: options.length ? 0 : Math.min(LINES_MOST, given.lines || before.lines),
+    lines: options.length ? 0 : Math.min(LESSON_LINES_V1, given.lines || before.lines),
     answer,
     why: answer === kept.answer ? kept.why : '',
   };

@@ -11,6 +11,8 @@ export const LESSON_KEY_V1 = 'GABARITO - ';
 /** How many pieces there are at the most, and how many letters in one. */
 export const LESSON_PIECES_V1 = 200;
 export const LESSON_TEXT_V1 = 6000;
+/** Lines to answer in, in one question, at most. */
+export const LESSON_LINES_V1 = 40;
 export type LessonPieceV1 =
   | { is: 'title'; text: string; of: LessonKindV1 }
   | { is: 'section' | 'text' | 'item'; text: string }

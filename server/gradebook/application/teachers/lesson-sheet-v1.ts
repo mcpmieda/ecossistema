@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { AssistantModelV1 } from '../../../../shared/teachers/assistant-v1';
 import {
   LESSON_KINDS_V1,
+  LESSON_LINES_V1,
   LESSON_PIECES_V1,
   LESSON_TEXT_V1,
   withChangeV1,
@@ -41,8 +42,7 @@ const choices = z
   .array(words)
   .max(4)
   .refine((all) => !all.length || (all.length === 4 && new Set(all).size === 4));
-const LINES_MOST = 40;
-const question = { options: choices, lines: z.number().int().min(0).max(LINES_MOST) };
+const question = { options: choices, lines: z.number().int().min(0).max(LESSON_LINES_V1) };
 const isRight = ({ options, answer }: { options: readonly string[]; answer: string }) =>
   !options.length || /^[a-d]$/u.test(answer);
 const piece = z.union([

@@ -129,7 +129,8 @@ it('has each point of the story with its number, for Claude to go back to', () =
   expect(toldStory([{ id: 0, at, by: null, line: 'Como começou' }])).toEqual([]);
   const [told] = toldStory([
     { id: 0, at, by: null, line: 'Como começou' },
-    { id: 1, at, by: 'robot', line: 'Mudou a ordem' },
+    { id: 2, at, by: 'robot', line: 'Mudou a ordem' },
   ]);
-  expect(told).toContain('1) 09:41: Como começou\n2) 09:41, você: Mudou a ordem');
+  // By its own number, and not by its place: what has nothing to tell is left out.
+  expect(told).toContain('1) 09:41: Como começou\n3) 09:41, você: Mudou a ordem');
 });

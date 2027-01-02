@@ -24,12 +24,17 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import type { LessonKindV1, LessonPieceV1 } from '../../../../shared/teachers/lesson-sheet-v1';
+import {
+  LESSON_LINES_V1,
+  type LessonKindV1,
+  type LessonPieceV1,
+} from '../../../../shared/teachers/lesson-sheet-v1';
 import { SCHOOL } from '../../school';
 import { subjectName } from '../../subjects';
 import { goToFile } from '../../cloud/viewed';
 import { bringInSight } from '../moves';
 import { AsPrinted } from './as-printed';
+import { NEW } from './by-hand';
 import { hasAnswers } from './document';
 import { papersOf } from './filing';
 import { StoryDrawer } from './story-drawer';
@@ -103,7 +108,8 @@ const WAYS: readonly Way[] = [
 ];
 const waysOf = ({ options, lines }: Question) =>
   WAYS.filter(({ id, of }) => {
-    if (id === 'less') return !options.length && lines > 1;
+    if (id === 'less' && lines < 2) return false;
+    if (id === 'more' && lines >= LESSON_LINES_V1) return false;
     return !of || (of === 'marked') === options.length > 0;
   });
 /** What is asked of the robot by a touch, as it would be said. */
@@ -114,14 +120,7 @@ const ASKED: Readonly<Record<string, (number: number) => string>> = {
   write: (number) => `transforma a questão ${number} em questão de escrever, sem alternativas`,
   mark: (number) => `transforma a questão ${number} em questão de marcar, com quatro alternativas`,
 };
-const BLANK: Question = {
-  is: 'question',
-  text: 'Escreva aqui a questão.',
-  options: [],
-  lines: 4,
-  answer: '',
-  why: '',
-};
+const BLANK: Question = { ...NEW, text: 'Escreva aqui a questão.' };
 function QuestionOn({
   id,
   question,

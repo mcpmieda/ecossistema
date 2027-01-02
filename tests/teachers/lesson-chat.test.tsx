@@ -474,7 +474,9 @@ describe('what the robot writes for a lesson', () => {
     meant = { do: 'say', line: 'Oi.' };
     const { ask } = robot('folha');
     await ask('me explica uma coisa aqui rapidinho por obséquio');
-    expect(told[0]!.now.join(' ')).toContain('Na tela: a folha do que você escreve para a aula');
+    expect(told[0]!.now.join(' ')).toContain(
+      'Na tela: o Laboratório, com a folha do que você escreve para a aula',
+    );
   });
   it('is in the Nuvem by itself, and comes out of it by the button, to go back when it is wanted', async () => {
     const { ask, answer, lesson, doing } = robot('folha');

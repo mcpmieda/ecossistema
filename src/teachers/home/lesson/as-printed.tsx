@@ -1,7 +1,6 @@
 import { Button, Label, ToggleButton, ToggleButtonGroup } from '@heroui/react';
 import { useEffect, useRef, useState } from 'react';
 import type { CloudItemV1, CloudTrailV1 } from '../../../../shared/teachers/cloud-v1';
-import { LESSON_KEY_V1 } from '../../../../shared/teachers/lesson-sheet-v1';
 import { readContent, under, whyOf } from '../../cloud/cloud-server';
 import { PdfPage } from '../../cloud/pdf-page';
 import type { Pdf } from '../../cloud/pdf-pages';
@@ -145,7 +144,6 @@ export function AsPrinted({ lesson }: Readonly<{ lesson: Lesson }>) {
           <div className="ls-blank" aria-hidden="true" />
         )}
       </div>
-      <span className="sr-only">{isKey ? LESSON_KEY_V1 : ''}</span>
     </div>
   );
 }
