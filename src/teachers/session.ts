@@ -9,6 +9,11 @@ const SIGN_OUT = '/auth/logout?para=professores';
 const LEFT = 'portal-do-professor saiu';
 /** In this tab, through the sign-in: the teacher whose place the administration takes. */
 const PLACE = 'portal-do-professor no lugar de';
+/** On this device, through the sign-in: when it began and the page that was asked for (`#notas`). Not in the tab, which
+ * an Android forgets as it makes room for another app. */
+const PAGE = 'portal-do-professor ia para';
+/** As long as the school waits for a sign-in that began. */
+const SIGN_IN_MS = 10 * 60_000;
 /** In this tab, from the page of one year to the one of another: which it is. */
 const YEAR = 'portal-do-professor ano';
 
@@ -29,16 +34,29 @@ export async function signIn(): Promise<void> {
   await closeLeft();
   const place = inPlaceOf();
   if (place) keepIn(tabStore(), PLACE, place);
+  keepIn(deviceStore(), PAGE, `${Date.now()} ${location.hash}`);
   location.assign(SIGN_IN);
 }
-/** Back from the sign-in, which only knows the page: in the place of the same teacher again. */
+/** This address with other things asked in it, and no "?" where there are none. */
+const addressWith = (asked: URLSearchParams, hash = location.hash) => {
+  const query = asked.toString();
+  return location.pathname + (query && `?${query}`) + hash;
+};
+/** The page asked for before a sign-in of just now. */
+function pageAsked(): string {
+  const [began, page = ''] = (deviceStore()?.getItem(PAGE) ?? '').split(' ');
+  deviceStore()?.removeItem(PAGE);
+  return Date.now() - Number(began) < SIGN_IN_MS ? page : '';
+}
+/** Back from the sign-in, which only knows the portal: in the place of the same teacher again, on the page that was
+ * asked for. */
 export function backInPlace(): void {
   const place = tabStore()?.getItem(PLACE);
   tabStore()?.removeItem(PLACE);
-  if (!place || inPlaceOf()) return;
+  const page = pageAsked();
   const asked = new URLSearchParams(location.search);
-  asked.set('professor', place);
-  history.replaceState(history.state, '', `?${asked}${location.hash}`);
+  if (place && !inPlaceOf()) asked.set('professor', place);
+  history.replaceState(history.state, '', addressWith(asked, location.hash || page));
 }
 /** The same page in another year. The one the portal opens on by itself is not written in the address, so
  * the page turns with it. */
@@ -47,8 +65,7 @@ export function openYear(year: number): void {
   if (year === SCHOOL.current) asked.delete('ano');
   else asked.set('ano', String(year));
   keepIn(tabStore(), YEAR, String(year));
-  const query = asked.toString();
-  location.assign(location.pathname + (query && `?${query}`) + location.hash);
+  location.assign(addressWith(asked));
 }
 /** The year this page was opened for, when it was by the teacher's choice in another one. */
 export function yearChosen(): string | null {
