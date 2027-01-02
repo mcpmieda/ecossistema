@@ -3,10 +3,8 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AfterV1 } from '../../shared/teachers/moment-v1';
 import type { Known } from '../../src/teachers/home/answers';
-import { hear } from '../../src/teachers/home/hearing';
 import { useAfter } from '../../src/teachers/home/learning/after';
 import { deviceOf, momentNow } from '../../src/teachers/home/learning/moment';
-import { unknownIn, whyNot, type Then } from '../../src/teachers/home/learning/why';
 import { classTerm, SCHOOL } from '../../src/teachers/school';
 
 const tellAfter = vi.hoisted(() => vi.fn<(id: string, after: AfterV1) => void>());
@@ -24,83 +22,6 @@ const known: Known = {
   booked: [],
   partOf: ({ id }) => termOf(id).parts[1],
 };
-const then: Then = {
-  known,
-  page: 'notas',
-  talk: { last: null, isGoingOn: false, isNobody: false },
-};
-const why = (text: string, signal = AbortSignal.timeout(10_000)) => whyNot(text, then, signal);
-
-describe('why the page did not understand a request', () => {
-  beforeEach(
-    () => void vi.stubGlobal('requestIdleCallback', (next: () => void) => setTimeout(next)),
-  );
-  afterEach(() => void vi.unstubAllGlobals());
-  it.each([
-    [
-      'quem está abaixo da média aí por obséquio',
-      { as: 'students', extra: 'por obséquio', unknown: ['obséquio'] },
-    ],
-    // Said so, and by something else not done.
-    ['desce um pouco para mim ver o restante', { as: 'move', extra: null, unknown: [] }],
-    ['faz uma prova de crase, quatro questões', { as: null }],
-    ['eu tenho alguma aula na sala da cobertura?', { unknown: ['cobertura'] }],
-    // A word of the school that was taught to the page.
-    ['eu tenho alguma aula na sala do porão?', { as: 'lessons', unknown: [] }],
-    ['esse três é do terceiro trimestre mesmo', { unknown: [] }],
-    [
-      'abre aí rapidinho a tabela do 8A que eu vou projetar',
-      { as: 'open', extra: 'rapidinho … que eu vou projetar', unknown: ['rapidinho', 'projetar'] },
-    ],
-    ['o Zoroastro tirou 8', { as: null, extra: null, unknown: ['Zoroastro'] }],
-    ['coloca 8 pro Davi no 6A e no 8A', { several: true }],
-  ])('%s', async (text, found) => {
-    expect(await why(text)).toMatchObject(found);
-  });
-  it('is not looked for in a story, and stops when the next request begins', async () => {
-    const words =
-      'ontem eu estava conversando com a coordenadora sobre a festa junina e ela disse que';
-    expect(await why(`${words} era para abrir a tabela do 6A`)).toMatchObject({ as: null });
-    const text = 'quem está abaixo da média aí por obséquio';
-    // The page is left, and the phone gives it no other moment.
-    vi.stubGlobal('requestIdleCallback', () => undefined);
-    const control = new AbortController();
-    const found = why(text, control.signal);
-    control.abort();
-    expect(await found).toMatchObject({ as: null, unknown: ['obséquio'] });
-    vi.stubGlobal('requestIdleCallback', (next: () => void) => setTimeout(next));
-    expect(await why(text, AbortSignal.abort())).toMatchObject({ as: null, unknown: ['obséquio'] });
-  });
-  it('has the word that was heard, and never whoever sounds like it', async () => {
-    const text = 'como está a Jivanda por obséquio';
-    // The page would ask whether it was her.
-    expect(hear([text], 'else', known, then.talk).near).toContain('Giovana');
-    const found = await why(text);
-    expect(found.unknown).toEqual(['Jivanda', 'obséquio']);
-    expect(JSON.stringify(found)).not.toMatch(/giovana/iu);
-  });
-  it('is no word of what the page understands', () => {
-    for (const text of [
-      'quem tá abaixo na sétima a e na oitava b',
-      'errei a do Davi, troca por 7,5',
-      'na prova o Davi tirou sete e meio',
-      'qual a sala do sétimo a?',
-      'quem vive faltando?',
-      'já reservei a sala de vídeo?',
-      'agendar um projetor para sexta',
-      'tem feriado em setembro?',
-      'quem num fez o simulado',
-      'põe o Davi na segunda carteira da terceira fila',
-      'adiciona uma atividade valendo 2 pontos pra sexta',
-      'fale em voz alta',
-      'hoje eu desço pro porão?',
-      'mostre mais alunos além desses',
-      'o que eu posso te pedir?',
-    ])
-      expect([text, unknownIn(text, known)]).toEqual([text, []]);
-  });
-});
-
 /** Two folders down, in the Nuvem. */
 const FOLDER = { trail: { from: 'meus', ids: ['a', 'b'] }, place: 'Provas › Camila', isOwn: true };
 
@@ -117,7 +38,6 @@ describe('the page as a request finds it', () => {
     });
     expect(moment).toMatchObject({
       at: { page: 'notas', class: '6A', term: 1, student: '6A:4', window: null, waits: 'question' },
-      read: null,
       voice: null,
     });
     expect(JSON.stringify(moment)).not.toMatch(/davi/iu);
@@ -134,11 +54,6 @@ describe('the page as a request finds it', () => {
     expect(moment.at.folder).toEqual({ deep: 2, many: 2 });
     expect(JSON.stringify(moment)).not.toMatch(/camila|revis/iu);
     expect(momentNow(now).at).not.toHaveProperty('folder');
-    // A word of a file is no word to be learnt; another is.
-    const text = 'abre a revisão por obséquio';
-    const signal = AbortSignal.timeout(10_000);
-    expect((await whyNot(text, then, signal)).unknown).toEqual(['revisão', 'obséquio']);
-    expect((await whyNot(text, { ...then, names }, signal)).unknown).toEqual(['obséquio']);
   });
   it('has some of what else was heard, and the silence of the live voice', () => {
     const others = ['abre o cesto a', ' ', 'b'.repeat(300), 'c', 'd'];
@@ -181,7 +96,7 @@ describe('what the teacher does after an answer', () => {
   const HERE = { page: 'notas', class: '6A', student: null as string | null };
   const start = (from = HERE) => {
     const { result, rerender } = renderHook(useAfter, { initialProps: from });
-    result.current.begin(async () => '7');
+    result.current.begin(Promise.resolve('7'));
     const goes = (to: Partial<typeof HERE>) => rerender({ ...HERE, ...to });
     return { end: (did?: AfterV1['did']) => result.current.end(did), goes };
   };
@@ -242,24 +157,9 @@ describe('what the teacher does after an answer', () => {
     late.end();
     expect(await told()).toEqual([]);
   });
-  it('is of the whole request, when it went on after it was done: the first one is replaced', async () => {
-    const { result } = renderHook(useAfter, { initialProps: HERE });
-    const tell = vi.fn(async (_: AbortSignal, before: Promise<string | null> | null) =>
-      before ? `${await before}, inteiro` : '7',
-    );
-    result.current.begin(tell);
-    touch('<button>Desfazer</button>');
-    result.current.goesOn();
-    result.current.begin(tell);
-    result.current.end('closed');
-    // And the next one is another.
-    result.current.begin(tell);
-    result.current.end('closed');
-    expect(new Set((await told()).map(([id]) => id))).toEqual(new Set(['7, inteiro', '7']));
-  });
   it('is not told of a request that the school did not keep', async () => {
     const { result } = renderHook(useAfter, { initialProps: HERE });
-    result.current.begin(async () => null);
+    result.current.begin(Promise.resolve(null));
     result.current.end('undid');
     expect(await told()).toEqual([]);
   });

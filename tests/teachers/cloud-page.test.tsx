@@ -36,7 +36,7 @@ import type {
   CloudRequestV1,
   FilesOrderV1,
 } from '../../shared/teachers/cloud-v1';
-import { openSchool, understoodBy } from '../../src/teachers/school';
+import { openSchool } from '../../src/teachers/school';
 
 // The robot is not drawn here: there is no 3D in the page of a test.
 vi.mock('../../src/teachers/home/robot/scene', () => ({
@@ -103,17 +103,42 @@ const entry = (): CloudEntryV1 => ({
   mine: { ids: [folder], within: null, only: null, changes: 'all', opens: true, hides: null },
 });
 /** What Claude was told, with each request and after each step of it, and what it says for each: what to do with the files,
- * and with `see` only to go on, another thing or its last words. */
+ * and with `see` only to go on, another thing or its last words. What many tests ask of it is in `UNDERSTOOD`. */
 const asked: (Partial<AssistantRequestV1> & Partial<AssistantStepV1>)[] = [];
 const orders: (FilesOrderV1[] | { see: FilesOrderV1[] } | AssistantActionV1)[] = [];
-function claudeNext(): AssistantAnswerV1 {
-  const said = orders.shift();
+function claudeNext(said = orders.shift()): AssistantAnswerV1 {
   if (!said) return { state: 'away' };
   if ('do' in said) return claudeSays(said, { ends: said.do !== 'undo' });
   const steps = 'see' in said ? said.see : said;
   const ends = !('see' in said) && steps.every((step) => step.do !== 'read');
   return claudeSays({ do: 'files', steps }, { ends, cost: 2000 });
 }
+/** The place of something in the list. */
+const placeOf = (name: string) => names().indexOf(name) + 1;
+/** Of the notes, which are open, the line that has these words with others in their place. */
+const writes = (from: string, to: string): FilesOrderV1[] => {
+  const shown = [...document.querySelectorAll<HTMLElement>('.nv-viewer [data-at]')].map(
+    ({ dataset, textContent }) => [dataset.at!, textContent] as const,
+  );
+  const lines = shown.length
+    ? shown
+    : content.split('\n').map((line, at) => [String(at + 1), line] as const);
+  const [at, text] = lines.find(([, line]) => line.includes(from))!;
+  const edits = [{ at, text: text.replace(from, to), after: false }];
+  return [
+    { do: 'write', n: placeOf('Recados.txt'), edits, line: `Troquei “${from}” por “${to}”.` },
+  ];
+};
+/** What it says to do for what many tests ask. */
+const UNDERSTOOD: Readonly<Record<string, () => FilesOrderV1[]>> = {
+  'abre os recados': () => [{ do: 'open', n: placeOf('Recados.txt') }],
+  'exclui os recados': () => [{ do: 'drop', n: [placeOf('Recados.txt')] }],
+  'exclui a lista': () => [{ do: 'drop', n: [placeOf('Lista.docx')] }],
+  'cria uma pasta chamada leitura': () => [{ do: 'folder', name: 'Leitura' }],
+  'troca um por 1': () => writes('um', '1'),
+  'troca dois por 2': () => writes('dois', '2'),
+  'troca dois por três': () => writes('dois', 'três'),
+};
 /** All that Claude was told of the files there are to choose from. */
 const listed = (at: number) => asked[at]!.seen!.join('\n');
 /** What Claude looked through for what is wrong in it, and what it found. */
@@ -189,7 +214,10 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
   if (!url.pathname.includes('/teachers-portal')) return new Response(null, { status: 404 });
   // The robot is one: of the files too, it is the same Claude.
   if (/pedido|passo/u.test(url.search)) {
-    asked.push(JSON.parse(String(options!.body)) as AssistantRequestV1);
+    const body = JSON.parse(String(options!.body)) as AssistantRequestV1;
+    const its = UNDERSTOOD[body.text];
+    if (its) return Response.json(claudeNext(its()));
+    asked.push(body);
     return Response.json(claudeNext());
   }
   return Response.json(url.search.includes('faltas') ? {} : invented());
@@ -463,8 +491,14 @@ it('takes what the teacher sends to a folder of everybody, and changes only that
     'Detalhes',
   ]);
   expect(await offered('Jogos.txt')).toContain('ExcluirDel');
+  orders.push([{ do: 'drop', n: [1] }], { do: 'say', line: 'É de outra pessoa.' });
   await say('exclui a gincana');
-  await screen.findByText(/É de outra pessoa/u);
+  await screen.findByText('É de outra pessoa.');
+  expect(asked[1]!.came![0]).toMatchObject({
+    isDone: false,
+    told: expect.stringMatching(/É de outra pessoa/u),
+  });
+  orders.push([{ do: 'drop', n: [2] }]);
   await say('exclui os jogos');
   await screen.findByText('Jogos.txt: na lixeira.');
   await waitFor(() => expect(names()).toEqual(['Gincana.docx']));
@@ -476,6 +510,7 @@ it('the robot puts a copy in the folder of everybody, tells what was deleted and
   render(<Portal now={NOW} onLeave={() => undefined} />);
   await screen.findByText('Recados.txt');
   fireEvent.click(screen.getByRole('button', { name: 'Escolher Lista.docx' }));
+  orders.push([{ do: 'give', n: [placeOf('Lista.docx')] }]);
   await say('manda esse arquivo pra todo mundo');
   await screen.findByText('Lista.docx: cópia em DE TODOS.');
   await waitFor(() =>
@@ -483,14 +518,15 @@ it('the robot puts a copy in the folder of everybody, tells what was deleted and
   );
   await say('exclui os recados');
   await waitFor(() => expect(names()).not.toContain('Recados.txt'));
+  orders.push([{ do: 'dropped', when: 'today' }]);
   await say('o que eu apaguei hoje?');
   await screen.findByText('Hoje: Recados.txt.');
+  orders.push([{ do: 'restore', name: 'recados' }]);
   await say('traz os recados de volta');
   await waitFor(() => expect(names()).toContain('Recados.txt'));
+  orders.push([{ do: 'go', to: 'everybody' }]);
   await say('abre a nuvem dos professores');
   await screen.findByText(/Você muda só o que enviou/u);
-  // All of it was understood by the page.
-  expect(asked).toEqual([]);
 });
 
 it('downloads a whole folder, and says how much is too much', async () => {
@@ -541,6 +577,8 @@ it('does at once what has a way back, and goes back on each thing, from the last
   await say('cria uma pasta chamada leitura');
   await screen.findByText('Criei a pasta Leitura.');
   await waitFor(() => expect(names()).toContain('Leitura'));
+  const into = placeOf('Provas');
+  orders.push([{ do: 'move', n: [placeOf('Recados.txt')], into, up: false, folder: '' }]);
   await say('guarda os recados na pasta provas');
   await screen.findByText('Recados.txt: agora em Provas.');
   await waitFor(() => expect(names()).not.toContain('Recados.txt'));
@@ -550,7 +588,6 @@ it('does at once what has a way back, and goes back on each thing, from the last
   // The one before it is next.
   await say('desfaz');
   await waitFor(() => expect(names()).not.toContain('Leitura'));
-  expect(asked).toEqual([]);
   // What the hand does is in the same list.
   await choose('Recados.txt', 'Excluir');
   await screen.findByText('Recados.txt foi para a lixeira.');
@@ -661,15 +698,16 @@ it('goes on with what the robot changes while the new pages did not come', async
   ] as const) {
     await say(asks);
     await screen.findByText(told);
-    await say('salva');
-    await screen.findByText('Recados.txt: salvo.');
+    press(/^Salvar/u);
   }
-  expect(written('Recados.txt')).toBe('Linha 1\nLinha 2');
+  await waitFor(() => expect(written('Recados.txt')).toBe('Linha 1\nLinha 2'));
 });
 
 it('follows what is open when it goes to another folder, and finds the copy it made to take it back', async () => {
   const field = await edits('Recados.txt', 'Linha um');
   fireEvent.change(field, { target: { value: 'Linha 1' } });
+  const exams = placeOf('Provas');
+  orders.push([{ do: 'move', n: [placeOf('Recados.txt')], into: exams, up: false, folder: '' }]);
   await say('guarda na pasta provas');
   await screen.findByText('Recados.txt: agora em Provas.');
   press('Salvar (1)');
@@ -723,6 +761,10 @@ it('the robot changes the one that is open, saves it by itself, and goes back on
   await say('desfaz');
   await screen.findByText('Desfiz: o texto voltou ao que era.');
   await viewer.findByRole('button', { name: 'Linha dois' });
+  const [n, line] = [placeOf('Recados.txt'), 'Pus no fim.'];
+  orders.push([
+    { do: 'write', n, edits: [{ at: '2', text: 'Levar o projetor', after: true }], line },
+  ]);
   await say('põe no fim: levar o projetor');
   await viewer.findByRole('button', { name: /levar o projetor|Linha dois/iu });
   await say('troca um por 1');
@@ -740,14 +782,13 @@ it('the robot changes the one that is open, saves it by itself, and goes back on
   await waitFor(() => expect(written('Recados.txt')).not.toContain('projetor'));
   await say('desfaz');
   await screen.findByText('Não há nada para desfazer.');
-  expect(asked).toEqual([]);
 });
 
 it('does not go back over what somebody else saved meanwhile', async () => {
   await say('abre os recados');
   await screen.findByRole('dialog', { name: 'Recados.txt' });
   await say('troca dois por três');
-  await say('salva');
+  press(/^Salvar/u);
   await screen.findByText('Recados.txt: salvo.');
   thingOf('Recados.txt').version += 1;
   await say('desfaz');
@@ -826,7 +867,7 @@ it('does what was asked along with a reading after the last words, when nothing 
   expect(names()).toContain('Lista.docx');
 });
 
-it('is only itself over a file, and does at once what the page knows', async () => {
+it('is only itself over a file, with the field only while it is written in', async () => {
   await say('abre os recados');
   const viewer = within(await screen.findByRole('dialog', { name: 'Recados.txt' }));
   viewer.getByRole('button', { name: 'Editar aqui' });
@@ -836,12 +877,11 @@ it('is only itself over a file, and does at once what the page knows', async () 
   expect(document.activeElement).toBe(screen.getByRole('textbox', FIELD));
   fireEvent.keyDown(screen.getByRole('textbox', FIELD), { key: 'Escape' });
   expect(screen.queryByRole('textbox', FIELD)).toBeNull();
-  await say('troca a palavra dois por três');
+  await say('troca dois por três');
   expect(screen.queryByRole('textbox', FIELD)).toBeNull();
   await screen.findByText('Troquei “dois” por “três”.');
   await viewer.findByRole('button', { name: 'Linha três' });
-  expect(asked).toEqual([]);
-  await say('deixa como estava');
+  await say('desfaz');
   await viewer.findByRole('button', { name: 'Linha dois' });
   await shut();
   expect(screen.getByRole('textbox', FIELD)).toBeTruthy();
@@ -854,13 +894,15 @@ it('tells what is wrong in the test with what is asked of it, each thing once', 
   const viewer = within(await screen.findByRole('dialog', { name: 'Recados.txt' }));
   // Nothing was asked of it yet.
   expect(reviewed).toEqual([]);
+  orders.push(writes('(4,0)', '(4,5)'));
   await say('aumenta o valor da 2 para 4,5');
-  await screen.findByText('A questão 2 agora vale 4,5.');
+  await screen.findByText('Troquei “(4,0)” por “(4,5)”.');
   await screen.findByText('As questões somam 9,5, e a prova diz 10.');
   await viewer.findByRole('button', { name: '2. (4,5) Cite dois rios.' });
   await waitFor(() => expect(reviewed).toHaveLength(1));
   // One at a time, and what is right by now is not told.
   expect(screen.queryByText(/falta a alternativa/u)).toBeNull();
+  orders.push(writes('(4,5)', '(5,0)'));
   await say('aumenta o valor da 2 para 5');
   await screen.findByText('Na questão 1, falta a alternativa certa.');
   expect(screen.queryByText(/somam/u)).toBeNull();
@@ -875,18 +917,9 @@ it('tells what is wrong in the test with what is asked of it, each thing once', 
   ]);
   press('Corrigir');
   await screen.findByText('Mudei a conta da questão 1.');
-  expect(asked[0]!.text).toBe('Corrige isto: Na questão 1, falta a alternativa certa.');
+  expect(asked.at(-1)!.text).toBe('Corrige isto: Na questão 1, falta a alternativa certa.');
   expect(screen.queryByText(/falta a alternativa|somam/u)).toBeNull();
   expect(reviewed).toHaveLength(1);
-  // Asked for, all of it is told.
-  await say('tem algum erro na prova?');
-  await screen.findByText('Na questão 1, falta a alternativa certa.');
-  wrong = [];
-  await say('revisa de novo a prova');
-  await screen.findByText('Não achei erro grave.');
-  await say('a soma está certa?');
-  await screen.findByText('As questões somam 10. É o que a prova diz.');
-  expect(asked).toHaveLength(1);
 });
 
 it('does several things of one request, and looks again when the page changes', async () => {
@@ -918,50 +951,6 @@ it('does several things of one request, and looks again when the page changes', 
   expect([...drive.things.values()].find(({ name }) => name === 'Março')).toBeUndefined();
 });
 
-it('says how much there is, and takes "essa" and "a do sexto" for what was just told', async () => {
-  await say('qual o tamanho da pasta provas?');
-  await screen.findByText('Provas: 9 B, em 1 arquivo.');
-  await say('abre essa pasta pra mim');
-  await waitFor(() => expect(names()).toEqual(['Prova do 7A.docx']));
-  const exams = thingOf('Provas').id;
-  for (const name of [
-    'Atividade de Arte 6º ANO.docx',
-    'Atividade de Arte 7º ANO.docx',
-    'III TRIMESTRE.docx',
-  ])
-    drive.add(exams, name, { bytes: new Uint8Array(9) });
-  await say('cria uma pasta chamada leitura');
-  await waitFor(() => expect(names()).toHaveLength(5));
-  // Which of the two, it is Claude who asks.
-  const choices = ['Abrir Atividade de Arte 6º ANO.docx', 'Abrir Atividade de Arte 7º ANO.docx'];
-  orders.push({ do: 'ask', line: 'Qual deles?', choices });
-  await say('atividade');
-  await screen.findByText('Qual deles?');
-  await say('a do sexto ano');
-  await screen.findByRole('dialog', { name: 'Atividade de Arte 6º ANO.docx' });
-  await shut();
-  // With the files on the page, it is not of the grades.
-  await say('deixa eu ver o terceiro trimestre');
-  await screen.findByRole('dialog', { name: 'III TRIMESTRE.docx' });
-  expect(asked).toHaveLength(1);
-});
-
-it('with only Claude to understand what is asked, does nothing of the files by itself', async () => {
-  understoodBy('claude');
-  orders.push({ do: 'say', line: 'Está na lista.' });
-  await say('abre os recados');
-  await screen.findByText('Está na lista.');
-  expect(asked.map(({ text }) => text)).toEqual(['abre os recados']);
-  expect(document.querySelector('.nv-viewer')).toBeNull();
-  // Without an answer, it is done as before, and that is said.
-  await say('exclui a lista');
-  await screen.findByText(/^A IA não respondeu agora\. Fiz só o que a página entende sozinha\./u);
-  await waitFor(() => expect(names()).not.toContain('Lista.docx'));
-  await say('desfaz');
-  await waitFor(() => expect(names()).toContain('Lista.docx'));
-  expect(asked).toHaveLength(2);
-});
-
 it('finds and reads from any other page with nobody taken out of it, and comes to the files to open one', async () => {
   await act(async () => {
     location.hash = '#notas';
@@ -985,12 +974,6 @@ it('finds and reads from any other page with nobody taken out of it, and comes t
   expect(location.hash).toBe('#nuvem');
 });
 
-it('what is not of the files is answered as in any other page', async () => {
-  await say('quantas turmas eu tenho?');
-  await waitFor(() => expect(document.querySelector('.ta-answer')!.textContent).toMatch(/turma/u));
-  expect(asked).toEqual([]);
-});
-
 /** Somebody else saves it, out of the portal. */
 function theirs(name: string, text: string): void {
   const thing = thingOf(name);
@@ -1009,7 +992,7 @@ async function robotSaves(asks: string, now: string): Promise<void> {
   await screen.findByRole('dialog', { name: 'Recados.txt' });
   await say(asks);
   await screen.findByText(/^Troquei/u);
-  await say('salva');
+  press(/^Salvar/u);
   await waitFor(() => expect(written('Recados.txt')).toBe(now));
   await shut();
 }

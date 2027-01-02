@@ -2,7 +2,6 @@ import { invented, NOW } from './invented-school';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Known } from '../../src/teachers/home/answers';
 import { drafted, lineOf, NOTHING_SAID, type Draft } from '../../src/teachers/home/new-work/draft';
-import { replyIn } from '../../src/teachers/home/new-work/replies';
 import { classTerm, openSchool, SCHOOL } from '../../src/teachers/school';
 
 /* The school's day is a Wednesday, the 10th of March. */
@@ -31,16 +30,6 @@ beforeAll(() => {
     booked: [],
     partOf: () => undefined,
   };
-});
-
-it('is saved or given up in a few words, and anything else is for Claude', () => {
-  const all = (wanted: string | null, said: readonly string[]) =>
-    expect(said.map((one) => [one, replyIn(one)])).toEqual(said.map((one) => [one, wanted]));
-  all('save', ['sim', 'Grava!', 'pode gravar', 'isso mesmo', 'sim, pode criar', 'ok, grava aí']);
-  all('save', ['salva a atividade', 'pode ser', 'tá bom', 'aham', 'com certeza']);
-  all('drop', ['cancela', 'não quero mais', 'deixa pra lá', 'descarta a atividade']);
-  all(null, ['não', 'tá errado', 'não grava', 'grava 8 pro Davi', 'sim, muda pra 3', '5 pontos']);
-  all(null, ['criar outra', 'é sábado mesmo', 'no feriado?', 'Mapa do relevo']);
 });
 
 describe('the one that waits', () => {

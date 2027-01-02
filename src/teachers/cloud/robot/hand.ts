@@ -28,17 +28,13 @@ export type OpenFolder = {
   /** What the things in it are called. */
   readonly names: readonly string[];
 };
-type How = {
-  /** Of what was already done of this same request, which went on. */
-  readonly isInstead: boolean;
+export type How = {
   /** Of one request, whatever it takes to do it. */
   readonly signal: AbortSignal;
   /** What is being done now, step after step. */
   readonly onStep: (line: string) => void;
 };
 export type FilesHand = {
-  /** What was asked of the files, as the page understands it alone; null when it is of something else, or not known whole. */
-  readonly ask: (text: string, how: How) => Promise<FilesAnswer | null>;
   /** What Claude says to do with them, each by its place in the list that was told last (BN-DEC-229): what came of it, in
    * words for Claude too, and what is written in the ones it read. */
   readonly does: (
@@ -54,17 +50,8 @@ export type FilesHand = {
   readonly notice: () => string | null;
   /** Claude looks for more of them, once for each test; null when there is nothing to look in. */
   readonly review: () => Promise<void> | null;
-  /** Whether it is of the files for sure, and whether it may be. */
-  readonly isOfFiles: (text: string) => boolean;
-  readonly mayBeOfFiles: (text: string) => boolean;
-  /** What the page does by itself, and nothing is lost if more is said: of the document that is open and not saved. */
-  readonly isAtOnce: (text: string) => boolean;
-  /** A file is open over the page: what is asked may be of it, before all else. */
-  readonly hasOpen: () => boolean;
   /** The folder that is open; null of what others sent and of the bin. */
   readonly folder: () => OpenFolder | null;
-  /** Nobody waits for a yes any more. */
-  readonly drop: () => void;
 };
 /** What is shown in the field, to begin with. */
 export const FILE_EXAMPLES = [

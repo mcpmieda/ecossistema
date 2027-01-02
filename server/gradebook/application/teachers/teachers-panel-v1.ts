@@ -23,7 +23,6 @@ import {
   ASSISTANT_COLUMNS_V1,
   assistantOfV1,
   EARS_NAMES_V1,
-  WAY_NAMES_V1,
   bookingsV1,
   IN_CLASSROOM_SQL_V1,
   noticesV1,
@@ -35,7 +34,7 @@ import {
   yesV1,
 } from './agenda-v1';
 import { ROBOT_VOICE_COLUMNS_V1 } from './aloud-v1';
-import { freeWeeksV1, triedEarsV1 } from './asked-v1';
+import { triedEarsV1 } from './asked-v1';
 import { paidSqlV1 } from './asks-v1';
 import { recordClassChangesV1, type ActorV1 } from './class-changes-v1';
 import { chooseGodparentsV1, godparentsV1 } from './godparents-v1';
@@ -225,7 +224,6 @@ async function readPanelV1(tx: TxV1, year: number): Promise<TeachersPanelV1> {
       perDay: Number(settings?.pedidos_por_dia),
       monthLimit: Number(settings?.gasto_por_mes),
       tried: await triedEarsV1(tx),
-      weeks: await freeWeeksV1(tx),
       spent: Number(settings!.paid) / 1_000_000,
       used: used.map((row) => ({
         oid: String(row.oid),
@@ -288,14 +286,13 @@ const ASSISTANT = {
   bookings: 'assistente_reservas',
   voice: 'assistente_voz',
   keeps: 'assistente_registro',
-  way: 'assistente_caminho',
   ears: 'assistente_ouvinte',
   model: 'assistente_modelo',
   perDay: 'pedidos_por_dia',
   monthLimit: 'gasto_por_mes',
 } as const;
 /** What is chosen by another name in the database. */
-const NAMES: Readonly<Record<string, string>> = { ...EARS_NAMES_V1, ...WAY_NAMES_V1 };
+const NAMES: Readonly<Record<string, string>> = EARS_NAMES_V1;
 /** And how it sounds, which is the same in the year of test. */
 const ROBOT_VOICE = { speaker: 'voz', pace: 'ritmo', brief: 'curta' } as const;
 /** Each one of them that was asked to change. */

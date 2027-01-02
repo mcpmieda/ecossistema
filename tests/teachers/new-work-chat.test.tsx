@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { claudeSays } from './invented-claude';
+import { claudeSays, understood } from './invented-claude';
 import { invented, NOW } from './invented-school';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
@@ -61,7 +61,8 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
   }
   if (url.includes('pedido')) {
     asked.push(body as AssistantRequestV1);
-    return Response.json(claude);
+    const its = understood((body as AssistantRequestV1).text);
+    return Response.json(its ? claudeSays(its) : claude);
   }
   sent.push(body as TeachersPortalChangeV1);
   return Response.json(refusal ?? taken(body as TeachersPortalChangeV1));
@@ -163,15 +164,16 @@ it('opens with what was said, and only the teacher saves it', async () => {
   await say('desfaz');
   expect(sent.at(-1)).toEqual({ operation: 'drop-activity', id: '1', part: '1900' });
 });
-it.each([
-  'pode gravar',
-  'pode estar gravando atividade?',
-  'sim quando eu pedi para gravar você pode gravar sem ficar perguntando duas vezes',
-])('saves it the first time it is told to: %s', async (yes) => {
+it('saves it the first time it is told to', async () => {
   await begins();
-  await say(yes);
+  await say('pode gravar');
+  expect([sent, asked]).toEqual([[CAED], []]);
+});
+it('saves it when Claude understands that it is the yes', async () => {
+  await begins();
+  claude = claudeSays({ do: 'save' });
+  await say('pode estar gravando atividade?');
   expect(sent).toEqual([CAED]);
-  expect(asked).toEqual([]);
 });
 it('has what was not said over the card, and each answer goes in its place', async () => {
   // Of a column with nothing said it is asked once whether it is one.
@@ -238,10 +240,13 @@ it('is over the page: what is only asked is answered, and nothing else changes',
   await begins();
   await say('quem está abaixo?');
   expect(balloon()).toMatch(/^Abaixo de 60%/u);
-  for (const other of ['abre o 8A', 'o Davi Barreto tirou 8 na prova', 'desfaz']) {
+  const first = 'Antes, grave ou cancele a atividade nova.';
+  for (const other of ['abre o 8A', 'o 4 tirou 8 na prova']) {
     await say(other);
-    expect([other, balloon()]).toEqual([other, 'Antes, grave ou cancele a atividade nova.']);
+    expect(went.at(-1)!.came[0]).toMatchObject({ told: first, isDone: false });
   }
+  await say('desfaz');
+  expect(balloon()).toBe(first);
   expect([typed('Nome'), typed('Vale')]).toEqual(['CAED', '5']);
   await say('cancela');
   expect(card()).toBeNull();
@@ -268,10 +273,10 @@ it('has other names to choose from, when the teacher asks for one', async () => 
   });
   expect(balloon()).toMatch(/^Que tal um destes nomes\?/u);
   expect(typed('Nome')).toBe('');
+  claude = claudeSays({ do: 'choose', n: 2 });
   await say('o segundo');
   expect(typed('Nome')).toBe('Guardiões da água');
   expect(balloon()).toMatch(/Posso gravar\?$/u);
-  expect(asked).toHaveLength(1);
   expect(sent).toEqual([]);
 });
 it('is not made while the school does not let the robot take grades', async () => {

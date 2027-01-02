@@ -3,10 +3,10 @@ import { afterAll, describe, expect, it } from 'vitest';
 import type { ActionV1, AssistantActionV1 } from '../../shared/teachers/assistant-v1';
 import type { FinalV1, TeachersPortalV1 } from '../../shared/teachers/portal-v1';
 import { readAction } from '../../src/teachers/home/actions';
-import { notTheirs, termsTold, Unread, type Known } from '../../src/teachers/home/answers';
+import { notTheirs, Unread, type Known } from '../../src/teachers/home/answers';
 import { numbersFor, withNames } from '../../src/teachers/home/asked';
 import { partToType, standingOf } from '../../src/teachers/home/standing';
-import type { Reading } from '../../src/teachers/home/understand';
+import type { Reading } from '../../src/teachers/home/reading';
 import {
   classTerm,
   openSchool,
@@ -712,29 +712,6 @@ describe('what is still to be typed', () => {
     };
     expect(read(prova, known('hoje')).line).toMatch(
       /^Faltam \d+ notas em Prova no 1º trimestre, nas suas 3 turmas: .*6A, 3/u,
-    );
-  });
-});
-
-describe('when a trimester closes', () => {
-  it('is said of the one asked for or, without it, of the one that is on and the next', () => {
-    openSchool(twoTerms());
-    const next =
-      'O 3º trimestre ainda não começou: começa em 6 de setembro, daqui a 180 dias, e vai até 17 de dezembro.';
-    expect(termsTold(null)).toBe(
-      `O 2º trimestre está aberto desde 17 de maio, com notas até 3 de setembro, daqui a 177 dias. ${next}`,
-    );
-    expect(termsTold(3)).toBe(next);
-    expect(termsTold(1)).toBe('O 1º trimestre foi de 8 de fevereiro a 14 de maio e já fechou.');
-    expect(termsTold(4)).toBe('A recuperação final abre quando o 3º trimestre fechar.');
-    const [first] = SCHOOL.classes;
-    openSchool({
-      ...twoTerms(),
-      today: '2027-06-01',
-      releases: [{ term: 1, classId: first!.classId, subject: 'PORTUGUÊS', until: '2027-06-04' }],
-    });
-    expect(termsTold(1)).toBe(
-      'O 1º trimestre foi de 8 de fevereiro a 14 de maio e já fechou: as notas foram até 14 de maio. Mas está aberto no 6A.',
     );
   });
 });

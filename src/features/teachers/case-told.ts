@@ -5,7 +5,8 @@ import {
   type CaseWordsV1,
   type ReasonV1,
 } from '../../../shared/teachers/improve-v1';
-import type { ActV1, AfterV1, MomentV1 } from '../../../shared/teachers/moment-v1';
+import type { AssistantActionV1 } from '../../../shared/teachers/assistant-v1';
+import type { AfterV1, MomentV1 } from '../../../shared/teachers/moment-v1';
 import type { DeskToneV1 } from '../../shared/ui/desk-v1';
 import { price, seconds } from './asked';
 import { when } from './parts';
@@ -16,19 +17,15 @@ import { when } from './parts';
  */
 export const REASONS: Readonly<Record<ReasonV1, readonly [label: string, tone: DeskToneV1]>> = {
   note: ['Recado', 'accent'],
-  denied: ['A página faz, e a IA disse que não', 'danger'],
-  name: ['Nome não achado', 'warning'],
-  unknown: ['Palavra desconhecida', 'warning'],
-  screen: ['Falava do que estava na tela', 'warning'],
-  extra: ['Palavras a mais', 'warning'],
+  denied: ['A IA disse que não dá', 'danger'],
   corrected: ['Corrigiu depois', 'danger'],
   undone: ['Desfez', 'danger'],
   repeated: ['Repetiu', 'warning'],
   nobody: ['Ninguém entendeu', 'danger'],
-  way: ['Só a IA entendeu', 'accent'],
   slow: ['Demorou', 'neutral'],
 };
-const ACTS: Readonly<Record<ActV1, string>> = {
+type Act = AssistantActionV1['do'];
+const ACTS: Readonly<Record<Act, string>> = {
   students: 'mostrar os alunos',
   student: 'mostrar o aluno',
   classes: 'mostrar as turmas',
@@ -114,12 +111,6 @@ const screenOf = (where: string, at: MomentV1['at'] | undefined) =>
     at?.folder && folderOf(at.folder),
     at?.waits && WAITS[at.waits],
   ]);
-const readOf = (read: MomentV1['read'], { unknown, extra }: CaseWordsV1) =>
-  joined([
-    unknown.length > 0 && `Não conhece ${unknown.map(quoted).join(', ')}`,
-    read?.as && extra && `Sem ${quoted(extra)}, ia ${ACTS[read.as]}`,
-    read?.several && 'Citava mais de uma turma',
-  ]);
 /** "Abriu a Sala do 6A com o dedo". */
 function didOf({ did, to }: AfterV1, kind: MomentV1['device']['kind']): string {
   if (did === 'undid') return 'Desfez';
@@ -145,7 +136,7 @@ export const wayOf = ({ from, moment }: CaseV1) => {
 /** What Claude chose, in plain words or, for an AI, whole. */
 const choiceOf = ({ by, cost }: CaseV1, did: string | null, isSafe: boolean) => {
   if (by !== 'claude') return null;
-  const act = did && !isSafe && ACTS[(JSON.parse(did) as { do: ActV1 }).do];
+  const act = did && !isSafe && ACTS[(JSON.parse(did) as { do: Act }).do];
   return joined([isSafe ? did : act && `Escolheu ${act}`, cost > 0 && price(cost)]);
 };
 /** What there was around a request, a line each: only what is known. */
@@ -160,7 +151,6 @@ export function linesOf(
   const all: readonly (readonly [string, string | false | null | undefined])[] = [
     ['Na tela', screenOf(where, moment?.at)],
     ['Antes', before && `${quoted(before)}, há ${agoOf(sinceBefore ?? 0)}`],
-    ['A página', readOf(moment?.read ?? null, words)],
     ['A IA', choiceOf(one, did, isSafe)],
     ['O microfone', others.length > 0 && `Também ouviu ${others.map(quoted).join(', ')}`],
     [
@@ -193,12 +183,8 @@ export const howMuch = ({ many, people, cost }: CaseGroupV1) =>
     people > 1 && count(people, 'pessoa', 'pessoas'),
     cost > 0 && price(cost),
   ]);
-/** What a group is called: its words or, without them, the last of its requests. */
-export const titleOf = ({ words, cases }: CaseGroupV1, isSafe = false) => {
-  const [last] = cases as [CaseV1];
-  if (isSafe || !words.length) return quoted((isSafe ? last.safe : last.words).text);
-  return words.map(quoted).join(', ');
-};
+/** What a group is called: the last of its requests. */
+export const titleOf = ({ cases }: CaseGroupV1) => quoted(cases[0]!.words.text);
 /** A group as it goes to an AI, with no name of anybody, and how many words were left out of it for it. */
 export function toldToAi(group: CaseGroupV1): { text: string; hidden: number } {
   const cases = group.cases.map((one, at) => {

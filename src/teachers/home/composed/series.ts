@@ -51,7 +51,7 @@ import {
   total,
   type Level,
 } from '../standing';
-import { partCalled } from '../understand';
+import { partCalled } from '../named';
 
 /*
  * What a page of Claude's is drawn from (BN-DEC-228): it says what to count, and here it is counted, with the same rules

@@ -5,34 +5,23 @@ import {
   CLOUD_TEXT_V1,
   type CloudFoundV1,
   type CloudItemV1,
-  type CloudOrderV1,
   type CloudPersonV1,
   type CloudReadV1,
   type CloudSentV1,
   type CloudTrailV1,
   type FilesOrderV1,
 } from '../../../../shared/teachers/cloud-v1';
-import { plainV1 } from '../../../../shared/teachers/names-v1';
 import { above, askReview, isMine, readContent, search, under, whyOf } from '../cloud-server';
 import { canEditHere, type Paper } from '../editor/paper';
 import { countText, sizeText, whenText } from '../kinds';
-import { keepPast, lastPast, seePasts, undoPast, type Undone } from '../past';
+import { keepPast, seePasts } from '../past';
 import { bringFolder, knownFolder, sorted, type Place, type Sort } from '../use-cloud';
 import { inTurn } from './arranging';
-import { lendHand, type FilesAnswer, type FilesHand } from './hand';
+import { lendHand, type FilesAnswer, type FilesHand, type How } from './hand';
 import { inPieces } from '../../home/touch/screen';
-import {
-  amountText,
-  inDocument,
-  isOfDocument,
-  mayBeOfDocument,
-  questionsOf,
-  type DocumentOrder,
-} from './in-document';
-import { mistakesIn, sumOf } from './mistakes';
-import { calledIn } from './names';
-import { isOfFiles, mayBeOfFiles, orderIn, soughtIn, type AtHand } from './orders';
-import { runSteps, type Plan, type Queued, type Seen, type Thing, type Tools } from './steps';
+import { questionsOf } from './in-document';
+import { mistakesIn } from './mistakes';
+import { runSteps, type Queued, type Seen, type Thing, type Tools } from './steps';
 import { stepsFor, type About } from './steps-of-files';
 import { canRead, fitting, isCells, NotReadable, readWords } from './words';
 
@@ -69,9 +58,6 @@ const NOWHERE: Seen = { trail: null, where: [], things: [] };
 const FOUND = 40;
 /** How many times a search goes on for who waits for the robot. */
 const SEARCHES = 5;
-/** What the page understands of a document that was read already. */
-const understood = ({ seen, questions }: Paper, text: string, isPending = false) =>
-  inDocument(text, seen, { isPending, questions });
 /** How long a file takes to be over the page. */
 const [OPENS_MS, SOON_MS] = [1500, 50];
 /** As many pieces of the list as the school takes. */
@@ -89,10 +75,6 @@ const aboutOf = ({ item, way }: Thing) =>
 const where = (name: string, trail: CloudTrailV1, way: readonly { readonly name: string }[]) =>
   [isMine(trail) ? name : 'Compartilhados', ...way.map((step) => step.name)] as const;
 
-const OF_BEFORE = /\b(?:antes|anterior|d?aquel[ea]s?|outr[oa]s?|tambem|mesm[oa]s?)\b/u;
-/** A question at the end of what was said, with the ways to answer after it. */
-const IS_ASKED = /\?(?: \([^()]*\))?$/u;
-type How = Parameters<FilesHand['ask']>[1];
 /** What was looked for is at hand for so long. */
 const FOUND_MS = 10 * 60_000;
 /** What Claude was told last, in any page, whose numbers it says; what was found for it; and the request that it is doing:
@@ -131,32 +113,11 @@ function queued(steps: readonly FilesOrderV1[]): Queued[] {
   doing.later.push(...all.slice(reads).filter(({ order }) => order.do !== 'read'));
   return all.filter(({ order }, at) => at < reads || order.do === 'read');
 }
-/** Goes back on the last thing that was done; null when there is nothing since then. */
-async function goBack(since: number): Promise<Undone | null> {
-  const last = lastPast();
-  return last && last.at >= since ? undoPast(last.id) : null;
-}
-/** The robot's hand on the files: what Claude says to do or, of what is simple, what the page understands by itself. It is
- * done by the same requests as a press. */
+/** The robot's hand on the files: what Claude says to do is done by the same requests as a press. */
 export function filesRobot(now: { readonly current: Files }): FilesHand {
-  const FREE: Pick<FilesAnswer, 'by' | 'cost'> = { by: 'page', cost: 0 };
-  /** The last thing that was answered here. */
-  let said = '';
-  /** What the next words are for, when something was asked. */
-  let expected: ((text: string) => Queued | null) | null = null;
-  /** When the last request was taken. */
-  let began = 0;
-  /** The ones that were last spoken of, by their ids. */
-  let spoken: readonly string[] = [];
   const why = (cause: unknown) =>
     cause instanceof NotReadable ? `${cause.message}.` : whyOf(cause);
 
-  /** What is on the page: the folder or what was found, and what is open over it. */
-  async function look(): Promise<Seen> {
-    const { trail } = now.current;
-    if (trail) await bringFolder(trail);
-    return seenNow();
-  }
   const ofFound = (found: CloudFoundV1['found'], at: CloudTrailV1): Thing[] =>
     found.map(({ item, way }) => ({
       item,
@@ -165,12 +126,6 @@ export function filesRobot(now: { readonly current: Files }): FilesHand {
     }));
   const numberOf = (seen: Seen, { id }: CloudItemV1) =>
     seen.things.findIndex(({ item }) => item.id === id) + 1;
-  const atHand = (seen: Seen): AtHand => {
-    const { open, chosen, school } = now.current;
-    const picked = (open ? [open.item] : chosen).flatMap((item) => numberOf(seen, item) || []);
-    const last = seen.things.flatMap(({ item }, at) => (spoken.includes(item.id) ? [at + 1] : []));
-    return { picked, everybody: school.map(({ name }) => name), last };
-  };
 
   /** What is written in what is open. */
   async function openWords(): Promise<CloudReadV1[]> {
@@ -198,16 +153,8 @@ export function filesRobot(now: { readonly current: Files }): FilesHand {
     onStep,
     stepOf: stepsFor({
       now,
-      expect: (next) => {
-        expected = next;
-      },
-      // The words of the page itself: it knows them.
-      choose: (label) =>
-        take(label, { isInstead: false, signal: new AbortController().signal, onStep }),
+      chosen: (order, seen) => chosen({ order, seen }, onStep),
       opensToEdit,
-      mentions: (some) => {
-        if (some.length) spoken = some.map(({ item }) => item.id);
-      },
       find,
     }),
     read: async ({ order, seen }) => {
@@ -244,18 +191,6 @@ export function filesRobot(now: { readonly current: Files }): FilesHand {
       things: ofFound(all, at).slice(0, FOUND),
     };
   }
-  /** "Abre a prova do 7B", which is in another folder: what there is with that name, and the only one that has all of
-   * it, which opens at once. */
-  async function inOtherFolders(text: string): Promise<{ found: Seen; n: number | null } | null> {
-    const name = soughtIn(text);
-    if (!name) return null;
-    const found = await findIn(name);
-    const [n = null, ...others] = calledIn(
-      found.things.map(({ item }) => item),
-      name,
-    );
-    return found.things.length ? { found, n: others.length ? null : n } : null;
-  }
   /** What was already told to be wrong in each test, and what Claude found in it, when it looked. */
   const reviewed = new WeakMap<Paper, { told: Set<string>; found: readonly string[] | null }>();
   const reviewOf = (open: Paper) => {
@@ -274,92 +209,6 @@ export function filesRobot(now: { readonly current: Files }): FilesHand {
     one.found = answer.mistakes;
     return answer.cost;
   }
-  /** "Revisa a prova": all there is, whatever was told before. */
-  async function reviewAll(open: Paper, seen: Seen): Promise<Plan> {
-    const cost = await reviewBy(open).catch(() => null);
-    const { told, found } = reviewOf(open);
-    const all = [...mistakesIn(open.seen), ...(found ?? [])];
-    for (const line of all) told.add(line);
-    const rest = cost === null ? ' O que as questões dizem eu não consegui conferir agora.' : '';
-    const order: CloudOrderV1 = {
-      do: 'say',
-      line: (all.join(' ') || 'Não achei erro grave.') + rest,
-    };
-    return { queue: [{ order, seen }], cost: cost ?? 0, by: 'claude' };
-  }
-  function sumLine(open: Paper): string {
-    const found = sumOf(open.seen);
-    if (!found) return 'Não deu para somar: nem toda questão diz quanto vale.';
-    const { sum, total, silent } = found;
-    const some = !silent.length ? 'As questões somam' : 'As questões que dizem o valor somam';
-    const said = `${some} ${amountText(sum)}.`;
-    if (total === undefined) return said;
-    return total === sum
-      ? `${said} É o que a prova diz.`
-      : `${said} A prova diz ${amountText(total)}.`;
-  }
-  /** What the page understood of the document that is open, as a step; nothing when it is done here. */
-  function ofDocument(found: DocumentOrder, seen: Seen): CloudOrderV1 | null {
-    const open = now.current.open!;
-    const n = numberOf(seen, open.item);
-    switch (found.do) {
-      case 'edit':
-        return { do: 'write', n, edits: [...found.edits], line: found.line };
-      case 'arrange':
-        return { do: 'arrange', n, orders: [...found.orders], ends: [], line: found.line };
-      case 'tell':
-        return { do: 'say', line: found.line };
-      case 'sum':
-        return { do: 'say', line: sumLine(open) };
-      case 'open':
-        void open.open();
-        return { do: 'say', line: 'O que eu mudo? Você também pode tocar na linha.' };
-      case 'save':
-        return { do: 'write', n, edits: [], line: '' };
-      case 'save-as':
-        return { do: 'save-as', n, name: found.name };
-      case 'review':
-      case 'forget':
-        return null;
-    }
-  }
-  const byPage = (...queue: Queued[]): Plan => ({ queue, ...FREE });
-  /** What the page understands by itself: of the document that is open, or of the list. */
-  async function ownPlan(text: string, seen: Seen, onStep: Tools['onStep']): Promise<Plan | null> {
-    const list = seen.things.map(({ item }) => item);
-    const { open } = now.current;
-    if (open && canEditHere(open.item) && mayBeOfDocument(text)) {
-      await open.reads();
-      const found = understood(open, text, open.isPending);
-      if (found?.do === 'forget') {
-        const { line } = (await goBack(0)) ?? { line: 'Nada mudou.' };
-        return byPage({ order: { do: 'say', line }, seen });
-      }
-      if (found?.do === 'review') {
-        onStep('Revisando a prova');
-        return reviewAll(open, seen);
-      }
-      const order = found && ofDocument(found, seen);
-      if (found) return order ? byPage({ order, seen }) : byPage();
-    }
-    const order = orderIn(text, list, atHand(seen));
-    return order && byPage({ order, seen });
-  }
-  /** The last thing that was said here was a question, and is still to be answered. */
-  const isAsked = () => IS_ASKED.test(said.trim());
-  async function planOf(text: string, onStep: Tools['onStep']): Promise<Plan | null> {
-    const isWaited = expected;
-    expected = null;
-    const answered = isWaited?.(text);
-    if (answered) return byPage(answered);
-    const seen = await look();
-    // What answers a question, or speaks of what was there before, is for who heard it all.
-    const isOfTalk = isAsked() || OF_BEFORE.test(plainV1(text));
-    const own = isOfTalk ? null : await ownPlan(text, seen, onStep);
-    if (own) return own;
-    const sought = await inOtherFolders(text).catch(() => null);
-    return sought?.n ? byPage({ order: { do: 'open', n: sought.n }, seen: sought.found }) : null;
-  }
   /** With what is open over the page held as it is meanwhile. */
   async function holding<Came>(work: () => Promise<Came>): Promise<Came> {
     const { open } = now.current;
@@ -370,25 +219,14 @@ export function filesRobot(now: { readonly current: Files }): FilesHand {
       open?.holds(false);
     }
   }
-  /** What the next request is told of this answer: whether something is asked in it. */
-  const answers = <Came extends FilesAnswer>(came: Came): Came => {
-    const ways = came.ways?.map(({ label }) => label).join('; ');
-    said = ways ? `${came.line} (${ways})` : came.line;
-    return came;
-  };
-  async function take(text: string, how: How): Promise<FilesAnswer | null> {
-    return holding(async () => {
-      try {
-        if (how.isInstead) await goBack(began);
-        began = Date.now();
-        const plan = await planOf(text, how.onStep);
-        if (!plan || how.signal.aborted) return null;
-        return answers(await runSteps(plan, toolsFor(how)));
-      } catch (cause) {
-        return how.signal.aborted ? null : { line: why(cause), isFailed: true, ...FREE };
-      }
-    });
-  }
+  /** One of the ways to answer was touched, and there is nothing to understand in it. */
+  const chosen = (queued: Queued, onStep: How['onStep']): Promise<FilesAnswer> =>
+    holding(() =>
+      runSteps(
+        { queue: [queued], by: 'page', cost: 0 },
+        toolsFor({ signal: new AbortController().signal, onStep }),
+      ),
+    );
   async function runs(queue: Queued[], how: How, find: About['find'] = null) {
     const plan = { queue, by: 'claude', cost: 0, past: doing.past } as const;
     const came = await holding(() => runSteps(plan, toolsFor(how, find)));
@@ -398,7 +236,7 @@ export function filesRobot(now: { readonly current: Files }): FilesHand {
     doing.past = came.past;
     doing.read.push(...came.read.map(({ name }) => name));
     if (came.isFailed || came.ways) doing.later = [];
-    return answers(came);
+    return came;
   }
   async function findFor(words: string): Promise<number> {
     const { things } = await findIn(words);
@@ -406,13 +244,8 @@ export function filesRobot(now: { readonly current: Files }): FilesHand {
     return things.length;
   }
   const hand: FilesHand = {
-    ask: take,
     async does(steps, how) {
-      if (doing.signal !== how.signal) {
-        if (how.isInstead) await goBack(began);
-        began = Date.now();
-        doing = { signal: how.signal, later: [], read: [] };
-      }
+      if (doing.signal !== how.signal) doing = { signal: how.signal, later: [], read: [] };
       // What is only looked for is for the teacher to see.
       const { done, ...came } = await runs(queued(steps), how, how.isLast ? null : findFor);
       const isOver = came.isFailed === true || came.ways !== undefined;
@@ -462,22 +295,6 @@ export function filesRobot(now: { readonly current: Files }): FilesHand {
         () => undefined,
       );
     },
-    isOfFiles: (text) => {
-      const { open } = now.current;
-      const seen = seenNow();
-      const isPending = open?.isPending === true;
-      return (
-        Boolean(expected?.(text)) ||
-        isOfFiles(
-          text,
-          seen.things.map(({ item }) => item),
-          atHand(seen),
-        ) ||
-        (open !== null && isOfDocument(text)) ||
-        (open !== null && understood(open, text, isPending) !== null)
-      );
-    },
-    hasOpen: () => now.current.open !== null,
     folder: () => {
       const { trail } = now.current;
       if (!trail) return null;
@@ -488,27 +305,6 @@ export function filesRobot(now: { readonly current: Files }): FilesHand {
         isOwn: isMine(trail) && folder?.isReadOnly === false,
         names: folder?.items.map(({ name }) => name) ?? [],
       };
-    },
-    isAtOnce: (text) => {
-      if (expected?.(text)) return true;
-      const { open } = now.current;
-      const found = open && canEditHere(open.item) && understood(open, text);
-      return found ? ['edit', 'tell', 'open'].includes(found.do) : false;
-    },
-    mayBeOfFiles: (text) => {
-      const seen = seenNow();
-      return (
-        expected !== null ||
-        hand.isOfFiles(text) ||
-        mayBeOfFiles(
-          text,
-          seen.things.map(({ item }) => item),
-          atHand(seen),
-        )
-      );
-    },
-    drop: () => {
-      expected = null;
     },
   };
   /** What is already on the page, without waiting for it: so many of them, and what is open always. */

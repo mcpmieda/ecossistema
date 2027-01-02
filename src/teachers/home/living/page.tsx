@@ -96,8 +96,8 @@ export function useTermAsked(
     },
   };
 }
-type Shown = { act: Act; people: string[]; choices: Parameters<typeof showsThem>[1] };
-/** What is on the page, who is drawn in it and who may be seen alone. */
+type Shown = { act: Act; people: string[] };
+/** What is on the page, and who is drawn in it. */
 function shownOfDraws(
   draws: Draws,
   {
@@ -135,12 +135,11 @@ function shownOfDraws(
       pieces: shownOf(pieces, told.pieces),
       only,
       guide: told,
-      isWhole: more.isWhole,
       period: (draws.kind === 'classes' ? draws : draws.counted).period,
       ways: isOne ? <Ways onOpen={(page) => onOpen(groups[0]!.id, page, null, term)} /> : undefined,
     });
     const people = (only?.blocks ?? answer.blocks).flatMap((block) => block.people);
-    return { act, people: shownIn(people), choices };
+    return { act, people: shownIn(people) };
   }
   const { group, student } = draws;
   const ways = <Ways onOpen={(page) => onOpen(group.id, page, student.id, term)} />;
@@ -150,7 +149,7 @@ function shownOfDraws(
     ways,
     guide({ people: [], pieces: OF_ONE }),
   );
-  return { act, people: shownIn([draws]), choices: [] };
+  return { act, people: shownIn([draws]) };
 }
 
 /** The answer in the address. It is counted again at each time it is seen: whoever comes back to it has the grades as
@@ -180,7 +179,7 @@ export function LivingPage({ known, onOpen }: Readonly<{ known: Known; onOpen: O
     });
   }, [action, draws, step, more, light]);
   useEffect(() => {
-    if (found && typeof found !== 'string') showsThem(found.people, found.choices);
+    if (found && typeof found !== 'string') showsThem(found.people);
     // In its place, for back not to come here again.
     if (found === 'gone') location.replace('#hoje');
     if (found !== 'unread') return;

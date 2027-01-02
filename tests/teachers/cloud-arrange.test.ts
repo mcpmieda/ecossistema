@@ -14,7 +14,7 @@ import { copyInto, hasStudent, withoutStudent } from '../../src/teachers/cloud/c
 import { pagesOf } from '../../src/teachers/cloud/drawn-pages';
 import { backTo, Paper } from '../../src/teachers/cloud/editor/paper';
 import { inTurn, toldOf } from '../../src/teachers/cloud/robot/arranging';
-import { inDocument } from '../../src/teachers/cloud/robot/in-document';
+import type { FilesAnswer } from '../../src/teachers/cloud/robot/hand';
 import { linesOfPages } from '../../src/teachers/cloud/robot/pages';
 import { runSteps, type Queued, type Tools } from '../../src/teachers/cloud/robot/steps';
 import { stepsFor, type About } from '../../src/teachers/cloud/robot/steps-of-files';
@@ -298,62 +298,10 @@ describe('a Word document that is open', () => {
   });
 });
 
-describe('what the page understands of an exam in Word', () => {
-  const ask = async (said: string) => {
-    const paper = await open();
-    const { questions } = await paper.reads();
-    return inDocument(said, paper.seen, { questions });
-  };
-  const moved = (question: number, to: 'before' | 'after', of: number) => ({
-    do: 'move',
-    question: String(question),
-    to,
-    of: String(of),
-  });
-  const [ONE, TWO, THREE] = [3, 5, 8];
-  it.each([
-    ['tira a questão 2', [{ do: 'take', questions: [String(TWO)] }]],
-    ['passa a 3 para antes da 1', [moved(THREE, 'before', ONE)]],
-    ['coloca a questão 1 depois da 2', [moved(ONE, 'after', TWO)]],
-    ['põe a 1 no fim', [moved(ONE, 'after', THREE)]],
-    ['joga a última pro começo', [moved(THREE, 'before', ONE)]],
-    ['pode colocar a 1 no final?', [moved(ONE, 'after', THREE)]],
-    ['troca a 1 com a 3', [moved(THREE, 'before', ONE), moved(ONE, 'after', TWO)]],
-    ['inverte a questão 1 e a 2', [moved(TWO, 'before', ONE)]],
-  ])('%s', async (said, orders) => {
-    expect(await ask(said)).toMatchObject({ do: 'arrange', orders });
-  });
-  it.each([
-    'passa a 3 para antes da 9',
-    'passa a 2 pra depois da aula',
-    'troca a 1 com o vizinho',
-    'passa a 3',
-    'você trocou a 1 com a 3?',
-    'passou a 2 pro fim?',
-    'botei a 2 no fim, tá certo?',
-    'passei a 3 para depois da 1, ficou bom?',
-    'mudei a 2 para o começo',
-  ])('is not sure of "%s"', async (said) => {
-    expect(await ask(said)).toBeNull();
-  });
-});
-
-it('leaves to Claude a question with something over it that may be of the one before', async () => {
-  const paper = await open(
-    text('1) Um?', '____', '2) Explique o verbo.', 'A raposa e as uvas', 'Uma raposa viu uvas.') +
-      text('E foi embora.', '3) O que ela queria?', '____', '4) Quatro?', '____'),
-  );
-  const { questions } = await paper.reads();
-  for (const said of ['põe a 3 no começo', 'põe a 1 antes da 3', 'tira a 3'])
-    expect(inDocument(said, paper.seen, { questions }), said).toBeNull();
-  expect(inDocument('põe a 4 no começo', paper.seen, { questions })).not.toBeNull();
-});
-
 describe('what the robot does with it', () => {
   const LEFT = text('1) Um?', '____', 'O rio corre.', '2) Dois?', '____', '3) Três?', '____');
-  /** Does these, with what is asked along it, and gives what the next words would do. */
-  async function robot(paper: Paper, ...orders: CloudOrderV1[]) {
-    let next: Parameters<About['expect']>[0] = () => null;
+  /** Does these, with what is asked along it, and gives the ways to answer. */
+  async function robot(paper: Paper, ...orders: CloudOrderV1[]): Promise<FilesAnswer> {
     const seen = {
       trail: null,
       where: [],
@@ -361,13 +309,10 @@ describe('what the robot does with it', () => {
     };
     const about = {
       now: { current: { open: paper, onNamed: () => undefined } },
-      expect: (one: typeof next) => {
-        next = one;
-      },
-      mentions: () => undefined,
+      chosen: (order: CloudOrderV1) => robot(paper, order),
     } as unknown as About;
     const queue = inTurn(orders).map((order): Queued => ({ order, seen, isOnly: true }));
-    const answer = await runSteps({ queue, by: 'claude', cost: 0 }, {
+    return runSteps({ queue, by: 'claude', cost: 0 }, {
       stepOf: stepsFor(about),
       whyOf: (cause: unknown) => (cause as Error).message,
       isStopped: () => false,
@@ -375,7 +320,6 @@ describe('what the robot does with it', () => {
       onChanged: () => undefined,
       keeps: () => 'feito',
     } as unknown as Tools);
-    return { line: answer.line, ways: answer.ways?.map(({ label }) => label), next };
   }
   const arrange = async (paper: Paper, begins: string): Promise<CloudOrderV1> => ({
     do: 'arrange',
@@ -390,15 +334,13 @@ describe('what the robot does with it', () => {
     expect(was.line).toBe(
       'Tirei a 2. Acertei também os números. Prova.docx agora é B.docx. Ficou na folha o que estava antes: “O rio corre.”. Tiro também?',
     );
-    expect(was.ways).toEqual(['Tirar também', 'Deixar']);
-    expect(was.next('não')).toMatchObject({ order: { do: 'say' } });
-    expect(was.next('tira a 3')).toBeNull();
-    const yes = was.next('sim, pode tirar')!;
-    expect(yes.order).toMatchObject({ do: 'arrange', orders: [{ do: 'clear' }] });
-    await robot(paper, yes.order);
+    const [takes, leaves] = was.ways!;
+    expect([takes!.label, leaves!.label]).toEqual(['Tirar também', 'Deixar']);
+    expect((await leaves!.act()).line).toBe('Ficou como está.');
+    await takes!.act();
     expect(await words()).toEqual(['1) Um?', '____', '2) Três?', '____']);
     // By now the lines are others.
-    expect(was.next('sim')).toBeNull();
+    expect((await takes!.act()).line).toMatch(/^A prova já mudou/u);
   });
   it('leaves the first as it was when it is saved with another name', async () => {
     const paper = await open();

@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
+import { claudeSays, understood } from './invented-claude';
 import { invented, NOW } from './invented-school';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ComponentType } from 'react';
+import type { AssistantRequestV1 } from '../../shared/teachers/assistant-v1';
 import type { FinalV1, TeachersPortalV1 } from '../../shared/teachers/portal-v1';
 import { standingOf } from '../../src/teachers/home/standing';
 import { classYear, openSchool, SCHOOL, type Student } from '../../src/teachers/school';
@@ -55,14 +57,17 @@ const ENDS: Record<string, FinalV1> = {
 };
 let finals: object | null = { 1: ENDS };
 let absences: object | null = { 1001: 12 };
-globalThis.fetch = vi.fn(async (address: RequestInfo | URL) => {
+globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestInit) => {
   const url = String(address);
   const answer = (value: object | null) =>
     value ? Response.json(value) : new Response(null, { status: 503 });
   if (url.includes('finais')) return answer(finals);
   if (url.includes('faltas-do-ano=1')) return answer(absences);
   if (url.includes('registro')) return Response.json({ state: 'kept' });
-  if (url.includes('pedido')) return Response.json({ state: 'off' });
+  if (url.includes('pedido')) {
+    const its = understood((JSON.parse(String(options!.body)) as AssistantRequestV1).text);
+    return Response.json(its ? claudeSays(its) : { state: 'off' });
+  }
   return url.includes('teachers-portal') ? Response.json({}) : new Response(null, { status: 404 });
 });
 

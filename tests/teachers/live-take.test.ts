@@ -1,36 +1,12 @@
-import './invented-school';
 import { describe, expect, it } from 'vitest';
-import type { Hearing } from '../../src/teachers/home/hearing';
 import { takenOf } from '../../src/teachers/home/live/take';
 
-/** What the page understands by itself. */
-const CLEAR = [
-  'quem está abaixo?',
-  'quem está abaixo no 7B?',
-  'abre o 7A',
-  'abre o 7A pra mim',
-  'abre o 7A de Arte',
-  'grava',
-];
 const taken = (said: string, now: Partial<Parameters<typeof takenOf>[1]> = {}) =>
-  takenOf(said, {
-    read: (text) => ({
-      hearing: {} as Hearing,
-      isClear: CLEAR.includes(text),
-      isFree: false,
-      what: text.replace(' pra mim', ''),
-    }),
-    isAsked: false,
-    isWaiting: false,
-    sinceLast: Infinity,
-    before: null,
-    instead: null,
-    ...now,
-  });
+  takenOf(said, { isAsked: false, isWaiting: false, sinceLast: Infinity, before: null, ...now });
 const ask = (text: string) => ({ do: 'ask', text });
 
 describe('what is done with what is heard live', () => {
-  it('asks for all of it: what the page understands, and what goes to Claude', () => {
+  it('asks Claude for all of it', () => {
     expect(taken('abre o 7A')).toEqual(ask('abre o 7A'));
     expect(taken('quem está abaixo')).toEqual(ask('quem está abaixo?'));
     for (const text of ['me dá uma ideia de aula', 'não era a tela do Davi', 'gente, senta aí'])
@@ -40,6 +16,8 @@ describe('what is done with what is heard live', () => {
     expect(taken('no 7B', { before: 'quem está abaixo?' })).toEqual(ask('quem está abaixo no 7B?'));
     // Later it is another thing.
     expect(taken('no 7B')).toEqual(ask('no 7B'));
+    // And so is what is a request of its own.
+    expect(taken('abre o 7A', { before: 'quem está abaixo?' })).toEqual(ask('abre o 7A'));
   });
   it.each(['não', 'Não!', 'deixa pra lá', 'apaga', 'cancela'])(
     'throws no grade away for a “%s” alone, and takes it as the answer to a question',
@@ -49,17 +27,6 @@ describe('what is done with what is heard live', () => {
       expect(taken(no, { isWaiting: true, isAsked: true })).toEqual(ask(no));
     },
   );
-  it('does again, in its place, what went on after it was done', () => {
-    const instead = 'abre o 7A';
-    expect(taken('abre o 7A de Arte', { instead })).toEqual({
-      ...ask('abre o 7A de Arte'),
-      isInstead: true,
-    });
-    // Nothing else was asked for.
-    expect(taken('abre o 7A pra mim', { instead })).toEqual({ do: 'nothing' });
-    // It was over, and this is the next one.
-    expect(taken('abre o 7A quem está abaixo', { instead })).toEqual(ask('quem está abaixo?'));
-  });
   it.each(['sim', 'tá', 'tá bom', 'ok', 'certo', 'pode', 'quero', 'Sim, pode.', 'aham'])(
     'takes “%s” for what is asked on the page, for as long as it is there, and for nothing else',
     (said) => {

@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
+import { claudeSays, understood } from './invented-claude';
 import { invented, NOW } from './invented-school';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ComponentType } from 'react';
-import type { AssistantEarsV1 } from '../../shared/teachers/assistant-v1';
+import type { AssistantEarsV1, AssistantRequestV1 } from '../../shared/teachers/assistant-v1';
 
 /*
  * What is seen of what is said out loud, from the finger to the answer, by who writes it down: the browser, word by word, or
@@ -103,8 +104,8 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
   if (!url.includes('pedido')) return Response.json({ state: 'kept', id: '1' });
   await wait(THINKS_MS);
   if (isBroken) return Response.json({ state: 'read' });
-  const left = { many: 9, until: 'day', ending: false };
-  return Response.json({ state: 'read', calls: [], line: claude, thread: '1', left, cost: 1 });
+  const its = understood((JSON.parse(String(options.body)) as AssistantRequestV1).text);
+  return Response.json(claudeSays(its ?? { do: 'say', line: claude }));
 });
 
 let Portal: ComponentType<{ now: number; onLeave: () => void }>;
@@ -255,7 +256,7 @@ describe('written down by the school, all at once', () => {
     await hold();
     await speak('abre as notas do 8A');
     await letGo();
-    await pass(2700);
+    await pass(5200);
     act(() => field().focus());
     await pass(4000);
     expect([field().value, field().readOnly]).toEqual(['abre as notas do 8A', false]);
@@ -296,7 +297,7 @@ describe('written down by the school, all at once', () => {
     await pass(1500);
     // It is still being written down.
     await speak('e as notas', 1500);
-    await pass(5000);
+    await pass(8000);
     // Nothing is red while somebody speaks.
     const is = all();
     expect(is.slice(0, 4)).toEqual(['Pode falar', 'Ouvindo…', '■ Escrevendo…', 'Ouvindo…']);
@@ -334,7 +335,7 @@ describe('written down by the browser, as it is said', () => {
         .slice(0, -1)
         .filter((one) => one.startsWith('■')),
     ).toEqual([]);
-    await pass(4000);
+    await pass(7000);
     const is = all();
     expect(is.slice(-3)).toEqual(['■ abre as notas do 8A', 'abre as notas do 8A', 'Pode falar']);
     expect(shortest()).toBeGreaterThanOrEqual(SEEN_MS);

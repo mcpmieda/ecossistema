@@ -1,5 +1,5 @@
 import { plainV1 } from '../../../../shared/teachers/names-v1';
-import { NAMED, type Hearing } from '../hearing';
+import { NAMED, type Heard } from '../hearing';
 import { PAUSE_MS } from '../pauses';
 import { withoutEnd } from '../question-mark';
 import { fluent } from '../speech';
@@ -11,18 +11,15 @@ import { orderIn } from './orders';
  * says so, and how long it has to be depends on what was said. "Quem está abaixo da média no" goes on for
  * sure, and whoever reads the grades from a paper stops between two of them.
  */
-/** In ms: after what the robot understands whole, what it understands and may go on, what it does not
- * understand yet, which nearly always goes on, what cannot end there, and grades one after the other. What changes
- * nothing, to open, to show or to answer, is done `early`, before it is known to be over: whoever goes on says more of
- * the same request, and that one takes its place. And it is over sooner once the browser says so (`told`), which it
- * does about a second after the last word. */
+/** In ms: after a yes, an order or the class, which is nearly always what a request ends with; after what may be all of it;
+ * after what cannot end there; and between grades that are read one after the other. It is over sooner once the browser says so
+ * (`told`), which it does about a second after the last word. */
 const WAITS = {
-  class: { ends: 1000, told: 0, early: 200 },
-  whole: { ends: 1000, told: 300, early: 400 },
-  half: { ends: 1400, told: 700, early: 650 },
-  unread: { ends: 1600, told: 900, early: 650 },
-  open: { ends: 2600, told: 2600, early: 2600 },
-  grades: { ends: 3500, told: 3500, early: 3500 },
+  whole: { ends: 1000, told: 300 },
+  class: { ends: 1000, told: 0 },
+  usual: { ends: 1600, told: 900 },
+  open: { ends: 2600, told: 2600 },
+  grades: { ends: 3500, told: 3500 },
 };
 type Ending = keyof typeof WAITS;
 const LONGEST = 5000;
@@ -39,30 +36,22 @@ const GIVES = asWords(
   '(?:tir(?:ou|aram)|coloc[ae]|coloque|bot[ae]|poe|ponha|lanc[ae]|mud[ae]|troc[ae]|troque|corrig[ea])$',
 );
 const ASKS = asWords('quem|qua(?:l|is)|quant[oa]s?|que');
-/** "No segundo" trimestre, "no sétimo" B. */
-const GOES_ON = setOf(
-  'primeiro segundo terceiro sexto setimo oitavo nono ano mais menos muito nota notas tem ta nao',
-);
 /** "Né" and "hein" are said at the end; any other sound is of who still thinks. */
 const IS_OVER = setOf('ne hein sabe entendeu');
 /** "Pra turma toda" is many grades said at once. */
 const ALL = asWords('todos|todas|todo mundo|turma toda|resto|outros|demais');
-/** With fewer words, and no class, there is nearly always more. */
-const FEW = 3;
-
 const wordsIn = (text: string): string[] => plainV1(text).match(/[a-z\d]+/gu) ?? [];
-/** Whether grades are being read one by one: two of them, or one and whoever comes next. */
-function isDictated(said: string, { heard, alone: { reading } }: Hearing): boolean {
-  if (typeof reading !== 'object' || !reading || ALL.test(said)) return false;
-  const { marks, doubts, unread } = reading;
-  if (unread === null) return marks.length + doubts.length > 1;
-  const names = [...heard.said.masked.matchAll(NAMED)];
-  const numbers = [...heard.said.masked.matchAll(/(?<![\d:,.])\d+(?![\d}])/gu)];
-  return names.length + numbers.length > 2;
+/** "O 12", who is called by the number. */
+const CALLED = /(?<!\p{L})(?:[oa]|n[úu]mero)\s\d{1,2}(?![\d.,]*\d)/giu;
+/** Whether grades are being read one by one: whoever they are of, and the numbers. */
+function isDictated(said: string, { masked }: Heard): boolean {
+  const text = masked.replace(NAMED, 'o 1');
+  const who = text.match(CALLED)?.length ?? 0;
+  const marks = text.replace(CALLED, '').match(/\d+(?:[.,]\d+)?/gu)?.length ?? 0;
+  return !ALL.test(said) && who > 0 && marks > 0 && who + marks > 2;
 }
 /** How what was said so far ends. */
-function endingOf(text: string, hearing: Hearing): Ending {
-  const { heard, alone, is } = hearing;
+function endingOf(text: string, heard: Heard): Ending {
   const words = wordsIn(text);
   const said = words.join(' ');
   const last = words.at(-1) ?? '';
@@ -71,14 +60,10 @@ function endingOf(text: string, hearing: Hearing): Ending {
   const lastSaid = text.match(/\p{L}+/gu)?.at(-1) ?? last;
   const isThinking = last !== '' && !IS_OVER.has(last) && fluent(lastSaid) === '';
   const isOpen = OPEN.has(last) && !isOfClass && !IS_ASKED.test(text);
-  if (isDictated(said, hearing)) return 'grades';
+  if (isDictated(said, heard)) return 'grades';
   if (isOpen || isThinking || /(?:\.{2}|…|,)\s*$/u.test(text)) return 'open';
   if (GIVES.test(said) && !ASKS.test(said)) return 'open';
-  // Little is said after the class: nearly always it is what the request ends with.
-  if (isOfClass) return 'class';
-  if (is !== 'sure' || !alone.isRead || heard.isLost) return 'unread';
-  const isGrade = typeof alone.reading === 'object' && alone.reading?.marks.length === 1;
-  return isGrade || words.length < FEW || GOES_ON.has(last) ? 'half' : 'whole';
+  return isOfClass ? 'class' : 'usual';
 }
 
 /** "No 7C", "da média", "e meio": what begins so goes on from what was said a moment before, when a silence had already
@@ -86,7 +71,14 @@ function endingOf(text: string, hearing: Hearing): Ending {
 const MORE_OF_IT = asStart(
   'e|ou|mas|nem|que|d[aeo]s?|n[ao]s?|em|por|pel[ao]|para|pr[ao]s?|com|sem|entre|abaixo|acima|meio|virgula|(?:[6-9]|sexto|setimo|oitavo|nono) ?(?:ano )?[a-h]',
 );
-export const goesOn = (text: string): boolean => MORE_OF_IT.test(wordsIn(text).join(' '));
+/** "Na prova o Davi tirou 7" is a request of its own. */
+const OF_ITS_OWN = asWords(
+  'tirou|tiraram|faltou|faltaram|fez|fizeram|abr[ea]|mostr[ea]|coloca|coloque|bot[ae]|poe|lanca|muda|troca',
+);
+export const goesOn = (text: string): boolean => {
+  const said = wordsIn(text).join(' ');
+  return MORE_OF_IT.test(said) && !OF_ITS_OWN.test(said);
+};
 
 /** Most people stop for this long in the middle of what they say, on average and in ms, counting only the stops of
  * `PAUSE_MS` or more: a shorter one is between two words. */
@@ -112,24 +104,16 @@ export function ownPace(): { paused: (ms: number) => void; factor: () => number 
   };
 }
 
-export type Waits = {
-  /** In how much silence, in ms, the request heard so far is done, and in how much it is over. */
-  acts: number;
-  ends: number;
-};
 type Said = {
   text: string;
-  /** There is none when nothing else is needed: a yes, a thank you, what the robot had asked. */
-  hearing: Hearing | null;
-  /** It is understood, and changes nothing. */
-  isFree: boolean;
+  /** What is known of it; null of what the page takes by itself: a yes, and what is said to the voice. */
+  heard: Heard | null;
   /** The browser says that the sentence is over. */
   isOver: boolean;
 };
-/** For whoever speaks at this `pace`. */
-export function waitsFor({ text, hearing, isFree, isOver }: Said, pace = 1): Waits {
-  const ending = !hearing || orderIn(text) !== null ? 'whole' : endingOf(text, hearing);
-  const { ends: usual, told, early } = WAITS[ending];
-  const ends = Math.min(LONGEST, Math.round(usual * pace), isOver ? told : Infinity);
-  return { ends, acts: isFree ? Math.min(early, ends) : ends };
+/** In how much silence, in ms, what was heard so far is over, for whoever speaks at this `pace`. */
+export function waitsFor({ text, heard, isOver }: Said, pace = 1): number {
+  const ending = !heard || orderIn(text) !== null ? 'whole' : endingOf(text, heard);
+  const { ends, told } = WAITS[ending];
+  return Math.min(LONGEST, Math.round(ends * pace), isOver ? told : Infinity);
 }

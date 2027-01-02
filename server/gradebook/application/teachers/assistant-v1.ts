@@ -79,9 +79,9 @@ export const assistantRequestSchemaV1 = z
   .object({
     text: text(2000),
     isSpoken: z.boolean(),
-    // A page from before these two fields goes on without them.
-    maybe: z.array(text(2000)).max(12).default([]),
-    refused: z.string().trim().max(2000).default(''),
+    maybe: z.array(text(2000)).max(12),
+    // shortcut: only a page that was open from before 2027-01-02 sends it; it goes with the next change here.
+    refused: z.string().optional(),
     before: z
       .array(
         z
@@ -721,8 +721,6 @@ export async function askAssistantV1(
     ),
     `Pedido do professor${request.isSpoken ? ', falado' : ''}:\n${said}`,
     request.maybe.length && `Pelo som, pode ser: ${request.maybe.map(mask).join('; ')}.`,
-    request.refused &&
-      `A página já perguntou “${mask(request.refused)}”, e o professor disse que não é nada disso: procure outro sentido.`,
   ];
   const thread: ThreadV1 = {
     at: Date.now(),

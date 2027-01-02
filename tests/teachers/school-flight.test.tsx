@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
+import { claudeSays, understood } from './invented-claude';
 import { NOW } from './invented-school';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ComponentProps, ComponentType } from 'react';
 import type SchoolMap from '../../src/teachers/home/school-map';
+import type { AssistantRequestV1 } from '../../shared/teachers/assistant-v1';
 import { SCHOOL } from '../../src/teachers/school';
 
 vi.mock('../../src/teachers/home/robot/scene', () => ({
@@ -30,6 +32,12 @@ vi.mock('../../src/teachers/home/school-map', async () => {
     prepareSchool: async () => undefined,
     isSchoolReady: () => true,
   };
+});
+/** Nothing of the school is there but Claude. */
+globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestInit) => {
+  if (!String(address).includes('pedido')) return new Response(null, { status: 404 });
+  const { text } = JSON.parse(String(options!.body)) as AssistantRequestV1;
+  return Response.json(claudeSays(understood(text)!));
 });
 let Portal: ComponentType<{ now: number; onLeave: () => void }>;
 beforeAll(async () => {

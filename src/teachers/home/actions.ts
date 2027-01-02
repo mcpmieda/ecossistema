@@ -1,5 +1,5 @@
 import type { ActionV1, AssistantActionV1 } from '../../../shared/teachers/assistant-v1';
-import type { SchoolClass } from '../school';
+import { isMissing, type Part, type SchoolClass, type Student } from '../school';
 import {
   askWho,
   classesTold,
@@ -18,7 +18,8 @@ import { toldSaid } from './aloud/told';
 import { nameOf } from './measures';
 import { seatsTold } from './seats/plan';
 import { askedOfOne, isOfMany, partsCalled, planOf } from './many/plan';
-import { classIn, isOfStranger, NOTHING, partCalled, restOf, type Reading } from './understand';
+import { classIn, isOfStranger, partCalled } from './named';
+import { NOTHING, type Reading } from './reading';
 
 type Graded = { target: SchoolClass; people: ReturnType<typeof peopleOf>; doubt?: Told };
 /** Whoever each grade is of, all in one class: the one that was said or, without it, theirs. What only the
@@ -67,6 +68,23 @@ function gradeOfAll(
   const plan = isOfMany(all, known) ? planOf(all, known) : askedOfOne(all, known);
   if (!plan) return null;
   return 'rows' in plan ? { line: plan.line, many: plan } : plan;
+}
+type Given = Pick<Reading, 'marks' | 'doubts'>;
+/** Who "o resto" is: nobody already named and, unless the whole class has one or all are said, nobody
+ * who already has a grade. */
+function restOf(
+  { marks, doubts }: Given,
+  rest: string,
+  students: readonly Student[],
+  part: Part | undefined,
+): readonly Student[] {
+  const named = new Set([
+    ...marks.map(({ number }) => number),
+    ...doubts.flatMap(({ numbers }) => numbers),
+  ]);
+  const others = students.filter(({ number }) => !named.has(number));
+  const waiting = part ? others.filter((one) => isMissing(one, part)) : [];
+  return waiting.length && rest !== 'todos' ? waiting : others;
 }
 /** The grades of a request, each in its place of the trimester in sight. */
 function gradesRead(action: ActionV1<'grade'>, known: Known, named: SchoolClass | null): Told {

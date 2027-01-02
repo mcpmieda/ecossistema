@@ -49,21 +49,15 @@ import { canWrite, editWords, isWord, NotReadable, whyNotWritten } from './words
 type Order<Do extends CloudOrderV1['do']> = Extract<CloudOrderV1, { do: Do }>;
 export type About = {
   readonly now: RefObject<Files>;
-  /** What the next words will be for. */
-  readonly expect: (next: (text: string) => Queued | null) => void;
-  readonly choose: (label: string) => Promise<FilesAnswer | null>;
+  /** What one of the ways to answer does, once it is touched. */
+  readonly chosen: (order: CloudOrderV1, seen: Seen) => Promise<FilesAnswer>;
   /** Opens it over the page to be changed there; null when the teacher stays in another one. */
   readonly opensToEdit: (thing: Thing) => Promise<Paper | null>;
-  /** What is spoken of: "essa" is one of them. */
-  readonly mentions: (some: readonly Thing[]) => void;
   /** Looks for a name in all the folders for Claude, who is told of them, and says how many there are; null when it is for
    * the teacher to see on the page. */
   readonly find: ((words: string) => Promise<number>) | null;
 };
 
-const IS_NO = /^(?:n[aã]o|nenhum|deixa|esquece|cancela)(?![\p{L}\d])/iu;
-const IS_YES =
-  /^(?:sim|pode|tir[ae]|isso|quero|claro)(?:[, ]+(?:pode|tirar?|tamb[ée]m|isso))*[.!]?$/iu;
 const stop = (line: string): Step => ({ kind: 'stop', line, isFailed: true });
 /** The teacher would rather stay in the file that is open, with what was not saved in it. */
 const STAYS = 'Fiquei no arquivo aberto: nele há mudança por salvar.';
@@ -334,24 +328,29 @@ export function stepsFor(about: About) {
     seen: Seen,
   ): Pick<FilesAnswer, 'line' | 'ways'> {
     const { version } = paper.item;
-    about.expect((words) => {
-      const line = 'Tirei também o que estava antes dela';
-      const order = { do: 'arrange', n, orders: [{ do: 'clear', lines: left }], ends: [], line };
-      // Undone, or changed since then, those lines are others.
-      const isSame = now.current.open === paper && paper.item.version === version;
-      if (!isSame || paper.isPending) return null;
-      if (IS_YES.test(words.trim())) return { order: order as Order<'arrange'>, seen };
-      return IS_NO.test(words.trim())
-        ? { order: { do: 'say', line: 'Ficou como está.' }, seen }
-        : null;
-    });
-    const way = (label: string, answer: string) => ({
-      label,
-      act: async () => (await about.choose(answer)) ?? NOT_NOW,
-    });
+    const clears: Order<'arrange'> = {
+      do: 'arrange',
+      n,
+      orders: [{ do: 'clear', lines: left }],
+      ends: [],
+      line: 'Tirei também o que estava antes dela',
+    };
+    const say = (line: string) => about.chosen({ do: 'say', line }, seen);
+    // Undone, or changed since then, those lines are others.
+    const isSame = () =>
+      now.current.open === paper && paper.item.version === version && !paper.isPending;
     return {
       line: `${leftLine(left, paper.textAt)} Tiro também?`,
-      ways: [way('Tirar também', 'sim'), way('Deixar', 'não')],
+      ways: [
+        {
+          label: 'Tirar também',
+          act: () =>
+            isSame()
+              ? about.chosen(clears, seen)
+              : say('A prova já mudou depois disso, e não tirei mais nada.'),
+        },
+        { label: 'Deixar', act: () => say('Ficou como está.') },
+      ],
     };
   }
   /** Puts a new file in a folder, which goes to the bin when it is undone. */
@@ -433,7 +432,7 @@ export function stepsFor(about: About) {
   /** With the folder of everybody: which one, when the school shows several. */
   function everybodys(
     of: number | undefined,
-    again: (of: number) => Promise<FilesAnswer | null>,
+    again: (of: number) => Promise<FilesAnswer>,
   ): CloudSentV1 | Step {
     const { school } = now.current;
     const folder = school[of ?? 0];
@@ -441,12 +440,12 @@ export function stepsFor(about: About) {
     if (of !== undefined || school.length === 1) return folder;
     const ways = school.map(({ name }, index) => ({
       label: name,
-      act: async () => (await again(index)) ?? NOT_NOW,
+      act: () => again(index),
     }));
     return { kind: 'stop', line: 'Qual delas?', ways };
   }
   const trailTo = ({ id, item }: CloudSentV1): CloudTrailV1 => ({ from: id, ids: [item] });
-  async function goes(order: Order<'go'>): Promise<Step> {
+  async function goes(order: Order<'go'>, seen: Seen): Promise<Step> {
     const { trail, onGo } = now.current;
     if (order.to === 'bin' || order.to === 'shared') {
       if (!(await onGo({ at: order.to }))) return stop(STAYS);
@@ -454,9 +453,7 @@ export function stepsFor(about: About) {
     }
     let to = TOP;
     if (order.to === 'everybody') {
-      const folder = everybodys(order.of, (of) =>
-        about.choose(`abre a pasta ${now.current.school[of]!.name}`),
-      );
+      const folder = everybodys(order.of, (of) => about.chosen({ ...order, of }, seen));
       if ('kind' in folder) return folder;
       to = trailTo(folder);
     } else if (order.to === 'up' && trail?.ids.length) to = above(trail);
@@ -465,11 +462,8 @@ export function stepsFor(about: About) {
     return shown(`Abri ${way.at(-1)?.name ?? 'Meus arquivos'}.`);
   }
   /** A copy in the folder of everybody: what the teacher has stays where it is. */
-  function give(some: readonly Thing[], of: number | undefined): Step {
-    const names = some.map(({ item }) => item.name).join(', ');
-    const folder = everybodys(of, (at) =>
-      about.choose(`manda ${names} para ${now.current.school[at]!.name}`),
-    );
+  function give(order: Order<'give'>, some: readonly Thing[], seen: Seen): Step {
+    const folder = everybodys(order.of, (of) => about.chosen({ ...order, of }, seen));
     if ('kind' in folder) return folder;
     return {
       kind: 'change',
@@ -478,12 +472,12 @@ export function stepsFor(about: About) {
     };
   }
   /** Which of them comes back: a button for each one. */
-  const backs = (some: readonly CloudDroppedV1[]) =>
+  const backs = (some: readonly CloudDroppedV1[], seen: Seen) =>
     some.slice(0, BUTTONS).map(({ name }) => ({
       label: `Trazer ${name}`,
-      act: async () => (await about.choose(`recupera ${name}`)) ?? NOT_NOW,
+      act: () => about.chosen({ do: 'restore', name }, seen),
     }));
-  async function ofBin(order: Order<'dropped' | 'restore'>): Promise<Step> {
+  async function ofBin(order: Order<'dropped' | 'restore'>, seen: Seen): Promise<Step> {
     const bin = await readBin();
     if (!bin.length) return told('A lixeira está vazia.');
     if (order.do === 'dropped') {
@@ -491,7 +485,7 @@ export function stepsFor(about: About) {
       const then = bin.filter(({ at }) => isThen(Date.parse(at ?? '')) || !order.when);
       if (!then.length) return told(`${when}, nada foi para a lixeira.`);
       const names = listed(then.map(({ name }) => name));
-      return { kind: 'stop', line: `${when}: ${names}.`, ways: backs(then) };
+      return { kind: 'stop', line: `${when}: ${names}.`, ways: backs(then, seen) };
     }
     const words = wordsOf(order.name.replaceAll('.', ' ')).filter(Boolean);
     // The last one that went there, when none is said.
@@ -503,7 +497,7 @@ export function stepsFor(about: About) {
     if (!found.length) return stop(`Não achei “${order.name}” na lixeira.`);
     // With the same name, the last one that went there.
     if (new Set(found.map(({ name }) => name)).size === 1) return restore(found[0]!);
-    return { kind: 'stop', line: 'Qual deles?', ways: backs(found) };
+    return { kind: 'stop', line: 'Qual deles?', ways: backs(found, seen) };
   }
   async function saves(some: readonly Thing[]): Promise<Step> {
     if (some.some(({ item }) => item.kind === 'notebook'))
@@ -602,10 +596,10 @@ export function stepsFor(about: About) {
       case 'say':
         return told(order.line);
       case 'go':
-        return goes(order);
+        return goes(order, seen);
       case 'dropped':
       case 'restore':
-        return ofBin(order);
+        return ofBin(order, seen);
       case 'find':
         return finds(order.text);
       case 'open':
@@ -626,7 +620,6 @@ export function stepsFor(about: About) {
     const wanted = 'n' in order ? [order.n].flat() : [];
     const some = wanted.flatMap((n) => seen.things[n - 1] ?? []);
     if (some.length < wanted.length) return stop('Não achei isso nesta pasta.');
-    about.mentions(some);
     const show = await shows(order, some, seen);
     if (show) return show;
     if (!(await allows(order.do, some, seen))) return stop(WHY['read-only']);
@@ -646,7 +639,7 @@ export function stepsFor(about: About) {
       case 'drop':
         return drop(some);
       case 'give':
-        return give(some, order.of);
+        return give(order, some, seen);
       case 'send':
         return send(order.to, some[0]!);
       case 'write':
@@ -660,9 +653,3 @@ export function stepsFor(about: About) {
     }
   };
 }
-const NOT_NOW: FilesAnswer = {
-  line: 'Não consegui entender agora. Tente de novo.',
-  isFailed: true,
-  by: 'page',
-  cost: 0,
-};

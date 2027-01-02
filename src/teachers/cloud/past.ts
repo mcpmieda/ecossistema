@@ -250,12 +250,10 @@ export function undoPast(id: string): Promise<Undone> {
   queue = work.catch(() => undefined);
   return work;
 }
-/** The last one of a file, or of all of them. */
-export const lastPast = (item?: string): Past | undefined =>
+/** The last one of a file. */
+export const lastPast = (item: string): Past | undefined =>
   [...pasts()]
     .reverse()
-    .find(
-      ({ steps }) =>
-        item === undefined ||
-        steps.some(({ ways }) => ways.some((way) => 'text' in way && way.text.item.id === item)),
+    .find(({ steps }) =>
+      steps.some(({ ways }) => ways.some((way) => 'text' in way && way.text.item.id === item)),
     );

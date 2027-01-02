@@ -1,32 +1,16 @@
-import type { Hearing } from '../hearing';
 import { asAsked, withoutEnd } from '../question-mark';
 import { orderIn, wordsIn } from './orders';
 import { goesOn } from './turn';
 import { setOf } from '../wordings';
 
-/** How the page reads what was heard, without doing any of it. */
-export type LiveRead = {
-  /** None when nothing else is needed to obey it. */
-  hearing: Hearing | null;
-  /** All of it is understood here. */
-  isClear: boolean;
-  /** And it changes nothing: to open, to show, to answer. */
-  isFree: boolean;
-  /** What it is, for the same said in more words to be known: "abre o 7A", "abre o 7A pra mim". */
-  what: string;
-  /** What the page answers, when it is asked of what is in sight. */
-  line?: string;
-};
 /** What is done with something that was heard while it is live. All of it is for the robot (BN-DEC-206). */
 export type Taken =
-  /** To be obeyed, with what was said right before it when it only goes on from it; `isInstead` of what was done before
-   * the request was over. */
-  | { do: 'ask'; text: string; isInstead?: boolean }
+  /** To be obeyed, with what was said right before it when it only goes on from it. */
+  | { do: 'ask'; text: string }
   /** "Não", alone, throws no grade away. */
   | { do: 'keep' }
   | { do: 'hold' | 'end' | 'stop' | 'nothing' };
 type Now = {
-  read: (text: string, instead?: string | null) => LiveRead;
   /** The robot asked something, and it is there. */
   isAsked: boolean;
   /** Grades wait to be saved. */
@@ -35,8 +19,6 @@ type Now = {
   sinceLast: number;
   /** What was taken a moment before. */
   before: string | null;
-  /** What was done already of this same request, which went on. */
-  instead: string | null;
 };
 /** A yes, which answers what is asked and, with nothing asked, asks for nothing. */
 const YES = setOf(
@@ -62,29 +44,10 @@ function shortOf(said: string, { isAsked, isWaiting, sinceLast }: Now): Taken | 
   }
   return THANKS_ALONE.test(said) && sinceLast > SOON_MS ? { do: 'nothing' } : null;
 }
-/** What went on after it was done: all of it in the place of what was done, or what was said after that, as a request
- * of its own. */
-function wentOn(said: string, instead: string, now: Now): Taken {
-  const isSame = said.toLowerCase().startsWith(instead.toLowerCase());
-  const more = isSame ? said.slice(instead.length).trim() : '';
-  const text = asAsked(said);
-  const whole = now.read(text, instead);
-  if (whole.isClear && !orderIn(more || said))
-    return whole.what === now.read(asAsked(instead), instead).what
-      ? { do: 'nothing' }
-      : { do: 'ask', text, isInstead: true };
-  if (more && !goesOn(more)) return takenOf(more, { ...now, before: instead, instead: null });
-  return { do: 'ask', text, isInstead: true };
-}
 export function takenOf(said: string, now: Now): Taken {
-  if (now.instead) return wentOn(said, now.instead, now);
   const short = shortOf(said, now);
   if (short) return short;
-  const text = asAsked(said);
-  const { isClear } = now.read(text);
-  const whole = now.before && asAsked(`${withoutEnd(now.before)} ${said}`);
-  // "No 7C", alone, would only open the class. What is read as if it had not been said is a request of its own.
-  const both = whole && (!isClear || goesOn(said)) ? now.read(whole) : null;
-  const isWhole = both?.isClear && both.what !== now.read(asAsked(now.before!)).what;
-  return { do: 'ask', text: isWhole ? whole! : text };
+  // "No 7C", right after something else, is of it.
+  const text = now.before && goesOn(said) ? `${withoutEnd(now.before)} ${said}` : said;
+  return { do: 'ask', text: asAsked(text) };
 }

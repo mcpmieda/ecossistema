@@ -9,15 +9,11 @@ import type {
   AssistantActionV1,
   AssistantAnswerV1,
   AssistantRequestV1,
-  AssistantWayV1,
 } from '../../shared/teachers/assistant-v1';
 import type { TeachersPortalChangeV1 } from '../../shared/teachers/portal-v1';
-import { openSchool, understoodBy } from '../../src/teachers/school';
+import { openSchool } from '../../src/teachers/school';
 
-/*
- * With "Só IA" in the Painel (BN-DEC-226), nothing that a teacher writes is understood by the page: what it does by itself
- * with "Grátis + IA" goes to Claude too.
- */
+/* Nothing that a teacher writes is understood by the page: all of it goes to Claude (BN-DEC-232). */
 vi.mock('../../src/teachers/home/robot/scene', () => ({
   mountRobot: () => ({
     feel: vi.fn(),
@@ -73,9 +69,8 @@ beforeEach(() => {
   localStorage.clear();
 });
 afterEach(cleanup);
-const open = (hash: string, way: AssistantWayV1 = 'claude') => {
-  const school = invented();
-  openSchool({ ...school, assistant: { ...school.assistant, way } });
+const open = (hash: string) => {
+  openSchool(invented());
   history.replaceState(null, '', `#${hash}`);
   render(<Portal now={NOW} onLeave={() => undefined} />);
 };
@@ -124,13 +119,6 @@ describe.each([
   });
 });
 
-it('does at once, and for nothing, what the page understands with both', async () => {
-  open('notas', 'both');
-  await say('abre a semana');
-  await vi.waitFor(() => expect(location.hash).toBe('#semana'), 4000);
-  expect(asked).toEqual([]);
-});
-
 it('takes the yes, the no and “desfaz” said alone, and nothing more than them', async () => {
   // As the class in sight has it.
   server.write(placeOf('1', '111', '1004'), 7, 'self');
@@ -162,25 +150,12 @@ it('takes no “certo” for the title it asked for', async () => {
   expect(asked).toEqual(['certo']);
 });
 
-it('goes on with the page when Claude does not answer, and says so', async () => {
+it('says why, and does nothing, when Claude does not answer', async () => {
   open('notas');
   await say('abre o 8A', AWAY);
-  await told(/^A IA não respondeu agora\. Fiz só o que a página entende sozinha\./u);
-  expect(asked).toEqual(['abre o 8A']);
+  await told(/^Não consegui ler o pedido agora\. Tente de novo\./u);
   const left = { many: 0, until: 'month', ending: true } as const;
   await say('o 4 tirou 6 na prova', { state: 'over', left });
-  await told(/^Acabaram as perguntas à IA\..* Fiz só o que a página entende sozinha\./u);
-  await told(/Gravar/u);
-  // What the page does not understand either is asked of Claude only once.
-  await say('faz aquele negócio de ontem', AWAY);
-  await told(/^Não consegui ler o pedido agora\. Tente de novo\./u);
-  expect(asked).toHaveLength(3);
-});
-
-it('is so from the next request on, with the page open', async () => {
-  open('notas', 'both');
-  act(() => understoodBy('claude'));
-  await say('abre o 8A');
-  await told(/^Entendido\./u);
-  expect(asked).toEqual(['abre o 8A']);
+  await told(/^Acabaram as perguntas à IA\..*Até lá, as notas você digita direto em Notas\./u);
+  expect([asked.length, location.hash, sent]).toEqual([2, '#notas', []]);
 });

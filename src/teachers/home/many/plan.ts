@@ -13,13 +13,14 @@ import {
 } from '../../school';
 import { groupsOf, Unanswered, type Known } from '../answers';
 import { capital, many, nameOf, together } from '../measures';
-import { partIn, type Card } from '../understand';
+import { partIn } from '../named';
+import type { Card } from '../reading';
 
 /*
  * One grade for everybody, or for who has none yet, in one class or in several at once: "3 pra todas as minhas turmas na
  * atividade dos jogos" (BN-DEC-214). Each class has its own activity of that name, and all of them wait for one yes.
  */
-export type GradeAll = ActionV1<'grade'>;
+type GradeAll = ActionV1<'grade'>;
 /** What changes in an activity of a class: each grade as it will be. */
 export type Row = { group: SchoolClass; part: Part; values: ReadonlyMap<string, Mark> };
 export type Plan = {

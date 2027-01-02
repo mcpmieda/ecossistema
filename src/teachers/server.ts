@@ -20,7 +20,6 @@ import {
   type ClassHistoryV1,
   type ClassRecoveriesV1,
   type PortalRefusalV1,
-  type StillInV1,
   type TeachersAbsencesV1,
   type TeachersFinalsV1,
   type TeachersPortalAnswerV1,
@@ -63,13 +62,10 @@ async function read<What>(from: string, signal?: AbortSignal): Promise<What> {
 
 export const readPortal = () => read<TeachersPortalV1>(address());
 /** Whether the school closed the account of whoever is in, or they left it in another tab. A school that
- * does not answer takes nobody out. Whoever is still in is told what the school chose meanwhile. */
-export const isOut = (onIn: (told: StillInV1) => void) =>
-  read<StillInV1>(address({ presente: '1' })).then(
-    (told) => {
-      onIn(told);
-      return false;
-    },
+ * does not answer takes nobody out. */
+export const isOut = () =>
+  read(address({ presente: '1' })).then(
+    () => false,
     (cause: unknown) => cause instanceof PortalAwayError && cause.status === 401,
   );
 /** The absences of the month; none when they could not be read, and the page goes on without them. */

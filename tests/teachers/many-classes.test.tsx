@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
-import { claudeSays } from './invented-claude';
+import { claudeSays, grades, understood } from './invented-claude';
 import { invented, NOW } from './invented-school';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ComponentType } from 'react';
-import type { AssistantAnswerV1 } from '../../shared/teachers/assistant-v1';
+import type {
+  AssistantAnswerV1,
+  AssistantRequestV1,
+  AssistantStepV1,
+} from '../../shared/teachers/assistant-v1';
 import type {
   PartV1,
   TeachersPortalChangeV1,
@@ -42,6 +46,8 @@ let away: Set<string>;
 /** Until when the school takes to answer. */
 let slow: Promise<void> | null;
 let claude: AssistantAnswerV1;
+/** What Claude heard of what came of it. */
+const went: AssistantStepV1[] = [];
 const school = (): TeachersPortalV1 => {
   const whole = invented();
   return {
@@ -68,8 +74,15 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
   const url = String(address);
   if (!url.includes('/teachers-portal')) return new Response(null, { status: 404 });
   if (options?.method !== 'POST') return Response.json(url.includes('faltas') ? {} : school());
-  if (url.includes('pedido'))
-    return Response.json(url.includes('registro') ? { state: 'kept' } : claude);
+  if (url.includes('registro')) return Response.json({ state: 'kept' });
+  if (url.includes('passo')) {
+    went.push(JSON.parse(String(options.body)) as AssistantStepV1);
+    return Response.json(claude);
+  }
+  if (url.includes('pedido')) {
+    const its = understood((JSON.parse(String(options.body)) as AssistantRequestV1).text);
+    return Response.json(its ? claudeSays(its) : claude);
+  }
   const change = JSON.parse(String(options.body)) as TeachersPortalChangeV1 & { id: string };
   await slow;
   if (away.has(change.id)) throw new TypeError('offline');
@@ -105,6 +118,7 @@ beforeEach(() => {
   away = new Set();
   slow = null;
   claude = { state: 'off' };
+  went.length = 0;
   localStorage.clear();
 });
 afterEach(cleanup);
@@ -182,12 +196,13 @@ describe('one grade in several classes', () => {
     await told(/^52 notas lançadas em Jogos: no 6A e no 8A\./u);
     expect([has('1', 3), has('2', 3), server.writes.length]).toEqual([28, 24, 52]);
   });
-  it('with no class in sight asks where, and never leaves one of them without saying so', async () => {
+  it('with no class in sight has Claude say where, and never leaves one of them without saying so', async () => {
     open('hoje');
+    const where = { part: 'jogos', rest: 3, all: true, classes: ['todas'] };
+    claude = claudeSays(grades([], where));
     await say('coloca 3 para todo mundo na atividade dos jogos');
-    await told(/^Jogos está em 2 turmas suas\. Em qual delas\?/u);
-    await touch('Em todas');
     await told(/6A, 28 alunos; 8A, 24 alunos/u);
+    expect(went[0]!.came[0]!.told).toMatch(/Jogos está em 2 turmas suas\. Em qual delas\?/u);
     await say('sim');
     await told(/^52 notas lançadas/u);
   });
@@ -407,7 +422,9 @@ describe('one grade in several classes', () => {
     more['1']!.push(activity('1', 'Jogos', 8));
     open('hoje');
     await say('coloca 3 para todas as minhas turmas nos jogos');
-    await told(/^O 6A tem duas com o nome Jogos\. Lance na tabela/u);
+    await vi.waitFor(() =>
+      expect(went[0]?.came[0]!.told).toMatch(/^O 6A tem duas com o nome Jogos\. Lance na tabela/u),
+    );
     expect(server.writes).toHaveLength(0);
   });
   it('saves nothing for a no', async () => {

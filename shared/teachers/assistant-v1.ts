@@ -22,9 +22,6 @@ export type AssistantModelV1 = keyof typeof ASSISTANT_MODELS_V1;
 /** Who writes down what is said to it: the browser's own maker, or Whisper on Cloudflare. */
 export const ASSISTANT_EARS_V1 = { browser: 'Navegador', cloudflare: 'Cloudflare' } as const;
 export type AssistantEarsV1 = keyof typeof ASSISTANT_EARS_V1;
-/** Who understands what is written or said (BN-DEC-226): first the page, for nothing, or only Claude. */
-export const ASSISTANT_WAYS_V1 = { both: 'Grátis + IA', claude: 'Só IA' } as const;
-export type AssistantWayV1 = keyof typeof ASSISTANT_WAYS_V1;
 /** The most the school writes to teach it, in letters. */
 export const LESSONS_MOST_V1 = 3000;
 
@@ -248,8 +245,6 @@ export type AssistantRequestV1 = {
   /** What else may have been said, by the sound: the microphone's other guesses, and what of the school
    * sounds like a piece of it. */
   maybe: readonly string[];
-  /** What the page asked whether it was, and the teacher said that it is not; nothing when it did not ask. */
-  refused: string;
   /** What was asked before, what was done for it, what was answered and the ways that were offered, the oldest first. */
   before: readonly {
     asked: string;
@@ -349,25 +344,17 @@ export type AskedV1 = {
   answered: number;
   /** What there was around it. */
   moment: MomentV1 | null;
-  /** By what number it was kept before it was all said: said live, it may be done early, and again with the rest. */
-  instead: string | null;
 };
-/** How each of them did with what was said out loud: how many requests, how many of them the page understood
- * by itself, what they cost and, in milliseconds, until the microphone was open and until the words came. */
+/** How each of them did with what was said out loud: how many requests and, in milliseconds, until the microphone was open
+ * and until the words came. */
 export type EarsTriedV1 = {
   ears: AssistantEarsV1;
   many: number;
-  free: number;
   opened: number;
   written: number;
 };
-/** What was said or written to it in a week, which begins on that Monday ('AAAA-MM-DD'), and how many of them the page
- * understood by itself. */
-export type FreeWeekV1 = { week: string; many: number; free: number };
-/** As many weeks as are kept whole. */
-export const FREE_WEEKS_V1 = 12;
 /** `at` is ISO, and `file` is how the name of what was sent ends, when it is kept. */
-export type AskedLineV1 = Omit<AskedV1, 'did' | 'moment' | 'instead'> & {
+export type AskedLineV1 = Omit<AskedV1, 'did' | 'moment'> & {
   id: string;
   at: string;
   file: PaperEndV1 | null;

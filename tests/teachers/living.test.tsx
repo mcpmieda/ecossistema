@@ -10,7 +10,6 @@ import {
   studentTold,
   type Known,
 } from '../../src/teachers/home/answers';
-import { moreIn } from '../../src/teachers/home/living/called';
 import { drawn } from '../../src/teachers/home/living/drawn';
 import { askIn, isOfTerm, LivingPage } from '../../src/teachers/home/living/page';
 import { openAnswer, shownNow, tellBesides } from '../../src/teachers/home/living/steps';
@@ -298,40 +297,6 @@ describe('the page of an answer', () => {
     const students = SCHOOL.classes.find((one) => one.label === '8A')!.students;
     expect(cards().sort()).toEqual(students.map(({ number }) => `8A ${number}`).sort());
   });
-  it('does by words what a touch does', async () => {
-    await open(BELOW);
-    const at = known();
-    render(<LivingPage known={at} onOpen={() => undefined} />);
-    const all = cards();
-    const [label] = all[0]!.split(' ');
-    const say = async (words: string) => {
-      const more = moreIn(words, at.group);
-      if (more) await act(async () => tellBesides(more.more));
-      return more?.told ?? null;
-    };
-    // There is nobody to bring back.
-    expect(await say('volta todo mundo')).toBeNull();
-    expect(await say(`só os do ${label}`)).toMatch(
-      new RegExp(`^Só o ${label}, \\d+ alunos\\.$`, 'u'),
-    );
-    expect(choice(new RegExp(`só o ${label},`, 'u'))!.getAttribute('aria-pressed')).toBe('true');
-    expect(shownNow().every((who) => who.startsWith(`{${label}:`))).toBe(true);
-    expect(shownNow()).toHaveLength(cards().length);
-    expect(await say('agora mostra só quem tem falta')).toMatch(/^Só quem tem 5 faltas/u);
-    expect(await say('volta todo mundo')).toBe('Todo mundo de volta na página.');
-    expect(cards()).toEqual(all);
-    expect(await say('mais detalhes')).toBe('Os detalhes de cada um estão na página.');
-    // These are other questions.
-    for (const other of [
-      'só os do 7H',
-      `só os do ${label} e abre as notas`,
-      'volta todo mundo e abre o 8A',
-      `só as notas de ${label} na prova`,
-      'quem faltou?',
-      label!,
-    ])
-      expect(await say(other)).toBeNull();
-  });
   it('has who went up and who went down apart, and lets go of them where there is nobody like them', async () => {
     // Everybody but the last three did better in the second.
     openSchool({
@@ -356,13 +321,10 @@ describe('the page of an answer', () => {
     await open(action);
     render(<LivingPage known={at} onOpen={() => undefined} />);
     const all = shownNow();
-    const more = moreIn('só quem caiu', at.group)!;
-    await act(async () => tellBesides({ ...more.more, isWhole: true }));
-    expect(seenOnly()).toBe(more.told);
+    await touch(/caiu/iu);
+    expect(seenOnly()).toMatch(/^Só .*caiu/u);
     expect(cards()).toHaveLength(shownNow().length);
     expect(cards().length).toBeLessThan(all.length);
-    for (const card of document.querySelectorAll('.la-card'))
-      expect(card.textContent).toMatch(/Caiu \d+% no último trimestre/u);
     await choose(action, 1, at);
     expect(seenOnly()).toBeNull();
   });
@@ -385,27 +347,6 @@ describe('the page of an answer', () => {
     await back();
     expect(onStage()).toBe(name);
     expect(tile('absences')).toBe('9 faltas no mês: vale uma conversa.');
-  });
-  it('opens all there is of each student when more is asked, and keeps it for who comes back', async () => {
-    await open({ ...STUDENTS, of: 'sum', where: [], top: 4 });
-    render(<LivingPage known={known()} onOpen={() => undefined} />);
-    const opened = () =>
-      [...document.querySelectorAll('.la-blocks[data-state="in"] .la-card')].map((card) =>
-        card.getAttribute('data-open'),
-      );
-    expect(opened()).toEqual(['false', 'false', 'false', 'false']);
-    const before = onStage();
-    await act(async () => tellBesides({ isWhole: true }));
-    expect([onStage(), opened()]).toEqual([before, ['true', 'true', 'true', 'true']]);
-    // Each is closed by itself.
-    await act(async () =>
-      document.querySelector<HTMLElement>('[data-state="in"] .la-card button')!.click(),
-    );
-    expect(opened()).toEqual(['false', 'true', 'true', 'true']);
-    await open(CLASSES);
-    expect(opened()).not.toContain('true');
-    await back();
-    expect(opened()).toContain('true');
   });
   it('puts what Claude wrote where it is of, and takes it out with the trimester', async () => {
     const at = onSecond();

@@ -39,7 +39,7 @@ const MONTHS = Array.from({ length: 12 }, (_, month) => {
     ),
   };
 });
-export const ALL_DAYS = MONTHS.flatMap(({ days }) => days);
+const ALL_DAYS = MONTHS.flatMap(({ days }) => days);
 const weekdayOf = (day: string) => dateOf(day).getDay();
 const isWeekend = (day: string) => weekdayOf(day) % 6 === 0;
 /** It has a place in the agenda: not a Sunday, nor a Saturday without lessons. */
@@ -71,7 +71,7 @@ function lineOn(day: string): Line | null {
   };
 }
 /** What the school's calendar has in some days. A weekend in the middle breaks no row. */
-export function marksIn(days: readonly string[]): Line[] {
+function marksIn(days: readonly string[]): Line[] {
   const lines: Line[] = [];
   let row: Line | null = null;
   for (const day of days) {
@@ -96,7 +96,7 @@ const TERM_ENDS = SCHOOL.terms.flatMap(({ name, from, to }): Line[] => [
 const dayNumber = (day: string) => Number(day.slice(8));
 
 /** What each colour is, with how many days there are of it. */
-export const LEGEND = [
+const LEGEND = [
   ['sabado', 'sábado letivo', 'sábados letivos'],
   ['feriado', 'dia de feriado', 'dias de feriado'],
   ['recesso', 'dia de recesso', 'dias de recesso'],

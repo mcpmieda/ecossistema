@@ -1,4 +1,3 @@
-import { readWayV1 } from '../../../server/gradebook/application/teachers/agenda-v1';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { PGlite } from '@electric-sql/pglite';
 import {
@@ -412,13 +411,7 @@ describe('changing the panel', () => {
       grades: true,
       perDay: 50_000,
       monthLimit: 100,
-      way: 'claude',
     });
-    const way = () => readWayV1(gradebookDatabaseV1(school));
-    expect((await change({ operation: 'assistant', way: 'both' })).assistant.way).toBe('both');
-    expect(await way()).toBe('both');
-    await change({ operation: 'assistant', way: 'claude' });
-    expect(await way()).toBe('claude');
   });
 });
 

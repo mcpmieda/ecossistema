@@ -39,7 +39,7 @@ export function fileWordsV1(text: string): string[] {
 /** What goes between the words of a name, and is said or not. */
 const BETWEEN_V1 = new Set('a o as os e de da do das dos em na no para pra'.split(' '));
 /** The same, without what goes between them, when there is anything else. */
-export function mainWordsV1(text: string): string[] {
+function mainWordsV1(text: string): string[] {
   const words = fileWordsV1(text);
   const main = words.filter((word) => !BETWEEN_V1.has(word));
   return main.length ? main : words;

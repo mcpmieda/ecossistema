@@ -63,7 +63,7 @@ export function ComposedPage({
     [shown, from, known.grades, known.termOf, known.finals],
   );
   // "O 30", said here, is first of whoever is on it.
-  useEffect(() => showsThem(peopleIn(composed), []), [composed]);
+  useEffect(() => showsThem(peopleIn(composed)), [composed]);
   const [answers, setAnswers] = useState<Stage['answers']>(new Map());
   const [sent, setSent] = useState<Stage['sent']>(new Set());
   const { title, page, says, data } = composed;
