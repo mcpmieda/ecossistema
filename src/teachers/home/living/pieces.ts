@@ -60,7 +60,22 @@ export type PieceId =
   | 'blank'
   | 'classes'
   | 'who';
-export type Piece = { id: PieceId; say: string; chart: Chart };
+/** Some of whoever is in the answer, to be seen alone: each bar of the piece with the same `id`, all that it counts or,
+ * with no drawing of it, a button of its own. How many they are is what the piece says of them. */
+export type Choice = {
+  id: string;
+  name: string;
+  /** "Só quem caiu". */
+  say: string;
+  /** What they are asked for by, out loud. */
+  kind:
+    'class' | 'up' | 'down' | 'same' | 'below' | 'near' | 'passing' | 'absent' | 'undone' | 'blank';
+  /** "6A 12". */
+  who: readonly string[];
+  /** Only in this one of the two subjects of a class. */
+  group?: string;
+};
+export type Piece = { id: PieceId; say: string; chart: Chart; choices?: readonly Choice[] };
 
 const COUNTS = new Set<MeasureV1['of']>(['absences', 'undone', 'blank']);
 /** Of a list with more than these, nobody is told one by one. */
@@ -81,6 +96,21 @@ const namesOf = (people: readonly Somebody[]) => {
 };
 const standingOf = ({ group, student }: Somebody, period: Period) =>
   sumOf(student, termsOf(group, period), period);
+
+const ofClass = (label: string, people: readonly Somebody[]): Choice => ({
+  id: label,
+  kind: 'class',
+  name: label,
+  say: `o ${label}`,
+  who: once(people).map(idOf),
+});
+/** All that a piece counts. */
+const ofAll = (
+  kind: Choice['kind'],
+  name: string,
+  say: string,
+  people: readonly Somebody[],
+): Choice => ({ id: kind, kind, name, say, who: people.map(idOf) });
 
 /** The trimesters there are grades in, up to the one the answer is of. */
 const untilNow = (period: Period) =>
@@ -122,9 +152,46 @@ function places(people: readonly Somebody[], all: readonly Somebody[], isRanked:
     const few = last.some ? `só ${last.some}` : 'ninguém';
     if (last.some / last.size < first!.some / first!.size) say += `. No ${last.label}, ${few}`;
   }
-  return { id: 'places', say: `${say}.`, chart: { kind: 'columns', bars } } satisfies Piece;
+  const choices = each.map(({ label }) =>
+    ofClass(
+      label,
+      people.filter(({ group }) => group.label === label),
+    ),
+  );
+  return {
+    id: 'places',
+    say: `${say}.`,
+    chart: { kind: 'columns', bars },
+    choices,
+  } satisfies Piece;
 }
 
+/** From a trimester to the one after it, the last two with a grade. */
+function movedIn(shares: readonly (number | null)[]): number | null {
+  const [before, now] = shares.filter((share) => share !== null).slice(-2);
+  return before === undefined || now === undefined ? null : Math.round(now) - Math.round(before);
+}
+function waysOf(all: readonly { one: Somebody; moved: number | null }[]): Choice[] {
+  const where = (isIt: (moved: number) => boolean) =>
+    all.filter(({ moved }) => moved !== null && isIt(moved)).map(({ one }) => idOf(one));
+  return [
+    { id: 'up', kind: 'up', name: 'Subiram', say: 'quem subiu', who: where((moved) => moved > 0) },
+    {
+      id: 'down',
+      kind: 'down',
+      name: 'Caíram',
+      say: 'quem caiu',
+      who: where((moved) => moved < 0),
+    },
+    {
+      id: 'same',
+      kind: 'same',
+      name: 'Na mesma',
+      say: 'quem ficou na mesma',
+      who: where((moved) => !moved),
+    },
+  ];
+}
 const movedText = (moved: number | null) => {
   if (!moved) return '=';
   return `${moved > 0 ? '+' : '−'}${Math.abs(moved)}%`;
@@ -137,8 +204,13 @@ function terms(people: readonly Somebody[], period: Period): Piece | null {
     seen.map(({ id }) => standingOf(one, String(id) as Period)?.share ?? null);
   const names = seen.map(({ id }) => `${id}º tri`);
   const last = names.at(-1)!;
+  const ways = people.map((one) => {
+    const shares = sharesIn(one);
+    return { one, shares, moved: movedIn(shares) };
+  });
+  const choices = waysOf(ways);
   if (people.length > FEW) {
-    const all = people.map(sharesIn);
+    const all = ways.map(({ shares }) => shares);
     const means = seen.map((_, at) => mean(all.flatMap((shares) => shares[at] ?? [])));
     const [before, now] = means.slice(-2);
     if (before == null || now == null) return null;
@@ -165,20 +237,15 @@ function terms(people: readonly Somebody[], period: Period): Piece | null {
               ],
         ),
       },
+      choices,
     };
   }
   const called = namesOf(people);
-  const lines = people.map((one) => {
-    const shares = sharesIn(one);
-    const known = shares.filter((share) => share !== null);
-    const moved = known.length > 1 ? Math.round(known.at(-1)! - known.at(-2)!) : null;
-    return { one, shares, moved };
-  });
   // As tall as the room there is between the least and the most of them.
-  const every = lines.flatMap(({ shares }) => shares.filter((share) => share !== null));
+  const every = ways.flatMap(({ shares }) => shares.filter((share) => share !== null));
   const low = Math.min(...every);
   const room = Math.max(20, Math.max(...every) - low);
-  const moving = lines.filter(({ moved }) => moved !== null).sort((a, b) => b.moved! - a.moved!);
+  const moving = ways.filter(({ moved }) => moved !== null).sort((a, b) => b.moved! - a.moved!);
   const [up] = moving;
   const down = moving.at(-1);
   if (!up || !down) return null;
@@ -194,13 +261,14 @@ function terms(people: readonly Somebody[], period: Period): Piece | null {
     chart: {
       kind: 'lines',
       names,
-      lines: lines.map(({ one, shares, moved }) => ({
+      lines: ways.map(({ one, shares, moved }) => ({
         id: idOf(one),
         name: called(one),
         points: shares.map((share) => (share === null ? null : (share - low) / room)),
         text: movedText(moved),
       })),
     },
+    choices,
   };
 }
 
@@ -274,7 +342,9 @@ function spread(
   const most = Math.max(...steps.map(({ length }) => length));
   const ofOwn = everyone.filter(({ id }) => own.has(id));
   const least = Math.min(...ofOwn.map(({ share }) => share));
-  const near = ofOwn.filter(({ below, missing }) => below && missing <= 3).length;
+  const low = ofOwn.filter((one) => one.below);
+  const close = low.filter(({ missing }) => missing <= 3);
+  const near = close.length;
   const closest = Math.min(...ofOwn.map(({ missing }) => missing));
   const middle = shareText(mean(everyone.map(({ share }) => share))!);
   const isWhole = ofOwn.length === everyone.length;
@@ -303,6 +373,29 @@ function spread(
         level: isWhole ? levelAt(at, people[0]!, period) : undefined,
       })),
     },
+    choices: [
+      {
+        id: 'below',
+        kind: 'below',
+        name: 'Abaixo',
+        say: 'quem está abaixo do mínimo',
+        who: low.map(({ id }) => id),
+      },
+      {
+        id: 'near',
+        kind: 'near',
+        name: 'Quase lá',
+        say: 'quem está a 3 pontos ou menos do mínimo',
+        who: close.map(({ id }) => id),
+      },
+      {
+        id: 'passing',
+        kind: 'passing',
+        name: 'No mínimo',
+        say: 'quem está no mínimo ou acima',
+        who: ofOwn.filter((one) => !one.below).map(({ id }) => id),
+      },
+    ],
   };
 }
 const levelAt = (step: number, { group }: Somebody, period: Period): Level => {
@@ -329,6 +422,9 @@ function absences(people: readonly Somebody[]): Piece | null {
     id: 'absences',
     say,
     chart: { kind: 'some', some: often.length, all: known.length, people: often.slice(0, FEW) },
+    choices: [
+      ofAll('absent', 'Com faltas', `quem tem ${MANY_ABSENCES} faltas ou mais no mês`, often),
+    ],
   };
 }
 /** How many of whoever misses lessons, or has not done something, are also below. */
@@ -348,18 +444,27 @@ function below(people: readonly Somebody[], period: Period): Piece | null {
     id: 'below',
     say,
     chart: { kind: 'some', some: low.length, all: known.length, people: low.slice(0, FEW) },
+    choices: [ofAll('below', 'Abaixo', 'quem está abaixo do mínimo', low)],
   };
 }
 
 /** Two that are closer than this are the same. */
 const ALIKE = 0.05;
-type OfPart = { name: string; share: number | null; missing: number; undone: number; of: number };
+type OfPart = {
+  name: string;
+  share: number | null;
+  /** Who they are. */
+  missing: string[];
+  undone: string[];
+  of: number;
+};
 /** Each assessment, by its name in all of their classes: what they got of it, and how many have none or did not do it. */
 function partsOf(people: readonly Somebody[], period: Period): OfPart[] {
   const isOfTerms = period === 'year' && begun().length > 1;
   const all = people.flatMap(({ group, student }) =>
     termsOf(group, period).flatMap((term) =>
       forAll(term).map((part) => ({
+        id: idOf({ group, student }),
         name: isOfTerms ? inTerm(part.name, term.id) : part.name,
         mark: markOf(student, part.id),
         max: part.max,
@@ -375,8 +480,8 @@ function partsOf(people: readonly Somebody[], period: Period): OfPart[] {
     return {
       name,
       share: mean(got),
-      missing: own.filter((one) => one.isMissing).length,
-      undone: own.filter(({ mark }) => mark === 'NF').length,
+      missing: own.filter((one) => one.isMissing).map(({ id }) => id),
+      undone: own.filter(({ mark }) => mark === 'NF').map(({ id }) => id),
       of: own.length,
     };
   });
@@ -386,24 +491,31 @@ function parts(people: readonly Somebody[], of: MeasureV1['of'], period: Period)
   const all = partsOf(people, period);
   if (of === 'undone' || of === 'blank') {
     const key = of === 'undone' ? 'undone' : 'missing';
-    const some = all.filter((one) => one[key] > 0).sort((a, b) => b[key] - a[key]);
+    const some = all.filter((one) => one[key].length).sort((a, b) => b[key].length - a[key].length);
     const [most, ...others] = some;
     // Of one alone it is what was asked already.
     if (!most || !others.length) return null;
     const what = of === 'undone' ? 'não fizeram' : 'estão sem nota';
     return {
       id: 'parts',
-      say: `${most.name} é a que mais falta: ${most[key]} ${what}.`,
+      say: `${most.name} é a que mais falta: ${most[key].length} ${what}.`,
       chart: {
         kind: 'bars',
         bars: some.slice(0, FEW).map((one) => ({
           id: one.name,
           name: one.name,
-          text: String(one[key]),
-          share: one[key] / most[key],
+          text: String(one[key].length),
+          share: one[key].length / most[key].length,
           isLit: one === most,
         })),
       },
+      choices: some.slice(0, FEW).map((one) => ({
+        id: one.name,
+        kind: of,
+        name: one.name,
+        say: `quem ${of === 'undone' ? 'não fez' : 'está sem nota em'} ${one.name}`,
+        who: one[key],
+      })),
     };
   }
   const graded = all.filter((one) => one.share !== null).sort((a, b) => a.share! - b.share!);
@@ -433,13 +545,13 @@ function parts(people: readonly Somebody[], of: MeasureV1['of'], period: Period)
 /** What is still to be typed in a class. */
 function blank(people: readonly Somebody[], period: Period): Piece | null {
   const some = partsOf(people, period)
-    .filter(({ missing }) => missing > 0)
-    .sort((a, b) => b.missing - a.missing);
+    .filter(({ missing }) => missing.length)
+    .sort((a, b) => b.missing.length - a.missing.length);
   if (!some.length) return null;
-  const isWhole = ({ missing, of }: OfPart) => missing === of;
+  const isWhole = ({ missing, of }: OfPart) => missing.length === of;
   const left = some.filter((one) => !isWhole(one));
   const none = some.filter(isWhole).map(({ name }) => name);
-  const sum = total(left.map(({ missing }) => missing));
+  const sum = total(left.map(({ missing }) => missing.length));
   const said = [
     sum && `${sum === 1 ? 'Falta' : 'Faltam'} ${many(sum, 'nota')} por lançar`,
     none.length && `${together.format(none)} ainda sem nenhuma`,
@@ -452,11 +564,18 @@ function blank(people: readonly Somebody[], period: Period): Piece | null {
       bars: some.slice(0, FEW).map((one) => ({
         id: one.name,
         name: one.name,
-        text: String(one.missing),
-        share: one.missing / one.of,
+        text: String(one.missing.length),
+        share: one.missing.length / one.of,
         isLit: !isWhole(one),
       })),
     },
+    choices: some.slice(0, FEW).map(({ name, missing }) => ({
+      id: name,
+      kind: 'blank',
+      name,
+      say: `quem está sem nota em ${name}`,
+      who: missing,
+    })),
   };
 }
 
@@ -528,6 +647,11 @@ function ladder({ rows, measure }: OfClasses): Piece | null {
         isLit: group === first.group,
       })),
     },
+    choices: rows.map(({ group, all }) => ({
+      ...ofClass(group.label, all),
+      id: group.id,
+      group: group.id,
+    })),
   };
 }
 /** Of all of the classes, who has the most of it. */
@@ -547,6 +671,12 @@ function who({ rows, measure }: OfClasses): Piece | null {
     id: 'who',
     say: `${people.length} de ${everyone} alunos ${word}. ${most.student.name.split(' ').slice(0, 2).join(' ')}, do ${most.group.label}, ${its}.`,
     chart: { kind: 'some', some: people.length, all: everyone, people: first.slice(0, FEW) },
+    choices: [
+      ...(isOfDays ? [ofAll('absent', 'Com falta', 'quem faltou no mês', people)] : []),
+      ...(measure.of === 'missing'
+        ? [ofAll('below', 'Abaixo', 'quem ainda não tem o mínimo', people)]
+        : []),
+    ],
   };
 }
 function ofClasses(draws: OfClasses, { grades }: Known): Piece[] {
@@ -592,11 +722,23 @@ function absencesOf(people: readonly Somebody[]): Piece | null {
         isLit: at < 2,
       })),
     },
+    choices: [ofAll('absent', 'Com falta', 'quem faltou no mês', known)],
   };
 }
 /** All the pieces there may be of an answer, the first one the most of what was asked. */
-export const piecesOf = (draws: Exclude<Draws, { kind: 'student' }>, known: Known): Piece[] =>
-  draws.kind === 'students' ? ofStudents(draws.counted) : ofClasses(draws, known);
+export function piecesOf(draws: Exclude<Draws, { kind: 'student' }>, known: Known): Piece[] {
+  const pieces = draws.kind === 'students' ? ofStudents(draws.counted) : ofClasses(draws, known);
+  const all = once(
+    draws.kind === 'students'
+      ? draws.counted.seen.filter(({ fits }) => fits)
+      : draws.rows.flatMap((row) => row.all),
+  ).length;
+  // Nobody, or everybody, is not some of them.
+  return pieces.map(({ choices = [], ...piece }) => ({
+    ...piece,
+    choices: choices.filter(({ who: some }) => some.length && some.length < all),
+  }));
+}
 
 /** What there is of each one, beside what was asked. */
 type Details = {
@@ -689,7 +831,7 @@ export function sayingOf(
   const said: string[] = [];
   const [before, now] = sums.filter((one) => one !== null).slice(-2);
   if (before && now) {
-    const moved = Math.round(now.share - before.share);
+    const moved = Math.round(now.share) - Math.round(before.share);
     if (moved)
       said.push(`${moved > 0 ? 'Subiu' : 'Caiu'} ${Math.abs(moved)}% no último trimestre.`);
   }

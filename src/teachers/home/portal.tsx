@@ -70,7 +70,8 @@ import { recoveryTerm, type KeeperState, type Place } from './keeper';
 import { useClearOfKeyboard } from './keyboard';
 import { LessonPage } from './lesson/lesson-page';
 import { useLesson, type Lesson } from './lesson/use-lesson';
-import { LivingPage, useTermAsked } from './living/page';
+import { AnswerPage } from './composed/answer-page';
+import { useTermAsked } from './living/page';
 import { fromTop } from './moves';
 import { offerAt } from './offers';
 import { usePageMenu } from './page-menu';
@@ -757,8 +758,9 @@ export function HomePortal({
         );
       case 'resposta':
         return (
-          <LivingPage
+          <AnswerPage
             known={assistant.known}
+            onAsk={(text) => void assistant.ask(text)}
             onOpen={(id, page, who, of) => {
               pickClass(id);
               if (of) pickTerm(SCHOOL.terms.find((one) => one.id === of));

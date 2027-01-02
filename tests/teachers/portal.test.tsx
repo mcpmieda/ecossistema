@@ -429,6 +429,22 @@ describe('the robot’s field', () => {
     expect(heading.parentElement!.querySelector('p')!.textContent).toMatch(line);
     expect(location.hash).toMatch(/^#resposta-/u);
   };
+  it('shows only some of an answer, and everybody again, by words and on the same page', async () => {
+    window.scrollBy = () => undefined;
+    open('hoje');
+    await ask('quais alunos estão abaixo da média?');
+    await onPage(/^\d+ alunos abaixo/u);
+    const at = location.hash;
+    const cards = () => document.querySelectorAll('.la-blocks[data-state="in"] .la-card').length;
+    const all = cards();
+    const part = document.querySelector('.la-choice')!;
+    const [label, many] = ['span', 'b'].map((one) => part.querySelector(one)!.textContent);
+    await ask(`só os do ${label}`);
+    expect([part.getAttribute('aria-pressed'), cards()]).toEqual(['true', Number(many)]);
+    await ask('volta todo mundo');
+    expect([part.getAttribute('aria-pressed'), cards()]).toEqual(['false', all]);
+    expect(location.hash).toBe(at);
+  });
   it('shows who the page is of in the room, on a phone, and not their card', async () => {
     isPhone = true;
     window.scrollBy = () => undefined;

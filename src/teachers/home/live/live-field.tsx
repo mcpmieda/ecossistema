@@ -1,4 +1,5 @@
 import { Mic, Pause, X } from 'lucide-react';
+import { useRef, type MouseEvent } from 'react';
 import type { Live } from './use-live';
 import './live.css';
 
@@ -35,6 +36,11 @@ export function LiveCorner({ live }: Readonly<{ live: Live }>) {
   const [label, act] = isPaused
     ? ['Voltar a ouvir', live.start]
     : ['Desligar o ao vivo', () => live.stop()];
+  /** It comes under the finger that turned it on, and the end of that touch is not for it. From a keyboard there is none. */
+  const isTouched = useRef(false);
+  const click = ({ detail }: MouseEvent) => {
+    if (detail === 0 || isTouched.current) act();
+  };
   return (
     <>
       <button
@@ -44,7 +50,10 @@ export function LiveCorner({ live }: Readonly<{ live: Live }>) {
         data-hears={live.look.step === 'hearing'}
         aria-label={label}
         title={label}
-        onClick={act}
+        onPointerDown={() => {
+          isTouched.current = true;
+        }}
+        onClick={click}
       >
         <Mic size={20} />
       </button>

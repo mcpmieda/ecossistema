@@ -18,6 +18,7 @@ import { subjectName } from '../subjects';
 import { ALL, classTold, endOf, roomsOf, type Known } from './answers';
 import type { Waiting } from './correction';
 import { begun, endTold, isEnding, nameOf, type Period } from './measures';
+import { outlineNow } from './composed/pages';
 import { cardTold } from './new-work/draft';
 import type { Tab } from './pages';
 import { nameIn, standingOf, stillToType, sumOf } from './standing';
@@ -104,6 +105,7 @@ export function sightOfPage(known: Known, page: string, part: Part | undefined):
           `O aluno que está na tela, no ${known.seen.term.name}: ${studentLine(known.seen.group, known.seen.student, known, true)}. "Esse", "ele" e "essa nota" são dele.`,
         ]
       : []),
+    ...(page === 'resposta' ? outlineNow() : []),
     ...(known.work ? [cardTold(known.work)] : []),
     ...(known.waiting ? [waitingTold(known.waiting)] : []),
     ...(known.sheet ? [known.sheet] : []),

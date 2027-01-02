@@ -593,6 +593,11 @@ Quando a pergunta ao robô não tem uma tela própria, a resposta é desenhada n
 - **Não há tela por pergunta.** `drawn.ts` recebe o que foi contado (quem foi olhado, quem entra na resposta e a medida) e escolhe o desenho pelo tipo do número. Pergunta nova com uma medida que já existe não pede código.
 - **Três desenhos:** vários alunos (fotos no palco e um cartão de cada, por turma; até 8, uma linha de cada, ao lado das peças; acima de 24, oito por turma e "Mais"); um aluno só (`one-page.tsx`: notas, ano, faltas, lugar na turma); e turmas (`lit-school.tsx`: a escola aberta, pequena, com a luz da sala acendendo). A escola é uma foto tirada do mapa 3D que já existe, em dois quadros parados. Sem 3D, ou antes de ele chegar, fica a foto do telhado.
 - **A resposta é um painel (BN-DEC-220).** Embaixo do palco vêm as peças (`pieces.ts`): de que turmas são, quem subiu e quem caiu, ao lado da média da turma, onde estão entre todos, avaliações, faltas, o que falta lançar. Cada peça traz a frase do robô em cima do desenho. Quais aparecem vem da medida e do que há para contar: no máximo quatro, e peça sem nada a dizer não existe. Peça nova é uma função a mais em `pieces.ts` e um nome em `board.tsx`; não se escreve tela por pergunta.
+- **Tocar numa peça mostra só aquilo (BN-DEC-225).** Cada peça diz em `choices` quem ela separa (`Choice`, em `pieces.ts`): a turma, quem subiu, caiu ou ficou na mesma, quem está abaixo, quase lá ou no mínimo, quem tem falta, quem está sem nota ou não fez. Com o mesmo `id` de uma barra, a barra vira botão; sem desenho próprio, vira um botão embaixo, com quantos são. Parte sem ninguém, ou com todo mundo, não é botão (`piecesOf`).
+  - **O número da peça e os cartões saem da mesma lista** (`who`). Peça nova que conta alunos põe ali quem são, e nunca só quantos.
+  - **Quem foi escolhido fica guardado no passo** (`only`, em `steps.ts`, por `tellBesides`), como os detalhes: a página é a mesma, e "voltar" volta de página. Trocou o trimestre e a escolha ainda existe, ela continua; se não existe, aparecem todos.
+  - **A parte tocada não sai de baixo do dedo,** mude o que mudar acima dela (`held`, em `many.tsx`). No celular, os cartões vêm logo embaixo da peça tocada, e as outras peças depois deles.
+  - **Por voz ou por escrito:** "só os do 6A", "só quem caiu" e "volta todo mundo" fazem o mesmo (`moreIn`, em `called.ts`, junto do "mais detalhes"). É preciso o "só" (ou "apenas", "somente"), e toda palavra tem de ser conhecida: com mais alguma coisa no pedido, é outra pergunta.
 - **Os números das frases são da página,** de graça. A IA só escreve quando a pergunta já foi a ela: se o que escreveu é de quem está na tela (`isOfIt`), vai para a página, e não para o balão, também quando ela pediu as notas antes de responder (`study`). `guideOf` reparte por frase e por ponto e vírgula: a de um aluno, no cartão dele, que abre; a de um assunto, mesmo de vários alunos, na peça do que ela diz primeiro; o que não tem lugar, embaixo do título. A tela vai até a primeira coisa escrita.
 - **O pedido seguinte muda a mesma página.** "Fale sobre eles", "mais detalhes" e "mostra isso na página" (`wantsMore`) abrem os detalhes de cada aluno, sem IA. O que foi aberto fica guardado no passo (`tellBesides`, em `steps.ts`), e "volta" traz igual. Trocar o trimestre tira o que a IA escreveu, que era do outro.
 - **O número grande nunca fica atrás das fotos:** os dois dividem a largura do palco (`--ems` é o tamanho do número escrito, `--wide` o das fotos). Mudou um dos dois? Confira com 1, 2, 3 e 5 fotos, com "7,5", "52,5" e "100,0", de 361 a 1920 px.
@@ -607,6 +612,31 @@ Quando a pergunta ao robô não tem uma tela própria, a resposta é desenhada n
 - **No computador, o robô tem uma faixa só dele** no pé da tela: o que passa por baixo some antes de chegar nele (`.la::after`).
 - **As fotos vêm antes:** com a página parada, `bringPhotos` guarda no aparelho as que faltam, para aparecerem junto com a resposta.
 - **Redesenhou o portal? Redesenhe aqui também.** Para conferir, no celular e no computador: "quem está a mais de 16 pontos do mínimo nas minhas turmas?", "quem tem 5 faltas ou mais?", "quais são os 5 melhores alunos?", "qual turma tem mais faltas?", "como está o 9A?", "abre o aluno 3 do 8A", "fale sobre eles" e "volta".
+
+## Página desenhada pela IA (BN-DEC-228)
+
+Quando ver ajuda mais do que ler, a IA desenha a página da resposta com a ferramenta `show`. Não há telas prontas: há **caixas que se encaixam**, e cada página nasce do pedido. Fica em `src/teachers/home/composed/`, e abre como um passo do navegador, igual à página viva.
+
+| Arquivo | O que tem |
+|---|---|
+| `shared/teachers/shown-v1.ts` | a forma da página e o leitor, que é o mesmo no servidor e na página: o que está fora da forma some, e o resto fica |
+| `shared/teachers/grows-v1.ts` | o que dá para mostrar do que já foi escrito: só caixa inteira |
+| `server/…/teachers/show-tool-v1.ts` | a ferramenta como a IA a lê |
+| `composed/series.ts` | conta o que ela pediu, com as regras das respostas do robô |
+| `composed/claims.ts`, `facts.ts`, `truth.ts` | confere número e nome de cada frase |
+| `composed/compose.ts`, `show.ts`, `pages.ts` | junta tudo, abre ou muda a página, guarda as da visita e diz à IA o que ficou e o que saiu |
+| `composed/box.tsx`, `draws.tsx`, `composed.css` | as caixas, os desenhos e a aparência |
+
+- **Uma caixa** tem título, texto, lista, tabela de palavras, emoji, um desenho, uma pergunta (`ways`) ou outras caixas (`has`), arrumadas de sete jeitos (`flow`). O material (`look`), a cor (`tone`), o tamanho e a largura valem para qualquer uma. Por isso uma peça nova serve logo para todas as combinações.
+- **Desenho novo** é uma função em `DRAWN`, que recebe qualquer coisa contada, mais o nome em `DRAWS_V1`, a largura mínima em `NEEDS` e meia linha em `ABOUT_SHOW_V1`. Ele só usa `--on`, `--hot`, `--low` e `--fine`, para servir na lousa, no papel e em qualquer cor.
+- **A conferência dos números** (`claims.ts`, `facts.ts`, `truth.ts`). Cada número tem dono e unidade. `{a.1.v}` só vale na frase de quem ele é, e "faltas" não serve para pontos. Número que a IA escreve por conta própria, em algarismo ou por extenso, tem de ser um que a página conhece, da mesma coisa e da mesma pessoa; com dois alunos na frase, só por referência. A frase seguinte continua sobre quem foi citado, e a nota ao lado de uma linha é de quem está nela. Caem também "metade", "o dobro", "o 3º da turma", "subiu" para quem caiu e o nome escrito sem `{8A:4}`. Não é conferido o que não fala de aluno, turma ou nota ("em 1789", "10 minutos", "grupos de 4"). A frase que não passa some, e a IA é avisada.
+- **Ele ou ela:** os nomes vão trocados, e a IA não sabe. Ela escreve `{8A:4|ele|ela}`, e a página põe a palavra do cadastro; a frase que chama um aluno de "ela" cai. Cai também a que afirma sobre um aluno o que nenhum dado mostra ("está distraído"); como pergunta ou sugestão, passa.
+- **O que não tem resposta certa não é contado** (`refuse`, em `series.ts`): faltas por trimestre, avaliação "no ano", condição fora de alunos. Melhor sem o desenho do que com um errado.
+- **Pergunta da página:** com uma só, o toque já responde; com várias, aparece "Responder". A resposta vai à IA como fala do professor. Opções sem pergunta são atalhos.
+- **Aparece enquanto a IA escreve:** com `?partes=1` a resposta do servidor vem em linhas (`growingV1`): os pedaços do `show` e, no fim, a resposta inteira. Página antiga, sem o `partes`, recebe tudo de uma vez, como antes.
+- **Enquanto é escrita, nada se mexe:** a caixa entra inteira, embaixo das outras. Etapas, escolhas e frente a frente esperam ficar completas, porque mudariam de lugar. O teste confere a cada letra.
+- **Não abriu?** Sem nada que dê para mostrar, `showPage` responde que não foi feito, e a página de sempre responde.
+- **Mudou a ferramenta ou o texto dela? Confira às cegas:** peça a outra IA, que só leia a descrição, as páginas de uns 12 pedidos, e olhe uma por uma. Foi assim que apareceram os piores defeitos.
 
 ## A Nuvem (BN-DEC-195)
 

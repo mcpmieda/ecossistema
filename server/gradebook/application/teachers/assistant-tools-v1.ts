@@ -7,6 +7,7 @@ import {
   type AssistantCallV1,
 } from '../../../../shared/teachers/assistant-v1';
 import { LESSON_KINDS_V1 } from '../../../../shared/teachers/lesson-sheet-v1';
+import { ABOUT_SHOW_V1, SHOW_V1 } from './show-tool-v1';
 
 /*
  * What the robot of the teachers' portal can do (BN-DEC-213): each tool of Claude is an action of the page, which does it
@@ -191,6 +192,7 @@ const KINDS = {
   drop: z.object({ do: z.literal('drop') }),
   undo: z.object({ do: z.literal('undo') }),
   aloud: z.object({ do: z.literal('aloud'), on: flag }),
+  show: SHOW_V1,
   ask: z.object({ do: z.literal('ask'), line: z.string(), choices: list(z.string()) }),
   say: z.object({ do: z.literal('say'), line: z.string() }),
 } as const satisfies {
@@ -263,6 +265,7 @@ const ABOUT: Readonly<Record<Exclude<KindV1, 'say'>, string>> = {
   note: 'Guarda um recado para quem cuida do portal: uma reclamação, uma sugestão, um defeito, um pedido de coisa nova, "fala para os agentes que…". text é o que ele disse, inteiro, sem resumir. A página guarda e responde a ele.',
   aloud:
     'Passa a responder em voz alta (on true) ou só na tela (false), quando ele pede isso a você. Só com "Voz alta: ligada" um "silêncio" é para você; sem ela, é para a turma.',
+  show: ABOUT_SHOW_V1,
   ask: 'Pergunta de volta, com duas a quatro opções curtas em choices, cada uma um pedido inteiro. Só quando o pedido serve para coisas bem diferentes e nem a tela nem a conversa decidem. Qual de dois alunos com o mesmo nome, a página pergunta sozinha.',
 };
 /** What only serves to go on, and what is the end by itself. */

@@ -4834,6 +4834,18 @@ botão a depender do modelo Cloudflare/navegador."
 - **Nada aparece por menos de 0,25 s,** e um movimento de cada vez.
 - **O que é reconhecido, feito e enviado à IA não mudou,** nem o silêncio que cada pedido espera.
 
+## BN-DEC-225 - Tocar numa peça da resposta mostra só aqueles alunos
+
+**Responsável, 01/01/2027:** "Pode fazer", à sugestão de tocar em "6A" no gráfico e ver só os alunos do 6A. Até aqui as peças eram só para olhar.
+Completa a BN-DEC-220.
+
+- **Toca-se no que separa pessoas:** a turma, quem subiu, caiu ou ficou na mesma, quem está abaixo, quase lá ou no mínimo, quem tem falta e quem está
+  sem nota ou não fez uma avaliação. O que não separa ninguém continua só para olhar e não parece botão.
+- **Os cartões passam a ser só desses alunos,** com uma linha dizendo quem são e quantos ("Só o 6A, 4 alunos."). Tocar de novo ou "Ver todos" traz todos.
+- **Na hora e de graça,** com o que já está na página. O número da peça e os cartões são sempre os mesmos.
+- **O voltar do celular volta de página,** sem passar por cada toque.
+- **O robô faz o mesmo** com "só os do 6A", "só quem caiu" e "volta todo mundo".
+
 ## BN-DEC-226 - Uma chave escolhe quem entende o robô: "Grátis + IA" ou "Só IA"
 
 **Responsável, 02/01/2027:** "colocamos uma chave para alternar entre grátis + IA ou só IA, até conseguirmos treinar as grátis para não dar
@@ -4872,3 +4884,17 @@ ordem era ele saber do contexto."
   uma vez para ser conferido antes de aparecer.
 - Completa as BN-DEC-213 e 226: vale nos dois jeitos da chave, e também quando a IA não responde. Substitui, na BN-DEC-200, "sem o título, o
   robô pergunta" pela página e, na BN-DEC-190, a leitura da atividade por palavras.
+
+## BN-DEC-228 - A IA desenha a página de cada resposta
+
+**Responsável, 02/01/2027:** "As páginas dinâmicas estão muito padronizadas. Eu queria que a própria IA fizesse um desenho com base na realidade
+do que o professor pediu, e não sempre a mesma aparência. Algo que eles olhem e falem 'essa página está viva, falando só e fazendo tudo só'." E,
+com seis exemplos: "sempre uma coisa diferente, impressionante e criativa da outra."
+
+- **Não há lista de telas.** A IA monta a página com caixas que se encaixam: escolhe quais, a ordem, o tamanho, o destaque, a cor do momento e o
+  que dizer, pergunta ao professor e muda a mesma página enquanto a conversa segue.
+- **Número, nome e foto são da página,** e não dela. A IA diz o que contar. Frase com um número que não está em nada que se leu não aparece, e de
+  um aluno só vale número daquele aluno.
+- **Nada de HTML, CSS ou código vindo dela.** É uma descrição, conferida no servidor e na página. O que está fora da forma some sem derrubar o
+  resto; se não sobra nada, a resposta é a página de antes (BN-DEC-194 e 220).
+- **Ainda sem decisão:** a IA escrever peça nova em código, numa caixa isolada, e imagem da internet de fonte livre.

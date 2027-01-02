@@ -108,8 +108,10 @@ import type { Choices, Sheet, Unsure } from './papers/paper';
 import type { Picture } from './papers/photo';
 import type { Place } from './papers/where';
 import { isInFront, Pointing, usePointing } from './pointing';
+import { growPage, showPage, stopsGrowing } from './composed/show';
 import { headlineOf, type Draws } from './living/drawn';
-import { isOfIt, wantsMore } from './living/guide';
+import { moreIn } from './living/called';
+import { isOfIt } from './living/guide';
 import { actionNow, openAnswer, shownNow, tellBesides, useAnswer } from './living/steps';
 import {
   lookAsked,
@@ -688,6 +690,8 @@ type Doing = {
   isLast: boolean;
   /** The same request as the one before, which went on. */
   isInstead?: boolean;
+  /** What came of each thing that was done for it, as Claude was told. */
+  toldNow?: readonly string[];
   /** What Claude says of it, once it is done, and what of it may be said out loud. */
   line?: string;
   aloud?: AloudOwnV1;
@@ -1425,7 +1429,9 @@ export function useAssistant({
   };
   /** What is written of the answer in sight goes to its page, each thing where it is of. */
   const besidesOf = (text: string, { line, says }: Reading, read: Read): Came | null => {
-    const isOfPage = read.did?.do === 'say' && page === 'resposta' && !waits(latest.current);
+    // The page that Claude drew has its own words: what it says after it is told here.
+    const isDrawnHere = page === 'resposta' && actionNow() !== undefined;
+    const isOfPage = read.did?.do === 'say' && isDrawnHere && !waits(latest.current);
     if (!isOfPage || !isOfIt(line, text, shownNow())) return null;
     tellBesides({ line });
     bringInSight('.la [data-state="in"] [data-told="true"]');
@@ -1821,6 +1827,22 @@ export function useAssistant({
     call.current = null;
     return card.act?.() ?? does(card.action!, doing, signal);
   };
+  /** The page that Claude drew for the answer: it says it all, as any other page of an answer. */
+  const showing = async (
+    action: ActionV1<'show'>,
+    read: Read,
+    { text, toldNow = [], isLast, aloud }: Doing,
+    signal: AbortSignal,
+  ): Promise<Told> => {
+    const from = { asked: text, told: toldNow };
+    const { isDone, told, title } = await withEnd(
+      known,
+      (seen) => showPage(action, from, seen),
+      signal,
+    );
+    if (isDone && isLast) setAnswer({ ...REST, says: aloud ?? { say: 'shown' } });
+    return { ...cameOf(title, read, isDone), told, isAgain: !isDone };
+  };
   /** What is no request to be read as one of the grades; null when it is. */
   const apartFrom = (
     action: AssistantActionV1,
@@ -1833,6 +1855,8 @@ export function useAssistant({
         return choosing(action, read, doing, signal);
       case 'files':
         return filesAsked(action.wish || doing.text, doing, signal);
+      case 'show':
+        return showing(action, read, doing, signal);
       case 'look':
       case 'study':
         return readFor(action, signal).then((told) => ({ ...cameOf('', read, true), told }));
@@ -1946,7 +1970,8 @@ export function useAssistant({
     /** The way back on what was done before the last thing, which is told with it. */
     let way: Answer['action'];
     const control = call.current!;
-    const doing = { ...from, isInstead, text, said: [text, ...others], asked: DONE };
+    const toldNow = [...request.now];
+    const doing = { ...from, isInstead, text, said: [text, ...others], asked: DONE, toldNow };
     /** What waits is of when it was asked: for the yes, the no and the way back, the page is as it was then. */
     const own = does;
     const hand = async (
@@ -1960,7 +1985,10 @@ export function useAssistant({
         const { told, isAgain, ...one } = await does(action, { ...doing, ...how }, signal);
         came = one;
         written += one.cost;
-        if (!READS.has(action.do)) did = action;
+        toldNow.push(told ?? one.said);
+        // What a page is, is told with what is in sight.
+        if (!READS.has(action.do))
+          did = action.do === 'show' ? { ...action, data: {}, page: [] } : action;
         // Something else was asked for meanwhile, and this one is over.
         if (call.current && call.current !== control) control.abort();
         call.current ??= control;
@@ -1988,9 +2016,11 @@ export function useAssistant({
         sight: () => latestOf.current.sight(),
         sheet: () => latestOf.current.sheet(),
         onStep: (line) => setAnswer({ kind: 'reading', line, of: '' }),
+        onGrows: (json) => growPage(json, { asked: text, told: toldNow }, known),
       },
       signal,
     );
+    stopsGrowing();
     if (!ended) return null;
     const { last, line, cost } = ended;
     if ('left' in last) setLeft(last.left);
@@ -2375,12 +2405,12 @@ export function useAssistant({
     const who = turn?.isFromNow && inTurn(turn, listOf(turn, card, spokenOf().before), card);
     return who ? { do: 'student', who: [who], when: '', part: '', of: '', open: true } : null;
   };
-  /** More is asked of everybody in the answer that is on the page. Of one student it is all there. */
-  const isForMore = (text: string): boolean =>
-    page === 'resposta' &&
-    !waits(latest.current) &&
-    !isOfOne(actionNow()) &&
-    wantsMore(fluent(text));
+  /** What is asked of everybody in the answer that is on the page: more of each, or only some of them. Of one student
+   * it is all there. */
+  const moreOfPage = (text: string) => {
+    const there = page === 'resposta' ? actionNow() : undefined;
+    return there && !waits(latest.current) && !isOfOne(there) ? moreIn(text, group) : null;
+  };
   /** What needs nothing else to be obeyed, or is only to be seen. */
   const readAtOnce = (text: string): LiveRead | null => {
     const wanted = bare(fluent(text));
@@ -2388,7 +2418,7 @@ export function useAssistant({
     if (move) return { ...ANSWERED, isFree: true, what: JSON.stringify(move) };
     const button = work.isOpen() ? null : pressIn(wanted);
     if (button) return { ...ANSWERED, isFree: true, what: button };
-    if (isForMore(text)) return { ...ANSWERED, isFree: true, what: 'detalhes' };
+    if (moreOfPage(text)) return { ...ANSWERED, isFree: true, what: 'detalhes' };
     if (says(SHORTS, wanted)) return { ...ANSWERED, isFree: says(SHUT, wanted), what: wanted };
     const now = awaited();
     if (now && isToSave(text, true, known, now)) return { ...ANSWERED, what: 'grava' };
@@ -2943,9 +2973,10 @@ export function useAssistant({
     const isReply = isSaid && asksOf(made.isInstead) !== null && !work.isOpen() && !filesHand();
     const taken = async (made: Made) => {
       if (isReply) return takeAfter(text, made);
-      if (isSaid && isForMore(text)) {
-        const told = 'Os detalhes de cada um estão na página.';
-        tellBesides({ isWhole: true });
+      const asked = isSaid ? moreOfPage(text) : null;
+      if (asked) {
+        const { more, told } = asked;
+        tellBesides(more);
         bringInSight('.la-blocks[data-state="in"] .la-card');
         setAnswer({ ...REST, says: { say: 'shown' } });
         remember(text, actionNow() ?? null, told);

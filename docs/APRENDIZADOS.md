@@ -69,6 +69,8 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 ## Portal do Professor
 
 - **Recurso novo nasce com o robô sabendo usar,** do jeito que uma pessoa comum pediria, no chat e no ao vivo ([guia](teachers/README.md)).
+- **Descrição de ferramenta se prova às cegas:** outra IA lê só o texto da ferramenta e faz as chamadas. Em 12 páginas de resposta, ela achou o que 30 escritas por quem fez o código não acharam: um percentual calculado sobre a coisa errada, opções que sumiam, campos ambíguos.
+- **Na prévia, arquivo mudado com a página aberta vira outro módulo** (`?t=…`): um `import()` de fora abre uma cópia, com outra memória. Pegue o endereço em `performance.getEntriesByType('resource')`.
 - **Expressão regular grande custa na primeira vez que é usada,** e o robô tem centenas: as de um assunto só podem rodar quando a frase tem uma palavra dele (`OF_IT`, em `seats/said.ts`). Sem isso, o primeiro pedido do professor esperava mais de um segundo.
 - **Antes de ensinar uma frase ao robô, veja "O que melhorar"** (Painel › Assistente): o motivo já está calculado, e quase sempre é uma palavra que serve para dez frases ([guia](teachers/README.md#o-que-melhorar-bn-dec-210)).
 - **O que a página faz e o Claude não sabe vira "não consigo".** A página rolava com "desce", mas "desce um pouco pra mim ver o restante" foi à IA, que mandou arrastar o dedo. Regra nova na página é ação nova nas regras dele, com um exemplo de palavras diferentes.
@@ -97,6 +99,7 @@ O que já se aprendeu trabalhando neste repositório, para ninguém descobrir de
 - **Ver e mudar na mesma tela usam os mesmos elementos:** trocar de componente ao entrar na edição redesenhava a folha inteira e custava um segundo na primeira mudança.
 - **O LibreOffice ignora a altura exata de linha do Word** (`w:lineRule="exact"`): a linha de resposta saía com 0,47 cm no lugar de 0,75. Espaço antes do parágrafo vale nos dois. Meça no papel, com `pdftotext -bbox`, e não no arquivo.
 - **Um menu é desenhado por um instante embaixo do ponteiro,** antes de ter lugar, e o fim do mesmo clique escolhia o primeiro item. `.dropdown__popover:not([data-placement])` não recebe toque.
+- **Botão que nasce embaixo do dedo recebe o fim do toque de antes:** no canto, o toque que ligava a voz ao vivo caía no "Desligar", que aparecia no mesmo lugar. Só aceite o clique de quem também recebeu o `pointerdown` (`LiveCorner`).
 - **Botão que muda de nome embaixo do dedo perde o toque:** com a `key` no nome, o React troca o botão por outro entre apertar e soltar. Se o nome pode chegar depois, a `key` é outra coisa (`id`, em `Card`).
 - **O que só é dito "se a frase de antes ainda está lá" some quando a rede demora:** a frase já foi lida e saiu. Teste também com a Nuvem lenta.
 - **Erro de montagem não é erro de rede:** `whyOf` chama de "O OneDrive não respondeu" tudo o que não conhece. Quem monta o arquivo antes de mandar separa os dois, ou um defeito nosso vira culpa da Microsoft.

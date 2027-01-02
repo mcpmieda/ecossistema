@@ -220,6 +220,28 @@ export async function takeTurnV1(
 }
 
 type MessageV1 = Anthropic.Beta.BetaMessage;
+type DoV1 = AssistantActionV1['do'];
+type AskingV1 = Anthropic.Beta.MessageCreateParamsNonStreaming;
+/** What Claude writes of a page for the answer, as it writes it: its JSON, piece by piece. */
+export type TellGrowsV1 = (json: string) => void;
+/** The same answer, with the page that is in it told while it comes: only the first, when there are two. */
+async function growingV1(
+  client: Anthropic,
+  asking: AskingV1,
+  tell: TellGrowsV1,
+): Promise<MessageV1> {
+  const stream = client.beta.messages.stream(asking);
+  let page: number | null = null;
+  for await (const event of stream) {
+    if (event.type === 'content_block_start') {
+      const { type } = event.content_block;
+      const isPage = type === 'tool_use' && event.content_block.name === ('show' satisfies DoV1);
+      if (isPage) page ??= event.index;
+    } else if (event.type === 'content_block_delta' && event.index === page)
+      if (event.delta.type === 'input_json_delta') tell(event.delta.partial_json);
+  }
+  return stream.finalMessage();
+}
 /** What Claude answers, whatever it is, and what it cost; nothing when it is away. */
 async function claudeV1(
   apiKey: string,
@@ -229,20 +251,24 @@ async function claudeV1(
     'system' | 'messages' | 'tools' | 'tool_choice' | 'cache_control'
   >,
   within = TOO_LONG_MS,
+  tell?: TellGrowsV1,
 ): Promise<{ micros: number; answer: MessageV1 | null }> {
   const { id: model, input, again, output, ...more } = MODELS[chosen];
   try {
     // Only here: the rest of the Centro starts without the library.
     const { default: Anthropic } = await import('@anthropic-ai/sdk');
     const client = new Anthropic({ apiKey, timeout: within, maxRetries: 1 });
-    const answer = await client.beta.messages.create({
+    const asking: AskingV1 = {
       ...more,
       ...what,
       model,
       max_tokens: 8000,
       betas: ['server-side-fallback-2026-07-01'],
       output_config: { effort: 'low' },
-    });
+    };
+    const answer = tell
+      ? await growingV1(client, asking, tell)
+      : await client.beta.messages.create(asking);
     return { micros: microsOfV1({ input, again, output }, answer.usage), answer };
   } catch (cause) {
     // What failed, and nothing of the request.
@@ -500,12 +526,13 @@ type AskedOfV1 = {
   turn: SchoolV1;
   /** Seals what may be said out loud. */
   secret: string | undefined;
+  tell: TellGrowsV1 | undefined;
 };
 /** The sentence that Claude made for the voice, after its last words. */
 const VOICE = /^ {0,3}VOZ:(.*)$/imu;
 /** What comes next in a request: what the page is to do now, or the last words. */
 async function goesOnV1(
-  { database, apiKey, person, of, turn, secret }: AskedOfV1,
+  { database, apiKey, person, of, turn, secret, tell }: AskedOfV1,
   thread: ThreadV1,
   { mask, back }: ReturnType<typeof masksOf>,
 ): Promise<AssistantAnswerV1> {
@@ -516,14 +543,15 @@ async function goesOnV1(
     const isOver =
       messages.filter(({ role }) => role === 'assistant').length >= ROUNDS - 1 ||
       Date.now() - thread.at > LONGEST_MS;
-    const { micros, answer } = await claudeV1(apiKey, turn.model, {
+    const asking = {
       system: rulesOf(turn),
       tools: toolsV1(),
       tool_choice: { type: isOver ? 'none' : 'auto' },
       // The steps of the same request are read again in a moment.
       cache_control: { type: 'ephemeral' },
       messages,
-    });
+    } as const;
+    const { micros, answer } = await claudeV1(apiKey, turn.model, asking, TOO_LONG_MS, tell);
     cost += micros;
     return answer;
   };
@@ -607,6 +635,7 @@ export async function askAssistantV1(
   request: AssistantRequestV1,
   /** Seals what may be said out loud. */
   secret?: string,
+  tell?: TellGrowsV1,
 ): Promise<AssistantAnswerV1> {
   if (!apiKey) return { state: 'off' };
   const turn = await takeTurnV1(database, person, request.about);
@@ -659,7 +688,7 @@ export async function askAssistantV1(
       },
     ],
   };
-  return goesOnV1({ database, apiKey, person, of, turn, secret }, thread, names);
+  return goesOnV1({ database, apiKey, person, of, turn, secret, tell }, thread, names);
 }
 /** What comes after what the page did. */
 export async function stepAssistantV1(
@@ -669,6 +698,7 @@ export async function stepAssistantV1(
   of: string,
   { thread: sealed, came, unread = [], ...screen }: AssistantStepV1,
   secret?: string,
+  tell?: TellGrowsV1,
 ): Promise<AssistantAnswerV1> {
   if (!apiKey) return { state: 'off' };
   const thread = await openThreadV1(apiKey, of, sealed);
@@ -691,5 +721,5 @@ export async function stepAssistantV1(
         : []),
     ],
   });
-  return goesOnV1({ database, apiKey, person, of, turn, secret }, thread, names);
+  return goesOnV1({ database, apiKey, person, of, turn, secret, tell }, thread, names);
 }
