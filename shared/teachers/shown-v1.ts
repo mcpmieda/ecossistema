@@ -57,6 +57,8 @@ export type CountedV1 = MeasureV1 & {
   day: number;
 };
 export type BoxV1 = {
+  /** The same while it is on the page, whatever comes before it. */
+  id: string;
   /** In a change, the place of the one it takes, from 1, or the one it goes after. */
   n: number;
   after: number;
@@ -154,7 +156,7 @@ function countedIn(value: unknown): CountedV1 | null {
   return {
     ...measure,
     by,
-    when: oneOf(WHENS, String(value.when ?? ''), ''),
+    when: oneOf(WHENS, words(value.when), ''),
     classes: allOf(value.classes, 40),
     who: allOf(value.who, 60),
     where,
@@ -174,8 +176,9 @@ const notesIn = (value: unknown) =>
 const isEmpty = ({ title, text, items, draw, rows, ways, has }: BoxV1) =>
   !title && !text && !draw && !items.length && !rows.length && !ways.length && !has.length;
 /** The boxes that are in their form. `left` is how many more a page holds. */
-function boxesIn(value: unknown, left: { boxes: number }, deep = 1): BoxV1[] {
-  return listOf(value).flatMap((one) => {
+function boxesIn(value: unknown, left: { boxes: number }, within = ''): BoxV1[] {
+  const deep = within.split('.').length;
+  return listOf(value).flatMap((one, at) => {
     if (!isLoose(one) || left.boxes < 1) return [];
     left.boxes -= 1;
     const draw = oneOf(DRAWS_V1, one.draw, null);
@@ -186,7 +189,9 @@ function boxesIn(value: unknown, left: { boxes: number }, deep = 1): BoxV1[] {
           .map((cell) => words(cell, 200)),
       )
       .slice(0, MOST.rows);
+    const id = `${within}${at + 1}`;
     const box: BoxV1 = {
+      id,
       n: whole(one.n, 1, MOST.boxes, 0),
       after: whole(one.after, 0, MOST.boxes, -1),
       title: words(one.title, TITLE),
@@ -206,7 +211,7 @@ function boxesIn(value: unknown, left: { boxes: number }, deep = 1): BoxV1[] {
       tone: oneOf(TONES_V1, one.tone, null),
       size: whole(one.size, 1, 4, 2),
       wide: whole(one.wide, 1, 4, 4),
-      has: deep < MOST.deep ? boxesIn(one.has, left, deep + 1) : [],
+      has: deep < MOST.deep ? boxesIn(one.has, left, `${id}.`) : [],
     };
     return isEmpty(box) ? [] : [box];
   });
@@ -232,12 +237,22 @@ export function readShowV1(value: unknown): ShowV1 {
 /** Whether it changes the page in sight, and is not a new one. */
 export const isChangeV1 = ({ page, drop }: ShowV1) =>
   drop.length > 0 || page.some(({ n, after }) => n > 0 || after >= 0);
+/** The same box, and all that is in it, by another id. */
+const asOther = (box: BoxV1, id: string): BoxV1 => ({
+  ...box,
+  id,
+  has: box.has.map((one, at) => asOther(one, `${id}.${at + 1}`)),
+});
 /** The page with a change in it. The places are the ones it had before, and what it does not name stays. */
 export function withShowV1(shown: ShownV1, change: ShowV1): ShownV1 {
+  const last = Math.max(0, ...shown.page.map(({ id }) => Number(id)));
+  const all = change.page.map((box, at) =>
+    asOther(box, box.n ? (shown.page[box.n - 1]?.id ?? '') : String(last + at + 1)),
+  );
   const page = shown.page.flatMap((box, index) => {
     const at = index + 1;
-    const own = change.page.find(({ n }) => n === at) ?? box;
-    const next = change.page.filter((one) => !one.n && one.after === at);
+    const own = all.find(({ n }) => n === at) ?? box;
+    const next = all.filter((one) => !one.n && one.after === at);
     return [...(change.drop.includes(at) ? [] : [own]), ...next];
   });
   const isLast = ({ n, after }: BoxV1) => !n && (after < 0 || after > shown.page.length);
@@ -247,9 +262,9 @@ export function withShowV1(shown: ShownV1, change: ShowV1): ShownV1 {
     // A name that came again is of what came now.
     data: { ...shown.data, ...change.data },
     page: [
-      ...change.page.filter(({ n, after }) => !n && after === 0),
+      ...all.filter(({ n, after }) => !n && after === 0),
       ...page,
-      ...change.page.filter(isLast),
+      ...all.filter(isLast),
     ].slice(0, MOST.boxes),
   };
 }

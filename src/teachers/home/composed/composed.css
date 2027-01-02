@@ -116,6 +116,12 @@
   margin: 0;
   list-style: none;
 }
+.cp fieldset {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
 .cp button {
   border: 0;
   background: none;
@@ -268,13 +274,12 @@
     0 14px 26px -18px rgb(5 8 40 / 0.75);
 }
 .cp-box[data-look='solid'] {
-  background: var(--fill);
-  box-shadow: 0 18px 30px -18px rgb(5 8 40 / 0.8);
-}
-/* On a strong colour the two of the grades would fight it. */
-.cp-box[data-look='solid'] {
+  /* On a strong colour the two of the grades would fight it. */
   --low: #fff;
   --fine: #fff;
+
+  background: var(--fill);
+  box-shadow: 0 18px 30px -18px rgb(5 8 40 / 0.8);
 }
 /* The blackboard, in its wood. */
 .cp-box[data-look='board'] {
@@ -308,6 +313,7 @@
   --set-3: #c22c57;
   --set-4: #5a3fc4;
 
+  position: relative;
   padding: 20px 16px 18px 46px;
   border-radius: 6px;
   background:
@@ -327,23 +333,16 @@
     space 0 0 / 11px 56px;
   content: '';
 }
-.cp-box[data-look='paper'] {
-  position: relative;
-}
 /* From side to side of the screen: the wall itself changes its colour. */
-.cp-box[data-look='band'] {
-  padding: 34px 2px 36px;
+.cp-comes > .cp-box[data-look='band'] {
+  padding: 34px calc(50 * var(--vw) - 50% + 2px) 36px;
+  margin-inline: calc(50% - 50 * var(--vw));
   background: linear-gradient(
       transparent,
       color-mix(in srgb, var(--mid) 62%, var(--ground)) 34px calc(100% - 34px),
       transparent
     )
     50% / 100vw no-repeat;
-  box-shadow: none;
-}
-.cp-box[data-look='band'] {
-  margin-inline: calc(50% - 50 * var(--vw));
-  padding-inline: calc(50 * var(--vw) - 50% + 2px);
 }
 .cp-icon {
   font-size: 30px;
@@ -512,12 +511,12 @@
   display: grid;
   gap: 14px;
 }
-.cp-choose > [role='group'] {
+.cp-choose > fieldset {
   display: flex;
   flex-wrap: wrap;
   gap: 7px;
 }
-.cp-choose > [role='group'] button {
+.cp-choose > fieldset button {
   display: flex;
   min-height: 46px;
   flex: 1 1 auto;
@@ -534,11 +533,11 @@
     background-color 0.2s,
     color 0.2s;
 }
-.cp-choose > [role='group'] button[aria-pressed='true'] {
+.cp-choose > fieldset button[aria-pressed='true'] {
   background: rgb(var(--on));
   color: var(--ground);
 }
-.cp-box[data-look='paper'] .cp-choose > [role='group'] button[aria-pressed='true'] {
+.cp-box[data-look='paper'] .cp-choose > fieldset button[aria-pressed='true'] {
   color: #fff;
 }
 .cp .cp-chosen > .cp-box {

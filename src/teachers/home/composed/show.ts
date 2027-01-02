@@ -55,21 +55,23 @@ export function outlineNow(): readonly string[] {
   ];
 }
 /** What there is on it, in the numbers of the page. */
-function toldOf({ data, page, places, lost }: Composed): string {
+function toldOf({ data, page, lost }: Composed, shown: ShownV1): string {
+  const placeOf = ({ id }: BoxV1) => shown.page.findIndex((box) => box.id === id) + 1;
   const counted = [...data].map(([name, series]) => {
     const rows = rowsIn(series);
     const each = rows.slice(0, ROWS).map(({ who, name: called, text }) => {
       const ref = who ? `{${who.group.label}:${who.student.number}}` : called;
       return `${ref} ${text}`;
     });
-    return `${name} (${series.source}): ${rows.length} de ${series.all}: ${each.join('; ')}${rows.length > ROWS ? '…' : ''}`;
+    const more = rows.length > ROWS ? '…' : '';
+    return `${name} (${series.source}): ${series.many} de ${series.all}: ${each.join('; ')}${more}`;
   });
+  const left = lost.map(({ text, why }) => `“${inFew(text)}”: ${why}`);
   return [
-    `Na tela: ${page.map((box, index) => `${places[index]}) ${boxTold(box)}`).join('\n')}`,
+    'Na tela:',
+    ...page.map((box) => `${placeOf(box)}) ${boxTold(box)}`),
     ...counted,
-    ...(lost.length
-      ? [`Ficou de fora: ${lost.map(({ text, why }) => `“${inFew(text)}”: ${why}`).join('; ')}.`]
-      : []),
+    ...(left.length ? [`Ficou de fora: ${left.join('; ')}.`] : []),
   ].join('\n');
 }
 /** Opens what Claude drew or changes the page in sight, and says what came of it. Nothing opens when nothing is left of
@@ -83,11 +85,11 @@ export function showPage(action: ShowV1, from: From, known: Known): DoneOne {
   // Whoever asks reads how the year ended, when it takes that, and asks again (`Unread`).
   const composed = compose(shown, of, known);
   if (!isPage(composed))
-    return { isDone: false, told: `Nada disso dá para mostrar.\n${toldOf(composed)}` };
+    return { isDone: false, told: `Nada disso dá para mostrar.\n${toldOf(composed, shown)}` };
   if (!isChange) openAnswer(null);
   pages.set(stepNow(), { shown, from: of, finals: known.finals });
   tellAll();
-  return { isDone: true, told: toldOf(composed) };
+  return { isDone: true, told: toldOf(composed, shown) };
 }
 /** The one Claude is still writing, as far as it goes. It is the same page until it is done. */
 export function growsPage(shown: ShownV1, from: From, isNew: boolean): void {

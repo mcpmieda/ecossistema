@@ -53,8 +53,8 @@ function Steps({ boxes }: Readonly<{ boxes: readonly BoxV1[] }>) {
           <span>
             <b>{now + 1}</b> de {boxes.length}
           </span>
-          {boxes.map((_, index) => (
-            <i key={index} data-past={index <= now} />
+          {boxes.map(({ id }, index) => (
+            <i key={id} data-past={index <= now} />
           ))}
         </p>
         <button type="button" disabled={now === last} onClick={() => setStep(now + 1)}>
@@ -75,10 +75,10 @@ function Choose({ boxes }: Readonly<{ boxes: readonly BoxV1[] }>) {
   const now = Math.min(chosen, boxes.length - 1);
   return (
     <div className="cp-choose">
-      <div role="group">
-        {boxes.map(({ title, icon }, index) => (
+      <fieldset aria-label="Escolha o que ver">
+        {boxes.map(({ id, title, icon }, index) => (
           <button
-            key={index}
+            key={id}
             type="button"
             aria-pressed={index === now}
             onClick={() => setChosen(index)}
@@ -87,7 +87,7 @@ function Choose({ boxes }: Readonly<{ boxes: readonly BoxV1[] }>) {
             {plainOf(says(title)) || index + 1}
           </button>
         ))}
-      </div>
+      </fieldset>
       <div key={now} className="cp-chosen">
         <Box box={{ ...boxes[now]!, title: '', icon: '' }} at={0} />
       </div>
@@ -104,11 +104,13 @@ function Inside({ box }: Readonly<{ box: BoxV1 }>) {
   return (
     <div className="cp-has" data-flow={box.flow} data-many={box.has.length}>
       {box.has.map((one, index) => (
-        <Box key={index} box={isBeside ? { ...one, wide: widths[index]! } : one} at={index} />
+        <Box key={one.id} box={isBeside ? { ...one, wide: widths[index]! } : one} at={index} />
       ))}
     </div>
   );
 }
+/** Nothing of a table of words moves: where each one is, is which one it is. */
+const placed = <One,>(all: readonly One[]) => all.map((one, at) => ({ one, id: String(at) }));
 /** A table of words, as Claude wrote it. */
 function Rows({ rows }: Readonly<{ rows: BoxV1['rows'] }>) {
   const { says } = useStage();
@@ -119,18 +121,18 @@ function Rows({ rows }: Readonly<{ rows: BoxV1['rows'] }>) {
       <table className="cp-table" data-words="true">
         <thead>
           <tr>
-            {head.map((cell, index) => (
-              <th key={index} scope="col">
+            {placed(head).map(({ one: cell, id }) => (
+              <th key={id} scope="col">
                 <Words said={says(cell)} />
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {body.map((row, place) => (
-            <tr key={place}>
-              {row.map((cell, index) => (
-                <td key={index}>
+          {placed(body).map(({ one: row, id: line }) => (
+            <tr key={line}>
+              {placed(row).map(({ one: cell, id }) => (
+                <td key={id}>
                   <Words said={says(cell)} />
                 </td>
               ))}
@@ -141,22 +143,17 @@ function Rows({ rows }: Readonly<{ rows: BoxV1['rows'] }>) {
     </div>
   );
 }
-/** What a box asks, as it is read. */
+/** What a box asks, as it is read; nothing when what may be touched is only what may come next. */
 export const questionOf = ({ title, text }: BoxV1, { says }: Pick<Stage, 'says'>) =>
   plainOf(says(text || title));
 /** What the robot needs to know: the answer goes to it as if it had been said. */
 function Ask({ box }: Readonly<{ box: BoxV1 }>) {
   const stage = useStage();
-  const { says, answers, isSent, onChoose } = stage;
+  const { says, answers, sent, onChoose } = stage;
   const question = questionOf(box, stage);
-  const own = answers.get(question) ?? [];
+  const own = answers.get(box.id) ?? [];
   return (
-    <div
-      className="cp-ask"
-      role="group"
-      aria-label={question || 'O que fazer agora'}
-      data-open={!question}
-    >
+    <fieldset className="cp-ask" aria-label={question || 'O que fazer agora'} data-open={!question}>
       {box.ways.map((written) => {
         const way = plainOf(says(written));
         return (
@@ -164,8 +161,8 @@ function Ask({ box }: Readonly<{ box: BoxV1 }>) {
             key={written}
             type="button"
             aria-pressed={own.includes(way)}
-            disabled={isSent}
-            onClick={() => onChoose(question, way, box.many)}
+            disabled={sent.has(question || way)}
+            onClick={() => onChoose(box, way)}
           >
             <i data-many={box.many}>
               <Check size={14} aria-hidden="true" />
@@ -174,7 +171,7 @@ function Ask({ box }: Readonly<{ box: BoxV1 }>) {
           </button>
         );
       })}
-    </div>
+    </fieldset>
   );
 }
 const Title = ({ box, children }: Readonly<{ box: BoxV1; children: ReactNode }>) => (

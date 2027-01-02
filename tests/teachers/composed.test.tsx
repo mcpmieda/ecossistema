@@ -199,6 +199,16 @@ describe('a page in sight', () => {
     press('Responder');
     expect(onAsk).toHaveBeenCalledWith('Para quem? 6º ano\nO quê? Gramática; Imagem');
   });
+  it('has what may come next, which goes as soon as it is touched', () => {
+    const { onAsk } = showing([
+      { title: 'Para quem?', ways: ['6º ano', '7º ano'] },
+      { ways: ['Outra ideia', 'Mais curto'] },
+    ]);
+    press('Mais curto');
+    expect(onAsk).toHaveBeenCalledWith('Mais curto');
+    press('7º ano');
+    expect(onAsk).toHaveBeenLastCalledWith('7º ano');
+  });
   it('turns the steps, and chooses, with nothing asked of anybody', () => {
     const { onAsk } = showing([
       {
@@ -288,8 +298,12 @@ describe('the page Claude asks for', () => {
     );
     expect(location.hash).toBe(hash);
     expect(screen.getByText('Um')).toBe(one);
+    // What goes before it does not make it another one.
+    act(() => void showPage(readShowV1({ page: [{ after: 0, title: 'Zero' }] }), FROM, known()));
+    expect(screen.getByText('Um')).toBe(one);
     const page = within(screen.getByRole('region', { name: 'Uma' }));
     expect(page.getAllByRole('heading', { level: 3 }).map((each) => each.textContent)).toEqual([
+      'Zero',
       'Um',
       'Outro',
       'Novo',

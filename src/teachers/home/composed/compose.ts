@@ -12,8 +12,6 @@ export type Composed = {
   data: ReadonlyMap<string, Series>;
   says: Truth['says'];
   page: readonly BoxV1[];
-  /** The place each of them has in what Claude wrote, from 1. */
-  places: readonly number[];
   lost: readonly Lost[];
 };
 /** How many things there are in each part of a page. */
@@ -49,16 +47,11 @@ export function compose(shown: ShownV1, { asked, told }: From, known: Known): Co
   }
   const truth = truthOf(data, { known, told, asked, parts: partsIn(shown.page) });
   const stage = { data, says: truth.says, counts: countsIn(data) };
-  const held = shown.page.flatMap((box, index) => {
-    const own = heldIn(box, stage);
-    return own ? [{ box: own, place: index + 1 }] : [];
-  });
   return {
     title: truth.says(shown.title),
     data,
     says: truth.says,
-    page: held.map(({ box }) => box),
-    places: held.map(({ place }) => place),
+    page: shown.page.flatMap((box) => heldIn(box, stage) ?? []),
     lost: [...lost, ...truth.lost],
   };
 }

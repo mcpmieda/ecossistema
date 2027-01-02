@@ -3,7 +3,7 @@ import { Fragment, useMemo, useState } from 'react';
 import type { BoxV1, ShownV1 } from '../../../../shared/teachers/shown-v1';
 import type { Light } from '../../school-picture';
 import type { Known } from '../answers';
-import { Comes } from './box';
+import { Comes, questionOf } from './box';
 import { compose, countsIn, type Composed, type From } from './compose';
 import './composed.css';
 import { widthsOf } from './draws';
@@ -50,17 +50,35 @@ export function ComposedPage({
     [shown, from, known.grades, known.termOf, known.finals],
   );
   const [answers, setAnswers] = useState<Stage['answers']>(new Map());
-  const [isSent, setSent] = useState(false);
+  const [sent, setSent] = useState<Stage['sent']>(new Set());
   const { title, page, says, data } = composed;
-  const isAsk = ({ ways, title, text }: BoxV1) => ways.length > 0 && Boolean(title || text);
-  const questions = page.flatMap(withInside).filter(isAsk);
-  const isOne = questions.length === 1 && !questions[0]!.many;
-  const send = (all: Stage['answers']) => {
-    setSent(true);
-    const each = [...all].map(([question, ways]) =>
-      isOne || !question ? ways.join('; ') : `${question} ${ways.join('; ')}`,
-    );
-    onAsk(each.join('\n'));
+  const asked = ({ ways, title: its, text }: BoxV1) => ways.length > 0 && Boolean(its || text);
+  const all = page.flatMap(withInside).filter(asked);
+  const open = all.filter((box) => !sent.has(questionOf(box, { says })));
+  const isOne = open.length === 1 && !open[0]!.many;
+  const send = (chosen: Stage['answers']) => {
+    const told = open.flatMap((box) => {
+      const ways = chosen.get(box.id) ?? [];
+      const answer = ways.join('; ');
+      if (isOne || !ways.length) return ways;
+      return `${questionOf(box, { says })} ${answer}`;
+    });
+    setSent(new Set([...sent, ...open.map((box) => questionOf(box, { says }))]));
+    onAsk(told.join('\n'));
+  };
+  const onChoose: Stage['onChoose'] = (box, way) => {
+    // With nothing asked, it is what the teacher wants next.
+    if (!asked(box)) {
+      setSent(new Set([...sent, way]));
+      return onAsk(way);
+    }
+    const own = answers.get(box.id) ?? [];
+    const others = own.filter((one) => one !== way);
+    const isOut = box.many && others.length < own.length;
+    const chosen = box.many ? [...others, ...(isOut ? [] : [way])] : [way];
+    const next = new Map(answers).set(box.id, chosen);
+    setAnswers(next);
+    if (isOne) send(next);
   };
   const stage: Stage = {
     data,
@@ -70,23 +88,15 @@ export function ComposedPage({
     counts: countsIn(data),
     onOpen,
     answers,
-    isSent,
-    onChoose: (question, way, many) => {
-      // With nothing asked, it is what the teacher wants next.
-      if (!question) return send(new Map([[question, [way]]]));
-      const own = answers.get(question) ?? [];
-      const others = own.filter((one) => one !== way);
-      const isOut = many && others.length < own.length;
-      const next = many ? [...others, ...(isOut ? [] : [way])] : [way];
-      const all = new Map(answers).set(question, next);
-      if (!next.length) all.delete(question);
-      setAnswers(all);
-      if (isOne) send(all);
-    },
+    sent,
+    onChoose,
   };
+  const isAnswered = open.some(({ id }) => answers.get(id)?.length);
   const widths = widthsOf(page, isGrowing);
   const sources = sourcesOf(composed);
-  const lastAsk = page.findIndex((box) => withInside(box).includes(questions.at(-1)!));
+  const lastAsk = open.length
+    ? page.findIndex((box) => withInside(box).includes(open.at(-1)!))
+    : -1;
   const isFirst = shown.open !== 'title' && page.length > 0;
   const heading = (
     <h2
@@ -109,13 +119,13 @@ export function ComposedPage({
         <div className="cp-page">
           {isFirst ? null : heading}
           {page.map((box, at) => (
-            <Fragment key={composed.places[at]}>
+            <Fragment key={box.id}>
               <Comes box={{ ...box, wide: widths[at]! }} at={at}>
                 {at === lastAsk && !isOne ? (
                   <button
                     type="button"
                     className="cp-send"
-                    disabled={!answers.size || isSent}
+                    disabled={!isAnswered}
                     onClick={() => send(answers)}
                   >
                     Responder

@@ -1,4 +1,5 @@
 import { createContext, use } from 'react';
+import type { BoxV1 } from '../../../../shared/teachers/shown-v1';
 import type { Light } from '../../school-picture';
 import type { SchoolClass } from '../../school';
 import type { Row, Series, SetOf, Who } from './series';
@@ -13,10 +14,11 @@ export type Stage = {
   isGrowing: boolean;
   /** Opens somebody, or a class, where the portal has them. */
   onOpen: (at: Who | { group: SchoolClass; student?: undefined }) => void;
-  /** What the teacher chose in each question of the page, and whether it went already. */
+  /** What the teacher chose in each box that asks, by its id. */
   answers: ReadonlyMap<string, readonly string[]>;
-  isSent: boolean;
-  onChoose: (question: string, way: string, many: boolean) => void;
+  /** The questions that went already, and what was touched with nothing asked: what comes after them is asked anew. */
+  sent: ReadonlySet<string>;
+  onChoose: (box: BoxV1, way: string) => void;
   /** Another number of it than the rows say: "a.n", "a.mean", "a.1.v". */
   counts: (name: string) => Said | null;
 };

@@ -21,7 +21,8 @@ const PAGE = {
     { text: 'Linha um.\nLinha dois, com \\ e "aspas".', size: 3 },
     { flow: 'side', has: [{ title: 'Um' }, { title: 'Dois', has: [{ text: 'dentro' }] }] },
     { flow: 'steps', has: [{ title: 'Primeiro' }, { title: 'Segundo' }] },
-    { text: 'E agora?', ways: ['Isto', 'Aquilo'] },
+    { text: '12 {a.1} "true" [1, 2]', has: [{ text: '7 de 9, e null' }] },
+    { text: 'E agora?', ways: ['Isto', 'Aquilo'], many: true },
   ],
 };
 
