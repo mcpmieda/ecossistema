@@ -10,13 +10,13 @@ import {
   above,
   CloudError,
   readContent,
-  readFolder,
   readVersions,
   sendFile,
   TOP,
   whyOf,
   writeOver,
 } from '../cloud-server';
+import { itemNow } from '../copies';
 import { endOf } from '../kinds';
 import { arrangedIn, isAsItWas, type Arranged } from '../robot/arranging';
 import { questionsOfExam, type Question } from '../robot/in-document';
@@ -60,11 +60,6 @@ async function versionsOf(
 ): Promise<readonly CloudVersionV1[]> {
   const all = await readVersions(trail);
   return (await itemNow(trail, id))?.version === version ? all : [];
-}
-/** What the school has of it now. */
-async function itemNow(trail: CloudTrailV1, id: string): Promise<CloudItemV1 | undefined> {
-  const folder = await readFolder(above(trail));
-  return folder.state === 'folder' ? folder.items.find((one) => one.id === id) : undefined;
 }
 /** Where what is written may be read here line by line, and where something of it may be changed. */
 export const canReadHere = (item: CloudItemV1) =>

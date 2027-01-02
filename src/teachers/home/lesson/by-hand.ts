@@ -10,6 +10,7 @@ import {
 
 import { plainV1 } from '../../../../shared/teachers/names-v1';
 import { asWords } from '../wordings';
+import { titled as titledAs } from './titles';
 
 /*
  * The sheet of a lesson as Claude is told of it, and what it writes there by itself: what the teacher dictated, and what
@@ -107,7 +108,7 @@ const noPiece = (n: number) => `A folha não tem a peça ${n}.`;
 function titled(sheet: LessonSheetV1, text: string): Change[] {
   const old = sheet.find(({ piece }) => piece.is === 'title');
   if (!text || old?.piece.is !== 'title') return [];
-  return [{ do: 'put', id: old.id, after: null, piece: { ...old.piece, text } }];
+  return [{ do: 'put', id: old.id, after: null, piece: titledAs(old.piece, text) }];
 }
 function puts(sheet: LessonSheetV1, all: ActionV1<'sheet'>['put']): Change[] {
   let id = Math.max(0, ...sheet.map((one) => one.id));

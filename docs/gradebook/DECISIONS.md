@@ -4811,3 +4811,12 @@ zero."
 - **No campo da nota, qualquer sinal marca "Não fez":** #, *, -, +, / e os outros, além do N.
 - **Duas vírgulas seguidas também** (sugestão da líder): o teclado de números do iPhone não tem sinal nenhum, só a vírgula.
 - **Nunca vira zero.** O zero só entra digitado. Depois de um número o sinal é engano, e a nota fica. Um número por cima do "Não fez" volta a ser nota.
+
+## BN-DEC-223 - O primeiro aluno fica no alto de um pódio, com a foto 3x4
+
+**Responsável, 01/01/2027:** "O aluno do centro pode ficar com a foto 3x4 nessa mesma moldura, pra destacar e fazer uma visão geométrica legal, com
+o grande no meio, tipo uma escadinha."
+
+- **Na resposta com mais de um aluno,** o primeiro fica no meio com a 3x4 original, na mesma moldura. Os outros descem um degrau para cada lado.
+- **O número grande continua inteiro à vista** (BN-DEC-220).
+- **O professor recebe a 3x4 só de aluno das próprias turmas,** com a mesma conferência da foto quadrada.

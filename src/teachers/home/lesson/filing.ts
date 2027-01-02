@@ -1,9 +1,17 @@
 import type { CloudItemV1, CloudTrailV1 } from '../../../../shared/teachers/cloud-v1';
 import { LESSON_KEY_V1, type LessonSheetV1 } from '../../../../shared/teachers/lesson-sheet-v1';
-import { change, CloudError, sendFile, under, whyOf, writeOver } from '../../cloud/cloud-server';
+import {
+  change,
+  CloudError,
+  readContent,
+  sendFile,
+  under,
+  whyOf,
+  writeOver,
+} from '../../cloud/cloud-server';
 import { NEW_FILES } from '../../cloud/new-files';
 import { tellFiles } from '../../cloud/past';
-import { must } from '../../cloud/copies';
+import { itemNow, must } from '../../cloud/copies';
 import { SCHOOL } from '../../school';
 import { readLetterhead } from '../../server';
 import { subjectName } from '../../subjects';
@@ -58,6 +66,36 @@ async function markOf(body: Blob): Promise<string> {
   return Array.from(new Uint8Array(sum), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
+/** What was sent to a file and never told that it got there, by its mark. */
+const untold = new Map<string, Set<string>>();
+/** Times it is tried over a file that only has another version. */
+const TIMES = 3;
+/** Writes over a file while what is in it is what was last written here, letter by letter. Its version alone tells nothing:
+ * it is another one when the portal gives the file a name, as it does with the answers of a test, and nobody wrote in it. */
+async function writeOurs(
+  trail: CloudTrailV1,
+  { item, mark: last }: FiledPaper,
+  body: Blob,
+  mark: string,
+): Promise<CloudItemV1> {
+  const ours = (untold.get(item.id) ?? new Set([last])).add(mark);
+  untold.set(item.id, ours);
+  let { version } = item;
+  for (let time = 1; ; time += 1)
+    try {
+      const written = await writeOver(trail, version, body, true);
+      untold.delete(item.id);
+      return written;
+    } catch (cause) {
+      const isAnother = cause instanceof CloudError && cause.reason === 'changed';
+      if (!isAnother || time === TIMES) throw cause;
+      // Its version comes first: written by somebody in between, this is refused again.
+      const now = await itemNow(trail, item.id);
+      if (!now) throw new CloudError('gone');
+      if (!ours.has(await markOf(new Blob([await readContent(trail, 'file')])))) throw cause;
+      ({ version } = now);
+    }
+}
 /** Puts one of them over what it was before or, when it was not there, in the folder, beside any other of its name. */
 async function put(
   at: CloudTrailV1,
@@ -70,7 +108,7 @@ async function put(
     return { asked: name, item, mark };
   }
   let { item } = before;
-  if (mark !== before.mark) item = await writeOver(under(at, item.id), item.version, body, true);
+  if (mark !== before.mark) item = await writeOurs(under(at, item.id), before, body, mark);
   if (name !== before.asked)
     item = await changed({ operation: 'rename', at: under(at, item.id), name });
   return { asked: name, item, mark };
@@ -116,21 +154,20 @@ export async function takeOut(filed: Filed): Promise<void> {
   tellFiles();
 }
 
-const LOST: Readonly<Record<string, string>> = {
-  changed: 'O arquivo mudou na Nuvem, e eu não escrevi por cima.',
-  gone: 'O arquivo foi apagado na Nuvem.',
+/** The file is not of the sheet any more: it is put in another one only when the teacher says so. */
+export type Lost = { readonly line: string; readonly asks: string; readonly yes: string };
+const LOST: Readonly<Record<string, Lost>> = {
+  changed: {
+    line: 'Outra pessoa mudou o arquivo na Nuvem, e eu não escrevi por cima.',
+    asks: 'Salvo esta folha em outro arquivo?',
+    yes: 'Salvar em outro',
+  },
+  gone: { line: 'O arquivo foi apagado na Nuvem.', asks: 'Salvo de novo?', yes: 'Salvar de novo' },
 };
-/** Why it was not put there; and whether it is another file the next time, because this one is not of the sheet any
- * more. */
-export function whyNotFiled(cause: unknown): { line: string; isLost: boolean; isGone: boolean } {
-  if (!(cause instanceof CloudError)) {
-    const line = 'Não consegui montar o arquivo. Tente de novo.';
-    return { line, isLost: false, isGone: false };
-  }
-  const lost = LOST[cause.reason];
-  return {
-    line: lost ?? whyOf(cause),
-    isLost: lost !== undefined,
-    isGone: cause.reason === 'gone',
-  };
+/** Why it was not put there. */
+export function whyNotFiled(cause: unknown): { line: string; lost: Lost | null } {
+  if (!(cause instanceof CloudError))
+    return { line: 'Não consegui montar o arquivo. Tente de novo.', lost: null };
+  const lost = LOST[cause.reason] ?? null;
+  return { line: lost?.line ?? whyOf(cause), lost };
 }

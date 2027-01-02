@@ -7,19 +7,24 @@ import {
 } from '../features/student-photos/photo-memory-v1';
 import { SCHOOL, type Student } from './school';
 
-const photoOf = ({ id }: Pick<Student, 'id'>) => {
+const photoOf = ({ id }: Pick<Student, 'id'>, variant: 'avatar' | 'portrait' = 'avatar') => {
   const subject = {
     source: 'gradebook' as const,
     academicYear: SCHOOL.year,
     studentIds: [Number(id)],
   };
-  return { url: photoImageUrlV1(subject, 'avatar'), subject };
+  return { url: photoImageUrlV1(subject, variant), subject };
 };
 /** The school's photo of a student of the teacher, read and kept as in the Centro: none while it is not
  * known, or when there is none. */
 export function usePhoto(student: Pick<Student, 'id'>, near = true): string | undefined {
   const { url, subject } = photoOf(student);
   return usePhotoMemoryV1(url, near, subject) ?? undefined;
+}
+/** The 3x4 of a student, when it is asked for; none until it comes. */
+export function usePortrait(student: Pick<Student, 'id'>, isAsked: boolean): string | undefined {
+  const photo = isAsked ? photoOf(student, 'portrait') : undefined;
+  return usePhotoMemoryV1(photo?.url, true, photo?.subject) ?? undefined;
 }
 /** Whether the photo is here already, or is known not to exist: there is nothing to wait for. */
 export const isPhotoHere = (student: Pick<Student, 'id'>) => isPhotoKnownV1(photoOf(student).url);
@@ -28,7 +33,7 @@ export const isPhotoHere = (student: Pick<Student, 'id'>) => isPhotoKnownV1(phot
 export const bringPhotos = () =>
   primePhotoMemoryV1(
     SCHOOL.classes
-      .flatMap(({ students }) => students.map(photoOf))
+      .flatMap(({ students }) => students.map((student) => photoOf(student)))
       .filter(({ url }) => !isPhotoKnownV1(url)),
   );
 

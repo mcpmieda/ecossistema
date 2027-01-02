@@ -24,6 +24,7 @@ import { goToFile } from '../../cloud/viewed';
 import { bringInSight } from '../moves';
 import { hasAnswers } from './document';
 import { papersOf } from './filing';
+import { titled } from './titles';
 import './lesson.css';
 import type { Lesson } from './use-lesson';
 
@@ -314,7 +315,9 @@ export function LessonPage({
                 text={piece.text}
                 label={PLAIN[piece.is]}
                 className={`ls-${piece.is}`}
-                onText={(text) => lesson.write(id, { ...piece, text })}
+                onText={(text) =>
+                  lesson.write(id, piece.is === 'title' ? titled(piece, text) : { ...piece, text })
+                }
               />
             );
           number += 1;

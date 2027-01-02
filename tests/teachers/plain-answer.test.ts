@@ -97,6 +97,15 @@ it('puts each thing in its place, and leaves the rest as it was', () => {
     why: '',
   });
 });
+it('is a test or an activity as its new title says', () => {
+  const title = 'AVALIAÇÃO DE ARTE DO I TRIMESTRE – 6º ANO';
+  const after = sheetAfter(SHEET, { title, put: [], drop: [] });
+  expect('sheet' in after && after.sheet[0]!.piece).toEqual({
+    is: 'title',
+    text: title,
+    of: 'test',
+  });
+});
 it('says why not, for Claude to put it right', () => {
   const why = (one: ReturnType<typeof sheetAfter>) => ('why' in one ? one.why : null);
   expect(why(put({ text: 'Marque.', options: ['a', 'b'] }))).toMatch(/quatro alternativas/u);

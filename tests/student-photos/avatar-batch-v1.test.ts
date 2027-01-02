@@ -121,6 +121,12 @@ describe('transport of several avatars', () => {
     expect(known(['a'.repeat(64), null])).toBe(true);
     expect(known(['a'.repeat(64)])).toBe(false);
     expect(known(['A'.repeat(64), null])).toBe(false);
+    // The 3x4 of all of them, or the avatars.
+    const variant = (value: unknown) =>
+      photoAvatarBatchRequestV1.safeParse({ version: 1, subjects: [subject(1)], variant: value })
+        .success;
+    expect([variant('portrait'), variant(undefined)]).toEqual([true, true]);
+    expect([variant('avatar'), variant('original')]).toEqual([false, false]);
   });
 });
 
@@ -270,12 +276,13 @@ describe('catalog lookup for several students', () => {
     });
     const database: PhotoWriteDatabaseV1 = { transaction: (work) => work({ query }) };
     const repository = new PhotoCatalogRepositoryV1(database);
-    const result = await repository.avatarFamilies([
+    const subjects = [
       subject(1),
-      { source: 'gradebook', academicYear: 2026, studentIds: [7] },
+      { source: 'gradebook' as const, academicYear: 2026, studentIds: [7] },
       subject(3),
       subject(4),
-    ]);
+    ];
+    const result = await repository.avatarFamilies(subjects);
     expect(result).toEqual([
       { uid: uid(1), asset: asset(11) },
       { uid: uid(2), asset: asset(22, 'portrait') },
@@ -283,6 +290,13 @@ describe('catalog lookup for several students', () => {
       { uid: uid(4), asset: null },
     ]);
     expect(query.mock.calls.filter(([sql]) => !sql.includes('set_config'))).toHaveLength(1);
+    // Asked for the 3x4, never the avatar in its place.
+    expect((await repository.avatarFamilies(subjects, true)).map((one) => one?.asset)).toEqual([
+      asset(21, 'portrait'),
+      asset(22, 'portrait'),
+      undefined,
+      null,
+    ]);
   });
 
   it('refuses an answer that does not match the request row by row', async () => {

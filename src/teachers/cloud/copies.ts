@@ -5,7 +5,15 @@ import {
   type CloudOutcomeV1,
   type CloudTrailV1,
 } from '../../../shared/teachers/cloud-v1';
-import { change, CloudError, readContent, sendFile, under } from './cloud-server';
+import {
+  above,
+  change,
+  CloudError,
+  readContent,
+  readFolder,
+  sendFile,
+  under,
+} from './cloud-server';
 import type { Way } from './past';
 import { isAnswer } from './robot/in-document';
 import { isWord } from './robot/words';
@@ -16,6 +24,11 @@ import { bringFolder } from './use-cloud';
  * filled by Word with the list of the students, and the last of them stays written in the file, also where it is not seen:
  * a copy goes without it, and the file of the teacher stays as it is.
  */
+/** What the school has of a file now. */
+export async function itemNow(trail: CloudTrailV1, id: string): Promise<CloudItemV1 | undefined> {
+  const folder = await readFolder(above(trail));
+  return folder.state === 'folder' ? folder.items.find((one) => one.id === id) : undefined;
+}
 /** What came of a change that is of one thing alone, or why it did not. */
 export function must(outcomes: readonly CloudOutcomeV1[]): readonly CloudOutcomeV1[] {
   const failed = outcomes.find((one) => !one.done);
