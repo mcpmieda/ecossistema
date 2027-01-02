@@ -206,11 +206,13 @@ it('goes on from what was told, one after the other', async () => {
   expect(asked).toEqual([]);
 });
 it('opens what it hears among words of no use, and what was said last', async () => {
+  // With words that are of nothing the page knows, Claude says what it is.
+  claude = { do: 'open', page: '', class: '8A', term: 0, lens: '', day: '' };
   await say('ô meu rei abre aí o oitavo ano pra eu dar uma olhada', () => classNow() === '8A');
   expect(classNow()).toBe('8A');
   await say('abre o sexto a não o nono a');
   expect(classNow()).toBe('9A');
-  expect(asked).toEqual([]);
+  expect(asked).toHaveLength(1);
 });
 it('asks Claude, and not the teacher, what it does not understand in a conversation', async () => {
   await say('abre o 6A');

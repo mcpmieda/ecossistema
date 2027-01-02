@@ -5,10 +5,9 @@ import type { Hearing } from '../../src/teachers/home/hearing';
 import { NOTHING, type Reading } from '../../src/teachers/home/understand';
 import { isWhole } from '../../src/teachers/home/whole';
 
-const read = (text: string, reading: Partial<Reading> | null, is: Hearing['is'] = 'sure') =>
+const read = (text: string, reading: Partial<Reading>) =>
   isWhole(text, {
-    is,
-    alone: { isRead: true, did: null, reading: reading && { ...NOTHING, ...reading } },
+    alone: { isRead: true, did: null, reading: { ...NOTHING, ...reading } },
   } as unknown as Hearing);
 
 it('is not all of a request to open one page and then do another thing', () => {
@@ -24,9 +23,4 @@ it('is not the answer to what was asked of a day, when it only opens the page wh
   expect(read('tem a sala de vídeo livre quinta feira?', { page: 'semana' })).toBe(false);
   expect(read('abre a agenda de quinta', { page: 'semana' })).toBe(true);
   expect(read('quem reservou o projetor?', { page: 'semana' })).toBe(true);
-});
-it('is not a class that was only guessed in a long request', () => {
-  const text = 'aquela reserva que eu fiz do projetor desmarque que a aula mudou';
-  expect(read(text, null, 'guess')).toBe(false);
-  expect(read('abre a turma tapioca', null, 'guess')).toBe(true);
 });

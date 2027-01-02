@@ -75,7 +75,8 @@ export const ADMIN_OPERATION_ROUTES_V1: Readonly<Record<string, RouteV1>> = {
   },
   // The second assessment of the whole school comes in one request: its own handler reads it, bounded.
   [TEACHERS_PANEL_PATH_V1]: { methods: ['GET', 'POST'], operation: 'write' },
-  [TEACHERS_PORTAL_PATH_V1]: { methods: ['GET', 'POST'], operation: 'write', bodyBytes: 65_536 },
+  // So is what the robot is told of the page, and its conversation between one step and the next.
+  [TEACHERS_PORTAL_PATH_V1]: { methods: ['GET', 'POST'], operation: 'write' },
   [TEACHER_PHOTO_PATH_V1]: { methods: ['GET'], operation: 'read' },
   // The recording is read, bounded, by its own handler.
   [SPOKEN_PATH_V1]: { methods: ['POST'], operation: 'write' },

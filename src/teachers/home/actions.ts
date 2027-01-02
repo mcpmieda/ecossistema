@@ -176,6 +176,8 @@ function toldOf(action: AssistantActionV1, known: Known, named: SchoolClass | nu
     case 'move':
     case 'press':
     case 'lesson':
+    case 'sheet':
+    case 'choose':
     case 'save':
     case 'drop':
     case 'undo':

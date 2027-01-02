@@ -108,6 +108,7 @@ const REQUEST: AssistantRequestV1 = {
   now: ['Agora: quarta-feira, 10 de março de 2027, 08:52.', 'Na tela: a tabela de notas do 6A.'],
   about: null,
   touch: [],
+  seen: [],
 };
 /** Who asks, and in what year. */
 const HERE = 'helena, 2027';
@@ -121,7 +122,7 @@ const step = (
   { thread }: { thread: string },
   came: AssistantStepV1['came'],
   { of = HERE, touch = [] as string[], key = 'chave-inventada' } = {},
-) => stepAssistantV1(database(), key, person, of, { thread, came, touch });
+) => stepAssistantV1(database(), key, person, of, { thread, came, touch, seen: [] });
 type Sent = {
   role: string;
   content: {
@@ -208,6 +209,41 @@ describe('a request that Claude reads', () => {
     expect(school!.text).toContain('A escola inteira tem 2 alunos em 1 turmas.');
     expect(out[0]).not.toMatch(/thessalya|tessália|breno|lima|moura|prado|reis|helena/iu);
     expect(await used()).toEqual([{ pedidos: 1, cost: 6000 }]);
+  });
+  it('hears all that was talked about, and only the last of it says whose a grade may be', async () => {
+    const before = Array.from({ length: 12 }, (_, at) => ({
+      asked: at ? `pedido ${at}` : 'como vai a Thessalya?',
+      did: null,
+      said: 'Vai bem.',
+      ...(at === 11 && { ways: ['Abre a Thessalya', 'Abre o 6A'] }),
+    }));
+    back = () => said({ do: 'say', line: 'Tá.' });
+    expect(
+      assistantRequestSchemaV1.safeParse({ ...REQUEST, before, seen: ['x'.repeat(4000)] }).success,
+    ).toBe(true);
+    await ask('o segundo que você falou', { before });
+    const [, request] = sentOf().messages[0]!.content;
+    expect(request!.text).toContain('o professor disse: como vai a {6A:1}?');
+    expect(request!.text).toContain('E você ofereceu: 1) Abre a {6A:1}; 2) Abre o 6A');
+    // Named twelve requests ago, it is not hers.
+    out.length = 0;
+    const all = [
+      said({ ...GRADE, marks: [{ who: '6A:1', value: 8 }] }),
+      said({ do: 'say', line: 'De quem?' }),
+    ];
+    back = () => all.shift()!;
+    expect(await ask('bota oito', { before })).toMatchObject({ calls: [], line: 'De quem?' });
+  });
+  it('puts in a sheet each name as it is written there, and not as the school has it', async () => {
+    const seen = ['A folha, peça por peça:\n1. questão 1: “Tessália comprou 3 pães.”'];
+    back = () => {
+      const put = [{ n: 1, text: '{6A:1} comprou 5 pães.' }];
+      return said({ do: 'sheet', put, title: '', drop: [], next: 'end', line: '' });
+    };
+    expect(await ask('troca o três por cinco', { seen })).toMatchObject({
+      calls: [{ action: { do: 'sheet', put: [{ n: 1, text: 'Tessália comprou 5 pães.' }] } }],
+    });
+    expect(out[0]).not.toMatch(/tess[áa]lia|thessalya/iu);
   });
   it('takes no telephone, CPF or e-mail out either, as of a file that was read before', async () => {
     await ask('e agora?', {
@@ -475,14 +511,14 @@ describe('the steps of a request', () => {
   });
   it('ends: after some steps, or some seconds, it can only speak', async () => {
     let now = await first(OPEN);
-    while (out.length < 5) now = (await step(now, DONE)) as Read;
-    expect(out.map((_, at) => sentOf(at).tool_choice.type)).toEqual(Array(5).fill('auto'));
+    while (out.length < 9) now = (await step(now, DONE)) as Read;
+    expect(out.map((_, at) => sentOf(at).tool_choice.type)).toEqual(Array(9).fill('auto'));
     await step(now, DONE);
-    expect(sentOf(5).tool_choice.type).toBe('none');
+    expect(sentOf(9).tool_choice.type).toBe('none');
     const begun = await first(OPEN);
-    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 30_000);
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 65_000);
     await step(begun, DONE);
-    expect(sentOf(7).tool_choice.type).toBe('none');
+    expect(sentOf(11).tool_choice.type).toBe('none');
   });
   it('goes on over the day’s requests, and not over the money of the month nor once it is off', async () => {
     await school.exec('UPDATE gradebook.painel_professores SET pedidos_por_dia=1');

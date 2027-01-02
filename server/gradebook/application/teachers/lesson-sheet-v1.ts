@@ -54,6 +54,8 @@ const piece = z.union([
     .refine(isRight),
 ]) satisfies z.ZodType<LessonPieceV1>;
 const said = z.string().trim().min(1).max(2000);
+/** A long sheet, and the conversation until now. */
+export const LESSON_MOST_V1 = 250_000;
 export const lessonAskSchemaV1 = z
   .object({
     text: said,
@@ -69,7 +71,7 @@ export const lessonAskSchemaV1 = z
     // A page from before it goes on without it.
     before: z
       .array(z.object({ asked: said, said }).strict())
-      .max(4)
+      .max(12)
       .default([]),
   })
   .strict() satisfies z.ZodType<LessonAskV1>;
@@ -260,6 +262,8 @@ function readerV1(
     const old = shown.length && line.n ? shown[line.n - 1] : undefined;
     if (shown.length && line.n && !old) return false;
     if (line.t === 'fora') {
+      // The title is changed, and never taken out: without it the sheet has no name.
+      if (old?.piece.is === 'title') return true;
       if (old) change({ do: 'drop', id: old.id });
       return old !== undefined;
     }

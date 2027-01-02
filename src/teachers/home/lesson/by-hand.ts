@@ -1,0 +1,127 @@
+import type { ActionV1, SheetPieceV1 } from '../../../../shared/teachers/assistant-v1';
+import {
+  LESSON_PIECES_V1,
+  LESSON_TEXT_V1,
+  withChangeV1,
+  type LessonChangeV1,
+  type LessonPieceV1,
+  type LessonSheetV1,
+} from '../../../../shared/teachers/lesson-sheet-v1';
+
+/*
+ * The sheet of a lesson as Claude is told of it, and what it writes there by itself: what the teacher dictated, and what
+ * is put right (BN-DEC-213). What has to be made up is of who writes the lessons.
+ */
+const LETTERS = ['a', 'b', 'c', 'd'];
+const KINDS = { title: 'título', section: 'parte', text: 'texto', item: 'item' } as const;
+/** As much as is told of a piece, and in one line of all that is told. */
+const PIECE_MOST = 1500;
+const LINE_MOST = 3900;
+type Question = Extract<LessonPieceV1, { is: 'question' }>;
+
+function wordsOf(piece: LessonPieceV1): string {
+  if (piece.is !== 'question') return `“${piece.text}”`;
+  const { text, options, lines, answer } = piece;
+  const ways = options.map((option, at) => `${LETTERS[at]}) ${option}`);
+  const room = options.length ? '' : `(${lines} linhas para responder)`;
+  return [`“${text}”`, ...ways, room, answer && `[resposta: ${answer}]`].filter(Boolean).join(' ');
+}
+/** Each piece with the number of its place; a question, with the one that is on the page too. */
+export function toldLesson(sheet: LessonSheetV1, isInSight: boolean): string[] {
+  if (!sheet.length) return [];
+  let asked = 0;
+  const lines = [`A folha${isInSight ? '' : ', que está em outra página'}, peça por peça:`];
+  for (const [at, { piece }] of sheet.entries()) {
+    const what = piece.is === 'question' ? `questão ${++asked}` : KINDS[piece.is];
+    const words = wordsOf(piece);
+    const told = words.length > PIECE_MOST ? `${words.slice(0, PIECE_MOST)}… (continua)` : words;
+    const line = `${at + 1}. ${what}: ${told}`;
+    if (`${lines.at(-1)}\n${line}`.length > LINE_MOST) lines.push(line);
+    else lines[lines.length - 1] += `\n${line}`;
+  }
+  return lines;
+}
+
+/** What is not a question that can be answered, for Claude to put right. */
+function wrongIn({ options, answer }: Question): string | null {
+  if (!options.length) return null;
+  if (options.length !== 4 || new Set(options).size !== 4)
+    return 'Questão de marcar tem quatro alternativas, todas diferentes.';
+  return LETTERS.includes(answer) ? null : 'Falta a letra certa em answer: resolva a questão.';
+}
+/** The lines there are to answer in, when nobody said how many. */
+const ROOM = 4;
+const LINES_MOST = 40;
+const NEW: Question = { is: 'question', text: '', options: [], lines: ROOM, answer: '', why: '' };
+/** With what was said of it; what was not stays as it was, but for the answer of a question that is another one. */
+function questionOf(given: SheetPieceV1, old: LessonPieceV1 | undefined): Question {
+  const before = old?.is === 'question' ? old : { ...NEW, text: old?.text ?? '' };
+  const isWritten = !given.options.length && given.lines > 0;
+  const options = given.options.length || isWritten ? given.options : before.options;
+  const isSame = !given.text && options.join('\n') === before.options.join('\n');
+  const kept = isSame ? before : NEW;
+  const said = given.answer.trim() || kept.answer;
+  const answer = options.length ? said.toLowerCase().replace(/[^a-d]/gu, '') : said;
+  return {
+    is: 'question',
+    text: given.text.trim() || before.text,
+    options: [...options],
+    lines: options.length ? 0 : Math.min(LINES_MOST, given.lines || before.lines),
+    answer,
+    why: answer === kept.answer ? kept.why : '',
+  };
+}
+/** The piece as it is to be, or why it cannot be. */
+function pieceOf(given: SheetPieceV1, old: LessonPieceV1 | undefined): LessonPieceV1 | string {
+  if (old?.is === 'title') return 'O título se muda em title.';
+  const piece: LessonPieceV1 =
+    given.is === 'question'
+      ? questionOf(given, old)
+      : { is: given.is, text: given.text.trim() || (old?.text ?? '') };
+  if (!piece.text || piece.text.length > LESSON_TEXT_V1)
+    return 'Uma peça veio sem texto, ou com texto demais.';
+  return (piece.is === 'question' && wrongIn(piece)) || piece;
+}
+type Change = LessonChangeV1 | string;
+const noPiece = (n: number) => `A folha não tem a peça ${n}.`;
+function titled(sheet: LessonSheetV1, text: string): Change[] {
+  const old = sheet.find(({ piece }) => piece.is === 'title');
+  if (!text || old?.piece.is !== 'title') return [];
+  return [{ do: 'put', id: old.id, after: null, piece: { ...old.piece, text } }];
+}
+function puts(sheet: LessonSheetV1, all: ActionV1<'sheet'>['put']): Change[] {
+  let id = Math.max(0, ...sheet.map((one) => one.id));
+  /** Two that go after the same piece stay in the order they came. */
+  const last = new Map<number, number>();
+  return all.map((given) => {
+    const old = sheet[given.n - 1];
+    if (given.n && !old) return noPiece(given.n);
+    const piece = pieceOf(given, old?.piece);
+    if (typeof piece === 'string') return piece;
+    if (old) return { do: 'put', id: old.id, after: null, piece };
+    const after = last.get(given.after) ?? sheet[given.after - 1]?.id ?? null;
+    id += 1;
+    if (given.after) last.set(given.after, id);
+    return { do: 'put', id, after, piece };
+  });
+}
+const drops = (sheet: LessonSheetV1, all: readonly number[]): Change[] =>
+  all.map((n) => {
+    const old = sheet[n - 1];
+    if (!old) return noPiece(n);
+    return old.piece.is === 'title'
+      ? 'O título não se apaga: mude em title.'
+      : { do: 'drop', id: old.id };
+  });
+/** The sheet as it is to be, or why it cannot be so. The places that are said are of the sheet as it is now. */
+export function sheetAfter(
+  sheet: LessonSheetV1,
+  { title, put, drop }: Pick<ActionV1<'sheet'>, 'title' | 'put' | 'drop'>,
+): { sheet: LessonSheetV1 } | { why: string } {
+  const changes = [...titled(sheet, title), ...puts(sheet, put), ...drops(sheet, drop)];
+  const why = changes.find((one) => typeof one === 'string');
+  if (why) return { why };
+  if (!changes.length) return { why: 'Nada mudou na folha.' };
+  const next = (changes as LessonChangeV1[]).reduce(withChangeV1, sheet);
+  return next.length > LESSON_PIECES_V1 ? { why: 'A folha já está cheia.' } : { sheet: next };
+}

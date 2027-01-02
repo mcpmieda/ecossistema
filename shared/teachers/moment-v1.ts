@@ -29,6 +29,8 @@ export const ACTS_V1 = [
   'drop',
   'undo',
   'touch',
+  'sheet',
+  'choose',
   'look',
   'note',
 ] as const satisfies readonly AssistantActionV1['do'][];

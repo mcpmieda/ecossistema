@@ -1,6 +1,3 @@
-import { plainV1 } from '../../../shared/teachers/names-v1';
-import type { Heard } from './hearing';
-import { nameOf } from './measures';
 import { asWords } from './wordings';
 
 /*
@@ -28,24 +25,3 @@ export const lastSaid = (text: string): string => text.split(PUT_RIGHT).at(-1) ?
 export const OPENS = asWords(
   'abr[a-z]+|mostr[a-z]+|ver|veja|(?:vai|vamos|volta|passa|pula|leva|quero|bota|me) [a-z ]*(?:pr[ao]|[oa])|entr(?:a|ar)|cade|olhada|procur[a-z]+|ach[ae]r?',
 );
-/** Then it asks for something else, which is not to be lost. */
-const ASKS = asWords(
-  String.raw`quem|qual|quais|quant[oa]s?|quando|como|por que|notas?|medias?|falt[a-z]+|abaixo|acima|aulas?|horario|provas?|trimestres?|tri|recuperacao|alunos|lanc[a-z]+|reserv[a-z]+|apag[a-z]+|cri[ae]r?|mud[ae]r?|troc[a-z]+|senta[a-z]*|mapa|tabela|semana|nao|\d+`,
-);
-/** "Ô meu rei, abre aí o 9C pra eu dar uma olhada": the class, or the student, that is to be opened, with no other word. */
-export function nearestOf({ said, clean }: Heard): string | null {
-  const { named, isSaid, isOfSeveral, masked, request } = said;
-  const rest = plainV1(masked.replace(/\{[^{}]+\}/gu, ' '));
-  const names = [...masked.matchAll(/\{[^{}]+\}(?:\|\{[^{}]+\})*/gu)];
-  if (isOfSeveral || names.length > 1 || !OPENS.test(plainV1(clean)) || ASKS.test(rest))
-    return null;
-  const [name] = names;
-  if (name) {
-    // The name as it was said, which may still be of more than one.
-    const before = masked.slice(0, name.index);
-    const after = masked.slice(name.index + name[0].length);
-    const who = request.slice(before.length, request.length - after.length).trim();
-    return ['mostra', who, ...(named && isSaid ? ['do', nameOf(named)] : [])].join(' ');
-  }
-  return named && isSaid ? `abre o ${nameOf(named)}` : null;
-}

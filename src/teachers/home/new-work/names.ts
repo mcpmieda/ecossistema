@@ -4,6 +4,7 @@ import { LONGEST_NAME } from '../activity';
 import type { Known } from '../answers';
 import { listener } from '../hearing';
 import { capital } from '../measures';
+import { isPlainAnswer } from '../plain-answer';
 import { partIn } from '../understand';
 import { asWords, setOf } from '../wordings';
 import { whole, withoutSubjects, type Sentence } from './pieces';
@@ -52,6 +53,7 @@ const NO_NAME = asWords(
 const MOST_WORDS = 8;
 const isName = (name: string) =>
   /\p{L}/u.test(name) &&
+  isPlainAnswer(name) &&
   // "A chamada da sala 6" is no name, and in "o certo é mapa é do relevo" nobody knows where it begins.
   !/^[dn][aeo]s?\s/iu.test(name) &&
   !/\sé\s/iu.test(name) &&

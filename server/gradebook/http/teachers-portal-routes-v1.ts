@@ -29,6 +29,7 @@ import {
   keepAskedV1,
 } from '../application/teachers/asked-v1';
 import {
+  ASKED_MOST_V1,
   askAssistantV1,
   assistantRequestSchemaV1,
   assistantStepSchemaV1,
@@ -56,6 +57,7 @@ import {
 import { RefusedV1 } from '../application/teachers/portal-scope-v1';
 import { readFinalsV1, readRecoveriesV1 } from '../application/teachers/recoveries-v1';
 import {
+  LESSON_MOST_V1,
   lessonAskSchemaV1,
   writeLessonV1,
   type LaterV1,
@@ -230,7 +232,7 @@ export async function handleTeachersPortalRequestV1(
     const of = JSON.stringify([person, asksTestYearV1(request)]);
     // A request of the robot: it changes nothing.
     if (url.searchParams.has('pedido')) {
-      const asked = await sentV1(request, assistantRequestSchemaV1);
+      const asked = await sentV1(request, assistantRequestSchemaV1, ASKED_MOST_V1);
       return answer(
         await askAssistantV1(
           database,
@@ -256,7 +258,7 @@ export async function handleTeachersPortalRequestV1(
       );
     }
     if (url.searchParams.has('folha')) {
-      const asked = await sentV1(request, lessonAskSchemaV1);
+      const asked = await sentV1(request, lessonAskSchemaV1, LESSON_MOST_V1);
       const sheet = await writeLessonV1(database, env.ANTHROPIC_API_KEY, person, asked, (work) =>
         later((open) => work(databaseOf(open))),
       );

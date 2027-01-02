@@ -170,8 +170,13 @@ export type AssistantActionV1 =
   /** A button that only opens or shows something, by its name. */
   | { do: 'press'; button: 'historico' | 'sorteio' | 'umporum' | 'avisos' }
   /** What was asked is to be written for a lesson, of this kind; without one, it changes the sheet that is there. The
-   * `doubt` is whether it is that or the column of a grade: the page asks. */
-  | { do: 'lesson'; of: '' | LessonKindV1 | 'doubt' }
+   * `doubt` is whether it is that or the column of a grade: the page asks. The `wish` is all that is to be written, when
+   * it takes more than the last words to know it, and the `title` the one it is to have. */
+  | { do: 'lesson'; of: '' | LessonKindV1 | 'doubt'; title?: string; wish?: string }
+  /** What was dictated to go in the sheet, or changes in it: each piece by its place, from 1. */
+  | { do: 'sheet'; title: string; put: readonly SheetPieceV1[]; drop: readonly number[] }
+  /** One of the ways that the robot is offering, by its place, from 1. */
+  | { do: 'choose'; n: number }
   /** The yes to what waits for it on the page, and the no. */
   | { do: 'save' }
   | { do: 'drop' }
@@ -189,6 +194,17 @@ export type AssistantActionV1 =
   | { do: 'study'; classes: string[]; who: string[]; when: WhenV1 }
   | { do: 'ask'; line: string; choices: string[] }
   | { do: 'say'; line: string };
+/** A piece that goes in the place `n` or, without it, a new one: after another or at the end. What is left empty stays as it
+ * was. */
+export type SheetPieceV1 = {
+  n: number;
+  after: number;
+  is: 'section' | 'text' | 'item' | 'question';
+  text: string;
+  options: readonly string[];
+  lines: number;
+  answer: string;
+};
 export type ActionV1<Do extends AssistantActionV1['do']> = Extract<AssistantActionV1, { do: Do }>;
 
 export type AssistantRequestV1 = {
@@ -201,8 +217,13 @@ export type AssistantRequestV1 = {
   maybe: readonly string[];
   /** What the page asked whether it was, and the teacher said that it is not; nothing when it did not ask. */
   refused: string;
-  /** What was asked just before, what was done for it and what was answered, the oldest first. */
-  before: readonly { asked: string; did: AssistantActionV1 | null; said: string }[];
+  /** What was asked before, what was done for it, what was answered and the ways that were offered, the oldest first. */
+  before: readonly {
+    asked: string;
+    did: AssistantActionV1 | null;
+    said: string;
+    ways?: readonly string[];
+  }[];
   /** The same for every teacher in the day, a line each: the year, its trimesters and the days off. */
   school: readonly string[];
   /** The teacher's classes and bookings, what is in sight and the hour. */
@@ -212,6 +233,8 @@ export type AssistantRequestV1 = {
   about: string | null;
   /** What there is to be touched, each piece of the page in a line, with its number. */
   touch: readonly string[];
+  /** All that is written there, and the sheet of a lesson, piece by piece. */
+  seen: readonly string[];
 };
 /** As much as it is told of what came of one thing, in letters: the grades of some classes, or a page. */
 export const TOLD_MOST_V1 = 20_000;
@@ -222,8 +245,9 @@ export type AssistantStepV1 = {
   /** In words, one for each call that was done or could not be. With none, its answer sent the teacher to touch the page
    * himself, which is not taken. */
   came: readonly { id: string; told: string; isDone: boolean }[];
-  /** What there is to be touched now; none when it is as it was. */
+  /** What there is to be touched now, and the sheet; none when they are as they were. */
   touch: readonly string[];
+  seen: readonly string[];
 };
 /** One of its tools, called. Once an action that `ends` is done, and the page saw that it is, so is the request. */
 /** The `line` is what to say of it then, in the place of what the page would. */

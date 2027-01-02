@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   TOLD_MOST_V1,
   type ActionV1,
+  type AssistantActionV1,
   type AsksLeftV1,
   type AssistantAnswerV1,
   type AssistantCallV1,
@@ -46,8 +47,10 @@ export const MODELS = {
 const KEPT = { hour: 2, minutes: 1.25 };
 const TOO_LONG_MS = 20_000;
 /** As many times as Claude is asked for one request, and for how long: after that it says what it has. */
-const ROUNDS = 6;
-const LONGEST_MS = 25_000;
+const ROUNDS = 10;
+const LONGEST_MS = 60_000;
+/** As many of the last things said as a grade may be of somebody who was named in them. */
+const NAMED_IN = 3;
 /** What was used of a model, in millionths of a dollar. */
 export const microsOfV1 = (
   { input, again, output }: Record<'input' | 'again' | 'output', number>,
@@ -78,9 +81,16 @@ export const assistantRequestSchemaV1 = z
     refused: z.string().trim().max(2000).default(''),
     before: z
       .array(
-        z.object({ asked: text(2000), did: actionSchemaV1.nullable(), said: text(2000) }).strict(),
+        z
+          .object({
+            asked: text(2000),
+            did: actionSchemaV1.nullable(),
+            said: text(2000),
+            ways: z.array(text(500)).max(12).optional(),
+          })
+          .strict(),
       )
-      .max(4),
+      .max(12),
     school: z.array(text(1000)).max(20),
     now: z.array(text(2000)).max(20),
     about: z
@@ -88,13 +98,16 @@ export const assistantRequestSchemaV1 = z
       .regex(/^[1-9]\d{0,9}$/u)
       .nullable(),
     touch: z.array(text(4000)).max(60),
+    seen: z.array(text(4000)).max(20),
   })
   .strict() satisfies z.ZodType<AssistantRequestV1>;
+/** All that is on the page, and the conversation until now. */
+export const ASKED_MOST_V1 = 250_000;
 /** All the steps of a request, with what was read of a few classes in each. */
-export const STEP_MOST_V1 = 300_000;
+export const STEP_MOST_V1 = 600_000;
 export const assistantStepSchemaV1 = z
   .object({
-    thread: z.string().min(1).max(200_000),
+    thread: z.string().min(1).max(450_000),
     came: z
       .array(
         z
@@ -103,6 +116,7 @@ export const assistantStepSchemaV1 = z
       )
       .max(20),
     touch: z.array(text(4000)).max(60),
+    seen: z.array(text(4000)).max(20),
   })
   .strict() satisfies z.ZodType<AssistantStepV1>;
 
@@ -372,6 +386,8 @@ const masksOf = (
   heard: boolean,
   /** The names of other years, as they were written, in the order of their marks. */
   written: string[] = [],
+  /** And how each of the year was written the first time. */
+  spelt: Record<string, string> = {},
 ) => {
   const here = students.filter(({ isHere }) => isHere);
   const circles = [
@@ -381,7 +397,11 @@ const masksOf = (
     former,
   ];
   const markOf = (name: string, who: readonly SchoolV1['students'][number][]) => {
-    if (!isFormer(who)) return who.map(refOf).join('|');
+    if (!isFormer(who)) {
+      const mark = who.map(refOf).join('|');
+      spelt[mark] ??= name;
+      return mark;
+    }
     if (!written.includes(name)) written.push(name);
     return `{ex-aluno ${written.indexOf(name) + 1}}`;
   };
@@ -447,11 +467,21 @@ const REFUSED = {
   after: 'Não foi feito, porque o de antes não deu certo ou já encerrou o pedido.',
 };
 const SCREEN = 'A tela agora';
+/** What goes in a sheet has each name as it is written there, and not as the school calls the student. */
+const asSpeltV1 = (action: AssistantActionV1, spelt: ThreadV1['spelt']): AssistantActionV1 =>
+  action.do === 'sheet' || action.do === 'lesson'
+    ? withNamesV1(action, (words) =>
+        words.replace(/\{\w+:\d+\}(?:\|\{\w+:\d+\})*/gu, (mark) => spelt[mark] ?? mark),
+      )
+    : action;
 /** The page does not take an answer that sends the teacher to do it. */
 const SENT =
   'Aviso da página: o professor não quer fazer com a mão, nem dizer de outro jeito. Faça você, com as ferramentas. Se não há como, diga o que dá para fazer, sem mandar tocar.';
-const screenV1 = (touch: readonly string[], mask: (text: string) => string) =>
-  `<tela>\n${touch.map(mask).join('\n')}\n</tela>`;
+const screenV1 = (
+  { touch, seen }: Pick<AssistantRequestV1, 'touch' | 'seen'>,
+  mask: (text: string) => string,
+) =>
+  `<tela>\n${[...seen, ...(seen.length && touch.length ? ['O que dá para tocar:'] : []), ...touch].map(mask).join('\n')}\n</tela>`;
 
 type AskedOfV1 = {
   database: GradebookPostgresTransactionalPortV1;
@@ -525,7 +555,10 @@ async function goesOnV1(
       const { id, name, input } = block;
       const call = callV1(name, input);
       const isTheirs = call?.action.do !== 'grade' || isTheirsV1(call.action, thread, code);
-      if (call && isTheirs) return [withNamesV1({ id, ...call }, back)];
+      if (call && isTheirs) {
+        const action = asSpeltV1(call.action, thread.spelt);
+        return [withNamesV1({ id, ...call, action }, back)];
+      }
       thread.refused[id] = call ? REFUSED.theirs : REFUSED.form;
       return [];
     });
@@ -571,18 +604,24 @@ export async function askAssistantV1(
   const turn = await takeTurnV1(database, person, request.about);
   if ('state' in turn) return turn;
   const former: string[] = [];
-  const names = masksOf(turn, request.isSpoken, former);
+  const spelt: Record<string, string> = {};
+  // What is on the page is written there, and not heard.
+  const { mask: onPage } = masksOf(turn, false, former, spelt);
+  const screen = request.touch.length + request.seen.length > 0 && screenV1(request, onPage);
+  const names = masksOf(turn, request.isSpoken, former, spelt);
   const { mask } = names;
   const said = mask(request.text);
   const earlier = request.before.map(({ asked }) => mask(asked));
   const lines = [
     request.now.map(mask).join('\n'),
-    request.touch.length && screenV1(request.touch, mask),
-    ...request.before.map(({ did, said: answered }, at) =>
+    screen,
+    ...request.before.map(({ did, said: answered, ways = [] }, at) =>
       [
         `Antes, o professor disse: ${earlier[at]}`,
         did && `Você fez: ${mask(JSON.stringify(did))}`,
         `A resposta foi: ${mask(answered)}`,
+        ways.length &&
+          `E você ofereceu: ${ways.map((way, index) => `${index + 1}) ${mask(way)}`).join('; ')}`,
       ]
         .filter(Boolean)
         .join('\n'),
@@ -596,8 +635,9 @@ export async function askAssistantV1(
     at: Date.now(),
     about: request.about,
     said,
-    earlier,
+    earlier: earlier.slice(-NAMED_IN),
     former,
+    spelt,
     refused: {},
     messages: [
       {
@@ -617,7 +657,7 @@ export async function stepAssistantV1(
   apiKey: string | undefined,
   person: PortalPersonV1,
   of: string,
-  { thread: sealed, came, touch }: AssistantStepV1,
+  { thread: sealed, came, ...screen }: AssistantStepV1,
   secret?: string,
 ): Promise<AssistantAnswerV1> {
   if (!apiKey) return { state: 'off' };
@@ -626,7 +666,7 @@ export async function stepAssistantV1(
   const turn = await takeTurnV1(database, person, thread.about, false);
   if ('state' in turn) return turn;
   // What is on the page is written there, and not heard.
-  const names = masksOf(turn, false, thread.former);
+  const names = masksOf(turn, false, thread.former, thread.spelt);
   const { mask } = names;
   const told = came.map((one) => ({ ...one, told: mask(one.told) }));
   const results = resultsV1(thread, told);
@@ -636,8 +676,8 @@ export async function stepAssistantV1(
     content: [
       ...results,
       ...(isSent ? [{ type: 'text' as const, text: SENT }] : []),
-      ...(touch.length
-        ? [{ type: 'text' as const, text: `${SCREEN}:\n${screenV1(touch, mask)}` }]
+      ...(screen.touch.length + screen.seen.length
+        ? [{ type: 'text' as const, text: `${SCREEN}:\n${screenV1(screen, mask)}` }]
         : []),
     ],
   });

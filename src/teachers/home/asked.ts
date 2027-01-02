@@ -204,7 +204,7 @@ export function askedOf(
   },
   { known, page, part }: { known: Known; page: string; part: Part | undefined },
   before: AssistantRequestV1['before'],
-): Omit<AssistantRequestV1, 'touch'> {
+): Omit<AssistantRequestV1, 'touch' | 'seen'> {
   return {
     text: text.slice(0, LONGEST),
     isSpoken,

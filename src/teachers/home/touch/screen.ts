@@ -28,8 +28,9 @@ const TOUCHED = [
 /** What the robot neither reads nor touches: itself, and what is only of the teacher. */
 const NOT_ITS = '[data-robot="off"], .ta, [aria-hidden="true"], [inert]';
 /** Whose grades and seats they are is for the grades and for the seats: here nobody is touched by chance, and a grade, which
- * is saved as it is typed, is never typed. Nor is the yes to what the robot itself asked. */
-const LEFT_OUT = `[data-student], .tp-field, .nv-proposal, ${NOT_ITS}`;
+ * is saved as it is typed, is never typed. Nor is the yes to what the robot itself asked, nor the sheet of a lesson, which
+ * it is told of and changes piece by piece. */
+const LEFT_OUT = `[data-student], .tp-field, .nv-proposal, .ls-words, .ls-question, ${NOT_ITS}`;
 const PIECES =
   ':is(dialog, [role="dialog"], [role="menu"], [role="listbox"], [role="radiogroup"], [role="tablist"], nav, section, aside, fieldset, form, main, [role="group"], [role="region"])';
 const LONGEST = 60;
@@ -131,6 +132,8 @@ export function touchablesNow(): Touchable[] {
     .filter(isTold)
     .slice(0, MOST);
 }
+/** In pieces of the size that the school takes. */
+export const inPieces = (text: string): string[] => text.match(/[\s\S]{1,3900}/gu) ?? [];
 /** As Claude reads it: each piece of the page in a line, and each thing with its number, from 1. */
 export function toldTouch(all: readonly Touchable[]): string[] {
   const lines = new Map<string, string[]>();

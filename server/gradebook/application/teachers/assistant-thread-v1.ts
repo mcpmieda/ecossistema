@@ -4,7 +4,8 @@ import type Anthropic from '@anthropic-ai/sdk';
  * One request to the robot, from the first word to the last step (BN-DEC-213). Claude takes each step on top of all of the
  * ones before it, which may not be changed, and the school keeps nothing of what is asked: so the page carries it,
  * signed, and it is taken back only as it went, in the next two minutes and `of` whoever began it: the same teacher, in
- * the same year. It has no name of a student of the year: each is the class and the number already.
+ * the same year. In what is said to Claude each student is the class and the number already; how the names were written is
+ * beside it, for the page that wrote them.
  */
 export type ThreadV1 = {
   /** When it began, in milliseconds. */
@@ -16,6 +17,8 @@ export type ThreadV1 = {
   earlier: readonly string[];
   /** Who only studied here in other years, as their names were written: the page has them so. */
   former: string[];
+  /** How a name is written in what the page sent, by the mark that took its place: what goes back to a sheet is as it was. */
+  spelt: Record<string, string>;
   /** Why each call of the last answer that the page was not asked for was not done. */
   refused: Record<string, string>;
   messages: Anthropic.Beta.BetaMessageParam[];

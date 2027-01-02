@@ -3,9 +3,16 @@ import { Blob as NodeBlob } from 'node:buffer';
 import { readFileSync } from 'node:fs';
 import { NOW } from './invented-school';
 import { claudeSays } from './invented-claude';
-import { act, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AssistantActionV1, AssistantRequestV1 } from '../../shared/teachers/assistant-v1';
+import type {
+  ActionV1,
+  AssistantActionV1,
+  AssistantAnswerV1,
+  AssistantRequestV1,
+  AssistantStepV1,
+  SheetPieceV1,
+} from '../../shared/teachers/assistant-v1';
 import type { LessonAskV1 } from '../../shared/teachers/lesson-sheet-v1';
 import { lendHand } from '../../src/teachers/cloud/robot/hand';
 import { useAssistant } from '../../src/teachers/home/assistant';
@@ -28,6 +35,9 @@ let questions = 0;
 /** What Claude takes the words that the page does not know for, and what it was told of the page. */
 let meant: AssistantActionV1;
 let told: AssistantRequestV1[] = [];
+/** What it says next, each time that it hears what came of the step before, and what it heard. */
+let after: AssistantAnswerV1[] = [];
+let went: AssistantStepV1[] = [];
 /** What was asked to be written. */
 let asked: LessonAskV1[] = [];
 beforeEach(() => {
@@ -36,6 +46,9 @@ beforeEach(() => {
   asked = [];
   questions = 0;
   told = [];
+  went = [];
+  after = [];
+  meant = { do: 'lesson', of: '' };
   NUVEM.clear();
   vi.stubGlobal('Blob', NodeBlob);
   vi.stubGlobal('fetch', async (address: string, options?: RequestInit) => {
@@ -43,6 +56,10 @@ beforeEach(() => {
     if (address.includes('pedido=1')) {
       told.push(JSON.parse(String(options!.body)) as AssistantRequestV1);
       return Response.json(claudeSays(meant, { cost: 1000 }));
+    }
+    if (address.includes('passo=1')) {
+      went.push(JSON.parse(String(options!.body)) as AssistantStepV1);
+      return Response.json(after.shift() ?? { state: 'away' });
     }
     // What else is told to the school.
     if (!address.includes('folha=1')) return Response.json({});
@@ -77,7 +94,10 @@ beforeEach(() => {
     return new Response(lines.map((line) => `${JSON.stringify(line)}\n`).join(''));
   });
 });
-afterEach(() => void vi.unstubAllGlobals());
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 function robot(page = 'notas') {
   const { result } = renderHook(() => {
@@ -178,10 +198,16 @@ describe('what the robot writes for a lesson', () => {
     const first = 'faz uma atividade sobre festas, quatro questões';
     const reply = 'não gostei muito, queria alguma coisa com a cara de junho';
     await ask(first);
+    meant = { do: 'lesson', of: 'activity', title: 'Festa junina', wish: first };
     await ask(reply);
-    const said = `Qual é o título? Opções na tela: 1) I ATIVIDADE ${ENDS}; 2) AVALIAÇÃO ${ENDS}.`;
-    expect(asked.at(-1)).toMatchObject({ text: reply, sheet: [] });
-    expect(asked.at(-1)!.before.at(-1)).toEqual({ asked: first, said });
+    const ways = ['I atividade do I trimestre', 'Avaliação do I trimestre'];
+    expect(told[0]!.now.at(-1)).toBe(
+      `Você está perguntando a ele: “Qual é o título?” Opções, na ordem da tela: 1) ${ways[0]}; 2) ${ways[1]}.`,
+    );
+    expect(told[0]!.before.at(-1)).toMatchObject({ asked: first, said: 'Qual é o título?' });
+    expect(told[0]!.before.at(-1)!.ways![1]).toBe(ways[1]);
+    expect(asked.at(-1)).toMatchObject({ text: first, sheet: [] });
+    expect(title()).toBe('Festa junina');
   });
   it('writes in the sheet that is open, and changes its title, with nothing asked', async () => {
     questions = 2;
@@ -210,6 +236,108 @@ describe('what the robot writes for a lesson', () => {
     expect(answer().line).toBe('Tirei a folha que acabei de fazer.');
     expect(title()).toBe(`AVALIAÇÃO ${ENDS}`);
     expect(lesson().sheet.length).toBeGreaterThan(1);
+  });
+  const dictated = (put: Partial<SheetPieceV1>[], more: object = {}): ActionV1<'sheet'> => ({
+    do: 'sheet',
+    title: '',
+    drop: [],
+    ...more,
+    put: put.map((one) => ({
+      n: 0,
+      after: 0,
+      is: 'question',
+      text: '',
+      options: [],
+      lines: 0,
+      answer: '',
+      ...one,
+    })),
+  });
+  it('goes on as a conversation: what answers a question is never taken to the letter', async () => {
+    questions = 1;
+    const { ask, title, answer, lesson } = robot('folha');
+    const pieces = () => lesson().sheet.map(({ piece }) => piece.text);
+    await ask('faz a avaliação do trimestre, uma questão');
+    // Dictated, it goes in the sheet that is open, and no title is asked for.
+    meant = dictated([{ text: 'O que é uma lenda?' }]);
+    await ask('anota aí no quadro pra mim a questão dois, o que é uma lenda');
+    expect(told.at(-1)!.seen.join('\n')).toContain(
+      `1. título: “AVALIAÇÃO ${ENDS}”\n2. questão 1: “Explique com as suas palavras.” (4 linhas para responder)`,
+    );
+    expect(pieces()).toEqual([title(), 'Explique com as suas palavras.', 'O que é uma lenda?']);
+    expect(asked).toHaveLength(1);
+    // One of the two, by its place.
+    await ask('faz uma atividade sobre festas, uma questão');
+    await ask('a opção um');
+    expect(title()).toBe(`I ATIVIDADE ${ENDS}`);
+    // The ones that are not there any more are in what was talked about.
+    meant = dictated([], { title: 'Avaliação do primeiro trimestre' });
+    await ask('bota a número dois daquelas que você mostrou ainda agora');
+    expect(told.at(-1)!.before.map(({ ways }) => ways?.[1])).toContain('Avaliação do I trimestre');
+    expect(title()).toBe(`AVALIAÇÃO ${ENDS}`);
+    // The title is never taken out, and nor is the sheet with it.
+    const before = pieces();
+    meant = dictated([], { drop: [1] });
+    after = [claudeSays({ do: 'say', line: 'Qual alternativa eu tiro?' })];
+    await ask('tira essa alternativa daí');
+    expect(went[0]!.came[0]).toMatchObject({ isDone: false });
+    expect(went[0]!.came[0]!.told).toMatch(/^O título não se apaga/u);
+    expect(pieces()).toEqual(before);
+    expect(answer().line).toBe('Qual alternativa eu tiro?');
+    // Said as it is, it is not asked again.
+    await ask('deixa');
+    await ask('faz uma atividade sobre festas, uma questão');
+    await ask('o título é revisão de junho');
+    expect(title()).toBe('Revisão de junho');
+    await ask('faz uma atividade sobre festas, uma questão');
+    await ask('o título é treino de julho e não é nenhuma dessas duas aí que você falou');
+    expect(title()).toBe('Treino de julho');
+  });
+  it.each([
+    'aquele de antes, o segundo que você falou',
+    'não é isso',
+    'sei lá, alguma coisa com mais cara de junho',
+    'muda o assunto pra fração primeiro',
+    'outro, esses dois ficaram ruins',
+    'eu já disse o nome',
+    'escreve uma questão sobre o mar',
+  ])('is for Claude to understand, and is no title: %s', async (reply) => {
+    meant = { do: 'say', line: 'Entendi.' };
+    const { ask, answer, lesson } = robot();
+    await ask('faz uma atividade sobre festas, uma questão');
+    await ask(reply);
+    expect([told.length, asked.length, lesson().sheet.length]).toEqual([1, 0, 0]);
+    expect(told[0]!.now.at(-1)).toMatch(/^Você está perguntando a ele: “Qual é o título\?”/u);
+    expect(answer().line).toBe('Entendi.');
+  });
+  it('takes the way that Claude understood, and never the one that saves', async () => {
+    const { ask, title } = robot();
+    await ask('faz uma atividade sobre festas, uma questão');
+    meant = { do: 'choose', n: 2 };
+    await ask('ah, vai naquela debaixo mesmo');
+    expect(title()).toBe(`AVALIAÇÃO ${ENDS}`);
+    expect(went).toEqual([]);
+  });
+  it('takes back what Claude wrote in the sheet, by its button and when it is told that it is wrong', async () => {
+    const { ask, answer, lesson, doing } = robot('folha');
+    await ask('faz a avaliação do trimestre, uma questão');
+    const before = lesson().sheet;
+    meant = dictated([{ text: 'O que é uma lenda?', lines: 2 }]);
+    await ask('põe aí, o que é uma lenda, duas linhas');
+    expect(lesson().sheet).toHaveLength(before.length + 1);
+    await doing(() => answer().action!.act());
+    expect(lesson().sheet).toEqual(before);
+    await ask('põe aí, o que é uma lenda, duas linhas');
+    meant = { do: 'undo' };
+    await ask('ih, ficou tudo errado isso que você botou aí agora');
+    expect(lesson().sheet).toEqual(before);
+  });
+  it('begins a sheet with what is dictated, when there is none', async () => {
+    meant = dictated([{ text: 'O que é uma lenda?' }], { title: 'Lendas' });
+    const { ask, title, lesson } = robot();
+    await ask('anota num papel aí pra turma, o que é uma lenda');
+    expect([title(), lesson().sheet.length, asked.length]).toEqual(['Lendas', 2, 0]);
+    expect(location.hash).toBe('#folha');
   });
   it('asks for the number when it cannot be counted, and never guesses it', async () => {
     NUVEM.now.isAway = true;
@@ -376,6 +504,7 @@ describe('what the robot writes for a lesson', () => {
     ]);
     await ask('a folha');
     expect(answer().line).toBe('Qual é o título?');
+    await ask('não');
     await ask('cria uma atividade de arte');
     await ask('a coluna');
     expect(answer().line).not.toMatch(/título|imprimir/u);
@@ -478,6 +607,7 @@ describe('what the robot writes for a lesson', () => {
     const [next] = answer().cards!;
     expect(next).toMatchObject({ id: 'next', label: 'Próxima atividade' });
     NUVEM.now.isAway = false;
+    await ask('não');
     await ask('faz uma atividade sobre crase, quatro questões');
     await vi.waitFor(() => expect(answer().cards![0]!.label).toBe('I atividade do I trimestre'));
     expect(answer().cards![0]!.id).toBe(next!.id);

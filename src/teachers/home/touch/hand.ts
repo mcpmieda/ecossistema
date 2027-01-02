@@ -13,8 +13,8 @@ const SAVES = asWords('gravar|salvar|lancar|criar|enviar|mandar|publicar');
 const TO_SAVE = asWords(
   '(?:grav|salv|lanc|cri|envi|mand|publi|confirm|conclu|termin)[a-z]+|pode|pronto|ok|sim|faz|faca|bota|coloca|poe|muda|troca',
 );
-export const putsIn = ({ name }: Touchable): boolean => SAVES.test(plainV1(name));
-export const asksFirst = (one: Touchable, text: string): boolean =>
+export const putsIn = ({ name }: Pick<Touchable, 'name'>): boolean => SAVES.test(plainV1(name));
+export const asksFirst = (one: Pick<Touchable, 'name'>, text: string): boolean =>
   ENDS.test(plainV1(one.name)) || (putsIn(one) && !TO_SAVE.test(plainV1(text)));
 
 let isTouching = false;

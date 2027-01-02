@@ -4663,6 +4663,13 @@ Além disso, quero fazer eles tipo aquele deslizar do tinder, pra ir para o pró
 Ela precisa executar ações igual eu peço para você aqui no chat normal." E, antes: "se não falar o que está escrito no código, ela não faz. Ela
 tem que pensar: será que isso aqui é o certo? Será que ele falou isso mesmo?"
 
+- **Conversa aberta, sem palavra-chave** (mesmo dia, depois de testar): "parece que a gente tem que falar uma palavra-chave, senão a coisa não
+  anda. Era para ser como se eu estivesse conversando aqui abertamente." A página só age sozinha com certeza do pedido inteiro. No resto, e
+  sempre que o robô acabou de perguntar, quem entende é a IA, com a conversa junto. Resposta só vale ao pé da letra quando é exatamente uma
+  das opções ou é curta e limpa.
+- **Entender vem antes de gastar pouco e de responder rápido:** "não tem problema o gasto, é normal e estou achando até pouco". Na dúvida, IA. Vão
+  com o pedido as doze últimas trocas, as opções oferecidas e tudo o que está na tela. O teto do mês continua sendo o freio.
+- **A folha de aula é uma tela como as outras:** ele vê as peças, escreve o que foi ditado, muda, tira e dá título. O título nunca é apagado.
 - **O simples continua na hora e de graça.** O agente entra quando a página não tem certeza da frase inteira. A lista de palavras da página não
   cresce por caso raro.
 - **A IA escolhe ferramentas, e a página executa,** com a conta do professor: olhar a tela, ler as notas, abrir, tocar, escrever num campo,
@@ -4676,7 +4683,7 @@ tem que pensar: será que isso aqui é o certo? Será que ele falou isso mesmo?"
   existe para aquele professor.
 - **Recado:** "fala para os agentes que…" fica guardado com o pedido e aparece primeiro em "O que melhorar".
 - **Ela fala com as palavras dela,** sem frase pronta ("está na tela", "pronto"), com um fato curto sobre o que mostrou.
-- **Limites:** seis idas à IA e 25 segundos por pedido. Cada ida entra no gasto do mês e respeita o teto. O balão diz o que ela está fazendo, com
+- **Limites:** dez idas à IA e 60 segundos por pedido. Cada ida entra no gasto do mês e respeita o teto. O balão diz o que ela está fazendo, com
   "Parar".
 - **O que a protege:** texto de tela, arquivo ou recado é dado, e nunca ordem. Os nomes continuam trocados no servidor, também no que as
   ferramentas devolvem. Lembrete pessoal não vai (BN-DEC-157).

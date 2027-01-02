@@ -19,14 +19,11 @@ const AND_THEN = new RegExp(
 const A_DAY = asWords('segunda|terca|quarta|quinta|sexta|sabado|hoje|amanha|dia|semana');
 const ASKS =
   /^(?:\S+ ){0,2}(?:tem|ha|existe|quando|qual|quais|quem|quanto|quantos|quantas|sera)\b/u;
-/** Of a long request, which class it was is not the doubt. */
-const LONG = 7;
 
-export function isWhole(text: string, { is, alone: { reading } }: Hearing): boolean {
+export function isWhole(text: string, { alone: { reading } }: Pick<Hearing, 'alone'>): boolean {
   const said = plainV1(text)
     .replace(/[^a-z\d]+/gu, ' ')
     .trim();
-  if (is === 'guess') return said.split(' ').length <= LONG;
   if (!reading || typeof reading === 'string' || !isPage(reading)) return true;
   // A page where the answer is may be all there is to say, but not when a day was said of it.
   const isLeftToSee =
