@@ -34,7 +34,7 @@ const list = (all: readonly string[]) => new Intl.ListFormat('pt-BR').format(all
 export function toldOf(
   orders: readonly WordOrderV1[],
   line: string,
-  { numbers, notices, card, total, cleaned }: Changed,
+  { numbers, notices, card, total, cleaned, fit }: Changed,
 ): string {
   const also = [
     numbers.length > 0 && 'os números',
@@ -48,6 +48,8 @@ export function toldOf(
     !isNumbered && also.length > 0 && `Acertei também ${list(also)}.`,
     total && `O valor total passou de ${total[0]} para ${total[1]}.`,
     card === 'odd' && 'O cartão de respostas eu não consegui acertar: confira.',
+    fit === 'some' && 'A letra só aumentou até caber na caixa.',
+    fit === 'none' && 'A letra ficou do mesmo tamanho: maior, ela não cabe na caixa.',
     isCleaned && !cleaned && 'Não havia nome de aluno escrito nela.',
   ]
     .filter(Boolean)

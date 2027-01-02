@@ -35,6 +35,8 @@ export type LessonAskV1 = {
   about: string | null;
   /** What is on the page, to be changed; empty when it is to be written. */
   sheet: LessonSheetV1;
+  /** What was said before it, the last at the end: what "isso" is, and what was asked of the teacher. */
+  before: readonly { asked: string; said: string }[];
 };
 export type LessonChangeV1 =
   /** A piece as it is now or, when there was none of its number, a new one: after another or, without it, at the end. */

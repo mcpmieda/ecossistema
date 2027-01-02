@@ -1,6 +1,7 @@
 import { invented, NOW } from './invented-school';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Known } from '../../src/teachers/home/answers';
+import { readAction } from '../../src/teachers/home/actions';
 import { hear } from '../../src/teachers/home/hearing';
 import { classTerm, openSchool, SCHOOL } from '../../src/teachers/school';
 
@@ -46,7 +47,40 @@ describe('students beside each other', () => {
     const inRoom = { inSight: true, group: SCHOOL.classes[1]! };
     expect(brief('compara o 4 com o 7', inRoom)).toBe('{8A:4},{8A:7}');
     expect(brief('compara o 4 com o 7')).toBeNull();
-    expect(brief('compara o 4 com o 99 do 8A')).toBeNull();
+  });
+  it('says which number nobody has, and not that the class is of somebody else', () => {
+    const { alone } = hear(['compara o 4 com o 99 do 8A'], 'typed', known, { last: null });
+    expect(alone).toMatchObject({ isRead: true, reading: 'Não há nº 99 no 8A.' });
+    // The same when it is Claude who read it.
+    const of = { do: 'student', when: '', part: '', of: '', open: false } as const;
+    expect(readAction({ ...of, who: ['{8A:99}'] }, known)).toBe('Não há nº 99 no 8A.');
+    expect(readAction({ ...of, who: ['{7C:4}'] }, known)).toBe(
+      'Esse aluno não é de uma turma sua.',
+    );
+  });
+  it('compares by the last trimester that has grades, and nobody is even without any', () => {
+    const school = invented();
+    openSchool({ ...school, terms: school.terms.map((one) => ({ ...one, state: 'open' })) });
+    const drawn = (said: string) => {
+      const { alone } = hear([said], 'typed', known, { last: null });
+      const draws = typeof alone.reading === 'object' ? alone.reading?.draws : undefined;
+      return draws?.kind === 'students' ? draws.counted : undefined;
+    };
+    const third = drawn('compara o 1 com o 2 do 8A no terceiro trimestre')!;
+    expect([third.period, third.line]).toEqual([
+      '1',
+      'Ainda sem notas no 3º trimestre: a comparação é no 1º trimestre. Breno tem 4,0 a mais que Alana.',
+    ]);
+    expect(third.title).toBe('Breno e Alana no 1º trimestre');
+    // Nobody has the Simulado in any of them.
+    expect(drawn('compara o 1 com o 2 do 8A no simulado no terceiro trimestre')!.line).toBe(
+      'Ainda sem notas em Simulado no 3º trimestre.',
+    );
+    // Of one that has none, it is not a difference.
+    expect(drawn('compara o 1 com o 24 do 8A na prova no primeiro trimestre')!.line).toMatch(
+      /^Só Alana.* tem nota no 1º trimestre\.$/u,
+    );
+    openSchool(school);
   });
   it('reads the names too', () => {
     const [first, second] = SCHOOL.classes[1]!.students.map(({ name }) => name);

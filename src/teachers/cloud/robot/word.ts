@@ -4,7 +4,7 @@ import { hasFigure } from './drawn';
 import { bringHome, sectionOf } from './figures';
 import { headIn, setHead, type HeadField } from './heading';
 import { column, edge, ruleUnder } from './layout';
-import { dress, enlist, sizesIn, type Sizes } from './looks';
+import { dress, enlist, sizesIn, type Fit, type Sizes } from './looks';
 import { carry, clear, isOnlyFor, type Carried, type WordProblem } from './moving';
 import { around } from './nodes';
 import {
@@ -62,6 +62,8 @@ export type Changed = Pick<Told, 'notices' | 'card'> & {
   readonly left: readonly string[];
   /** How many places had something of a student in them, also where nobody sees it. */
   readonly cleaned: number;
+  /** Whether the letters are as large as it was asked. */
+  readonly fit: Fit;
 };
 export type WordQuestion = {
   readonly at: string;
@@ -100,6 +102,7 @@ class Work {
   readonly gone: string[] = [];
   total: Total = null;
   cleaned = 0;
+  fit: Fit = 'all';
   hasListed = false;
   private readonly figures: readonly Element[];
   private readonly boxes: ReturnType<typeof boxesIn>;
@@ -173,7 +176,9 @@ class Work {
       }
       case 'dress': {
         const lines = this.linesAt(order.lines);
-        return goneUnless(!!lines && dress(lines, order.looks, order.words, this.sizes));
+        const fit = lines && dress(lines, order.looks, order.words, this.sizes);
+        if (fit && fit !== 'all') this.fit = fit;
+        return goneUnless(!!fit);
       }
       case 'list': {
         const lines = this.linesAt(order.lines);
@@ -280,7 +285,7 @@ export async function changeWord(
     const problem = work.does(order);
     if (problem) return problem;
   }
-  const { told, total, cleaned, left } = work;
+  const { told, total, cleaned, fit, left } = work;
   const made = await withPages(file, work.pages, work.gone);
   return {
     file: made,
@@ -294,6 +299,7 @@ export async function changeWord(
     total,
     left,
     cleaned,
+    fit,
   };
 }
 

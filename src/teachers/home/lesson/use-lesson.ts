@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   withChangeV1,
+  type LessonAskV1,
   type LessonKindV1,
   type LessonPieceV1,
   type LessonSheetV1,
 } from '../../../../shared/teachers/lesson-sheet-v1';
 import { SCHOOL } from '../../school';
 import { writeLesson, type LessonEnd } from '../../server';
+import { hearDrops } from '../../cloud/cloud-server';
 import { deviceOwner, deviceStore, keepIn } from '../device';
 import { file, takeOut, whyNotFiled, type Filed, type Sheet } from './filing';
 import { USUAL, type Look } from './paper';
@@ -15,7 +17,7 @@ import { USUAL, type Look } from './paper';
 type Kept = Sheet & {
   /** Which one it is: with each new one that is asked it is another. */
   id: number;
-  /** The teacher took it out of the Nuvem: it goes back there only when they say so. */
+  /** It was taken out of the Nuvem, here or there: it goes back only when the teacher says so. */
   isOut: boolean;
 };
 const NOTHING: Kept = {
@@ -31,18 +33,20 @@ const NOTHING: Kept = {
 };
 /** On this device, with where it is in the Nuvem, and whether that is how it is now. */
 type OnDevice = Kept & { filed?: Filed | null; isBehind?: boolean };
-/** Whether it is in the Nuvem; `why` it is not, or not as it is now. */
-export type Filing = { state: 'none' | 'going' | 'there'; why: string | null };
+/** Whether it is in the Nuvem; `why` it is not, or not as it is now. `isGone`: it was there, and was deleted. */
+export type Filing = { state: 'none' | 'going' | 'there'; why: string | null; isGone?: boolean };
 const NOT_THERE: Filing = { state: 'none', why: null };
 const THERE: Filing = { state: 'there', why: null };
 /** After the last of what is changed by hand, for all of it to go at once. */
 const SETTLES_MS = 2500;
 const keptName = () => `folha ${deviceOwner()}`;
-/** What was there when the page closed. The class may be of nobody by now: the sheet stays, without it. */
+/** What was there when the page closed, when it is only on this device or was open on the page that is read again: one
+ * that is in the Nuvem is opened there. The class may be of nobody by now: the sheet stays, without it. */
 function keptBefore(): OnDevice {
   try {
     const kept = JSON.parse(deviceStore()?.getItem(keptName()) ?? 'null') as OnDevice | null;
     if (!kept?.sheet.length) return NOTHING;
+    if (kept.filed && !kept.isBehind && location.hash !== '#folha') return NOTHING;
     const isHere = SCHOOL.classes.some(({ id }) => id === kept.about);
     return { ...NOTHING, ...kept, about: isHere ? kept.about : null };
   } catch {
@@ -72,14 +76,18 @@ export type Wrote = {
   isDone: boolean;
   cost: number;
   going: Promise<string | null> | null;
+  /** What came of the sheet that was there before a new one; null when there is nothing to say of it. */
+  aside: Promise<string> | null;
 };
 
 /** Whose a new one is, and where it goes. */
 export type Asked = Pick<Sheet, 'about' | 'term' | 'room' | 'into'>;
 /** A new one, or a change in what is there. The title is as it is to be, whatever Claude would call it. */
-export type Ask = { isSpoken: boolean; title?: string | null } & (
-  { isNew: false } | { isNew: true; its: Asked }
-);
+export type Ask = {
+  isSpoken: boolean;
+  title?: string | null;
+  before?: LessonAskV1['before'];
+} & ({ isNew: false } | { isNew: true; its: Asked });
 type Blank = Asked & { text: string; of: LessonKindV1 };
 /** The sheet the robot writes for a lesson, and what the teacher does to it. It stays on this device until they close
  * it. */
@@ -101,13 +109,16 @@ export function useLesson() {
   const waiting = useRef<Kept | null>(null);
   /** Where each of the sheets is in the Nuvem, by its id: the ones of before come back too. */
   const filed = useRef(new Map(onDevice.filed ? [[onDevice.id, onDevice.filed]] : []));
-  const isBehind = useRef(onDevice.isBehind ?? false);
+  /** The ones that are not there as they are here. */
+  const behind = useRef(new Set(onDevice.isBehind ? [onDevice.id] : []));
+  /** The ones that were deleted there while they were open here. */
+  const dropped = useRef(new Set<number>());
   const keep = () => {
     const { current } = latest;
     const whole: OnDevice = {
       ...current,
       filed: filed.current.get(current.id),
-      isBehind: isBehind.current,
+      isBehind: behind.current.has(current.id),
     };
     keepIn(deviceStore(), keptName(), JSON.stringify(whole));
   };
@@ -125,14 +136,19 @@ export function useLesson() {
     const now = latest.current;
     setFiling({ state: 'going', why: null });
     /** Only of the one that is on the page, and with no other on the way. */
-    const tell = (why: string | null) => {
-      if (latest.current.id !== now.id) return;
-      isBehind.current = latest.current !== now || why !== null;
+    const tell = (why: string | null, isGone = false) => {
+      const isHere = latest.current.id === now.id;
+      if (why !== null || (isHere && latest.current !== now)) behind.current.add(now.id);
+      else behind.current.delete(now.id);
+      if (!isHere) return;
+      if (isGone) put({ ...latest.current, isOut: true });
       keep();
       if (queue.current !== going) return;
-      setFiling({ state: filed.current.has(now.id) ? 'there' : 'none', why });
+      setFiling({ state: filed.current.has(now.id) ? 'there' : 'none', why, isGone });
     };
     const going = queue.current.then(async () => {
+      if (dropped.current.has(now.id)) return null;
+      const wasThere = filed.current.has(now.id);
       try {
         await file(now, filed.current.get(now.id) ?? null, (its) => {
           filed.current.set(now.id, its);
@@ -141,9 +157,10 @@ export function useLesson() {
         tell(null);
         return null;
       } catch (cause) {
-        const { line, isLost } = whyNotFiled(cause);
+        const { line, isLost, isGone } = whyNotFiled(cause);
         if (isLost) filed.current.delete(now.id);
-        tell(line);
+        // Nor is it made again by itself.
+        tell(line, isGone && wasThere);
         return line;
       }
     });
@@ -153,7 +170,7 @@ export function useLesson() {
   /** What changed goes there too, when it is there. */
   const settle = () => {
     if (!filed.current.has(latest.current.id)) return;
-    isBehind.current = true;
+    behind.current.add(latest.current.id);
     keep();
     clearTimeout(settles.current);
     settles.current = window.setTimeout(() => void save(), SETTLES_MS);
@@ -164,19 +181,40 @@ export function useLesson() {
     await queue.current;
     const its = filed.current.get(id);
     if (!its) return null;
+    // It stays on the page: it is not as when its file is deleted in the Nuvem.
+    filed.current.delete(id);
     try {
       await takeOut(its);
     } catch (cause) {
+      filed.current.set(id, its);
       return whyNotFiled(cause).line;
     }
-    filed.current.delete(id);
     keep();
     return null;
+  };
+  /** The files that went to the bin take their sheets with them. */
+  const forget = (ids: ReadonlySet<string>) => {
+    for (const [id, { at, papers }] of filed.current) {
+      if (!ids.has(papers[0]?.item.id ?? '') && !at.ids.some((one) => ids.has(one))) continue;
+      filed.current.delete(id);
+      dropped.current.add(id);
+      before.current = before.current.filter((one) => one.id !== id);
+      if (latest.current.id !== id) continue;
+      clearTimeout(settles.current);
+      leave();
+      turn(NOTHING);
+    }
   };
   // What was changed just before the page closed.
   useEffect(() => {
     if (onDevice.filed && onDevice.isBehind) settle();
-    return () => clearTimeout(settles.current);
+    // What did not come back is not on this device any more.
+    if (!onDevice.sheet.length) keep();
+    hearDrops(forget);
+    return () => {
+      clearTimeout(settles.current);
+      hearDrops(null);
+    };
   }, []);
   const remember = (was: Kept) => {
     before.current = [...before.current, was].slice(-UNDONE_MOST);
@@ -192,6 +230,25 @@ export function useLesson() {
     call.current = null;
     waiting.current = null;
     setIsWriting(false);
+  };
+  /** Whether something of it is only on this device, and is to go to the Nuvem. */
+  const isOnlyHere = () => {
+    const { id, sheet, isOut } = latest.current;
+    const isThere = filed.current.has(id) && !behind.current.has(id);
+    return SCHOOL.cloud && sheet.length > 0 && !isOut && !isThere;
+  };
+  /** Before a new one takes its place. What was still being written gives way, as it always did. */
+  const setAside = (): Promise<string> | null => {
+    if (!latest.current.sheet.length || call.current) return null;
+    if (isOnlyHere())
+      return save().then((why) =>
+        why
+          ? `A anterior não foi para a Nuvem. ${why} A seta de desfazer da folha traz ela de volta.`
+          : 'Salvei a anterior na Nuvem.',
+      );
+    return filed.current.has(latest.current.id)
+      ? null
+      : Promise.resolve('A anterior volta na seta de desfazer da folha.');
   };
   const change = (to: (sheet: LessonSheetV1) => LessonSheetV1) => {
     remember(latest.current);
@@ -213,14 +270,15 @@ export function useLesson() {
     now: () => ({ ...latest.current, filed: filed.current.get(latest.current.id) ?? null }),
     /** Asks for a new one, for the class `about`, or for a change in what is there. Another request takes the place of
      * the one that was being written. */
-    async ask(text: string, { isSpoken, title = null, ...how }: Ask): Promise<Wrote> {
+    async ask(
+      text: string,
+      { isSpoken, title = null, before: earlier = [], ...how }: Ask,
+    ): Promise<Wrote> {
       const { isNew } = how;
       const was = waiting.current ?? latest.current;
+      const aside = isNew ? setAside() : null;
       leave();
-      // What was changed by hand in the one that goes away is not left behind.
-      if (isNew && isBehind.current && filed.current.has(latest.current.id)) void save();
       clearTimeout(settles.current);
-      if (isNew) isBehind.current = false;
       const own = new AbortController();
       call.current = own;
       waiting.current = was;
@@ -231,7 +289,7 @@ export function useLesson() {
       setIsWriting(true);
       let line = '';
       const end = await writeLesson(
-        { text, isSpoken, about: start.about, sheet: start.sheet },
+        { text, isSpoken, about: start.about, sheet: start.sheet, before: earlier },
         (event) => {
           if (call.current !== own) return;
           if (event.do === 'say') {
@@ -270,18 +328,21 @@ export function useLesson() {
         isDone,
         cost: 'cost' in end ? end.cost : 0,
         going: goes && !isFiled ? save() : null,
+        aside,
       };
     },
     /** A new one with its title alone, for the teacher to write in, with nothing asked of Claude. */
     begin({ text, of, ...asked }: Blank): Wrote {
       const was = waiting.current ?? latest.current;
+      const aside = setAside();
       leave();
-      if (isBehind.current && filed.current.has(was.id)) void save();
+      clearTimeout(settles.current);
       if (was.sheet.length) remember(was);
       const title = { id: 1, piece: { is: 'title', text, of } } as const;
       turn({ ...NOTHING, ...asked, year: SCHOOL.year, id: Date.now(), sheet: [title] });
       const going = SCHOOL.cloud ? save() : null;
-      return { line: 'Só o cabeçalho, com a folha em branco.', isDone: true, cost: 0, going };
+      const line = 'Só o cabeçalho, com a folha em branco.';
+      return { line, isDone: true, cost: 0, going, aside };
     },
     /** Puts it in the Nuvem, because the teacher says so. */
     save() {
@@ -334,10 +395,24 @@ export function useLesson() {
       settle();
       return null;
     },
-    close() {
+    isOnlyHere,
+    /** Closes it, once it is in the Nuvem as it is here: `why` it stays. `isLeft`: it is nowhere else, and comes back only
+     * with `undo`. Its files stay where they are. */
+    async close(): Promise<{ why: string | null; isLeft: boolean }> {
+      const was = waiting.current;
       leave();
-      before.current = [];
-      put(NOTHING);
+      if (was) turn(was);
+      const { id } = latest.current;
+      while (latest.current.id === id && isOnlyHere()) {
+        const why = await save();
+        if (why) return { why, isLeft: false };
+      }
+      const last = latest.current;
+      if (last.id !== id) return { why: null, isLeft: false };
+      const isLeft = last.sheet.length > 0 && !filed.current.has(id);
+      before.current = isLeft ? [last] : [];
+      turn(NOTHING);
+      return { why: null, isLeft };
     },
   };
 }

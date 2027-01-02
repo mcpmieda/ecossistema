@@ -1,6 +1,7 @@
 import type { WordLooksV1 } from '../../../../shared/teachers/cloud-v1';
 import { drawnIn } from './drawn';
 import { all, around, inside, made, own, putFirst, putIn, valueOf } from './nodes';
+import { roomIn, tallOf } from './boxes';
 import { bothOf, piecesOf, replace, textOf } from './pages';
 
 /*
@@ -43,31 +44,47 @@ export function tell(
   looks.insertBefore(made(looks, name, values, within), next ?? null);
 }
 
-/** How large the letters are when a run does not say it: by its style, by the one of its line, or in all of the file. */
-export type Sizes = (runOrLine: Element) => number;
+/** What is told of a place or, when it does not say it, by its style, by the one of its line, or in all of the file. */
+export type Sizes = {
+  /** How large the letters of a run are, or the ones of a whole line. */
+  readonly letters: (runOrLine: Element) => number;
+  /** How a line is set apart from the others, as Word writes it. */
+  readonly space: (
+    line: Element,
+    name: 'before' | 'after' | 'line' | 'lineRule',
+  ) => string | undefined;
+};
+type Tells = (place: Element | undefined) => string | undefined;
 export function sizesIn(styles: Document | null): Sizes {
   const known = new Map(
     (styles ? all(styles, 'style') : []).map((one) => [own(one, 'styleId') ?? '', one]),
   );
-  const sizeIn = (place: Element | undefined) => valueOf(inside(inside(place, 'rPr'), 'sz'));
-  const sizeBy = (id: string | undefined, depth = 0): string | undefined => {
+  const byStyle = (tells: Tells, id: string | undefined, depth = 0): string | undefined => {
     const style = known.get(id ?? '');
     if (!style || depth > 10) return undefined;
-    return sizeIn(style) ?? sizeBy(valueOf(inside(style, 'basedOn')), depth + 1);
+    return tells(style) ?? byStyle(tells, valueOf(inside(style, 'basedOn')), depth + 1);
   };
-  const first = styles ? all(styles, 'rPrDefault')[0] : undefined;
   const normal = [...known].find(
     ([, one]) => own(one, 'default') === '1' && own(one, 'type') === 'paragraph',
   )?.[0];
-  return (run) => {
-    const line = run.localName === 'p' ? run : around(run, 'p');
-    const half =
-      sizeIn(run) ??
-      sizeBy(valueOf(inside(inside(run, 'rPr'), 'rStyle'))) ??
-      sizeBy(valueOf(inside(inside(line, 'pPr'), 'pStyle')) ?? normal) ??
-      sizeIn(first) ??
-      '20';
-    return Number(half) / 2;
+  const byLine = (tells: Tells, line: Element | null) =>
+    byStyle(tells, valueOf(inside(inside(line, 'pPr'), 'pStyle')) ?? normal);
+  const inAll = (tells: Tells, name: string) => tells(styles ? all(styles, name)[0] : undefined);
+  const size: Tells = (place) => valueOf(inside(inside(place, 'rPr'), 'sz'));
+  return {
+    letters: (run) => {
+      const half =
+        size(run) ??
+        byStyle(size, valueOf(inside(inside(run, 'rPr'), 'rStyle'))) ??
+        byLine(size, run.localName === 'p' ? run : around(run, 'p')) ??
+        inAll(size, 'rPrDefault') ??
+        '20';
+      return Number(half) / 2;
+    },
+    space: (line, name) => {
+      const space: Tells = (place) => own(inside(inside(place, 'pPr'), 'spacing'), name);
+      return space(line) ?? byLine(space, line) ?? inAll(space, 'pPrDefault');
+    },
   };
 }
 
@@ -116,11 +133,17 @@ const keepSpaces = (letters: Element) =>
 const ON = {};
 const OFF = { val: '0' };
 type Values = Readonly<Record<string, string>>;
+/** How large the letters are to be, `less` than that when they were to grow; nothing when it was not asked. */
+function nextSize({ size, larger }: WordLooksV1, was: number, less: number): number | undefined {
+  const next = size ?? (larger === undefined ? undefined : Math.max(was + larger, 1));
+  return next !== undefined && next > was ? Math.max(next - less, was) : next;
+}
 /** What is told of some words, each by its name; nothing of what was not asked. */
-function toldOf({ bold, italic, underline, color, size, larger }: WordLooksV1, was: number) {
+function toldOf(asked: WordLooksV1, was: number, less: number) {
+  const { bold, italic, underline, color } = asked;
   const isOn = (one: boolean | undefined) =>
     one === undefined ? undefined : { ...(one ? ON : OFF) };
-  const next = size ?? (larger === undefined ? undefined : Math.max(was + larger, 1));
+  const next = nextSize(asked, was, less);
   const half = next === undefined ? undefined : { val: String(Math.round(next * 2)) };
   return {
     b: isOn(bold),
@@ -134,8 +157,8 @@ function toldOf({ bold, italic, underline, color, size, larger }: WordLooksV1, w
   } satisfies Record<string, Values | undefined>;
 }
 /** Tells how some words look. */
-function write(looks: Element, asked: WordLooksV1, size: number): void {
-  for (const [name, values] of Object.entries(toldOf(asked, size)))
+function write(looks: Element, asked: WordLooksV1, size: number, less = 0): void {
+  for (const [name, values] of Object.entries(toldOf(asked, size, less)))
     if (values) tell(looks, name, values);
 }
 const isOfWords = ({ bold, italic, underline, size, larger, color }: WordLooksV1) =>
@@ -195,41 +218,78 @@ function placesOf(text: string, words: string): (readonly [start: number, stop: 
     places.push([at, at + wanted.length]);
   return places;
 }
-/** Has the words of a line look like this, from some letters to others. */
-function dressWords(
-  paragraph: Element,
-  asked: WordLooksV1,
-  places: readonly (readonly [start: number, stop: number])[],
-  sizes: Sizes,
-): void {
-  for (const [start, stop] of places)
-    for (const run of runsAt(paragraph, start, stop)) write(looksOf(run), asked, sizes(run));
-}
 /** The number that Word draws looks as the end of its line. */
-function dressMark(paragraph: Element, asked: WordLooksV1, sizes: Sizes): void {
+function markOf(paragraph: Element): Element {
   const line = looksOf(paragraph);
   if (!inside(line, 'rPr')) tell(line, 'rPr', {});
-  write(inside(line, 'rPr')!, asked, sizes(paragraph));
+  return inside(line, 'rPr')!;
 }
-/** Has some lines look like this or, with `words`, only these ones in them; whether there was something to change. */
+/** Whether all the letters are as large as it was asked: in a box of text, which does not grow with them, only as large
+ * as they fit in it. */
+export type Fit = 'all' | 'some' | 'none';
+const HALF = 0.5;
+type Place = {
+  readonly paragraph: Element;
+  readonly some: readonly (readonly [start: number, stop: number])[];
+};
+/** The two ways a box of text is written look the same. */
+const both = (one: Place): Place[] =>
+  bothOf(one.paragraph).map((paragraph) => ({ ...one, paragraph }));
+/** Has the words of some lines look like this, all of them of one box of text or of none. */
+function dressWords(
+  places: readonly Place[],
+  asked: WordLooksV1,
+  isMarked: boolean,
+  sizes: Sizes,
+): Fit {
+  const box = around(places[0]!.paragraph, 'txbxContent');
+  const room = box && roomIn(box);
+  const tall = () => (box && room ? tallOf(box, room.wide, sizes) : 0);
+  // What was there is seen, whatever it seems to take.
+  const most = Math.max(room?.tall ?? 0, tall());
+  const letters = places
+    .flatMap(both)
+    .flatMap(({ paragraph, some }) => [
+      ...some
+        .flatMap(([start, stop]) => runsAt(paragraph, start, stop))
+        .map((run) => ({ looks: looksOf(run), was: sizes.letters(run) })),
+      ...(isMarked ? [{ looks: markOf(paragraph), was: sizes.letters(paragraph) }] : []),
+    ]);
+  const grown = Math.max(...letters.map(({ was }) => (nextSize(asked, was, 0) ?? was) - was));
+  let less = 0;
+  for (const { looks, was } of letters) write(looks, asked, was);
+  while (less < grown && tall() > most) {
+    less = Math.min(less + HALF, grown);
+    for (const { looks, was } of letters) write(looks, asked, was, less);
+  }
+  if (!less) return 'all';
+  return less < grown ? 'some' : 'none';
+}
+/** Has some lines look like this or, with `words`, only these ones in them; null when there was nothing to change. */
 export function dress(
   lines: readonly Element[],
   asked: WordLooksV1,
   words: string | undefined,
   sizes: Sizes,
-): boolean {
-  const places = lines.flatMap(bothOf).flatMap((paragraph) => {
-    const text = textOf(paragraph);
+): Fit | null {
+  const places = lines.flatMap((line): Place[] => {
+    const text = textOf(line);
     const some = words === undefined ? [[0, text.length] as const] : placesOf(text, words);
-    return some.length ? [{ paragraph, some }] : [];
+    return some.length ? [{ paragraph: line, some }] : [];
   });
-  for (const { paragraph, some } of places) {
-    if (isOfLine(asked)) writeLine(paragraph, asked);
-    if (!isOfWords(asked)) continue;
-    dressWords(paragraph, asked, some, sizes);
-    if (words === undefined) dressMark(paragraph, asked, sizes);
+  if (!places.length) return null;
+  if (isOfLine(asked))
+    for (const { paragraph } of places.flatMap(both)) writeLine(paragraph, asked);
+  if (!isOfWords(asked)) return 'all';
+  const boxes = new Map<Element | null, Place[]>();
+  for (const one of places) {
+    const box = around(one.paragraph, 'txbxContent');
+    boxes.set(box, [...(boxes.get(box) ?? []), one]);
   }
-  return places.length > 0;
+  const fits = new Set(
+    [...boxes.values()].map((some) => dressWords(some, asked, words === undefined, sizes)),
+  );
+  return (['none', 'some'] as const).find((one) => fits.has(one)) ?? 'all';
 }
 
 /** The ways a list is marked, by the names Word gives them. */

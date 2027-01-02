@@ -8,6 +8,8 @@ import {
   nextActivity,
   roomsOf,
   termIn,
+  termOfPlace,
+  titleGiven,
   titleIn,
   titleOf,
   titleSaid,
@@ -53,16 +55,50 @@ describe('the title of the school', () => {
     expect(gradedIn('um plano de aula para antes da prova')).toBeNull();
     expect(gradedIn('um texto sobre cores')).toBeNull();
   });
-  it('is as it was answered, in the way of the school only when it is one of those', () => {
-    const said = (text: string, kind: 'test' | 'activity' = 'activity') =>
-      titleSaid(text, kind, of);
-    expect(said('é a primeira')).toBe('I ATIVIDADE DE ARTE DO II TRIMESTRE – 6º ANO');
-    expect(said('a avaliação do trimestre', 'test')).toBe(
-      'AVALIAÇÃO DE ARTE DO II TRIMESTRE – 6º ANO',
-    );
-    expect(said('Folclore brasileiro')).toBe('Folclore brasileiro');
-    expect(said('o título é Cores do Brasil')).toBe('Cores do Brasil');
-    expect(said('tanto faz')).toBeNull();
+  describe('is as it was answered', () => {
+    const said = (text: string, more = {}) => titleSaid(text, { kind: 'activity', of, ...more });
+    it.each([
+      ['a opção um', 0],
+      ['a primeira', 0],
+      ['é essa primeira aí', 0],
+      ['quero a segunda', 1],
+      ['a opção 2', 1],
+      ['a última', 1],
+      ['o título é o segundo', 1],
+    ])('by the place of a button: %s', (text, at) => expect(said(text)).toEqual({ at }));
+    it.each([
+      ['a terceira', 'III ATIVIDADE DE ARTE DO II TRIMESTRE – 6º ANO'],
+      ['a primeira atividade', 'I ATIVIDADE DE ARTE DO II TRIMESTRE – 6º ANO'],
+      ['a avaliação do trimestre', 'AVALIAÇÃO DE ARTE DO II TRIMESTRE – 6º ANO'],
+      ['Folclore brasileiro', 'Folclore brasileiro'],
+      ['o título é Cores do Brasil', 'Cores do Brasil'],
+      ['bota revisão geral', 'Revisão geral'],
+      ['o título é treino de maio não é nenhum desses que você mostrou', 'Treino de maio'],
+      ['chama de Revisão geral, não é nenhum desses', 'Revisão geral'],
+      ['não quero essas duas, o nome vai ser Revisão geral, tá bom?', 'Revisão geral'],
+      ['nenhum desses. Bota Revisão geral por favor', 'Revisão geral'],
+      ['Bullying não é brincadeira', 'Bullying não é brincadeira'],
+      ['Botânica e uso da água', 'Botânica e uso da água'],
+    ])('clean: %s', (text, title) => expect(said(text)).toEqual({ title }));
+    it('left to the robot, and by the number when it is what was asked', () => {
+      expect(said('tanto faz')).toEqual({ title: null });
+      const title = 'II ATIVIDADE DE ARTE DO II TRIMESTRE – 6º ANO';
+      expect(said('a segunda', { isNumber: true })).toEqual({ title });
+    });
+    it.each([
+      'não gostei de nenhum',
+      'quais eram as opções?',
+      'aquele que a gente falou antes',
+      'pode ser um parecido com o segundo que você sugeriu',
+      'então, eu estava pensando em algo que fale das festas juninas e da comida',
+      'abre as notas',
+    ])('and only Claude can tell: %s', (text) => expect(said(text)).toBeNull());
+    it('said of the sheet that is there, only when it is the title that is said', () => {
+      expect(titleGiven('o título é Cores do Brasil', of)).toBe('Cores do Brasil');
+      expect(titleGiven('muda o título para segunda atividade', of)).toMatch(/^II ATIVIDADE DE/u);
+      expect(titleGiven('a questão 2 tem o título errado', of)).toBeNull();
+      expect(titleGiven('bota Cores do Brasil', of)).toBeNull();
+    });
   });
   it('goes to the name of the file with a hyphen, and none of what a name may not have', () => {
     expect(fileNameOf(titleOf({ kind: 'test' }, of))).toBe(
@@ -107,6 +143,8 @@ describe('the title of the school', () => {
   it('tells its trimester and what the column of its grade is called', () => {
     expect(termIn('II ATIVIDADE DE ARTE DO III TRIMESTRE – 6º ANO')).toBe(3);
     expect(termIn('Cores do Brasil')).toBeNull();
+    expect(termOfPlace('ATIVIDADES 2027 › II TRIMESTRE › Artes')).toBe(2);
+    expect(termOfPlace('Provas')).toBeNull();
     expect(columnOf('II ATIVIDADE DE ARTE DO III TRIMESTRE – 6º ANO')).toBe('II Atividade');
     expect(columnOf('Cores do Brasil')).toBe('Atividade');
   });

@@ -106,6 +106,7 @@ const ASK: LessonAskV1 = {
   isSpoken: false,
   about: null,
   sheet: [],
+  before: [],
 };
 /** The answer, and what goes on after it began. */
 async function begin(more: Partial<LessonAskV1> = {}, key = 'chave-inventada') {
@@ -372,6 +373,18 @@ describe('the names', () => {
       'o {P2} e a {P3} não entendem, muda a do {P2}. E a {P4} também. Meu e-mail é {P1}',
     );
   });
+  it('of what was said before stay in the school too, and it goes with the request', async () => {
+    back = [lines({ ...OPEN, n: 1, x: 'Um?' })];
+    await ask({
+      text: 'pode ser parecido com a segunda',
+      before: [
+        { asked: 'uma prova como a do Pedro', said: 'Qual é o título? Opções: 1) A; 2) B.' },
+      ],
+    });
+    expect(sentOf().text).toContain(
+      'A conversa até aqui:\nProfessor: uma prova como a do {P1}\nVocê: Qual é o título? Opções: 1) A; 2) B.\n\nPedido do professor:\npode ser parecido com a segunda',
+    );
+  });
   it.each([
     'Plano de aula da era Vargas',
     'a independência e Dom Pedro I',
@@ -430,6 +443,7 @@ describe('when it does not come', () => {
       { sheet: [SHEET[0]!, SHEET[0]!] },
       { sheet: [{ id: 1, piece: question('Qual?', { options: ['1', '2', '3', '4'] }) }] },
       { about: 'x' },
+      { before: [{ asked: '', said: 'Oi.' }] },
     ])
       expect((await begin(more)).response.status).toBe(400);
     expect(out).toEqual([]);

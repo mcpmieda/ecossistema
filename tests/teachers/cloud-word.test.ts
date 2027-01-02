@@ -2,7 +2,7 @@
 import { Blob as NodeBlob } from 'node:buffer';
 import { writeFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import type { WordOrderV1 } from '../../shared/teachers/cloud-v1';
+import type { WordLooksV1, WordOrderV1 } from '../../shared/teachers/cloud-v1';
 import { toldAgain } from '../../src/teachers/cloud/robot/notices';
 import { editPages, linesOfHeads, linesOfPages } from '../../src/teachers/cloud/robot/pages';
 import {
@@ -179,6 +179,7 @@ describe('a question, with all that is of it', () => {
       total: ['10,0', '9,0'],
       left: [],
       cleaned: 0,
+      fit: 'all',
     });
     // Each number as it was written, and nothing else is another; the box is written twice.
     expect(fresh).toEqual([
@@ -1137,6 +1138,27 @@ describe('how it looks', () => {
     expect((await looksIn(plain))[0]).toBe(
       'Um {b w:val=0bCs w:val=0iiCscolor w:val=autosz w:val=24szCs w:val=24u w:val=single}',
     );
+  });
+  it('grows in a box of text only as much as fits in it, the same in both of its copies', async () => {
+    const title = 'I ATIVIDADE DE ARTE DO II TRIMESTRE - 6º ANO';
+    const grown = async (tall: number, looks: WordLooksV1, more = '') => {
+      const before = await wordOf(line(box(line(run(title, '<w:sz w:val="28"/>')), tall)) + more);
+      const made = await changeWord(before, [{ do: 'dress', lines: ['2'], looks }]);
+      if (typeof made === 'string') throw new Error(made);
+      const xml = await xmlOf(await made.file.arrayBuffer());
+      const sizes = [...xml.matchAll(/<w:sz w:val="(\d+)"\/>(?:<w:szCs[^>]*>)?<\/w:rPr><w:t/gu)];
+      return [made.fit, ...sizes.map(([, half]) => Number(half) / 2)];
+    };
+    // 160 mm wide: in one line up to 15 points, and the second line has no room.
+    const [fit, one, other] = await grown(10, { larger: 6, color: 'FF0000' });
+    expect([fit, one]).toEqual(['some', other]);
+    expect(one).toBeGreaterThan(14);
+    expect(one).toBeLessThan(20);
+    expect(await grown(10, { size: 30 })).toEqual([fit, one, other]);
+    // With room for it, it is as it was asked; and with none it stays, and so it does when it is made smaller.
+    expect(await grown(40, { larger: 6 })).toEqual(['all', 20, 20]);
+    expect(await grown(5, { larger: 6 })).toEqual(['none', 14, 14]);
+    expect(await grown(5, { larger: -2 })).toEqual(['all', 12, 12]);
   });
   it('goes to a side, with room around it, and to another page and back', async () => {
     const before = await wordOf(

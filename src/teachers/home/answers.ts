@@ -682,7 +682,13 @@ export const peopleOf = (who: readonly string[], { group: near, grades }: Known)
       const student = group && grades[group.id]!.find((one) => one.number === Number(number));
       return student ? [{ group, student }] : [];
     });
-    if (!found.length) throw new Unanswered('Esse aluno não é de uma turma sua.');
+    if (!found.length) {
+      const [, label, number] = [...name.matchAll(REFS_V1)][0] ?? [];
+      const isOurs = SCHOOL.classes.some((one) => one.label === label);
+      throw new Unanswered(
+        isOurs ? `Não há nº ${number} no ${label}.` : 'Esse aluno não é de uma turma sua.',
+      );
+    }
     return { name, found };
   });
 /** As many as are chosen from with a touch. */
@@ -816,7 +822,7 @@ function lit({ group, student }: One, { when, part, of }: ActionV1<'student'>, k
 function besideOf(
   action: ActionV1<'student'>,
   people: readonly One[],
-  period: Period,
+  asked: Period,
   known: Known,
 ): Draws {
   const { of, part } = action;
@@ -826,9 +832,13 @@ function besideOf(
   const groups = [...new Set(people.map(({ group }) => group))];
   const isThem = ({ group, student }: One) =>
     people.some((one) => one.group === group && one.student.number === student.number);
-  const rows = groups
-    .flatMap((group) => eachIn(group, known))
-    .filter(isThem)
+  const them = groups.flatMap((group) => eachIn(group, known)).filter(isThem);
+  const hasAny = (when: Period) => them.some((one) => valueOf(one, measure, when) !== null);
+  // With no grade in the trimester there is nothing to compare: it is the last one that has any.
+  const before = periods().filter((when) => Number(when) < Number(asked));
+  before.reverse();
+  const period = isOfDays || hasAny(asked) ? asked : (before.find(hasAny) ?? asked);
+  const rows = them
     .map((one) => ({ ...one, value: valueOf(one, measure, period) }))
     .sort((a, b) => (b.value ?? -1) - (a.value ?? -1));
   // In two subjects of the teacher, somebody is there twice.
@@ -840,13 +850,20 @@ function besideOf(
     );
   const during = isOfDays ? 'no mês' : inPeriod(period, measure.of);
   const [most, next] = each as [(typeof each)[0], ...typeof each];
-  const far = (most.value ?? 0) - (next?.value ?? 0);
-  const ahead = isOfDays ? many(far, 'falta') : pointsText(far);
-  let line = '';
-  if (next)
-    line = far
-      ? `${called(most)} tem ${ahead} a mais que ${called(next)}.`
-      : `${called(most)} e ${called(next)} estão empatados.`;
+  const apart = () => {
+    if (!next) return '';
+    if (most.value === null) return isOfDays ? `${capital(noAbsences())}.` : '';
+    if (next.value === null)
+      return `Só ${called(most)} tem ${isOfDays ? 'as faltas' : 'nota'} ${during}.`;
+    const far = most.value - next.value;
+    if (!far) return `${called(most)} e ${called(next)} estão empatados.`;
+    const ahead = isOfDays ? many(far, 'falta') : pointsText(far);
+    return `${called(most)} tem ${ahead} a mais que ${called(next)}.`;
+  };
+  const isBlank = !isOfDays && !hasAny(asked);
+  const blank = `Ainda sem notas${ofPart(measure.part)} ${inPeriod(asked)}`;
+  const instead = period === asked ? '.' : `: a comparação é ${inPeriod(period)}.`;
+  const line = [isBlank && `${blank}${instead}`, apart()].filter(Boolean).join(' ');
   return {
     kind: 'students',
     // Each by the number: of a name that served for more than one it was asked already.

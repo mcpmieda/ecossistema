@@ -118,13 +118,19 @@ export async function takeOut(filed: Filed): Promise<void> {
 
 const LOST: Readonly<Record<string, string>> = {
   changed: 'O arquivo mudou na Nuvem, e eu não escrevi por cima.',
-  gone: 'O arquivo não está mais na Nuvem.',
+  gone: 'O arquivo foi apagado na Nuvem.',
 };
 /** Why it was not put there; and whether it is another file the next time, because this one is not of the sheet any
  * more. */
-export function whyNotFiled(cause: unknown): { line: string; isLost: boolean } {
-  if (!(cause instanceof CloudError))
-    return { line: 'Não consegui montar o arquivo. Tente de novo.', isLost: false };
+export function whyNotFiled(cause: unknown): { line: string; isLost: boolean; isGone: boolean } {
+  if (!(cause instanceof CloudError)) {
+    const line = 'Não consegui montar o arquivo. Tente de novo.';
+    return { line, isLost: false, isGone: false };
+  }
   const lost = LOST[cause.reason];
-  return { line: lost ?? whyOf(cause), isLost: lost !== undefined };
+  return {
+    line: lost ?? whyOf(cause),
+    isLost: lost !== undefined,
+    isGone: cause.reason === 'gone',
+  };
 }

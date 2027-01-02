@@ -116,6 +116,7 @@ export function actOfOne(
     picture: <Portraits students={[student]} />,
     title: student.name,
     line: `${group.label}, número ${student.number}. ${lead || outlook(standing, term)}`,
+    isTold: !!lead,
     under: (
       <>
         {/* The grades are of a trimester. */}
@@ -125,6 +126,7 @@ export function actOfOne(
             id="marks"
             name={nameOf(`Notas do ${term.name}`, of)}
             say={say(pieces.parts, sayingOf(of.marks, []) || 'Ainda sem nota.')}
+            isTold={!!pieces.parts}
             span={5}
             at={at}
           >
@@ -137,6 +139,7 @@ export function actOfOne(
             id="year"
             name={nameOf('No ano', of)}
             say={say(pieces.terms, `${yearText(of)}.`)}
+            isTold={!!pieces.terms}
             span={several || term.year ? 5 : 4}
             at={at + 2}
           >
@@ -147,6 +150,7 @@ export function actOfOne(
           id="absences"
           name="Faltas"
           say={say(pieces.absences, absencesText(absences))}
+          isTold={!!pieces.absences}
           span={3}
           at={4}
         >
@@ -160,6 +164,7 @@ export function actOfOne(
             id="line"
             name={nameOf('Na turma', of)}
             say={say(pieces.against, `${lineText(of)}.`)}
+            isTold={!!pieces.against}
             span={moved ? 7 : 12}
             at={at + 5}
           >

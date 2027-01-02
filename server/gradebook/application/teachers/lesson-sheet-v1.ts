@@ -53,9 +53,10 @@ const piece = z.union([
     .strict()
     .refine(isRight),
 ]) satisfies z.ZodType<LessonPieceV1>;
+const said = z.string().trim().min(1).max(2000);
 export const lessonAskSchemaV1 = z
   .object({
-    text: z.string().trim().min(1).max(2000),
+    text: said,
     isSpoken: z.boolean(),
     about: z
       .string()
@@ -65,6 +66,11 @@ export const lessonAskSchemaV1 = z
       .array(z.object({ id: z.number().int().min(1).max(1_000_000), piece }).strict())
       .max(LESSON_PIECES_V1)
       .refine((sheet) => new Set(sheet.map(({ id }) => id)).size === sheet.length),
+    // A page from before it goes on without it.
+    before: z
+      .array(z.object({ asked: said, said }).strict())
+      .max(4)
+      .default([]),
   })
   .strict() satisfies z.ZodType<LessonAskV1>;
 
@@ -304,7 +310,15 @@ export async function writeLessonV1(
   const own = turn.students.filter(({ classId, isHere }) => isHere && turn.own.has(classId));
   const { all, inFile, back } = marksOf(own, turn.students, turn.former);
   const about = aboutV1(turn.taught, asked.about);
-  const wish = `Pedido do professor:\n${all(asked.isSpoken)(asked.text)}`;
+  const earlier = asked.before.map(
+    (one) => `Professor: ${all(asked.isSpoken)(one.asked)}\nVocê: ${inFile(one.said)}`,
+  );
+  const wish = [
+    earlier.length && `A conversa até aqui:\n${earlier.join('\n')}`,
+    `Pedido do professor:\n${all(asked.isSpoken)(asked.text)}`,
+  ]
+    .filter(Boolean)
+    .join('\n\n');
   const onPage = (sheet: LessonSheetV1) =>
     sheet.length && `A folha que está na tela:\n${shownV1(sheet, inFile)}`;
   const requestOf = (...parts: (string | 0 | false)[]) => parts.filter(Boolean).join('\n\n');
