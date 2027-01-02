@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  besideV1,
+  repicturedV1,
   withChangeV1,
+  type FigurePlaceV1,
+  type FigureV1,
   type LessonAskV1,
   type LessonKindV1,
   type LessonPieceV1,
@@ -10,7 +14,17 @@ import { SCHOOL } from '../../school';
 import { writeLesson, type LessonEnd } from '../../server';
 import { hearDrops } from '../../cloud/cloud-server';
 import { deviceOwner, deviceStore, keepIn } from '../device';
-import { file, takeOut, whyNotFiled, type Filed, type Lost, type Sheet } from './filing';
+import { forgetFigures, isUnseen } from './figure-store';
+import {
+  file,
+  picturesOf,
+  takeOut,
+  whyNotFiled,
+  type Filed,
+  type Lost,
+  type Sheet,
+} from './filing';
+import { moved } from './moved';
 import { USUAL, type Look } from './paper';
 import { storyOf } from './story';
 import { titled } from './titles';
@@ -112,6 +126,18 @@ export type Ask = {
   before?: LessonAskV1['before'];
 } & ({ isNew: false } | { isNew: true; its: Asked });
 type Blank = Asked & { text: string; of: LessonKindV1; pieces?: readonly LessonPieceV1[] };
+/** Where the figure that the teacher chooses goes, or the one in whose place it goes. */
+export type Picking = {
+  readonly beside: number | null;
+  readonly at?: FigurePlaceV1;
+  readonly instead?: number;
+  /** What to look for on the internet, to begin with. */
+  readonly find?: string;
+  /** With what else was said of it. */
+  readonly as?: (figure: FigureV1) => FigureV1;
+};
+/** Each one that is asked for is another, however alike. */
+type Asking = Picking & { readonly id: number };
 /** The sheet the robot writes for a lesson, and what the teacher does to it. It stays on this device until they close
  * it. */
 export function useLesson() {
@@ -121,6 +147,14 @@ export function useLesson() {
   const [isWriting, setIsWriting] = useState(false);
   /** The answers show. */
   const [hasKey, setHasKey] = useState(true);
+  /** The figures that wait to be chosen, one at a time. */
+  const [picks, setPicks] = useState<readonly Asking[]>([]);
+  const asks = useRef(0);
+  const pick = (some: readonly Picking[]) => {
+    const from = asks.current;
+    asks.current += some.length;
+    setPicks(some.map((one, at) => ({ ...one, id: from + at })));
+  };
   /** The first piece that the last request changed, among the ones that were there. */
   const [changed, setChanged] = useState<number | null>(null);
   /** As it is now, for what comes before the page is drawn again. */
@@ -239,17 +273,25 @@ export function useLesson() {
     // What did not come back is not on this device any more.
     if (!onDevice.sheet.length) keep();
     hearDrops(forget);
+    const sheets = [onDevice, ...before.current.map((was) => was.kept)].map(({ sheet }) => sheet);
+    void forgetFigures(sheets).catch(() => undefined);
     return () => {
       clearTimeout(settles.current);
       hearDrops(null);
     };
   }, []);
+  // For the page to show them, also the ones of a sheet that came back.
+  useEffect(() => {
+    if (!isUnseen(kept.sheet)) return;
+    void picturesOf(kept.sheet, filed.current.get(kept.id) ?? null).catch(() => undefined);
+  }, [kept.sheet]);
   const remember = (was: Kept, by: By) => {
     before.current = [...before.current, { kept: was, at: Date.now(), by }].slice(-UNDONE_MOST);
   };
   /** Another sheet is on the page. */
   const turn = (next: Kept) => {
     put(next);
+    setPicks([]);
     setFiling(filed.current.has(next.id) ? THERE : NOT_THERE);
   };
   /** Nothing that was asked comes any more. */
@@ -294,8 +336,34 @@ export function useLesson() {
       return [...began, ...(line ? [{ id: index + 1, at, by, line }] : [])];
     });
   };
+  /** Something more beside a piece or, without it, at the end; gives the number of the first of it. */
+  const add = (beside: number | null, ...pieces: readonly LessonPieceV1[]): number => {
+    const next = Math.max(0, ...latest.current.sheet.map(({ id }) => id)) + 1;
+    const some = pieces.map((piece, at) => ({ id: next + at, piece }));
+    change((sheet) => besideV1(sheet, beside, some));
+    return next;
+  };
+  const write = (id: number, piece: LessonPieceV1, by: By = 'hand') =>
+    change((sheet) => withChangeV1(sheet, { do: 'put', id, after: null, piece }), by);
   return {
     ...kept,
+    /** A figure is being chosen, and for where. */
+    picking: picks[0] ?? null,
+    pick,
+    /** The one that was chosen goes there, and the next one is asked for; gives its number. */
+    putPicked(figure: FigureV1, { beside, at, instead, as = (one) => one }: Picking): number {
+      const old = latest.current.sheet.find(({ id }) => id === instead)?.piece;
+      if (old?.is === 'figure') {
+        setPicks(picks.slice(1));
+        write(instead!, as(repicturedV1(old, figure)));
+        return instead!;
+      }
+      const id = add(beside, as({ ...figure, at }));
+      // What goes to the same place goes after it.
+      const isNext = (one: Picking) => !at && !one.at && one.beside === beside;
+      setPicks(picks.slice(1).map((one) => (isNext(one) ? { ...one, beside: id } : one)));
+      return id;
+    },
     isWriting,
     hasKey,
     changed,
@@ -341,12 +409,18 @@ export function useLesson() {
       setChanged(null);
       setIsWriting(true);
       let line = '';
+      const finds: Picking[] = [];
       const end = await writeLesson(
         { text, isSpoken, about: start.about, sheet: start.sheet, before: earlier },
         (event) => {
           if (call.current !== own) return;
           if (event.do === 'say') {
             line = event.line;
+            return;
+          }
+          if (event.do === 'find') {
+            const { text: find, beside, at } = event;
+            finds.push({ beside, at, find });
             return;
           }
           if (waiting.current) {
@@ -369,6 +443,8 @@ export function useLesson() {
         // With nothing of the new one, what was there comes back.
         if (waiting.current) turn(waiting.current);
         leave();
+        // Who stopped it asks for nothing more.
+        if (end.state === 'written') pick(finds);
       }
       const isDone = end.state === 'written';
       const { id, isOut } = latest.current;
@@ -422,26 +498,11 @@ export function useLesson() {
     },
     /** Several pieces at once, as one change. */
     edit: (sheet: LessonSheetV1, by: By = 'hand') => change(() => sheet, by),
-    write: (id: number, piece: LessonPieceV1, by: By = 'hand') =>
-      change((sheet) => withChangeV1(sheet, { do: 'put', id, after: null, piece }), by),
+    write,
     drop: (id: number) => change((sheet) => withChangeV1(sheet, { do: 'drop', id })),
-    /** Another one under it. */
-    add: (after: number, piece: LessonPieceV1) =>
-      change((sheet) => {
-        const id = Math.max(...sheet.map((one) => one.id)) + 1;
-        return withChangeV1(sheet, { do: 'put', id, after, piece });
-      }),
-    /** Changes places with the question before it, or after it. */
-    move: (id: number, by: -1 | 1) =>
-      change((sheet) => {
-        const at = sheet.findIndex((one) => one.id === id);
-        let to = at + by;
-        while (sheet[to] && sheet[to]!.piece.is !== 'question') to += by;
-        if (!sheet[to]) return sheet;
-        const next = [...sheet];
-        [next[at], next[to]] = [sheet[to]!, sheet[at]!];
-        return next;
-      }),
+    add,
+    /** One place up, or down. */
+    move: (id: number, by: -1 | 1) => change((sheet) => moved(sheet, id, by)),
     /** Takes back the last change or, while nothing of what was asked came, the request. A sheet that goes takes its files
      * out of the Nuvem: gives why they stayed there. */
     async undo(): Promise<string | null> {

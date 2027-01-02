@@ -16,8 +16,8 @@ type Row = Record<string, unknown>;
  * own table, on the day it really is. The quotes, and the other way to ask for the day, keep both from being those of
  * the test (`testYearSqlV1`). Only the requests are counted apart.
  */
-const PAID_V1 = '"gradebook".assistente_uso';
-const PAID_TODAY_SQL_V1 = `timezone('${SCHOOL_TIME_ZONE_V1}',now())::date`;
+export const PAID_V1 = '"gradebook".assistente_uso';
+export const PAID_TODAY_SQL_V1 = `timezone('${SCHOOL_TIME_ZONE_V1}',now())::date`;
 /** SQL: what was paid this month, in millionths of a dollar; by all or, with `whose`, by some. */
 export const paidSqlV1 = (whose = '') =>
   `(SELECT COALESCE(sum(paid.custo_micros),0) FROM ${PAID_V1} paid

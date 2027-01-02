@@ -20,11 +20,16 @@ import { useLesson } from '../../src/teachers/home/lesson/use-lesson';
 import { useNotebook } from '../../src/teachers/home/notebook';
 import { classTerm, SCHOOL } from '../../src/teachers/school';
 import { subjectName } from '../../src/teachers/subjects';
+import { jpeg } from '../support/jpeg-v1';
 import { NUVEM } from '../support/nuvem-v1';
 
 vi.mock('../../src/teachers/cloud/cloud-server', async (original) =>
   (await import('../support/nuvem-v1')).NUVEM.instead(original as never),
 );
+/** The browser of the test draws no picture. */
+vi.mock('../../src/teachers/cloud/robot/light', () => ({
+  openPicture: async () => ({ draw: async () => jpeg(800, 400), close: () => undefined }),
+}));
 const blank = new Uint8Array(readFileSync('src/teachers/cloud/assets/novo.docx'));
 
 const [group] = SCHOOL.classes as [(typeof SCHOOL.classes)[number]];
@@ -250,6 +255,39 @@ describe('what the robot writes for a lesson', () => {
     await ask('não quero ela aqui não');
     expect(title()).toBe(`AVALIAÇÃO ${ENDS}`);
     expect(lesson().sheet.length).toBeGreaterThan(1);
+  });
+  it('puts a figure of the Nuvem by its number, and lets the teacher choose when nobody said which', async () => {
+    questions = 2;
+    const { ask, answer, lesson } = robot('folha');
+    await ask('faz a avaliação do trimestre, duas questões', TEST);
+    const body = new Blob(['mapa']);
+    const item = { id: NUVEM.add('top', 'mapa-do-brasil.png', body), name: 'mapa-do-brasil.png' };
+    const thing = { item: { ...item, size: body.size }, from: { from: 'meus', ids: [] } } as never;
+    lendHand(inventedHand({ thing: (n) => (n === 3 ? thing : null) }));
+    const put = (figure: SheetPieceV1['figure'], after = 3) =>
+      dictated([{ is: 'figure', after, figure }]);
+    await ask('põe na dois o mapa que está na nuvem', put({ file: 3, wide: 6 }));
+    const last = () => lesson().sheet.at(-1)!.piece;
+    expect(last()).toMatchObject({ is: 'figure', alt: 'mapa do brasil', at: 'in', wide: 6 });
+    expect(answer().line).toBe('Escrevi na folha.');
+    await ask('desfaz');
+    expect(last().is).toBe('question');
+    // Claude is told of one that is not in the list, and nothing changes.
+    after = [claudeSays({ do: 'say', line: 'Não achei essa imagem.' })];
+    await ask('põe a outra', put({ file: 8 }));
+    expect(went[0]!.came[0]).toMatchObject({ isDone: false });
+    expect(went[0]!.came[0]!.told).toMatch(/não está na lista/u);
+    expect(last().is).toBe('question');
+    await ask('põe uma figura depois da dois', put({ at: 'after' }));
+    expect(answer().line).toBe('Escolha a figura.');
+    const beside = lesson().sheet[2]!.id;
+    expect(lesson().picking).toMatchObject({ beside, at: 'under' });
+    await ask('põe um vulcão na dois, com 5 cm', put({ find: 'vulcão desenho', wide: 5 }));
+    const { as, ...asked } = lesson().picking!;
+    expect(asked).toMatchObject({ beside, at: 'in', find: 'vulcão desenho' });
+    expect(as!(last() as never)).toMatchObject({ wide: 5 });
+    expect(lesson().sheet).toHaveLength(3);
+    lendHand(null);
   });
   it('goes back to a point of its story when Claude says which, and tells it all of them', async () => {
     questions = 2;

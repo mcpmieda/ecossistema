@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import type { AssistantModelV1 } from '../../../../shared/teachers/assistant-v1';
 import {
+  blocksV1,
+  FIGURE_PLACES_V1,
+  FIGURE_WIDE_V1,
   LESSON_KINDS_V1,
   LESSON_LINES_V1,
   LESSON_PIECES_V1,
@@ -13,6 +16,7 @@ import {
   type LessonPieceV1,
   type LessonSheetV1,
 } from '../../../../shared/teachers/lesson-sheet-v1';
+import { FIGURE_ADDRESS_V1, FIGURE_WORDS_V1 } from '../../../../shared/teachers/figures-v1';
 import { plainV1 } from '../../../../shared/teachers/names-v1';
 import type { GradebookPostgresTransactionalPortV1 } from '../../persistence/postgres/postgres-database-v1';
 import { payAskV1 } from './asks-v1';
@@ -52,6 +56,24 @@ const piece = z.union([
   z.object({ is: z.enum(['section', 'text', 'item']), text: words }).strict(),
   z
     .object({
+      is: z.literal('figure'),
+      text: loose,
+      alt: loose,
+      mark: z.string().regex(/^[\da-f]{32}$/u),
+      tall: z.number().positive(),
+      wide: z.number().min(FIGURE_WIDE_V1.least).max(FIGURE_WIDE_V1.most),
+      at: z.enum(FIGURE_PLACES_V1).optional(),
+      source: z
+        .object({
+          page: z.url({ protocol: /^https$/u }).max(FIGURE_ADDRESS_V1),
+          isHidden: z.boolean().optional(),
+        })
+        .strict()
+        .optional(),
+    })
+    .strict(),
+  z
+    .object({
       is: z.literal('question'),
       text: words,
       ...question,
@@ -88,6 +110,7 @@ export const lessonAskSchemaV1 = z
 const KINDS = { atividade: 'activity', prova: 'test', plano: 'plan', texto: 'text' } as const;
 const PLAIN = { secao: 'section', texto: 'text', item: 'item' } as const;
 const CALLED = { title: 'titulo', section: 'secao', text: 'texto', item: 'item' } as const;
+const PLACES = { over: 'antes', in: 'dentro', under: 'depois' } as const;
 const place = z.number().int().min(1).optional();
 const at = { n: place, depois: place };
 /** A line of Claude's. What it leaves out is what there is none of. */
@@ -111,6 +134,11 @@ const LINE = z.discriminatedUnion('t', [
     vale: worth,
     ...at,
   }),
+  z.object({
+    t: z.literal('figura'),
+    busca: z.string().trim().min(1).max(FIGURE_WORDS_V1),
+    depois: place,
+  }),
   z.object({ t: z.literal('fora'), n: z.number().int().min(1) }),
   z.object({ t: z.literal('fala'), x: words }),
 ]);
@@ -124,7 +152,7 @@ function lineV1(said: string): LineV1 | null {
 }
 /** The piece a line is of, in the place of the `old` one; null when there is no right answer in it. */
 function pieceV1(
-  line: Exclude<LineV1, { t: 'fora' | 'fala' }>,
+  line: Exclude<LineV1, { t: 'fora' | 'fala' | 'figura' }>,
   old: LessonPieceV1 | undefined,
 ): LessonPieceV1 | null {
   if (line.t === 'titulo') {
@@ -142,26 +170,31 @@ function pieceV1(
   return isRight(found) ? found : null;
 }
 const isQuestion = ({ piece: { is } }: LessonSheetV1[number]) => is === 'question';
+/** A piece in the form Claude writes it or, of a figure, what it may know of it; of the question of that `number`. */
+function toldV1(one: LessonPieceV1, number: number | null) {
+  if (one.is === 'figure') {
+    const where = one.at && number ? `${PLACES[one.at]} da questão ${number}` : undefined;
+    return { t: 'figura', x: one.text, mostra: one.alt, onde: where };
+  }
+  if (one.is !== 'question')
+    return { t: CALLED[one.is], x: one.text, ...(one.is === 'title' && { vale: one.worth }) };
+  const { text: x, options: op, lines: linhas, answer: r, why: por, worth: vale } = one;
+  return { t: 'questao', x, op, linhas, r, por, vale };
+}
 /** The sheet as Claude wrote it, each piece by its place and a question also by the number the teacher sees. */
 function shownV1(sheet: LessonSheetV1, mask: (text: string) => string): string {
   let asked = 0;
-  return sheet
-    .map(({ piece: one }, index) => {
-      const line =
-        one.is === 'question'
-          ? {
-              t: 'questao',
-              x: one.text,
-              op: one.options,
-              linhas: one.lines,
-              r: one.answer,
-              por: one.why,
-              vale: one.worth,
-            }
-          : { t: CALLED[one.is], x: one.text, ...(one.is === 'title' && { vale: one.worth }) };
-      const number = one.is === 'question' ? `(questão ${++asked}) ` : '';
-      return `${index + 1}. ${number}${JSON.stringify(withNamesV1(line, mask))}`;
+  return blocksV1(sheet)
+    .flatMap((block) => {
+      const isAsked = block.some(isQuestion);
+      if (isAsked) asked += 1;
+      const number = isAsked ? asked : null;
+      return block.map((one) => {
+        const line = JSON.stringify(withNamesV1(toldV1(one.piece, number), mask));
+        return isQuestion(one) ? `(questão ${number}) ${line}` : line;
+      });
     })
+    .map((line, index) => `${index + 1}. ${line}`)
     .join('\n');
 }
 
@@ -187,6 +220,36 @@ const marksOf = (own: readonly StudentV1[], ...others: (readonly StudentV1[])[])
       !GOES_ON.test(after)
     );
   });
+
+type SchoolV1 = {
+  students: readonly (StudentV1 & { classId: number; isHere: boolean })[];
+  former: readonly StudentV1[];
+  /** The classes of the teacher. */
+  own: ReadonlySet<number>;
+};
+const marksInV1 = ({ students, former, own }: SchoolV1) =>
+  marksOf(
+    students.filter(({ classId, isHere }) => isHere && own.has(classId)),
+    students,
+    former,
+  );
+/** All in capitals, or with one in each word, nothing tells a name from what is written after it. */
+function inSmallV1(text: string): string {
+  const words = text.match(/\p{L}{4,}/gu) ?? [];
+  const isFlat = words.length > 2 && words.every((word) => /^\p{Lu}/u.test(word));
+  return isFlat || !/\p{Ll}/u.test(text) ? text.toLocaleLowerCase('pt-BR') : text;
+}
+/** A telephone or a document, however it is written; the years of a time line are neither. */
+const LONG_NUMBER = /\+?\d(?:[\s().-]*\d){7,}/gu;
+const YEARS = /^(?:(?:1\d|20)\d\d\D*)+$/u;
+/** What may be asked of somebody out of the school: a text with no name of a student in it, and no number of anybody. */
+export function withoutNamesV1(text: string, school: SchoolV1): { words: string; isCut: boolean } {
+  const masked = marksInV1(school).all(false)(inSmallV1(text));
+  const open = masked
+    .replace(/\{P[\d-]+\}/gu, ' ')
+    .replace(LONG_NUMBER, (number) => (YEARS.test(number) ? number : ' '));
+  return { words: open.replace(/\s+/gu, ' ').trim(), isCut: open !== masked };
+}
 
 /** "7º ano, Matemática", of the class in sight or, without it, of each that the teacher has. */
 function aboutV1(
@@ -254,7 +317,7 @@ async function writtenV1(
 function readerV1(
   shown: LessonSheetV1,
   back: (text: string) => string,
-  tell: (change: LessonChangeV1) => void,
+  tell: (event: Exclude<LessonEventV1, { do: 'end' | 'say' }>) => void,
 ) {
   let sheet = shown;
   let next = Math.max(0, ...shown.map(({ id }) => id));
@@ -267,6 +330,14 @@ function readerV1(
     sheet = withChangeV1(sheet, one);
     tell(one);
   };
+  /** The piece it is put beside, or the last one there is; in a question, before its answers. */
+  const finds = ({ busca: text, depois }: Extract<LineV1, { t: 'figura' }>): boolean => {
+    const beside = depois ? shown[depois - 1] : sheet.at(-1);
+    if (!beside) return false;
+    const isAsked = beside.piece.is === 'question';
+    tell({ do: 'find', text, beside: beside.id, at: isAsked ? 'in' : undefined });
+    return true;
+  };
   /** The title is changed, and never taken out: without it the sheet has no name. */
   const leaves = (old: LessonSheetV1[number] | undefined): boolean => {
     if (old && old.piece.is !== 'title') change({ do: 'drop', id: old.id });
@@ -278,10 +349,13 @@ function readerV1(
       said = line.x;
       return true;
     }
+    if (line.t === 'figura') return finds(line);
     // With nothing on the page there is no number to speak of: whatever comes is new.
     const old = shown.length && line.n ? shown[line.n - 1] : undefined;
     if (shown.length && line.n && !old) return false;
     if (line.t === 'fora') return leaves(old);
+    // It is the teacher's: Claude does not see it, and only takes it out.
+    if (old?.piece.is === 'figure') return false;
     const found = pieceV1(line, old?.piece);
     if (!found) return false;
     if (line.t === 'titulo' && !shown.length) questions = line.questoes;
@@ -326,8 +400,7 @@ export async function writeLessonV1(
   if ('state' in turn)
     return only(turn.state === 'over' ? { do: 'end', ...turn } : { do: 'end', state: 'off' });
 
-  const own = turn.students.filter(({ classId, isHere }) => isHere && turn.own.has(classId));
-  const { all, inFile, back } = marksOf(own, turn.students, turn.former);
+  const { all, inFile, back } = marksInV1(turn);
   const about = aboutV1(turn.taught, asked.about);
   const earlier = asked.before.map(
     (one) => `Professor: ${all(asked.isSpoken)(one.asked)}\nVocê: ${inFile(one.said)}`,
@@ -349,7 +422,14 @@ export async function writeLessonV1(
   ): Promise<Extract<LessonEventV1, { do: 'end'; state: 'written' | 'away' }>> => {
     const ask = async (request: string, reader: ReturnType<typeof readerV1>) =>
       writtenV1(apiKey, turn.model, request, reader.onLine, stop.signal);
-    const first = readerV1(asked.sheet, back, tell);
+    /** Asked for once, also when what is missing is asked for again. */
+    const found = new Set<string>();
+    const tellOnce: typeof tell = (event) => {
+      if (event.do === 'find' && found.has(event.text)) return;
+      if (event.do === 'find') found.add(event.text);
+      tell(event);
+    };
+    const first = readerV1(asked.sheet, back, tellOnce);
     let { micros, end } = await ask(requestOf(about, onPage(asked.sheet), wish), first);
     let sheet = first.sheet();
     const many = first.questions() ?? 0;
@@ -357,7 +437,7 @@ export async function writeLessonV1(
     let isWhole = end === 'end_turn' && !first.lost.length && !isShort();
     // Cut off, or with something out of its form: only what is missing is asked for, once.
     if (!isWhole && end !== null && end !== 'refusal') {
-      const second = readerV1(sheet, back, tell);
+      const second = readerV1(sheet, back, tellOnce);
       const lost = first.lost.join('\n');
       const missing = requestOf(
         about,

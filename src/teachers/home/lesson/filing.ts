@@ -20,6 +20,7 @@ import { SCHOOL } from '../../school';
 import { readLetterhead } from '../../server';
 import { subjectName } from '../../subjects';
 import { documentsOf } from './document';
+import { figuresOf, NoFigure } from './figure-store';
 import { changed, placeOf, wayTo } from './folder';
 import type { Look } from './paper';
 import { termIn } from './titles';
@@ -50,19 +51,29 @@ export type Filed = {
   papers: readonly FiledPaper[];
 };
 
+/** The pictures of a sheet: what this device let go of is still in the Word that is there. */
+export const picturesOf = (sheet: LessonSheetV1, filed: Filed | null) =>
+  figuresOf(sheet, async () => {
+    const [paper] = filed?.papers ?? [];
+    return filed && paper ? readContent(under(filed.at, paper.item.id), 'file') : null;
+  });
 /** The school's letterhead does not change while the portal is open; one that did not come is asked for again. */
 let letterhead: ReturnType<typeof readLetterhead> | null = null;
 /** The Word documents of a sheet: what the student gets and, when it has them, the answers. */
-export async function papersOf({ sheet, about, look, room }: Sheet): Promise<Paper[]> {
+export async function papersOf(
+  { sheet, about, look, room }: Sheet,
+  filed: Filed | null,
+): Promise<Paper[]> {
   letterhead ??= readLetterhead();
-  const [blank, head] = await Promise.all([
+  const [figures, blank, head] = await Promise.all([
+    picturesOf(sheet, filed),
     fetch(NEW_FILES[0]!.blank).then((response) => response.arrayBuffer()),
     letterhead,
   ]);
   if (!head) letterhead = null;
   const group = SCHOOL.classes.find(({ id }) => id === about);
   const subject = group ? subjectName(group.subject) : null;
-  const whose = { teacher: SCHOOL.teacher.name, subject, room, letterhead: head };
+  const whose = { teacher: SCHOOL.teacher.name, subject, room, letterhead: head, figures };
   return documentsOf(blank, sheet, whose, look);
 }
 async function markOf(body: Blob): Promise<string> {
@@ -147,7 +158,7 @@ export async function file(
   const title = sheet.sheet.find(({ piece }) => piece.is === 'title')?.piece.text ?? '';
   const ofTerm = placeOf(sheet.year, termIn(title) ?? sheet.term);
   const { at: folder, place } = sheet.into ?? { at: null, place: ofTerm.join(' › ') };
-  const papers = await papersOf(sheet);
+  const papers = await papersOf(sheet, before);
   let filed = before ?? { at: folder ?? (await wayTo(ofTerm)), place, papers: [] };
   const keep = (next: Partial<Filed>) => {
     filed = { ...filed, ...next };
@@ -190,6 +201,7 @@ const LOST: Readonly<Record<string, Lost>> = {
 };
 /** Why it was not put there. */
 export function whyNotFiled(cause: unknown): { line: string; lost: Lost | null } {
+  if (cause instanceof NoFigure) return { line: cause.message, lost: null };
   if (!(cause instanceof CloudError))
     return { line: 'Não consegui montar o arquivo. Tente de novo.', lost: null };
   const lost = LOST[cause.reason] ?? null;

@@ -18,6 +18,8 @@ export type RuntimeSecrets = {
   ANTHROPIC_API_KEY?: string;
   /** Of the robot's voice, by Google: without it, it speaks with the browser's. */
   GOOGLE_TTS_API_KEY?: string;
+  /** Of the figures of the internet, by Brave: without it, nobody looks for them. */
+  BRAVE_SEARCH_API_KEY?: string;
   SESSION_SECRET: string;
 };
 
@@ -92,6 +94,7 @@ const envSchema = z
     PHOTO_STORAGE_SERVICE_KEY: z.string().min(40).optional(),
     ANTHROPIC_API_KEY: z.string().optional(),
     GOOGLE_TTS_API_KEY: z.string().optional(),
+    BRAVE_SEARCH_API_KEY: z.string().optional(),
     SESSION_SECRET: z.string().min(43),
     GRADEBOOK_STORAGE_PROVIDER: z.enum(['d1', 'postgres']).optional(),
     GRADEBOOK_DATABASE: z.unknown().optional(),
