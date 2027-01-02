@@ -169,10 +169,15 @@ export const isOfOther = (plain: string, sex: 'F' | 'M') =>
 /** How somebody is inside, or at home. */
 const INNER =
   /\b(?:distraid|preguic|desinteress|desmotiv|relaxad|bagunc|indisciplin|timid|ansios|triste|deprim|familia|em casa)/u;
-const AS_IDEA =
-  /\?|\b(?:talvez|sera|pode ser|vale|pergunt\w+|convers\w+|ouc\w+|veja|procur\w+|fal[ae]\w*|lig\w+|cham\w+|tent\w+)\b/u;
+const AS_IDEA = [
+  /\?/u,
+  /\b(?:talvez|sera|pode ser|vale|veja)\b/u,
+  /\b(?:pergunt|convers|ouc|procur|lig|cham|tent)\w/u,
+  /\bfal[ae]/u,
+];
 /** What no grade shows of a student, said as if it were known: asked or suggested, it is an idea. */
-export const isGuess = (plain: string) => INNER.test(plain) && !AS_IDEA.test(plain);
+export const isGuess = (plain: string) =>
+  INNER.test(plain) && !AS_IDEA.some((form) => form.test(plain));
 /** Which way it says that something went: 1 up, -1 down and 0 when it does not say. */
 export function wayOf(plain: string): number {
   if (/\b(?:sub|cresc|melhor(?:ou|aram)|avanc)/u.test(plain)) return 1;
