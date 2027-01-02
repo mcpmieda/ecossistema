@@ -4914,3 +4914,20 @@ uma segunda IA, que recebia só um resumo dele e tinha memória própria.
 - **Sem título dito, a folha começa na hora com o da escola,** e o robô avisa que dá para trocar. Vale no lugar do "Não foi dito? O robô pergunta"
   da BN-DEC-200. O botão "Criar prova ou atividade" continua perguntando.
 - **Só diz que fez quando fez.** Se nada mudou na folha, o robô fica sabendo e procura outro jeito.
+
+## BN-DEC-230 - Laboratório: a folha se monta vendo o papel
+
+**Responsável, 02/01/2027:** "Senti falta de ver como a atividade fica na original sem precisar fechar o 'laboratório' das atividades. Esse poderia
+ser o nome dessa página de construção. Coloque o espaço do título para o próprio professor digitar, se na IA sair algo errado. Se possível,
+colocar histórico de mudanças no laboratório, para o professor ver o que mudou e, se quiser, desfazer."
+
+- **A tela da folha se chama Laboratório.**
+- **"Como fica" mostra o arquivo de verdade,** com o papel da escola, quantos lados dá, as colunas, o espaço e o gabarito, sem sair da tela. No
+  computador, lado a lado com a folha.
+- **O título é um campo à vista,** com o da escola a um toque.
+- **O histórico diz em palavras simples o que mudou,** se foi o professor ou o robô, e a hora. Volta a qualquer ponto, e continua depois de
+  recarregar a página.
+- **Cada questão tem o que dá para fazer com ela:** trocar, mais fácil, mais difícil, passar de marcar para escrever e de volta, linhas,
+  subir, descer, duplicar, pôr outra abaixo e tirar.
+- **O que a mão faz, o robô faz,** também voltar a um ponto do histórico.
+- **Ainda sem fazer:** valor em cada questão, com a soma que avisa quando não fecha, e imagem na folha.

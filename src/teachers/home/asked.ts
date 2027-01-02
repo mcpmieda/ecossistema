@@ -66,7 +66,7 @@ const PAGES: Readonly<Record<string, string>> = {
   notas: 'a tabela de notas',
   resposta: 'a resposta que você desenhou',
   nuvem: 'os arquivos do professor',
-  folha: 'a folha do que você escreve para a aula',
+  folha: 'o Laboratório, com a folha do que você escreve para a aula',
 } satisfies Record<Tab, string>;
 /** As many of the grades that wait as are told one by one. */
 const WAITING = 40;

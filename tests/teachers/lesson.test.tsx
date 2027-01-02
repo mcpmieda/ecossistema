@@ -277,9 +277,82 @@ describe('the sheet', () => {
 });
 
 describe('the page of the sheet', () => {
+  const SCHOOLS = 'AVALIAÇÃO DE ARTE DO I TRIMESTRE – 6º ANO';
   const Page = ({ onAsk = vi.fn() }: { onAsk?: (text: string) => void }) => (
-    <LessonPage lesson={useLesson()} onAsk={onAsk} onClose={vi.fn()} />
+    <LessonPage
+      lesson={useLesson()}
+      phone={false}
+      onAsk={onAsk}
+      onUsual={async () => SCHOOLS}
+      onClose={vi.fn()}
+    />
   );
+  /** With the sheet that was written before, as the page opens anew. */
+  const opened = async (onAsk?: (text: string) => void) => {
+    await written();
+    cleanup();
+    render(<Page onAsk={onAsk} />);
+    return userEvent.setup();
+  };
+  const seen = () =>
+    screen
+      .getAllByRole('textbox', { name: /^(?:Título|Enunciado)/u })
+      .map((field) => (field as HTMLTextAreaElement).value);
+  it('has the title in a field, to be written over or to be the one of the school', async () => {
+    const user = await opened();
+    const title = screen.getByRole('textbox', { name: 'Título' });
+    fireEvent.change(title, { target: { value: 'Treino de maio' } });
+    fireEvent.blur(title);
+    expect(title).toHaveProperty('value', 'Treino de maio');
+    await user.click(screen.getByRole('button', { name: 'Usar o título da escola' }));
+    expect(title).toHaveProperty('value', SCHOOLS);
+    expect(screen.queryByRole('button', { name: 'Usar o título da escola' })).toBeNull();
+  });
+  it('does by a touch what fits the question, with nothing asked of the robot', async () => {
+    const onAsk = vi.fn();
+    const user = await opened(onAsk);
+    const does = async (name: string, number = 2) => {
+      await user.click(screen.getByRole('button', { name: `Mudar a questão ${number}` }));
+      await user.click(await screen.findByRole('menuitem', { name }));
+    };
+    await does('Duplicar', 1);
+    expect(seen()).toEqual(['Frações', 'Um?', 'Um?', 'Dois?']);
+    await does('Pôr outra abaixo', 3);
+    expect(seen().at(-1)).toBe('Escreva aqui a questão.');
+    await does('Mais uma linha', 1);
+    expect(document.querySelectorAll('.ls-lines')[0]!.children).toHaveLength(3);
+    expect(onAsk).not.toHaveBeenCalled();
+    // It is answered in writing: to be marked, the robot has to make up the alternatives.
+    await user.click(screen.getByRole('button', { name: 'Mudar a questão 1' }));
+    expect(screen.queryByRole('menuitem', { name: 'Passar para escrever' })).toBeNull();
+    await user.click(screen.getByRole('menuitem', { name: 'Passar para marcar' }));
+    expect(onAsk).toHaveBeenCalledWith(expect.stringMatching(/^transforma a questão 1 em/u));
+  });
+  it('tells what was done to it, also once it is read again, and goes back to any of it', async () => {
+    let user = await opened();
+    const title = () => screen.getByRole('textbox', { name: 'Título' });
+    fireEvent.change(title(), { target: { value: 'Treino de maio' } });
+    fireEvent.blur(title());
+    await user.click(screen.getByRole('button', { name: 'Mudar a questão 2' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Tirar' }));
+    cleanup();
+    render(<Page />);
+    user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Histórico da folha' }));
+    const told = () => screen.getAllByRole('listitem').map((one) => one.textContent);
+    expect(told()).toEqual([
+      expect.stringMatching(/^Saiu a questão 2Você, .+Agora$/u),
+      expect.stringMatching(/^Título “Treino de maio”Você/u),
+      expect.stringMatching(/^Como começou/u),
+    ]);
+    await user.click(screen.getAllByRole('button', { name: 'Voltar para aqui' })[0]!);
+    expect(told()[0]).toMatch(/^Entrou a questão 2/u);
+    // And what was there before going back is not lost.
+    await user.click(screen.getAllByRole('button', { name: 'Voltar para aqui' }).at(-1)!);
+    expect(told()).toHaveLength(5);
+    await user.keyboard('{Escape}');
+    await vi.waitFor(() => expect(seen()).toEqual(['Frações', 'Um?', 'Dois?']));
+  });
   it('is written on, and asks by the number that is seen', async () => {
     await written();
     cleanup();

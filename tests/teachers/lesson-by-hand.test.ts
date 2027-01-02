@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { invented } from './invented-school';
 import { expect, it } from 'vitest';
-import { sheetAfter, toldLesson } from '../../src/teachers/home/lesson/by-hand';
+import { sheetAfter, toldLesson, toldStory } from '../../src/teachers/home/lesson/by-hand';
+import { USUAL, type Look } from '../../src/teachers/home/lesson/paper';
+import { storyOf } from '../../src/teachers/home/lesson/story';
 import { openSchool } from '../../src/teachers/school';
 import type { SheetPieceV1 } from '../../shared/teachers/assistant-v1';
 import type { LessonSheetV1 } from '../../shared/teachers/lesson-sheet-v1';
@@ -108,4 +110,26 @@ it('says why not, for Claude to put it right', () => {
   expect(why(put({}))).toMatch(/sem texto/u);
   expect(why(put())).toBe('Nada mudou na folha.');
   expect(why(sheetAfter(SHEET, { title: '', put: [], drop: [1] }))).toMatch(/não se apaga/u);
+});
+it('tells in plain words what is another in a sheet, whoever changed it', () => {
+  const now = (sheet: LessonSheetV1, look: Look = USUAL) =>
+    storyOf({ sheet: SHEET, look: USUAL }, { sheet, look });
+  const [title, first, second] = SHEET as [LessonSheetV1[0], LessonSheetV1[0], LessonSheetV1[0]];
+  expect(now(SHEET)).toBeNull();
+  expect(now([title, second, first])).toBe('Mudou a ordem');
+  expect(now([title, first])).toBe('Saiu a questão 2');
+  expect(now(SHEET, { columns: 2, space: 'tight' })).toBe('Duas colunas; menos espaço');
+  const longer = { ...first, piece: { ...question, lines: 6, answer: 'Uma história.', why: '' } };
+  expect(now([title, longer, second])).toBe('Mudou a questão 1 (linhas, resposta)');
+  const many = [11, 12, 13, 14].map((id) => ({ ...first, id }));
+  expect(now([...SHEET, ...many])).toBe('Peças novas: 4');
+});
+it('has each point of the story with its number, for Claude to go back to', () => {
+  const at = new Date(2027, 0, 2, 9, 41).getTime();
+  expect(toldStory([{ id: 0, at, by: null, line: 'Como começou' }])).toEqual([]);
+  const [told] = toldStory([
+    { id: 0, at, by: null, line: 'Como começou' },
+    { id: 1, at, by: 'robot', line: 'Mudou a ordem' },
+  ]);
+  expect(told).toContain('1) 09:41: Como começou\n2) 09:41, você: Mudou a ordem');
 });
