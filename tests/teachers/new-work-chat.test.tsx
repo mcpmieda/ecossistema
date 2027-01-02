@@ -47,6 +47,8 @@ const asked: AssistantRequestV1[] = [];
 /** What came of what Claude wanted done. */
 const went: AssistantStepV1[] = [];
 let claude: AssistantAnswerV1 = { state: 'off' };
+/** What it says once it hears what came of that. */
+let then: AssistantAnswerV1 = { state: 'away' };
 globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestInit) => {
   const url = String(address);
   if (!url.includes('/teachers-portal')) return new Response(null, { status: 404 });
@@ -55,7 +57,7 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
   if (url.includes('registro')) return Response.json({ state: 'kept' });
   if (url.includes('passo')) {
     went.push(body as AssistantStepV1);
-    return Response.json({ state: 'away' });
+    return Response.json(then);
   }
   if (url.includes('pedido')) {
     asked.push(body as AssistantRequestV1);
@@ -172,7 +174,11 @@ it.each([
   expect(asked).toEqual([]);
 });
 it('has what was not said over the card, and each answer goes in its place', async () => {
-  await puts('cria uma atividade', {});
+  // Of a column with nothing said it is asked once whether it is one.
+  then = claudeSays(ACTIVITY);
+  await puts('cria uma coluna de nota', {});
+  expect(went[0]!.came[0]!.told).toMatch(/^Não abri o cartão/u);
+  then = { state: 'away' };
   expect(balloon()).toBe('Qual é o nome, quanto vale e que dia é?');
   await puts('kaedi', { name: 'CAED' });
   expect(balloon()).toBe('Quanto vale e que dia é?');
