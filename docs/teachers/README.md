@@ -138,6 +138,7 @@ Exigência do responsável (BN-DEC-155): **nota digitada nunca cai em outro alun
 
 Desenho aprovado pelo responsável em 29/12/2026: parede azul com branco e vermelho da escola, tudo à vista, sem menu suspenso para turma, trimestre ou avaliação, nada infantil, trocas em transparência. As notas têm a cara da aba Notas do Banco e vírgula sempre (`pointsText`); o celular abre o teclado na hora e a nota sobe acima dele (`keyboard.ts`).
 
+- **Não fez (BN-DEC-222):** N, qualquer sinal (#, *, -, +, /) ou duas vírgulas seguidas no campo da nota (`NOT_DONE`, em `grades.tsx`), porque cada celular mostra um teclado de números e o do iPhone só tem a vírgula. Depois de um número o sinal não vale. Vírgula e ponto separam do mesmo jeito.
 - **Celular:** o Voltar volta pelas telas e páginas e nunca sai do portal sem avisar (`way-out.ts`); Enter e as setas do teclado descem pela coluna. O que fica no pé da tela usa `--under`, o espaço que o telefone reserva para a barra dele.
 - **Agenda (Semana) e calendário do ano (BN-DEC-202):** o que há em cada dia vem do calendário que o Centro cadastra (`markOn`, em `school.ts`), para qualquer ano.
   - **Os dias são uma linha só,** do começo ao fim do ano (`day-line.ts`): desliza com o dedo, com a roda em cima dos dias, arrastando com o mouse e pelas setas do teclado, e para num dia inteiro. Cada dia tem o lugar dele na linha, mas só os que estão perto são desenhados. São cinco à vista; na semana com sábado letivo, seis, quando a linha para nela.

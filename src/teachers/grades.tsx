@@ -56,6 +56,14 @@ const read = (text: string, max: number): Mark | undefined => {
   return value <= max ? value : undefined;
 };
 
+/** What is typed for who did not do it: the N of a computer or, from the numbers of a phone, which not always have it,
+ * any sign that is not of a grade or two commas in a row, the only thing besides digits on an iPhone. With a digit
+ * before it a sign is a slip, and the grade stays. */
+const NOT_DONE = /n|^(?:[,.]{2}|[^\p{L}\p{N}\s,.]+)$/iu;
+/** What takes the place of the grade as the first key; one comma may be to go on with it. */
+const FIRST_KEY = /^(?:[^\p{L}\s,.]|[,.]{2})$/u;
+const COMMA = /^[,.]$/u;
+
 /** What may be pasted: one grade, or the word of who did not do it. The browser would join the lines of a
  * column into a grade nobody typed, the 7 and the 8 into a 7,8. */
 const ONE_GRADE = /^(?:\d+(?:[.,]\d{1,2})?|nf|n\/?c|n[ãa]o fez)$/iu;
@@ -114,9 +122,11 @@ export function MarkField({
   const invalid = draft !== null && read(draft.text, max) === undefined;
   const shown = draft?.text ?? written(mark, absent);
   const field = useRef<HTMLInputElement>(null);
-  /** Just entered: the first digit takes the place of the grade even where the browser does not leave it
+  /** Just entered: the first key takes the place of the grade even where the browser does not leave it
    * selected. */
   const isFresh = useRef(false);
+  /** The first key was a comma, after the grade that was there: with another one, they did not do it. */
+  const isComma = useRef(false);
   /** The last grade given here: any other came from somewhere else. */
   const given = useRef<Mark | undefined>(undefined);
   const give = (value: Mark) => {
@@ -196,7 +206,10 @@ export function MarkField({
           }
           const isWhole = (nativeEvent as InputEvent).inputType === 'insertFromPaste';
           const added = target.value.startsWith(shown) ? target.value.slice(shown.length) : '';
-          const value = isFresh.current && /^\d$/u.test(added) ? added : target.value;
+          const isSecond = isComma.current && COMMA.test(added);
+          const value =
+            isSecond || (isFresh.current && FIRST_KEY.test(added)) ? added : target.value;
+          isComma.current = isFresh.current && COMMA.test(added);
           isFresh.current = false;
           const typed = value.replace('.', ',').replace(/[^\d,]/gu, '');
           // What is pasted came as it is: a 12 is a twelve too many, never 1,2.
@@ -205,7 +218,7 @@ export function MarkField({
             // Over the word, a digit takes its place and erasing a letter erases it whole.
             const isErased = !value || value.length === written(mark, absent).length - 1;
             if (text || isErased) write(text);
-          } else if (/n/iu.test(value)) {
+          } else if (isSecond || NOT_DONE.test(value)) {
             setLast(null);
             give('NF');
           } else write(text);

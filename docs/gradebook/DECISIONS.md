@@ -4769,3 +4769,14 @@ um botão, a da porta. Substitui na BN-DEC-176 a parte do Mapa visto de cima.
 - **O mesmo aluno fica no mesmo lugar na Sala e no Mapa.** A vista de cima e as fotos dela saíram.
 - **"Ver na Sala", na página de um aluno, mostra a sala 3D** ("e não o cartão"): a luz fica só nele, sem cartão por cima. Um toque no chão acende
   tudo de novo, e o toque no aluno abre o cartão. No computador o cartão continua ao lado da sala.
+- **Foco total em quem está na luz:** os outros alunos quase somem enquanto ela está acesa, pelo botão ou pelo robô.
+
+## BN-DEC-222 - "Não fez" com qualquer sinal do teclado do celular
+
+**Responsável, 01/01/2027:** "quero reaproveitar o teclado em número, que é mais prático, e evitar colocar mais um botão. Então o professor poderia
+colocar tudo o que não fosse número, tipo um # ou *. Precisa ser bem construído para o portal não entender isso como um número, principalmente um
+zero."
+
+- **No campo da nota, qualquer sinal marca "Não fez":** #, *, -, +, / e os outros, além do N.
+- **Duas vírgulas seguidas também** (sugestão da líder): o teclado de números do iPhone não tem sinal nenhum, só a vírgula.
+- **Nunca vira zero.** O zero só entra digitado. Depois de um número o sinal é engano, e a nota fica. Um número por cima do "Não fez" volta a ser nota.
