@@ -172,7 +172,9 @@ describe('one grade in several classes', () => {
     });
     open('hoje');
     await say('a garotada inteira caprichou na quadra, distribui três em tudo que é canto');
-    await told(/3,0 em Jogos, 1º trimestre, para todo mundo: 6A, 28 alunos; 8A, 24 alunos\..*Gravo\?/u);
+    await told(
+      /3,0 em Jogos, 1º trimestre, para todo mundo: 6A, 28 alunos; 8A, 24 alunos\..*Gravo\?/u,
+    );
     expect(server.writes).toHaveLength(0);
     // Asked to save it in his own words, it is the yes.
     claude = claudeSays({ do: 'save' });

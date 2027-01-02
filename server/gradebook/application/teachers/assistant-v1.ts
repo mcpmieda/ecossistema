@@ -10,7 +10,6 @@ import {
   type AssistantRequestV1,
   type AssistantStepV1,
 } from '../../../../shared/teachers/assistant-v1';
-import { LESSON_KINDS_V1 } from '../../../../shared/teachers/lesson-sheet-v1';
 import { maskerV1, PRIVATE_V1, plainV1, REFS_V1 } from '../../../../shared/teachers/names-v1';
 import { inDigitsV1 } from '../../../../shared/teachers/numbers-v1';
 import type {

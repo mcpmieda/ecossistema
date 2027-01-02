@@ -21,6 +21,8 @@ const words = or(z.string(), '');
 const whole = or(z.number(), 0);
 const flag = or(z.boolean(), false);
 const floor = or(z.enum(['', 'cima', 'baixo']), '' as const).catch('');
+// A page from before this field, and Claude with another measure there, ask for the whole of them.
+const justAbsences = or(z.enum(['', 'absences']), '' as const).catch('');
 const list = <Kind extends z.ZodType>(kind: Kind) => or(z.array(kind), []);
 const WHENS = ['', '1', '2', '3', 'year'] as const;
 const when = or(z.coerce.string().meta({ enum: WHENS }).pipe(z.enum(WHENS)), '' as const);
@@ -48,8 +50,7 @@ const KINDS = {
     who: list(z.string()),
     when,
     part: words,
-    // A page from before this field, and Claude with another measure there, ask for the whole of them.
-    of: or(z.enum(['', 'absences']), '' as const).catch(''),
+    of: justAbsences,
     open: flag,
   }),
   classes: z.object({

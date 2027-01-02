@@ -12,6 +12,7 @@ import { lendHand } from '../../src/teachers/cloud/robot/hand';
 import { GradesPhone } from '../../src/teachers/grades';
 import { factsOf } from '../../src/teachers/home/facts';
 import { Stage } from '../../src/teachers/home/stage';
+import { settled } from '../../src/teachers/home/touch/hand';
 import { touchablesNow } from '../../src/teachers/home/touch/screen';
 import { classTerm, openSchool, SCHOOL } from '../../src/teachers/school';
 import { readAgain } from '../../src/teachers/server';
@@ -1254,6 +1255,8 @@ describe('the robot’s field', () => {
       );
       it('hears that nothing came of it, and tries another way', async () => {
         open('notas');
+        // The absences come a moment later: a change that no touch made.
+        await act(settled);
         touches('Notas');
         after = [touching(HISTORY_OF)];
         await ask('quem foi que andou fuçando nisso aqui');

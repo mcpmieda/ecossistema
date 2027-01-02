@@ -1724,7 +1724,10 @@ export function useAssistant({
     const meantRead = { ...read, reading, did: meant };
     // What is shut or given up on by it is not the request that asks for it.
     call.current = null;
-    return (await obeyed(text, meantRead, isSpoken)) ?? settle(text.trim(), hearing, openedAgain(meantRead));
+    return (
+      (await obeyed(text, meantRead, isSpoken)) ??
+      settle(text.trim(), hearing, openedAgain(meantRead))
+    );
   };
   /** As the page is by now, a step after the other: each changes it. */
   const latestOf = useRef({ does, sight: (): string[] => [] });
