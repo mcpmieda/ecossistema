@@ -326,7 +326,13 @@ Para onde o robô vai (escada de risco, desfazer, passos, segurança, jeito de f
 | `does` e `withClaude`, em `assistant.tsx` | fazem a ação pelo mesmo caminho do pedido que a página entende sozinha |
 
 - **Uma ida quando basta uma.** Em cada ferramenta ele diz `next`: `end`, dando certo o pedido está atendido, ou `see`, quer ver o resultado. Com `end`, a página confirma que deu certo e responde ela mesma. Não deu? O motivo volta para ele. Duas perguntas no mesmo pedido: ele junta as respostas.
-- **A página só age sozinha com certeza do pedido inteiro** (`readAlone`): o que só parece, pelo som ou por uma palavra, vai à IA. "Você quis dizer?" e "Era outra?" aparecem só quando a IA não responde (`guessed`).
+- **Quem entende é a chave do Painel (BN-DEC-226):** Assistente › Quem entende o pedido, em `painel_professores.assistente_caminho`. Em "Só IA", o padrão, `ask` manda tudo o que foi escrito ou falado por `byClaude`, e nenhuma regra da página é consultada. A escolha é feita nesse lugar só, por `isForClaude`: **regra nova da página entra depois dele, em `byPage`.**
+  - **Fica na página:** botão, "desfaz" e, com algo esperando na tela, o sim e o não ditos sozinhos. "Certo" não vale como título.
+  - **Com a Nuvem aberta,** o pedido vai primeiro à IA dos arquivos, que devolve o que não é de arquivo: nesse caso são duas idas. De outra página, se a IA abre a Nuvem com mais coisa a fazer, `inNuvem` passa o pedido à IA dos arquivos.
+  - **No ao vivo,** nada começa antes de a frase acabar: metade de um pedido seria uma ida paga à toa.
+  - **Sem resposta da IA** (`Unanswered`), segue por `byPage`, sem perguntar de novo, e `withoutClaude` avisa.
+  - **Página aberta:** a pergunta de cada meio minuto (`?presente=1`), e a de quem volta à aba, traz a escolha.
+- **Em "Grátis + IA", a página só age sozinha com certeza do pedido inteiro** (`readAlone`): o que só parece, pelo som ou por uma palavra, vai à IA. "Você quis dizer?" e "Era outra?" aparecem só quando a IA não responde (`guessed`).
 - **Pergunta aberta não engole a resposta.** Com o robô perguntando algo (`asks`), a página só aceita o que é exatamente uma das opções (`cardsMeant`) ou uma resposta curta e limpa (`isPlainAnswer`): título da folha e nome de atividade. Todo o resto vai à IA, com a pergunta e as opções na ordem da tela, e ela pode escolher uma delas (`choose`), menos a que grava ou apaga. **Pergunta nova que aceita texto livre passa por `isPlainAnswer`.**
 - **O que ele recebe da conversa:** as doze últimas trocas, também as que a página resolveu sozinha, com as opções oferecidas (`chat`, em `assistant.tsx`), e tudo o que está escrito na tela. Nota continua valendo só para quem foi citado no pedido ou nas três últimas trocas (`NAMED_IN`).
 - **Ferramenta nova** é uma entrada em `assistant-tools-v1.ts` (nome, formato e para que serve) e o que a página faz com ela (`readAction` ou `obeyed`). O formato que ele recebe sai do mesmo esquema que o servidor confere.

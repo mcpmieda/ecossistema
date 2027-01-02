@@ -5,6 +5,7 @@ import { PAPER_BYTES_V1, PAPER_PATH_V1 } from '../../../shared/teachers/paper-v1
 import {
   TEACHER_PHOTO_PATH_V1,
   TEACHERS_PORTAL_PATH_V1,
+  type StillInV1,
   type TeachersPortalAnswerV1,
 } from '../../../shared/teachers/portal-v1';
 import { AuthorizationError } from '../../auth/roles';
@@ -21,6 +22,7 @@ import {
   readBoundedJson,
 } from '../../http/security';
 import { readAbsencesV1, readYearAbsencesV1 } from '../application/teachers/absences-v1';
+import { readWayV1 } from '../application/teachers/agenda-v1';
 import { aloudSchemaV1, sayAloudV1 } from '../application/teachers/aloud-v1';
 import {
   afterSchemaV1,
@@ -209,8 +211,9 @@ export async function handleTeachersPortalRequestV1(
   try {
     const person = personOf(await requireAuth(request, env), url.searchParams);
     // Asked by a page that is open: whoever gets here is still in.
-    if (url.searchParams.has('presente')) return answer({ state: 'in' });
     const database = databaseOf(env);
+    if (url.searchParams.has('presente'))
+      return answer({ state: 'in', way: await readWayV1(database) } satisfies StillInV1);
     if (url.searchParams.has('registro')) return await keepOfV1(request, env, database, person);
     if (url.pathname === TEACHER_PHOTO_PATH_V1) return await photoAnswerV1(env, database, person);
     if (url.pathname === SPOKEN_PATH_V1) {

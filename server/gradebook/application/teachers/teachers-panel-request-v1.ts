@@ -64,6 +64,7 @@ export const teachersPanelChangeSchemaV1 = z.discriminatedUnion('operation', [
     bookings: z.boolean().optional(),
     voice: z.boolean().optional(),
     keeps: z.boolean().optional(),
+    way: z.enum(['both', 'claude']).optional(),
     ears: z.enum(['browser', 'cloudflare']).optional(),
     model: z.enum(['opus', 'sonnet', 'haiku']).optional(),
     ...robotVoiceSchemaV1.partial().shape,

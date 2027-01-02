@@ -1,4 +1,10 @@
-import type { AssistantEarsV1, AssistantModelV1, EarsTriedV1, FreeWeekV1 } from './assistant-v1';
+import type {
+  AssistantEarsV1,
+  AssistantModelV1,
+  AssistantWayV1,
+  EarsTriedV1,
+  FreeWeekV1,
+} from './assistant-v1';
 import type { RobotVoiceV1 } from './robot-voice-v1';
 import type { MarkChangeV1, MarkV1 } from './portal-v1';
 
@@ -86,6 +92,7 @@ type AssistantV1 = RobotVoiceV1 & {
   voice: boolean;
   /** What is asked of it is kept for a while, to be trained with. */
   keeps: boolean;
+  way: AssistantWayV1;
   ears: AssistantEarsV1;
   model: AssistantModelV1;
   /** What the school teaches it, a rule in each line. */

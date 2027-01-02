@@ -4820,3 +4820,17 @@ o grande no meio, tipo uma escadinha."
 - **Na resposta com mais de um aluno,** o primeiro fica no meio com a 3x4 original, na mesma moldura. Os outros descem um degrau para cada lado.
 - **O número grande continua inteiro à vista** (BN-DEC-220).
 - **O professor recebe a 3x4 só de aluno das próprias turmas,** com a mesma conferência da foto quadrada.
+
+## BN-DEC-226 - Uma chave escolhe quem entende o robô: "Grátis + IA" ou "Só IA"
+
+**Responsável, 02/01/2027:** "colocamos uma chave para alternar entre grátis + IA ou só IA, até conseguirmos treinar as grátis para não dar
+problema." As regras da página decidem por palavra, sem contexto, e vinham errando: pediam o título que já estava na folha e saíam da página ao
+ouvir "nuvem".
+
+- **Fica em Painel dos Professores › Assistente › Quem entende o pedido,** e começa em **"Só IA"**, no ano real e no de teste, cada um com a sua.
+- **"Só IA":** tudo o que o professor escreve ou fala vai à IA. Da página continuam os botões, o sim e o não a algo que espera na tela e o
+  "desfaz", ditos sozinhos, e as ordens da voz ("desligar", "silêncio").
+- **"Grátis + IA":** como era. A página faz na hora o que entende por inteiro, e a IA faz o resto.
+- **A IA não respondeu, ou o dinheiro do mês acabou?** Vale o caminho de "Grátis + IA", e o robô diz isso em uma frase.
+- **Vale também para quem está com o portal aberto,** em até meio minuto, sem recarregar a página.
+- Completa a BN-DEC-213. Volta a "Grátis + IA" quando o responsável achar que as regras estão treinadas.
