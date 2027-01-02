@@ -25,7 +25,7 @@ interface PhotoMemoryEntryV1 {
   sha?: string;
   /** Nothing to show: no photo, or it could not be read. Stays while that is asked again. */
   blank?: boolean;
-  /** Present for a current avatar: the student to ask for when several are read together. */
+  /** Present for a current photo: the student to ask for when several are read together. */
   subject?: PhotoAdminSubjectV1;
   loadedAt: number;
   retryAt: number;
@@ -34,6 +34,9 @@ interface PhotoMemoryEntryV1 {
   controller?: AbortController;
 }
 type QueuedV1 = { url: string; entry: PhotoMemoryEntryV1 };
+/** Several are read together when they are of the same kind, which is in the address of each one. */
+const kindOfV1 = (url: string) =>
+  url.includes('variant=portrait') ? ('portrait' as const) : undefined;
 /** Requests in flight; a request of avatars read together carries several images. */
 const MAX_PARALLEL_V1 = 4;
 const FRESH_MS_V1 = 600_000;
@@ -100,6 +103,7 @@ async function downloadV1(url: string, signal: AbortSignal): Promise<Uint8Array 
   return bytes;
 }
 async function downloadTogetherV1(
+  variant: 'portrait' | undefined,
   subjects: readonly PhotoAdminSubjectV1[],
   known: readonly (string | null)[],
   signal: AbortSignal,
@@ -111,7 +115,12 @@ async function downloadTogetherV1(
     redirect: 'error',
     signal,
     headers: { 'Content-Type': 'application/json', 'X-Student-Photo-Request': '1' },
-    body: JSON.stringify({ version: 1, subjects, known: known.some(Boolean) ? known : undefined }),
+    body: JSON.stringify({
+      version: 1,
+      variant,
+      subjects,
+      known: known.some(Boolean) ? known : undefined,
+    }),
   });
   await refusedV1(response);
   if (!response.ok || typeOfV1(response) !== PHOTO_AVATAR_BATCH_TYPE_V1) {
@@ -179,6 +188,7 @@ async function loadV1(items: readonly QueuedV1[]) {
       return;
     }
     const images = await downloadTogetherV1(
+      kindOfV1(first.url),
       items.map(({ entry }) => entry.subject!),
       items.map(({ entry }) => entry.sha ?? null),
       controller.signal,
@@ -234,6 +244,7 @@ function pumpV1() {
       ) {
         const other = entries.get(queue[index]!);
         if (other?.state !== 'queued' || !other.subject) continue;
+        if (kindOfV1(queue[index]!) !== kindOfV1(url)) continue;
         items.push({ url: queue[index]!, entry: other });
         queue.splice(index, 1);
       }

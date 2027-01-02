@@ -63,6 +63,7 @@ export class PhotoCatalogRepositoryV1 {
    * portrait while there is none, exactly what the single image read chooses. */
   async avatarFamilies(
     input: readonly PhotoAdminSubjectV1[],
+    isPortrait = false,
   ): Promise<({ uid: string; asset: PhotoAssetV1 | null } | null)[]> {
     const subjects = avatarSubjectsV1.parse(input);
     return this.transaction(async (tx) => {
@@ -88,10 +89,11 @@ export class PhotoCatalogRepositoryV1 {
         throw new PhotoWriteErrorV1('invalid');
       return rows.map((row) => {
         if (row.uid == null) return null;
-        const assets = row.assets == null ? null : photoAssetsV1.parse(row.assets);
+        const { avatar = null, portrait = null } =
+          row.assets == null ? {} : photoAssetsV1.parse(row.assets);
         return {
           uid: studentUidV1.parse(row.uid),
-          asset: assets ? (assets.avatar ?? assets.portrait) : null,
+          asset: isPortrait ? portrait : (avatar ?? portrait),
         };
       });
     });
