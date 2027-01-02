@@ -781,14 +781,14 @@ describe('the robot’s field', () => {
     const field = screen.getByLabelText<HTMLTextAreaElement>('Peça ao portal');
     await userEvent.click(screen.getByRole('button', { name: 'Voz, foto ou documento' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Voz ao vivo' }));
-    expect(field.placeholder).toBe('Pode falar');
+    await vi.waitFor(() => expect(field.placeholder).toBe('Pode falar'));
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Desligar o ao vivo' }));
     });
     expect(field.placeholder).toBe('Peça algo aqui');
 
     await ask('liga o modo ao vivo');
-    expect(field.placeholder).toBe('Pode falar');
+    await vi.waitFor(() => expect(field.placeholder).toBe('Pode falar'));
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Desligar o ao vivo' }));
     });

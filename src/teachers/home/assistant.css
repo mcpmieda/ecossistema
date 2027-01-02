@@ -294,9 +294,10 @@
   background: var(--crimson);
   animation: ta-in 0.3s ease both;
 }
-/* While the teacher speaks it is not the robot that does, and the red is of the microphone beside it. */
+/* While the teacher speaks it is not the robot that does, and the red is of the microphone beside it. Whole: in the corner
+   there is a white sheet under it. */
 .ta-answer > div:has(.ta-hearing) {
-  background: rgb(126 141 255 / 0.3);
+  background: rgb(52 59 135);
 }
 .ta-answer[data-on='true'] > div {
   min-height: 46px;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties, type RefObject } from 'react';
+import { useEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { onVolume } from './recording';
 import type { SpokenLook } from './spoken';
 import './spoken.css';
@@ -15,13 +15,6 @@ const HINTS: Partial<Record<SpokenLook['step'], string>> = {
 };
 /** What the field says with no words in it; nothing while nobody is listened to. */
 export const hintOf = ({ step }: SpokenLook): string | undefined => HINTS[step];
-/** The field is edged in red while it listens, and fills up with it in the silence after which what was said goes. */
-export const lookOn = ({ step, text, fillsIn, isVoice }: SpokenLook) => ({
-  'data-look': step,
-  'data-voice': isVoice,
-  'data-words': text !== '',
-  style: { '--fills': `${fillsIn}ms` } as CSSProperties,
-});
 /** Of what is being said the last words are the ones to be seen. */
 export function useLastWords(field: RefObject<HTMLTextAreaElement | null>, { text }: SpokenLook) {
   useEffect(() => {
@@ -43,7 +36,7 @@ const WAVE = Array.from({ length: LINES.length * TIMES }, (_, at) => {
 const LOUD = 0.2;
 const FOLLOWS = 0.35;
 /** The voice itself, where there is no word to be seen yet. Only its size changes, and nothing is drawn again. */
-export function Wave() {
+function Wave() {
   const wave = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     let high = 0;
@@ -58,5 +51,25 @@ export function Wave() {
         <path d={WAVE} />
       </svg>
     </span>
+  );
+}
+/** What is around the field: edged in red while it listens, and filled up with it in the silence after which what was said
+ * goes. */
+export function SpokenField({
+  look: { step, text, fillsIn, isVoice },
+  children,
+}: Readonly<{ look: SpokenLook; children: ReactNode }>) {
+  return (
+    <div
+      className="ta-field"
+      data-look={step}
+      data-voice={isVoice}
+      data-words={text !== ''}
+      style={{ '--fills': `${fillsIn}ms` } as CSSProperties}
+    >
+      <i aria-hidden="true" />
+      {isVoice ? <Wave /> : null}
+      {children}
+    </div>
   );
 }

@@ -87,7 +87,7 @@ import { recordedEars } from './live/recorded-ears';
 import { takenOf, type LiveRead } from './live/take';
 import { useLive, type Live } from './live/use-live';
 import type { SpokenLook } from './spoken';
-import { hintOf, isSpoken, lookOn, useLastWords, Wave } from './spoken-field';
+import { hintOf, isSpoken, SpokenField, useLastWords } from './spoken-field';
 import { expectedWords } from './expected';
 import { thingIn } from './page-things';
 import { isPlainAnswer } from './plain-answer';
@@ -397,14 +397,13 @@ type Example = {
   /** What it asks. Without it, it only starts the request, for the teacher to finish. */
   action?: AssistantActionV1;
 };
-/** An older Safari does not make a field as high as its text (`field-sizing`). Live, what comes word by word does not
- * change it. */
-function useHeight(field: RefObject<HTMLTextAreaElement | null>, text: string | null) {
+/** An older Safari does not make a field as high as its text (`field-sizing`). */
+function useHeight(field: RefObject<HTMLTextAreaElement | null>, { text, isFixed }: Words) {
   useLayoutEffect(() => {
     const { current } = field;
     if (!current || globalThis.CSS?.supports('field-sizing', 'content') !== false) return;
     current.style.height = '';
-    if (text) current.style.height = `${current.scrollHeight}px`;
+    if (text && !isFixed) current.style.height = `${current.scrollHeight}px`;
   }, [text]);
 }
 const count = (many: number, one = 'nota') => `${many} ${one}${many === 1 ? '' : 's'}`;
@@ -3938,6 +3937,26 @@ function writeIn(
   field.current?.focus({ preventScroll: true });
 }
 
+/** What was heard, and is still there to be checked, is put right by hand. */
+function putRight({ look, leave }: Voice, setText: (text: string) => void) {
+  if (look.step !== 'answered') return;
+  setText(look.text);
+  leave();
+}
+/** What is in the field: what is said and, while nothing is, what is written. */
+type Words = {
+  text: string;
+  /** It does not make the field higher: live, it comes word by word. */
+  isFixed: boolean;
+};
+const wordsOf = (look: SpokenLook, isLive: boolean, written: string): Words => ({
+  text: look.text || (isLive ? '' : written),
+  isFixed: isLive && !look.isVoice,
+});
+/** Whether it answers what was said, when something else was answered before. */
+const isAnswered = (answer: Answer, before: Answer | null) =>
+  answer !== before && answer.kind !== 'rest';
+
 /** How long an answer takes to be read, in the corner. */
 const readsFor = (line: string) => Math.max(6000, 2500 + 60 * line.length);
 /** What is in the empty field: that it is where to ask, or that it listens. */
@@ -4080,7 +4099,6 @@ export function AssistantBar({
   const unmet = useRef('');
   /** What was answered when something was said: any other answer is of it. */
   const before = useRef<Answer | null>(null);
-  const isTold = answer !== before.current && answer.kind !== 'rest';
   const field = useRef<HTMLTextAreaElement>(null);
   const reading = isReading(answer);
   useEffect(() => () => clearInterval(typing.current), []);
@@ -4112,6 +4130,7 @@ export function AssistantBar({
     }
     if (live.offered && goesLive(bare(request))) {
       setText('');
+      voice.leave();
       live.start();
       return true;
     }
@@ -4193,9 +4212,11 @@ export function AssistantBar({
   });
   const isLive = live.step !== 'off';
   const look = isLive ? live.look : voice.look;
-  const isHeard = isSpoken(look, isTold);
+  const isHeard = isSpoken(look, isAnswered(answer, before.current));
+  const words = wordsOf(look, isLive, text);
+  const isWaiting = reading || look.step === 'said';
   useLastWords(field, look);
-  useHeight(field, isLive && !look.isVoice ? null : look.text || text);
+  useHeight(field, words);
   const aloud = useAloud(
     MOUTH,
     {
@@ -4242,12 +4263,6 @@ export function AssistantBar({
     }, 34);
   };
   const write = () => writeIn(field, live, { setText, setWriting });
-  /** What was heard, and is still there to be checked, may be put right by hand. */
-  const putRight = () => {
-    if (isLive || look.step !== 'answered') return;
-    setText(look.text);
-    voice.leave();
-  };
   /** Closed, the answer goes with what was written for it. */
   const close = () => {
     setText('');
@@ -4321,23 +4336,21 @@ export function AssistantBar({
             }}
           >
             {hasField ? (
-              <div className="ta-field" {...lookOn(look)}>
-                <i aria-hidden="true" />
-                {look.isVoice ? <Wave /> : null}
+              <SpokenField look={look}>
                 <textarea
                   id="pedido"
                   ref={field}
                   rows={1}
                   maxLength={LONGEST}
-                  value={look.text || (isLive ? '' : text)}
-                  readOnly={reading || voice.listening || look.step === 'said' || isLive}
+                  value={words.text}
+                  readOnly={isWaiting || voice.listening || isLive}
                   aria-label="Peça ao portal"
                   placeholder={placeholderOf(look, live, aloud)}
                   onClick={() => isLive && write()}
                   onFocus={() => {
                     setOpen(true);
                     voice.warm();
-                    putRight();
+                    putRight(voice, setText);
                   }}
                   onChange={(event) => {
                     setText(event.target.value);
@@ -4347,7 +4360,7 @@ export function AssistantBar({
                   }}
                   onKeyDown={onKey}
                 />
-              </div>
+              </SpokenField>
             ) : null}
             <AloudButton aloud={aloud} />
             {isLive ? (
@@ -4357,7 +4370,7 @@ export function AssistantBar({
                 voice={voice}
                 aloud={aloud}
                 isEmpty={!text.trim()}
-                isReading={reading}
+                isReading={isWaiting}
                 isInCorner={isInCorner}
                 isHeard={look.step !== 'off'}
                 onLive={live.offered ? live.start : null}
