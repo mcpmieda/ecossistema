@@ -4962,3 +4962,14 @@ própria."
   histórico, no ponto `229ba76a5`.
 - Substitui a BN-DEC-226 e o que as BN-DEC-161, 165, 173, 174, 178, 180, 184, 190, 197, 201, 203, 205, 206, 210, 214 e 227 diziam da página que
   entende sozinha. O que elas dizem das respostas, das travas, do "Gravar" e do "Desfazer" continua.
+
+## BN-DEC-233 - "Cria uma atividade", sem mais nada: o robô pergunta qual das duas
+
+**Responsável, 02/01/2027:** "Se o professor pedir uma atividade, e não especificar, ele pergunta se é coluna de atividade ou atividade de sala
+(Laboratório). Se o professor for mais específico, não precisa perguntar." E antes: não confundir as duas "é essencial".
+
+- **Atividade de sala** é a folha do Laboratório: assunto, título, questões, texto, papel. Vale também quando ele diz quanto vale.
+- **Coluna de atividade** é onde a nota entra, em Notas: valor, dia, nota ou diário, sem nada do que escrever.
+- **Nem uma coisa nem outra,** em qualquer tela: ele pergunta, com as duas para tocar. Antes, fazia a folha.
+- Prova e lista de exercícios são sempre a folha. Com uma folha ou um cartão aberto, o pedido é dele, e não há pergunta.
+- Quem decide é a IA. Criar atividade não entra no grátis novo (BN-DEC-232), e toda rodada de testes mede os dois lados.

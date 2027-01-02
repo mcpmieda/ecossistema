@@ -176,10 +176,10 @@ it('saves it when Claude understands that it is the yes', async () => {
   expect(sent).toEqual([CAED]);
 });
 it('has what was not said over the card, and each answer goes in its place', async () => {
-  // Of a column with nothing said it is asked once whether it is one.
+  // Of a column with nothing said Claude is told once to ask which it is.
   then = claudeSays(ACTIVITY);
   await puts('cria uma coluna de nota', {});
-  expect(went[0]!.came[0]!.told).toMatch(/^Não abri o cartão/u);
+  expect(went[0]!.came[0]!.told).toMatch(/^Não abri o cartão.*Pergunte com ask/u);
   then = { state: 'away' };
   expect(balloon()).toBe('Qual é o nome, quanto vale e que dia é?');
   await puts('kaedi', { name: 'CAED' });

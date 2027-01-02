@@ -564,7 +564,7 @@ const briefOf = (action: AssistantActionV1): AssistantActionV1 => {
 const USE_UNDO =
   'Não escrevi nada: ele quer o que já estava na folha, e isso está guardado. Use undo, uma vez para cada mudança. Só chame lesson de novo se ele pediu também algo novo.';
 const USE_LESSON =
-  'Não abri o cartão: ele não disse valor nem dia, e isto é a coluna onde a nota entra. Se é algo para o aluno ler, responder ou fazer no papel, use lesson, com o assunto. Só se ele quer mesmo a coluna da nota, chame activity de novo.';
+  'Não abri o cartão: ele não disse valor nem dia, e isto é a coluna onde a nota entra. Falou em nota ou coluna? Chame activity de novo. Disse o que o aluno vai ler, responder ou fazer no papel? É lesson, com o assunto. Não disse nem uma coisa nem outra? Pergunte com ask se é a coluna de atividade ou uma atividade de sala, no Laboratório.';
 const IS_DONE =
   'Nada esperava pelo não: a última coisa já está feita, e continua valendo. Se ele quer voltar atrás, use undo; se é para ficar assim, diga em poucas palavras.';
 /** What the page would have to ask, to do what Claude wants: Claude knows it by what was said, or asks it. */
