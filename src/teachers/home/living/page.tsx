@@ -11,8 +11,9 @@ import type { TermPicked } from '../class-bar';
 import { termsOf, type Period } from '../measures';
 import type { Tab } from '../pages';
 import type { Mood } from '../robot/moods';
+import { keyOf } from './board';
 import { shownIn } from './called';
-import { drawn, type Draws } from './drawn';
+import { drawn, onlyOf, type Draws } from './drawn';
 import { Living, type Act } from './living';
 import { guideOf, NO_GUIDE } from './guide';
 import { actOfMany } from './many';
@@ -95,7 +96,9 @@ export function useTermAsked(
     },
   };
 }
-function actOf(
+type Shown = { act: Act; people: string[]; choices: Parameters<typeof showsThem>[1] };
+/** What is on the page, who is drawn in it and who may be seen alone. */
+function shownOfDraws(
   draws: Draws,
   {
     id,
@@ -104,7 +107,7 @@ function actOf(
     light,
     onOpen,
   }: { id: string; more: Besides; known: Known; light: Light; onOpen: OnOpen },
-): Act {
+): Shown {
   const term = Number(draws.kind === 'students' ? draws.counted.period : draws.action.when) || null;
   const guide = (shown: Parameters<typeof guideOf>[1]) =>
     more.line ? guideOf(more.line, shown, (text) => withNames(text, known.grades)) : NO_GUIDE;
@@ -122,22 +125,32 @@ function actOf(
       people: answer.blocks.flatMap(({ people }) => people.map((one) => one.id)),
       pieces: pieces.map((one) => one.id),
     });
-    return actOfMany({ ...answer, line: withNames(line, known.grades) }, id, light, {
+    const choices = pieces.flatMap((one) =>
+      (one.choices ?? []).map((choice) => ({ ...choice, key: keyOf(one.id, choice.id) })),
+    );
+    // In another trimester there may be nobody like them: then it is of everybody.
+    const choice = choices.find(({ key }) => key === more.only);
+    const only = choice ? { key: choice.key, choice, blocks: onlyOf(draws, answer, choice) } : null;
+    const act = actOfMany({ ...answer, line: withNames(line, known.grades) }, id, light, {
       pieces: shownOf(pieces, told.pieces),
+      only,
       guide: told,
       isWhole: more.isWhole,
       period: (draws.kind === 'classes' ? draws : draws.counted).period,
       ways: isOne ? <Ways onOpen={(page) => onOpen(groups[0]!.id, page, null, term)} /> : undefined,
     });
+    const people = (only?.blocks ?? answer.blocks).flatMap((block) => block.people);
+    return { act, people: shownIn(people), choices };
   }
   const { group, student } = draws;
   const ways = <Ways onOpen={(page) => onOpen(group.id, page, student.id, term)} />;
-  return actOfOne(
+  const act = actOfOne(
     subjectsOf(group, student, known),
     id,
     ways,
     guide({ people: [], pieces: OF_ONE }),
   );
+  return { act, people: shownIn([draws]), choices: [] };
 }
 
 /** The answer in the address. It is counted again at each time it is seen: whoever comes back to it has the grades as
@@ -149,23 +162,25 @@ export function LivingPage({ known, onOpen }: Readonly<{ known: Known; onOpen: O
   /** How the year ended, with the grades as they were when it was read. */
   const [ended, setEnded] = useState<Pick<Known, 'grades' | 'finals'>>();
   const finals = ended?.grades === grades ? ended.finals : undefined;
+  // Counted once, whatever is asked besides of it.
+  const draws = useMemo(
+    () => (action ? countedNow(action, { ...known, finals }) : null),
+    [action, grades, termOf, finals],
+  );
   const found = useMemo(() => {
     // On its way to another page.
-    if (!action) return null;
-    const now = { ...known, finals };
-    const draws = countedNow(action, now);
+    if (!action || !draws) return null;
     if (typeof draws === 'string') return draws;
-    const act = actOf(draws, {
+    return shownOfDraws(draws, {
       id: `resposta ${step}`,
       more,
-      known: within(action, now),
+      known: within(action, { ...known, finals }),
       light,
       onOpen,
     });
-    return { act, people: shownIn(draws) };
-  }, [action, step, more, grades, termOf, finals, light]);
+  }, [action, draws, step, more, light]);
   useEffect(() => {
-    if (found && typeof found !== 'string') showsThem(found.people);
+    if (found && typeof found !== 'string') showsThem(found.people, found.choices);
     // In its place, for back not to come here again.
     if (found === 'gone') location.replace('#hoje');
     if (found !== 'unread') return;

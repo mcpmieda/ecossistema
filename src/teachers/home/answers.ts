@@ -1094,7 +1094,7 @@ function ofOne(
     ...tell(group, period),
     measure: { of: 'size', part: '' },
     period,
-    rows: [{ group, text: '', share: null, people: [] }],
+    rows: [{ group, text: '', share: null, people: [], all: [] }],
   };
 }
 /** How the year ended in the classes, by the subject of each. */
@@ -1243,13 +1243,20 @@ function firstsOf(action: ActionV1<'classes'>, period: Period, known: Known) {
   const isCounted = ['absences', 'undone', 'blank'].includes(of);
   const byWhat = isMet && of !== 'below' ? 'final' : 'missing';
   const measure: MeasureV1 = isCounted ? action : { of: byWhat, part: '' };
-  const firstsIn = (group: SchoolClass): Seen[] =>
+  /** Everybody in it, from the one with the most. */
+  const allIn = (group: SchoolClass) =>
     eachIn(group, known)
-      .filter((one) => !isMet || valueOf(one, action, period) === 1)
-      .map((one) => ({ ...one, value: valueOf(one, measure, period), fits: true, instead: null }))
-      .filter(({ value }) => value !== null && (isMet || value > 0))
-      .sort((a, b) => b.value! - a.value!);
-  return { measure, firstsIn };
+      .map((one) => {
+        const value = valueOf(one, measure, period);
+        const isThere = measure.of === 'missing' && value === 0;
+        return { ...one, value, fits: true, instead: isThere ? 'já tem o mínimo' : null };
+      })
+      .sort((a, b) => (b.value ?? -1) - (a.value ?? -1));
+  const firstsOfAll = (all: ReturnType<typeof allIn>): Seen[] =>
+    all.filter(
+      (one) => one.value !== null && (isMet ? valueOf(one, action, period) === 1 : one.value > 0),
+    );
+  return { measure, allIn, firstsOfAll };
 }
 /** What goes with the answer: in which period, of which assessment, and what ends it. */
 type OfAnswer = { period: Period; during: string; name: string; tail: string; known: Known };
@@ -1262,10 +1269,10 @@ function drawsOfClasses(
 ): Draws {
   const { of } = action;
   const [head, last] = [rows[0]!, rows.at(-1)!];
-  const { measure, firstsIn } = firstsOf(action, period, known);
+  const { measure, allIn, firstsOfAll } = firstsOf(action, period, known);
   /** How many have any, which the class's own number does not say. */
   const had = () =>
-    `${firstsIn(head.group).length} de ${many(known.grades[head.group.id]!.length, 'aluno')} faltaram.`;
+    `${firstsOfAll(allIn(head.group)).length} de ${many(known.grades[head.group.id]!.length, 'aluno')} faltaram.`;
   const ofOnly = () =>
     of === 'absences' ? had() : withoutSize(aboutClass(head.group, period, known));
   const isOnly = rows.length === 1;
@@ -1281,13 +1288,17 @@ function drawsOfClasses(
     line: (isOnly ? ofOnly() : `Por último, ${last.who}, ${last.text}.`) + tail,
     measure,
     period,
-    rows: rows.map(({ group, text, value }) => ({
-      group,
-      text,
-      value,
-      share: of === 'share' ? value : null,
-      people: firstsIn(group),
-    })),
+    rows: rows.map(({ group, text, value }) => {
+      const all = allIn(group);
+      return {
+        group,
+        text,
+        value,
+        share: of === 'share' ? value : null,
+        people: firstsOfAll(all),
+        all,
+      };
+    }),
   };
 }
 /** One class: an assessment, or another measure, by itself and then the class. */

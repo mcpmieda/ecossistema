@@ -4834,6 +4834,18 @@ botão a depender do modelo Cloudflare/navegador."
 - **Nada aparece por menos de 0,25 s,** e um movimento de cada vez.
 - **O que é reconhecido, feito e enviado à IA não mudou,** nem o silêncio que cada pedido espera.
 
+## BN-DEC-225 - Tocar numa peça da resposta mostra só aqueles alunos
+
+**Responsável, 01/01/2027:** "Pode fazer", à sugestão de tocar em "6A" no gráfico e ver só os alunos do 6A. Até aqui as peças eram só para olhar.
+Completa a BN-DEC-220.
+
+- **Toca-se no que separa pessoas:** a turma, quem subiu, caiu ou ficou na mesma, quem está abaixo, quase lá ou no mínimo, quem tem falta e quem está
+  sem nota ou não fez uma avaliação. O que não separa ninguém continua só para olhar e não parece botão.
+- **Os cartões passam a ser só desses alunos,** com uma linha dizendo quem são e quantos ("Só o 6A, 4 alunos."). Tocar de novo ou "Ver todos" traz todos.
+- **Na hora e de graça,** com o que já está na página. O número da peça e os cartões são sempre os mesmos.
+- **O voltar do celular volta de página,** sem passar por cada toque.
+- **O robô faz o mesmo** com "só os do 6A", "só quem caiu" e "volta todo mundo".
+
 ## BN-DEC-226 - Uma chave escolhe quem entende o robô: "Grátis + IA" ou "Só IA"
 
 **Responsável, 02/01/2027:** "colocamos uma chave para alternar entre grátis + IA ou só IA, até conseguirmos treinar as grátis para não dar

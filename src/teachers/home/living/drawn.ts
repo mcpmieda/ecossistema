@@ -3,6 +3,7 @@ import { isMissing, markOf, pointsText, type SchoolClass, type Student } from '.
 import { subjectName } from '../../subjects';
 import { many, termsOf, WORDS, type Period } from '../measures';
 import { MANY_ABSENCES, passingShare, sumOf, type Level } from '../standing';
+import type { Choice } from './pieces';
 
 /*
  * An answer that has no page of its own is drawn from what was counted for it: everybody that was looked at, and
@@ -47,6 +48,8 @@ export type OfClasses = {
     value?: number;
     share: number | null;
     people: readonly Seen[];
+    /** Everybody in it. */
+    all: readonly Seen[];
   }[];
 };
 /** What an answer is drawn from, and the request it is of with its classes and its period said: whoever comes back
@@ -80,6 +83,8 @@ export type Person = {
   lines: Line[];
   /** What else is worth knowing of them now. */
   notes: string[];
+  /** In a list in its order, which one they are. */
+  place?: number;
 };
 /** By class or, of a list in its order, all together. Of a question about classes, with what each one has. */
 export type Block = {
@@ -174,7 +179,10 @@ function levelOf({ group, student }: Seen, { of }: MeasureV1, period: Period): L
   return sum.below ? 'below' : 'passing';
 }
 /** The same person in two subjects of the teacher is one. */
-function peopleIn(seen: readonly Seen[], { measure, period }: Counted): Person[] {
+function peopleIn(
+  seen: readonly Seen[],
+  { measure, period }: Pick<Counted, 'measure' | 'period'>,
+): Person[] {
   const people = new Map<string, Person>();
   for (const one of seen) {
     const { group, student, value } = one;
@@ -245,7 +253,9 @@ function ofStudents(counted: Counted): Drawn {
     line: line || `${all} alunos, ${classes} turmas`,
     big: isRanked ? (people[0]?.lines[0]?.value ?? '') : String(fits),
     fits,
-    blocks: isRanked ? [{ label: '', people }] : inClass,
+    blocks: isRanked
+      ? [{ label: '', people: people.map((one, at) => ({ ...one, place: at + 1 })) }]
+      : inClass,
     isRanked,
     front: null,
     tone,
@@ -256,7 +266,8 @@ const FIRST = 3;
 /** And when it is the only one. */
 const OF_ONE = 8;
 /** The classes side by side, each with who to look at first in it. */
-function ofClasses({ title, line, measure, period, rows }: OfClasses): Drawn {
+function ofClasses(draws: OfClasses): Drawn {
+  const { title, line, period, rows } = draws;
   const [{ group: front }] = rows as [OfClasses['rows'][number]];
   const isOne = rows.length === 1;
   return {
@@ -266,7 +277,9 @@ function ofClasses({ title, line, measure, period, rows }: OfClasses): Drawn {
     fits: 0,
     blocks: rows.map(({ group, text, share, people }) => ({
       // The page is of it already.
-      ...(isOne ? { label: '', title: WORDS[measure.of].most } : { label: group.label, text }),
+      ...(isOne
+        ? { label: '', title: WORDS[draws.measure.of].most }
+        : { label: group.label, text }),
       figure:
         share === null
           ? undefined
@@ -275,15 +288,7 @@ function ofClasses({ title, line, measure, period, rows }: OfClasses): Drawn {
               share: share / 100,
               least: passingShare(termsOf(group, period)[0]!) / 100,
             },
-      people: peopleIn(people.slice(0, isOne ? OF_ONE : FIRST), {
-        title,
-        line,
-        measure,
-        first: 'most',
-        period,
-        seen: people,
-        isRanked: false,
-      }),
+      people: peopleIn(people.slice(0, isOne ? OF_ONE : FIRST), draws),
     })),
     isRanked: false,
     front,
@@ -297,3 +302,22 @@ export function headlineOf(draws: Draws): string {
 }
 export const drawn = (draws: Exclude<Draws, { kind: 'student' }>): Drawn =>
   draws.kind === 'students' ? ofStudents(draws.counted) : ofClasses(draws);
+/** Only some of whoever the answer is of, as they are in it. Of classes, also who was not among the first. */
+export function onlyOf(
+  draws: Exclude<Draws, { kind: 'student' }>,
+  { blocks }: Drawn,
+  { who, group: of }: Choice,
+): Block[] {
+  const some = new Set(who);
+  const all =
+    draws.kind === 'students'
+      ? blocks
+      : draws.rows.flatMap(({ group, all: everyone }, at) => {
+          if (of && of !== group.id) return [];
+          const own = blocks[at]!;
+          return { ...own, title: own.title && '', people: peopleIn(everyone, draws) };
+        });
+  return all
+    .map((block) => ({ ...block, people: block.people.filter(({ id }) => some.has(id)) }))
+    .filter(({ people }) => people.length);
+}
