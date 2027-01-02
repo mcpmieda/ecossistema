@@ -148,7 +148,7 @@ describe('what the robot writes for a lesson', () => {
       'I atividade do I trimestre',
     ]);
     await touch(0);
-    expect(asked).toEqual([
+    expect(asked).toMatchObject([
       {
         text: 'faz uma prova de crase, quatro questões',
         isSpoken: false,
@@ -169,6 +169,47 @@ describe('what the robot writes for a lesson', () => {
     await vi.waitFor(() => expect(answer().cards![0]!.label).toBe('III atividade do I trimestre'));
     await touch(0);
     expect(title()).toBe(`III ATIVIDADE ${ENDS}`);
+  });
+  it('takes one of the two by its place, and asks Claude when it is no answer of those', async () => {
+    const { ask, title } = robot();
+    await ask('faz uma atividade de crase, quatro questões');
+    await ask('a opção dois');
+    expect(title()).toBe(`AVALIAÇÃO ${ENDS}`);
+    const first = 'faz uma atividade sobre festas, quatro questões';
+    const reply = 'não gostei muito, queria alguma coisa com a cara de junho';
+    await ask(first);
+    await ask(reply);
+    const said = `Qual é o título? Opções na tela: 1) I ATIVIDADE ${ENDS}; 2) AVALIAÇÃO ${ENDS}.`;
+    expect(asked.at(-1)).toMatchObject({ text: reply, sheet: [] });
+    expect(asked.at(-1)!.before.at(-1)).toEqual({ asked: first, said });
+  });
+  it('writes in the sheet that is open, and changes its title, with nothing asked', async () => {
+    questions = 2;
+    const { ask, title, answer } = robot('folha');
+    await ask('faz a avaliação do trimestre, duas questões');
+    await ask('escreve aí a questão número 1');
+    expect(asked).toHaveLength(2);
+    expect(asked[1]!.sheet.length).toBeGreaterThan(1);
+    expect(asked[1]!.before).toMatchObject([
+      { asked: 'faz a avaliação do trimestre, duas questões', said: 'Confira as contas.' },
+    ]);
+    await ask('o título é Treino de maio, não é esse aí');
+    expect([title(), asked.length]).toEqual(['Treino de maio', 2]);
+    expect(answer().line).toBe('O título agora é “Treino de maio”.');
+  });
+  it('takes back what was just written, and never empties the sheet for it', async () => {
+    questions = 2;
+    const { ask, title, answer, lesson } = robot('folha');
+    await ask('faz a avaliação do trimestre, duas questões');
+    await ask('o título é Treino de maio');
+    await ask('apaga isso');
+    expect(title()).toBe(`AVALIAÇÃO ${ENDS}`);
+    await ask('faz uma prova chamada Errada, duas questões');
+    expect(title()).toBe('Errada');
+    await ask('apaga isso aí');
+    expect(answer().line).toBe('Tirei a folha que acabei de fazer.');
+    expect(title()).toBe(`AVALIAÇÃO ${ENDS}`);
+    expect(lesson().sheet.length).toBeGreaterThan(1);
   });
   it('asks for the number when it cannot be counted, and never guesses it', async () => {
     NUVEM.now.isAway = true;
@@ -252,7 +293,7 @@ describe('what the robot writes for a lesson', () => {
     expect(answer().line).toBe('Qual é o título?');
     await vi.waitFor(() => expect(answer().cards![0]!.label).toMatch(/atividade/u));
     await ask('I atividade do primeiro trimestre');
-    expect(asked).toEqual([{ text, isSpoken: false, about: group.id, sheet: [] }]);
+    expect(asked).toMatchObject([{ text, isSpoken: false, about: group.id, sheet: [] }]);
     expect(title()).toBe(`I ATIVIDADE ${ENDS}`);
   });
   it('has no title to ask for of a plan or a text', async () => {

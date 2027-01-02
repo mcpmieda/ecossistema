@@ -286,10 +286,10 @@ export function dress(
     const box = around(one.paragraph, 'txbxContent');
     boxes.set(box, [...(boxes.get(box) ?? []), one]);
   }
-  const fits = [...boxes.values()].map((some) =>
-    dressWords(some, asked, words === undefined, sizes),
+  const fits = new Set(
+    [...boxes.values()].map((some) => dressWords(some, asked, words === undefined, sizes)),
   );
-  return (['none', 'some'] as const).find((one) => fits.includes(one)) ?? 'all';
+  return (['none', 'some'] as const).find((one) => fits.has(one)) ?? 'all';
 }
 
 /** The ways a list is marked, by the names Word gives them. */

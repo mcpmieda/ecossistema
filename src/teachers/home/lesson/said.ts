@@ -68,6 +68,16 @@ export function lessonIn(text: string, isInCloud = false): 'sheet' | 'doubt' | n
   if (what.startsWith('trabalh') || WORTH.test(said)) return null;
   return OF_ITSELF.test(what) || isOf ? 'sheet' : null;
 }
+/** Questions, which with a sheet open go in it: "escreve aí a questão número 1". */
+export function isForSheet(text: string): boolean {
+  const what = ORDER.exec(wordsOf(text))?.groups?.what ?? '';
+  return /^(?:quest|pergunt|exerc)/u.test(what);
+}
+/** "Apaga isso": what was just written, and not all that there is. */
+export const isToForget = (said: string): boolean =>
+  /^(?:apag|tir|exclu|delet|remov|cancel)[a-z]* (?:tudo )?(?:isso|isto|aquilo|o que (?:voce )?(?:fez|criou|escreveu|colocou|botou))(?: (?:ai|dai|tudo|logo))*$/u.test(
+    plainV1(said),
+  );
 /** What is done on the page by itself, for nothing. */
 const KEY = /\b(?:esconde|tira|oculta|mostra|mostre|cade)\b.*\b(?:gabarito|respostas)\b/u;
 export function keyIn(text: string): 'show' | 'hide' | null {

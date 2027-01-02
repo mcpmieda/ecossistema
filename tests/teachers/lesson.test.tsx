@@ -216,7 +216,7 @@ describe('the sheet', () => {
     const { lesson, ask, unmount } = open();
     const came = ask('uma prova de fração', NEW);
     expect(asked).toEqual([
-      { text: 'uma prova de fração', isSpoken: false, about: group.id, sheet: [] },
+      { text: 'uma prova de fração', isSpoken: false, about: group.id, sheet: [], before: [] },
     ]);
     await tell(TITLE);
     expect(textsOf(lesson().sheet)).toEqual(['Frações']);

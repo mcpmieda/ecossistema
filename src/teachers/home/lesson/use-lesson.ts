@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   withChangeV1,
+  type LessonAskV1,
   type LessonKindV1,
   type LessonPieceV1,
   type LessonSheetV1,
@@ -77,9 +78,11 @@ export type Wrote = {
 /** Whose a new one is, and where it goes. */
 export type Asked = Pick<Sheet, 'about' | 'term' | 'room' | 'into'>;
 /** A new one, or a change in what is there. The title is as it is to be, whatever Claude would call it. */
-export type Ask = { isSpoken: boolean; title?: string | null } & (
-  { isNew: false } | { isNew: true; its: Asked }
-);
+export type Ask = {
+  isSpoken: boolean;
+  title?: string | null;
+  before?: LessonAskV1['before'];
+} & ({ isNew: false } | { isNew: true; its: Asked });
 type Blank = Asked & { text: string; of: LessonKindV1 };
 /** The sheet the robot writes for a lesson, and what the teacher does to it. It stays on this device until they close
  * it. */
@@ -213,7 +216,10 @@ export function useLesson() {
     now: () => ({ ...latest.current, filed: filed.current.get(latest.current.id) ?? null }),
     /** Asks for a new one, for the class `about`, or for a change in what is there. Another request takes the place of
      * the one that was being written. */
-    async ask(text: string, { isSpoken, title = null, ...how }: Ask): Promise<Wrote> {
+    async ask(
+      text: string,
+      { isSpoken, title = null, before: earlier = [], ...how }: Ask,
+    ): Promise<Wrote> {
       const { isNew } = how;
       const was = waiting.current ?? latest.current;
       leave();
@@ -231,7 +237,7 @@ export function useLesson() {
       setIsWriting(true);
       let line = '';
       const end = await writeLesson(
-        { text, isSpoken, about: start.about, sheet: start.sheet },
+        { text, isSpoken, about: start.about, sheet: start.sheet, before: earlier },
         (event) => {
           if (call.current !== own) return;
           if (event.do === 'say') {

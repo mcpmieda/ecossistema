@@ -45,7 +45,7 @@ function pieceFor(text: string, shown: readonly PieceId[]): PieceId | undefined 
 }
 const LEAD = 'lead';
 const ENDED = /[.!?…:]$/u;
-const LISTED = /(^|\n)\s*(?:[-•*]|\d+[.)])\s+/gu;
+const LISTED = /^(?:[-•*]|\d{1,3}[.)])\s/u;
 /** The sentences, each where it is of. `shown` are the students and the pieces that are there. */
 export function guideOf(
   line: string,
@@ -67,8 +67,13 @@ export function guideOf(
     return piece && texts.size ? piece : LEAD;
   };
   const parts = line
-    .replace(LISTED, '$1')
-    .split(/(?<=[.!?])\s+|\n+/u)
+    .split('\n')
+    .flatMap((one) =>
+      one
+        .trim()
+        .replace(LISTED, '')
+        .split(/(?<=[.!?])\s+/u),
+    )
     .flatMap((sentence) =>
       sentence.split(/;\s+/u).map((text, at) => [text.trim(), at > 0] as const),
     )

@@ -37,7 +37,7 @@ export function roomIn(box: Element): Room | null {
 /** How wide a letter is for its size, in the wide ones that an exam is written with. */
 function wideOf(letter: string): number {
   if (/\s/u.test(letter)) return 0.28;
-  if (/[\p{Lu}]/u.test(letter)) return 0.72;
+  if (/\p{Lu}/u.test(letter)) return 0.72;
   return 0.56;
 }
 /** How many lines a paragraph takes, and how large the largest letters in it are. */
