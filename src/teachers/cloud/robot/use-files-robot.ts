@@ -276,6 +276,7 @@ export function filesRobot(now: { readonly current: Files }): FilesHand {
       ];
       return inPieces(lines.filter(Boolean).join('\n')).slice(0, TOLD_MOST);
     },
+    thing: (n) => listed.things[n - 1] ?? null,
     notice: () => {
       const { open } = now.current;
       if (!open) return null;

@@ -21,8 +21,9 @@ function keep(key: string, pages: Promise<ArrayBuffer>): void {
   kept.set(key, pages);
   for (const old of [...kept.keys()].slice(0, -KEPT)) kept.delete(old);
 }
-async function drawLight(trail: CloudTrailV1, item: CloudItemV1, document: Paper) {
-  const file = canReadHere(item) ? await document.file() : await readContent(trail, 'file');
+async function drawLight(trail: CloudTrailV1, item: CloudItemV1, document: Paper | null) {
+  const file =
+    document && canReadHere(item) ? await document.file() : await readContent(trail, 'file');
   const { lightCopy } = await import('./robot/light');
   const copy = await lightCopy(file, CLOUD_PDF_BYTES_V1).catch(() => null);
   if (!copy) throw new CloudError('too-large');
@@ -31,7 +32,8 @@ async function drawLight(trail: CloudTrailV1, item: CloudItemV1, document: Paper
 export async function pagesOf(
   trail: CloudTrailV1,
   item: CloudItemV1,
-  document: Paper,
+  /** When it is open here. */
+  document: Paper | null,
   signal: AbortSignal,
 ): Promise<ArrayBuffer> {
   if (kindOf(item).shown !== 'office') return readContent(trail, 'file', signal);
