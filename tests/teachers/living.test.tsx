@@ -235,7 +235,7 @@ describe('the page of an answer', () => {
       card.getAttribute('data-who')!,
     );
   const seenOnly = () =>
-    document.querySelector('[data-state="in"] .la-only span')?.textContent ?? null;
+    document.querySelector('[data-state="in"] .la-only output')?.textContent ?? null;
   const BELOW: ActionV1<'students'> = {
     ...STUDENTS,
     of: 'missing',
@@ -346,13 +346,13 @@ describe('the page of an answer', () => {
       })),
     });
     const at = known();
-    const action = {
+    const action: ActionV1<'students'> = {
       ...STUDENTS,
       of: 'sum',
       where: [],
       top: 200,
       when: '2',
-    } as const;
+    };
     await open(action);
     render(<LivingPage known={at} onOpen={() => undefined} />);
     const all = shownNow();

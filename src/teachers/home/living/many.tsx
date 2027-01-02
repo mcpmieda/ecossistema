@@ -218,10 +218,10 @@ function Under({
     if (moved) scrollBy({ top: moved, behavior: 'instant' });
   }, [only?.key]);
   const line = only ? (
-    <p className="la-only" role="status">
-      <span>
+    <div className="la-only">
+      <output>
         <Said text={onlyText(only.choice)} />
-      </span>
+      </output>
       <button
         type="button"
         onClick={({ currentTarget }) => {
@@ -235,7 +235,7 @@ function Under({
       >
         Ver todos
       </button>
-    </p>
+    </div>
   ) : null;
   // A few are one list, whatever their classes.
   const lists = isLine ? [{ label: '', people: blocks.flatMap(({ people }) => people) }] : blocks;
