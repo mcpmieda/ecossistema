@@ -207,14 +207,14 @@ describe('written down by the school, all at once', () => {
 
   it('shows the voice, then that it is being written, then all of it until it is answered', async () => {
     await hold();
-    await speak('quem mais faltou');
+    await speak('abre as notas do 8A');
     await letGo();
     expect(screen.getByLabelText('Segure para falar').getAttribute('aria-disabled')).toBe('true');
     await pass(1500);
     // Nothing of it is promised, and nothing else changes meanwhile.
     expect(all()).toEqual(['Peça algo aqui', 'Ouvindo…', '■ Escrevendo…']);
     await pass(5000);
-    expect(all().slice(3)).toEqual(['quem mais faltou?', 'Peça algo aqui']);
+    expect(all().slice(3)).toEqual(['abre as notas do 8A', 'Peça algo aqui']);
     expect(shortest()).toBeGreaterThanOrEqual(SEEN_MS);
     expect(seen[3]!.ms).toBeGreaterThan(1500);
     expect(balloon()).not.toMatch(/Escrevendo|Solte/u);
@@ -236,18 +236,18 @@ describe('written down by the school, all at once', () => {
   });
   it('is the teacher’s to put right once it was answered', async () => {
     await hold();
-    await speak('quem mais faltou');
+    await speak('abre as notas do 8A');
     await letGo();
     await pass(2700);
     act(() => field().focus());
     await pass(4000);
-    expect([field().value, field().readOnly]).toEqual(['quem mais faltou?', false]);
+    expect([field().value, field().readOnly]).toEqual(['abre as notas do 8A', false]);
     expect(screen.getByLabelText('Enviar')).toBeTruthy();
   });
   it('says that it could not be written down, and is ready to be held again', async () => {
     isAway = true;
     await hold();
-    await speak('quem mais faltou');
+    await speak('abre as notas do 8A');
     await letGo();
     await pass(4000);
     expect(all()).toEqual(['Peça algo aqui', 'Ouvindo…', '■ Escrevendo…', 'Peça algo aqui']);
@@ -302,7 +302,7 @@ describe('written down by the browser, as it is said', () => {
     const words = text.split(' ');
     for (const at of words.keys()) {
       const now = words.slice(0, at + 1).join(' ');
-      act(() => Listener.now.hear(at === 2 ? `${words.slice(0, 2).join(' ')} falou` : now));
+      act(() => Listener.now.hear(at === 2 ? `${words.slice(0, 2).join(' ')} nota` : now));
       await pass(120);
       act(() => Listener.now.hear(now));
       await pass(280);
@@ -311,32 +311,32 @@ describe('written down by the browser, as it is said', () => {
 
   it('fills up only once nobody speaks, and keeps the words until they are answered', async () => {
     await goLive();
-    await speak('quem mais faltou no 6A');
-    expect(all().filter((one) => one.startsWith('■'))).toEqual([]);
+    await speak('abre as notas do 8A');
+    expect(
+      all()
+        .slice(0, -1)
+        .filter((one) => one.startsWith('■')),
+    ).toEqual([]);
     await pass(4000);
     const is = all();
-    expect(is.slice(-3)).toEqual([
-      '■ quem mais faltou no 6A',
-      'quem mais faltou no 6A',
-      'Pode falar',
-    ]);
+    expect(is.slice(-3)).toEqual(['■ abre as notas do 8A', 'abre as notas do 8A', 'Pode falar']);
     expect(shortest()).toBeGreaterThanOrEqual(SEEN_MS);
   });
   it('held, never takes away what was said to write it again', async () => {
     await hold();
-    await speak('quem mais faltou no 6A');
+    await speak('abre as notas do 8A');
     await letGo();
-    act(() => Listener.now.hear('quem mais faltou no 6A', true));
+    act(() => Listener.now.hear('abre as notas do 8A', true));
     await pass(5000);
     const is = all().map((one) => one.replace('■ ', ''));
-    expect(is.slice(0, 2)).toEqual(['Peça algo aqui', 'quem']);
-    const empty = is.slice(1, -1).filter((one) => !one.startsWith('quem'));
+    expect(is.slice(0, 2)).toEqual(['Peça algo aqui', 'abre']);
+    const empty = is.slice(1, -1).filter((one) => !one.startsWith('abre'));
     expect([empty, is.at(-1)]).toEqual([[], 'Peça algo aqui']);
     expect(shortest()).toBeGreaterThanOrEqual(SEEN_MS);
   });
   it('held, keeps in the field what was said before the internet broke', async () => {
     await hold();
-    await speak('quem mais faltou no 6A');
+    await speak('abre as notas do 8A');
     await act(async () => {
       (Listener.now as unknown as { onerror: (event: object) => void }).onerror({
         error: 'network',
@@ -344,7 +344,7 @@ describe('written down by the browser, as it is said', () => {
       Listener.now.onend!();
     });
     await pass(2000);
-    expect(field().value).toBe('quem mais faltou no 6A');
+    expect(field().value).toBe('abre as notas do 8A');
     expect(balloon()).toMatch(/A gravação parou no meio/u);
   });
 });

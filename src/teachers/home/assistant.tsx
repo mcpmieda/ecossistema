@@ -84,6 +84,8 @@ import { isListening, LiveCorner, LiveEnd } from './live/live-field';
 import { recordedEars } from './live/recorded-ears';
 import { takenOf, type LiveRead } from './live/take';
 import { useLive, type Live } from './live/use-live';
+import type { SpokenLook } from './spoken';
+import { hintOf, isSpoken, lookOn, useLastWords, Wave } from './spoken-field';
 import { expectedWords } from './expected';
 import { thingIn } from './page-things';
 import { aimAt, hear, isPage, listener, NAMED, unsureOf, type Aim, type Hearing } from './hearing';
@@ -171,8 +173,6 @@ import {
   type Unheard,
   type Voice,
 } from './voice';
-import type { SpokenLook } from './spoken';
-import { hintOf, isSpoken, lookOn, useLastWords, Wave } from './spoken-field';
 import './assistant.css';
 import { setOf } from './wordings';
 
@@ -3866,6 +3866,7 @@ export function AssistantBar({
                     setText(event.target.value);
                     // Who writes is not going to speak.
                     voice.rest();
+                    voice.leave();
                   }}
                   onKeyDown={onKey}
                 />
