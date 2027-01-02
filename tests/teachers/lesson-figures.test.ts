@@ -25,6 +25,15 @@ const drawn = vi.hoisted(() => ({ bytes: null as Uint8Array<ArrayBuffer> | null 
 vi.mock('../../src/teachers/cloud/robot/light', () => ({
   openPicture: async () => drawn.bytes && { draw: async () => drawn.bytes, close: () => undefined },
 }));
+/** The browser of the test has no pen: what it would have drawn is the same each time. */
+const pen = vi.hoisted(() => ({ drew: [] as unknown[] }));
+vi.mock('../../src/teachers/home/lesson/drawing', () => ({
+  drawnOn: (canvas: HTMLCanvasElement, made: unknown) => {
+    pen.drew.push(made);
+    canvas.toDataURL = () =>
+      `data:image/jpeg;base64,${Buffer.from(jpeg(1600, 800)).toString('base64')}`;
+  },
+}));
 vi.stubGlobal('Blob', NodeBlob);
 openSchool(invented());
 
@@ -177,6 +186,15 @@ describe('the robot', () => {
     expect(pieceOf(now, 4)).toMatchObject({ source: { page, isHidden: true } });
     expect(toldLesson(now, true)[0]).toContain('fonte aula.example/rio, escondida');
   });
+  it('knows which are its own drawings, to change them', () => {
+    const made = { is: 'drawing', w: 1000, h: 500, shapes: [] } as const;
+    const sheet = SHEET.map((one) =>
+      one.id === 4 ? { id: 4, piece: figure({ at: 'in', made }) } : one,
+    );
+    expect(toldLesson(sheet, true)[0]).toContain('dentro da questão 1: desenho seu, 8 cm');
+    // With another picture in its place it is a drawing no more.
+    expect(repicturedV1(figure({ made }), figure()).made).toBeUndefined();
+  });
   it('puts the same one in another question, also in one that it just put', () => {
     const is = 'figure';
     const again = after({ is, after: 5, figure: { same: 4, at: 'after', wide: 5 } });
@@ -323,6 +341,25 @@ describe('the pictures', () => {
     const again = await figuresOf(own, async () => made!.body.arrayBuffer());
     expect(again.get(mark)).toEqual(jpeg(800, 400));
     expect(body.byteLength).toBeGreaterThan(0);
+  });
+  it('that were drawn here are drawn here again, with nothing brought', async () => {
+    const { figureMade, figuresOf } = await open();
+    const made = { is: 'drawing', w: 1000, h: 500, shapes: [] } as const;
+    const figure = await figureMade(made, 'Um cubo');
+    expect(figure).toMatchObject({ made, alt: 'Um cubo', tall: 0.5 });
+    // As the page is opened anew, on a device that kept nothing.
+    vi.resetModules();
+    const again = await open();
+    pen.drew = [];
+    const bring = vi.fn(async () => null);
+    const sheet = [...SHEET.slice(0, 3), { id: 4, piece: figure }];
+    const found = await again.figuresOf(sheet, bring);
+    expect([found.get(figure.mark), pen.drew, bring.mock.calls]).toEqual([
+      jpeg(1600, 800),
+      [made],
+      [],
+    ]);
+    expect(figuresOf).not.toBe(again.figuresOf);
   });
   it('are called by the name of the file only when it says something', async () => {
     const { altOf } = await open();

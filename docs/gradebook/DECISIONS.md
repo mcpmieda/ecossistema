@@ -4990,4 +4990,7 @@ interessante." "Inclua gráficos, mapas. Tirinhas podem ser pesquisadas na inter
 - **A da internet vem de toda ela,** com o filtro de conteúdo adulto sempre no máximo. Aparecem seis, o professor toca na que quer, e nada entra sozinho.
 - **Embaixo dela, de onde veio,** "bem pequena, tipo 5": "acho até legal para o aluno ir na fonte ver". O professor pode esconder na folha dele.
 - **Nome de aluno não vai à busca,** e há um teto por dia e por mês, dentro do que é grátis.
-- **Falta:** o desenho feito pelo Claude, e os gráficos e mapas.
+- **O Claude desenha sem escrever código:** ele descreve o desenho numa lista fechada de formas (linha, curva, polígono, retângulo, círculo, arco e texto), o
+  servidor confere cada uma, e quem desenha é a página. "Aumenta o triângulo", "muda a cor", "escreve base embaixo" mudam o desenho que está lá.
+- **Ele diz quando é melhor com foto** (pessoa, lugar, obra, mapa de verdade), e já procura.
+- **Falta:** os gráficos e mapas.

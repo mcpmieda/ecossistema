@@ -19,6 +19,7 @@ import type {
   LessonPieceV1,
   LessonSheetV1,
 } from '../../shared/teachers/lesson-sheet-v1';
+import type { DrawAskV1, DrawnV1 } from '../../shared/teachers/drawing-v1';
 import type { FiguresFoundV1 } from '../../shared/teachers/figures-v1';
 import { change } from '../../src/teachers/cloud/cloud-server';
 import { readWords } from '../../src/teachers/cloud/robot/words';
@@ -38,6 +39,12 @@ vi.mock('../../src/teachers/cloud/cloud-server', async (original) =>
 /** The browser of the test draws no picture. */
 vi.mock('../../src/teachers/cloud/robot/light', () => ({
   openPicture: async () => ({ draw: async () => jpeg(800, 400), close: () => undefined }),
+}));
+vi.mock('../../src/teachers/home/lesson/drawing', () => ({
+  drawnOn: (canvas: HTMLCanvasElement) => {
+    canvas.toDataURL = () =>
+      `data:image/jpeg;base64,${Buffer.from(jpeg(1600, 800)).toString('base64')}`;
+  },
 }));
 // The one of the test's page does not open what is packed, as a browser's does.
 vi.stubGlobal('Blob', NodeBlob);
@@ -72,6 +79,9 @@ const blankBytes = new Uint8Array(readFileSync('src/teachers/cloud/assets/novo.d
 /** The figures that the internet has of something, and what was asked of it. */
 let figures: FiguresFoundV1 = { state: 'off' };
 let looked: string[] = [];
+/** What Claude draws, and what was asked of it. */
+let drawn: DrawnV1 = { state: 'away' };
+let drew: DrawAskV1[] = [];
 const web = (address: string, body: string) => {
   looked.push(body === 'undefined' ? new URL(address, 'https://a.example').search : body);
   return body === 'undefined' ? new Response('x') : Response.json(figures);
@@ -82,13 +92,17 @@ let tell: (...events: (LessonEventV1 | 'close' | 'fail')[]) => Promise<void>;
 beforeEach(() => {
   localStorage.clear();
   asked = [];
-  [figures, looked] = [{ state: 'off' }, []];
+  [figures, looked, drawn, drew] = [{ state: 'off' }, [], { state: 'away' }, []];
   SCHOOL.figures = false;
   NUVEM.clear();
   // Only what is of the Nuvem goes there.
   hasCloud(false);
   vi.stubGlobal('fetch', async (address: string, { body, signal }: RequestInit = {}) => {
     if (address.includes('/teachers-figures')) return web(address, String(body));
+    if (address.includes('desenho=1')) {
+      drew.push(JSON.parse(String(body)) as DrawAskV1);
+      return Response.json(drawn);
+    }
     if (!address.includes('folha=1'))
       return address.includes('novo')
         ? new Response(blankBytes)
@@ -464,6 +478,38 @@ describe('the page of the sheet', () => {
     expect(screen.queryByRole('link', { name: /aula/u })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Mostrar de onde veio' }));
     expect(screen.getByRole('link', { name: /aula/u })).toBeTruthy();
+  });
+  it('has a drawing of Claude in it, which is changed in its place', async () => {
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:figura' }));
+    SCHOOL.figures = true;
+    const user = await opened();
+    const wish = (text: string, label = 'O que a figura mostra?') =>
+      user.type(screen.getByRole('textbox', { name: label }), text);
+    await user.click(screen.getByRole('button', { name: 'Pôr figura na questão 2' }));
+    await screen.findByText('Na questão 2');
+    await wish('um cubo');
+    await user.click(screen.getByRole('button', { name: 'Desenhar' }));
+    expect(await screen.findByText('Não consegui desenhar agora. Tente de novo.')).toBeTruthy();
+    drawn = { state: 'photo', find: 'cubo mágico', line: 'É melhor com uma foto.', cost: 1 };
+    await user.click(screen.getByRole('button', { name: 'Desenhar' }));
+    // It says why, and looks for it.
+    expect(await screen.findByText('É melhor com uma foto.')).toBeTruthy();
+    await vi.waitFor(() => expect(looked).toEqual(['{"text":"cubo mágico"}']));
+    const drawing = { w: 1000, h: 500, shapes: [] };
+    drawn = { state: 'drawn', drawing, alt: 'Um cubo', line: 'Confira as arestas.', cost: 1 };
+    await user.click(screen.getByRole('button', { name: 'Desenhar' }));
+    expect(await screen.findByRole('img', { name: 'Um cubo', hidden: true })).toBeTruthy();
+    expect(onTell).toHaveBeenLastCalledWith('Confira as arestas.');
+    expect(drew.at(-1)).toMatchObject({ text: 'cubo mágico', beside: 'Dois?', drawing: null });
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(screen.getByRole('button', { name: 'Mudar o desenho' }));
+    await screen.findByText('Mudar o desenho');
+    expect(screen.queryByRole('button', { name: 'Procurar na internet' })).toBeNull();
+    drawn = { ...drawn, alt: 'Um cubo maior' };
+    await wish('aumenta{Enter}', 'O que mudar no desenho');
+    expect(await screen.findByRole('img', { name: 'Um cubo maior', hidden: true })).toBeTruthy();
+    expect(drew.at(-1)).toMatchObject({ text: 'aumenta', drawing });
+    expect(screen.getAllByRole('img', { hidden: true })).toHaveLength(1);
   });
   it('chooses among the ones that came, and wants nothing once it is closed', async () => {
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:figura' }));

@@ -413,6 +413,15 @@ describe('a sheet that is changed', () => {
     expect([sheet.length, end]).toMatchObject([3, { isWhole: true }]);
     back = [lines(figure('pizza', { depois: 3 }))];
     expect(finds((await ask({ sheet: SHEET })).events)).toEqual([['pizza', SHEET[2]!.id, 'in']]);
+    // What is drawn is as it was described, and one that says nothing is asked for again.
+    back = [lines({ t: 'figura', desenho: 'um cubo' }, { t: 'figura' }), lines(figure('cubo'))];
+    const drawn = (await ask({ sheet: SHEET })).events.flatMap((one) =>
+      one.do === 'find' ? [[one.text, one.isDrawn]] : [],
+    );
+    expect(drawn).toEqual([
+      ['um cubo', true],
+      ['cubo', false],
+    ]);
   });
   it('asks again for what is of no piece', async () => {
     back = [lines({ t: 'fora', n: 8 }), lines({ t: 'fora', n: 5 })];
