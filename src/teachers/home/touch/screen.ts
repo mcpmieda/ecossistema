@@ -97,7 +97,8 @@ export function readNow(): string {
   while (walker.nextNode()) {
     const { data, parentElement: parent } = walker.currentNode as Text;
     const line = parent?.closest(LINES);
-    if (!line || !tidy(data) || parent!.closest(`${NOT_ITS}, ${TOLD_APART}, script, style`)) continue;
+    if (!line || !tidy(data) || parent!.closest(`${NOT_ITS}, ${TOLD_APART}, script, style`))
+      continue;
     if (!parent!.getClientRects().length) continue;
     lines.set(line, [...(lines.get(line) ?? []), tidy(data)]);
   }

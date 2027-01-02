@@ -88,7 +88,7 @@ export const assistantRequestSchemaV1 = z
           .object({
             asked: text(2000),
             // One that is not as it was any more is not worth the whole request: the page may be from before.
-            did: actionSchemaV1.nullable().catch(null),
+            did: z.union([actionSchemaV1, z.unknown().transform(() => null)]),
             said: text(2000),
             ways: z.array(text(500)).max(12).optional(),
           })

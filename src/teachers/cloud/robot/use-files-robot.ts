@@ -104,6 +104,38 @@ let doing: { signal: AbortSignal | null; later: Queued[]; read: string[]; past?:
   later: [],
   read: [],
 };
+/** What is written in one of the list, or why not, by its name. */
+async function wordsOfOne(
+  { item, from }: Thing,
+  room: number,
+  signal?: AbortSignal,
+): Promise<CloudReadV1> {
+  if (item.kind !== 'file') throw new NotReadable(`${item.name} é uma pasta. Diga qual arquivo`);
+  try {
+    return await readWords(item, () => readContent(under(from, item.id), 'file', signal), room);
+  } catch (cause) {
+    if (cause instanceof NotReadable) throw new NotReadable(`${item.name}: ${cause.message}`);
+    throw cause;
+  }
+}
+/** What was asked along with a reading waits for what Claude changes because of it. */
+function queued(steps: readonly FilesOrderV1[]): Queued[] {
+  const orders = inTurn(steps);
+  const isOnly = orders.filter((order) => order.do === 'write').length === 1;
+  const reads = orders.findIndex((order) => order.do === 'read');
+  const all = orders.map((order) => ({ order, seen: listed, isOnly }));
+  if (reads < 0) {
+    const after = doing.read.length ? doing.read : undefined;
+    return [...all.map((one) => ({ ...one, after })), ...doing.later.splice(0)];
+  }
+  doing.later.push(...all.slice(reads).filter(({ order }) => order.do !== 'read'));
+  return all.filter(({ order }, at) => at < reads || order.do === 'read');
+}
+/** Goes back on the last thing that was done; null when there is nothing since then. */
+async function goBack(since: number): Promise<Undone | null> {
+  const last = lastPast();
+  return last && last.at >= since ? undoPast(last.id) : null;
+}
 /** The robot's hand on the files: what Claude says to do or, of what is simple, what the page understands by itself. It is
  * done by the same requests as a press. */
 export function filesRobot(now: { readonly current: Files }): FilesHand {
@@ -150,20 +182,6 @@ export function filesRobot(now: { readonly current: Files }): FilesHand {
     return [{ name: item.name, isCells: isCells(item), ...fitting(lines, CLOUD_TEXT_V1) }];
   }
 
-  /** What is written in one of the list, or why not, by its name. */
-  async function wordsOfOne(
-    { item, from }: Thing,
-    room: number,
-    signal?: AbortSignal,
-  ): Promise<CloudReadV1> {
-    if (item.kind !== 'file') throw new NotReadable(`${item.name} é uma pasta. Diga qual arquivo`);
-    try {
-      return await readWords(item, () => readContent(under(from, item.id), 'file', signal), room);
-    } catch (cause) {
-      if (cause instanceof NotReadable) throw new NotReadable(`${item.name}: ${cause.message}`);
-      throw cause;
-    }
-  }
   async function wordsOfAll(some: readonly Thing[], signal?: AbortSignal): Promise<CloudReadV1[]> {
     const room = Math.floor(CLOUD_TEXT_V1 / Math.max(1, some.length));
     const id = now.current.open?.item.id;
@@ -371,19 +389,6 @@ export function filesRobot(now: { readonly current: Files }): FilesHand {
       }
     });
   }
-  /** What was asked along with a reading waits for what Claude changes because of it. */
-  function queued(steps: readonly FilesOrderV1[]): Queued[] {
-    const orders = inTurn(steps);
-    const isOnly = orders.filter((order) => order.do === 'write').length === 1;
-    const reads = orders.findIndex((order) => order.do === 'read');
-    const all = orders.map((order) => ({ order, seen: listed, isOnly }));
-    if (reads < 0) {
-      const after = doing.read.length ? doing.read : undefined;
-      return [...all.map((one) => ({ ...one, after })), ...doing.later.splice(0)];
-    }
-    doing.later.push(...all.slice(reads).filter(({ order }) => order.do !== 'read'));
-    return all.filter(({ order }, at) => at < reads || order.do === 'read');
-  }
   async function runs(queue: Queued[], how: How, find: About['find'] = null) {
     const plan = { queue, by: 'claude', cost: 0, past: doing.past } as const;
     const came = await holding(() => runSteps(plan, toolsFor(how, find)));
@@ -399,11 +404,6 @@ export function filesRobot(now: { readonly current: Files }): FilesHand {
     const { things } = await findIn(words);
     found = { things, at: Date.now() };
     return things.length;
-  }
-  /** Goes back on the last thing that was done; null when there is nothing since then. */
-  async function goBack(since: number): Promise<Undone | null> {
-    const last = lastPast();
-    return last && last.at >= since ? undoPast(last.id) : null;
   }
   const hand: FilesHand = {
     ask: take,
@@ -434,7 +434,7 @@ export function filesRobot(now: { readonly current: Files }): FilesHand {
       const picked = chosen.flatMap((item) => numberOf(listed, item) || []);
       const lines = [
         page.trail && `Arquivos, na pasta aberta (${page.where.join(' › ')}):`,
-        ...own.map(line),
+        ...own.map((thing, at) => line(thing, at)),
         page.trail && !own.length && 'Nada nesta pasta.',
         more.length > 0 && 'Arquivos achados na Nuvem, em todas as pastas:',
         ...more.map((thing, at) => line(thing, own.length + at)),
