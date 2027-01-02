@@ -322,6 +322,48 @@ describe('one grade in several classes', () => {
     await vi.waitFor(() => expect(has('2', null)).toBe(22), 4000);
     expect([server.at(hers), server.at(other)]).toEqual([5, 4]);
   });
+  it('says so when nothing went in, whatever the reason', async () => {
+    shut.add('1').add('2');
+    open('hoje');
+    await say('coloca 3 para todas as minhas turmas nos jogos');
+    await touch('Sim, gravar');
+    await told(/^O 6A não entrou: O prazo já fechou\..*O 8A não entrou: O prazo já fechou\./u);
+    cleanup();
+    localStorage.clear();
+    shut.clear();
+    open('hoje');
+    await say('coloca 3 para todas as minhas turmas nos jogos');
+    await told(/Gravo\?/u);
+    for (const place of placesOf('1', '2')) server.write(place, 5, 'office');
+    await touch('Sim, gravar');
+    await told(/^O 6A não entrou: outra pessoa mudou.*O 8A não entrou: outra pessoa mudou/u);
+  });
+  it('goes back to what somebody else had put there, when the teacher chose theirs over it', async () => {
+    const [hers] = placesOf('2') as [string];
+    open('hoje');
+    await say('coloca 3 para todas as minhas turmas nos jogos');
+    await told(/Gravo\?/u);
+    server.write(hers, 5, 'office');
+    await touch('Sim, gravar');
+    await told(/^51 notas lançadas/u);
+    // The question takes no answer as it comes.
+    await act(async () => void (await new Promise((done) => setTimeout(done, 600))));
+    await touch('Usar a minha, 3,0');
+    await vi.waitFor(() => expect(server.at(hers)).toBe(3), 4000);
+    await say('desfaz');
+    await told(/^Desfiz: as 52 notas/u);
+    await vi.waitFor(() => expect([has('1', null), has('2', null)]).toEqual([28, 23]), 4000);
+    expect(server.at(hers)).toBe(5);
+  });
+  it('tells one grade as one', async () => {
+    for (const place of placesOf('1', '2').slice(1)) server.values.set(place, 4);
+    open('hoje');
+    await say('coloca 3 pra quem está sem nota nos jogos em todas as minhas turmas');
+    await touch('Sim, gravar');
+    await told(/^1 nota lançada em Jogos: no 6A\./u);
+    await say('desfaz');
+    await told(/^Desfiz: a nota de Jogos, do 6A, voltou ao que era\./u);
+  });
   it('is of the trimester that was told, and asks again in another', async () => {
     more['1']!.push({ ...activity('1', 'Jogos', 9), term: 2 });
     open('hoje');

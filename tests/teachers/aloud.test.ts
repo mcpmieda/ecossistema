@@ -373,6 +373,11 @@ describe('what is said of an answer', () => {
     const own = (text: string) => said(page({ says: { say: 'own', text, seal: 'selo' } }));
     expect(own('O Davi vai bem e faltou uma vez.')).toBe('O Davi vai bem e faltou uma vez.');
     expect(own('A turma pediu silêncio na aula.')).toBe('Está na tela.');
+    // Nor when it is of what is written on a page of its own.
+    const beside = (text: string) =>
+      said(page({ kind: 'rest', says: { say: 'own', text, seal: 'selo' } }));
+    expect(beside('Com 6 na prova o Davi passa.')).toBe('Com 6 na prova o Davi passa.');
+    expect(beside('Com 6 na prova o Davi já chega na média.')).toBe('Está na tela.');
     // It may not be said: only of how many it is.
     expect(toldSaid('O {7B:4} e a {7B:9} mudaram de turma; o {7B:4}, ontem.')).toEqual({
       say: 'students',

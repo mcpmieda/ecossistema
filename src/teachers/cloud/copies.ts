@@ -57,6 +57,12 @@ export async function hasStudent(item: CloudItemV1, at: CloudTrailV1): Promise<b
 /** Microsoft makes a copy after it answers, and does not say which one it is: it is looked for in the folder, more than
  * once. */
 const LOOKS_MS = [900, 2500, 5000, 9000];
+/** "Prova.docx" or, with one of that name there, "Prova 1.docx"; "Prova final.docx" is another thing. */
+function isCopyOf(name: string, of: string): boolean {
+  const [stem, end] = splitNameV1(of);
+  if (!name.startsWith(stem) || !name.endsWith(end)) return false;
+  return /^(?: ?\(?\d+\)?)?$/u.test(name.slice(stem.length, name.length - end.length));
+}
 /** How to go back on a copy of some things; `before` is what there was in the folder. */
 async function copiesIn(
   into: CloudTrailV1,
@@ -64,14 +70,15 @@ async function copiesIn(
   some: readonly CloudItemV1[],
 ): Promise<string[]> {
   const old = new Set(before.map(({ id }) => id));
-  const stems = some.map(({ name }) => splitNameV1(name)[0]);
   for (const wait of LOOKS_MS) {
     await new Promise((next) => setTimeout(next, wait));
     const { items } = await bringFolder(into, true);
     const made = items.filter(
-      ({ id, name }) => !old.has(id) && stems.some((stem) => name.startsWith(stem)),
+      ({ id, name }) => !old.has(id) && some.some((one) => isCopyOf(name, one.name)),
     );
-    if (made.length >= some.length) return made.map(({ id }) => id);
+    // With more of them than were made, one is somebody else's, and nobody knows which.
+    if (made.length > some.length) return [];
+    if (made.length === some.length) return made.map(({ id }) => id);
   }
   return [];
 }

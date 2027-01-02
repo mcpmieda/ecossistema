@@ -560,7 +560,10 @@ describe('what a teacher changes', () => {
     const exam = mine(at.tests, at.term, at.exam);
     const shown = await show(IS.helena, exam);
     expect([shown.status, await shown.text()]).toEqual([200, 'leve']);
-    expect(seen).toEqual([`${at.exam}.docx < PARA MOSTRAR < ${CLOUD_BIN_V1}`]);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatch(
+      new RegExp(`^${at.exam} [-\\da-f]{36}\\.docx < PARA MOSTRAR < ${CLOUD_BIN_V1}$`, 'u'),
+    );
     // Only the two folders stay, and the file of the teacher is as it was.
     expect(drive.things.size).toBe(before + 2);
     expect(await (await content(IS.helena, exam)).text()).toBe('a prova');
@@ -592,6 +595,26 @@ describe('what a teacher changes', () => {
       throw new GraphError(503, 'x');
     });
     expect((await show(IS.helena, exam)).status).toBe(503);
+    expect(drive.things.size).toBe(before + 2);
+
+    // Two see the same file at once, and one of them fails: the copy of the other is not taken from it.
+    let other: Promise<Response> | undefined;
+    vi.spyOn(drive, 'sendPart').mockImplementationOnce(async () => {
+      await new Promise<void>((drawing) => {
+        pages.mockImplementationOnce(async (id) => {
+          drawing();
+          await failed;
+          return new Response(drive.things.get(id)!.bytes);
+        });
+        other = show(IS.helena, exam);
+      });
+      throw new GraphError(503, 'x');
+    });
+    let fails: () => void = () => undefined;
+    const failed = new Promise<void>((done) => (fails = done));
+    expect((await show(IS.helena, exam)).status).toBe(503);
+    fails();
+    expect((await other!).status).toBe(200);
     expect(drive.things.size).toBe(before + 2);
 
     // What one that was cut short left there goes with the next.

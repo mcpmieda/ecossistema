@@ -108,7 +108,7 @@ const LINES: readonly (readonly [RegExp, AloudLineV1])[] = [
 function ofAnswer({ answer, found }: OnPage): AloudV1 {
   const { line, mood, cards, lesson, says } = answer;
   const own = says ?? (lesson && lessonOf(lesson));
-  if (own && !(own.say === 'own' && isOrderIn(own.text))) return own;
+  if (own && !isHushing(own)) return own;
   if (cards?.length && (mood === 'ask' || line.endsWith('?'))) return askedOf(cards);
   const known = LINES.find(([begins]) => begins.test(line));
   if (known) return { say: known[1] };
@@ -116,9 +116,10 @@ function ofAnswer({ answer, found }: OnPage): AloudV1 {
   if (mood === 'back' && /^Desf(?:iz|eito)\b/u.test(line)) return { say: 'undone' };
   return found > 1 ? counted('students', found) : { say: 'shown' };
 }
-/** Whether a piece of it is an order that the robot obeys while it speaks: it would hush itself. */
-function isOrderIn(text: string): boolean {
-  const words = text.split(/\s+/u);
+/** Whether a piece of what Claude wrote is an order that the robot obeys while it speaks: it would hush itself. */
+function isHushing(phrase: AloudV1): boolean {
+  if (phrase.say !== 'own') return false;
+  const words = phrase.text.split(/\s+/u);
   const pieces = words.flatMap((_, from) =>
     words.slice(from).map((__, more) => words.slice(from, from + more + 1).join(' ')),
   );
@@ -145,5 +146,6 @@ export function phraseOf(page: OnPage): AloudV1 | null {
   if (marks && isMoved) return { say: 'change' };
   if (mark) return { say: 'mark', who: [mark.student], from: mark.from, to: mark.to };
   // The answer is a page of its own, and the robot only says it.
-  return marks ? counted('grades', marks) : (answer.says ?? null);
+  if (marks) return counted('grades', marks);
+  return answer.says && isHushing(answer.says) ? { say: 'shown' } : (answer.says ?? null);
 }

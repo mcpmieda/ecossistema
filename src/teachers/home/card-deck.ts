@@ -41,8 +41,9 @@ export function useCardDeck(order: readonly string[], id: string, onPass: (id: s
   /** The cards and how wide they are, read once as the hand takes them: asked at each move, the page would be measured
    * again after each card that is put in its place. */
   const held = useRef<{ cards: ReturnType<typeof all>; width: number } | null>(null);
-  /** Whom the cards went to already, while the page is still of the one before. */
-  const flown = useRef<string | null>(null);
+  /** Whom they are to go to, one after the other, while the page is still of somebody before; and who was in front as the
+   * cards went. */
+  const going = useRef<{ from: string; to: readonly string[] } | null>(null);
   const last = useRef<string | null>(null);
   const at = order.indexOf(id);
   /** Who comes with the card taken to this side. */
@@ -84,14 +85,16 @@ export function useCardDeck(order: readonly string[], id: string, onPass: (id: s
     return placeOf(deep > 0 ? deep - share : deep);
   };
   const follow = (x: number) => {
-    if (isStill()) return;
-    for (const [card, deep] of held.current?.cards ?? all()) put(card, placeWith(x, deep));
-  };
-  const stop = () => {
-    for (const old of deck.current!.getAnimations({ subtree: true })) old.cancel();
+    // The page is still of the one who went: this push counts when it is let go.
+    if (isStill() || going.current) return;
+    if (!held.current) {
+      for (const old of deck.current!.getAnimations({ subtree: true })) old.cancel();
+      held.current = { cards: all(), width: widthNow() };
+    }
+    for (const [card, deep] of held.current.cards) put(card, placeWith(x, deep));
   };
   const back = () => {
-    if (isStill()) return;
+    if (isStill() || going.current) return;
     for (const [card, deep] of all()) {
       const from = { transform: card.style.transform, opacity: card.style.opacity };
       put(card, placeOf(deep));
@@ -118,7 +121,7 @@ export function useCardDeck(order: readonly string[], id: string, onPass: (id: s
       const frames = [{ ...start }, ...seen, { ...placeOf(from - way) }];
       const move = card.animate(frames, { duration, easing, fill: 'forwards' });
       // On a slow phone the page may come after it: until then it stays there.
-      move.onfinish = () => flown.current === null && move.cancel();
+      move.onfinish = () => (done || last.current !== id) && move.cancel();
     }
   };
 
@@ -126,29 +129,32 @@ export function useCardDeck(order: readonly string[], id: string, onPass: (id: s
     const from = last.current;
     last.current = id;
     held.current = null;
-    const isFlown = flown.current !== null;
-    flown.current = null;
+    const isFlown = going.current?.from === from;
+    const { to = [] } = going.current ?? {};
+    const left = to.includes(id) ? to.slice(to.lastIndexOf(id) + 1) : [];
+    going.current = left.length ? { from: going.current!.from, to: left } : null;
     // What was typed in is out of sight: the keyboard goes, and whoever hears the page stays in it.
     if (document.activeElement?.closest('[data-card][inert]'))
       deck.current!.focus({ preventScroll: true });
     rest();
     const way = from === null ? 0 : Math.sign(at - order.indexOf(from));
-    if (isFlown) {
-      for (const move of deck.current!.getAnimations({ subtree: true }))
-        if (move.playState === 'finished') move.cancel();
-    } else if (way && order.includes(from!)) fly(way, true);
+    if (isStill()) return;
+    for (const move of deck.current!.getAnimations({ subtree: true }))
+      if (move.playState === 'finished') move.cancel();
+    if (!isFlown && way && order.includes(from!)) fly(way, true);
   }, [id, order.length]);
 
+  /** Who comes after this one, or before, also when the page is still to get to this one. */
+  const nextTo = (by: number) => order[order.indexOf(going.current?.to.at(-1) ?? id) + by];
   /** To the next (1) or the one before (-1). A grade that cannot be saved as it is typed keeps the card there, and so
    * does the end of the class. The cards go at once, and the page, which takes longer, comes behind them. */
   const pass = (by: 1 | -1, x = 0, speed = 0): boolean => {
     const wrong = front().querySelector<HTMLElement>('[aria-invalid="true"]');
-    const isOnTheWay = flown.current !== null;
-    const to = order[order.indexOf(flown.current ?? id) + by];
+    const to = nextTo(by);
     if (wrong) wrong.focus();
     if (wrong || to === undefined) return false;
-    if (!isOnTheWay) fly(by, false, x, speed);
-    flown.current = to;
+    if (!going.current) fly(by, false, x, speed);
+    going.current = { from: id, ...going.current, to: [...(going.current?.to ?? []), to] };
     if (isStill()) onPass(to);
     else requestAnimationFrame(() => startTransition(() => onPass(to)));
     return true;
@@ -181,14 +187,7 @@ export function useCardDeck(order: readonly string[], id: string, onPass: (id: s
   }, []);
 
   const hands = useSideways(deck, {
-    isOpen: (side) => order[at + side] !== undefined,
-    // The page is still of the one who went.
-    isBusy: () => flown.current !== null,
-    onTake: () => {
-      if (isStill()) return;
-      stop();
-      held.current = { cards: all(), width: widthNow() };
-    },
+    isOpen: (side) => nextTo(side) !== undefined,
     onMove: follow,
     onLet: (...given) => {
       held.current = null;
