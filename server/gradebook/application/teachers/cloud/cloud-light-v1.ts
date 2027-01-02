@@ -3,7 +3,6 @@ import {
   splitNameV1,
   type CloudTrailV1,
 } from '../../../../../shared/teachers/cloud-v1';
-import { graphDefaultsV1 } from '../../../../graph/request-policy-v1';
 import { readBoundedV1 } from '../../../onedrive-sync/graph-drive-v1';
 import { CLOUD_BIN_V1 } from './bin-v1';
 import { answerV1, DOWNLOAD_V1 } from './cloud-files-v1';
@@ -22,8 +21,6 @@ const PLACE = 'PARA MOSTRAR';
 const PDF_BYTES = 40 * 1024 * 1024;
 /** No request lives this long: what is older was left there by one that was cut short. */
 const OLD_MS = 60_000;
-/** Somebody else is seeing the same file now: two copies of it are never there at once. */
-const WAITS_MS = [1_500, 3_000, 6_000];
 
 async function eraseV1(drive: TeachersDriveV1, some: readonly DriveItemV1[]): Promise<void> {
   if (!some.length) return;
@@ -39,29 +36,24 @@ async function sweepV1(drive: TeachersDriveV1, place: string): Promise<void> {
     inside.filter(({ changedAt }) => Date.parse(changedAt) < Date.now() - OLD_MS),
   );
 }
+/** Each request has a copy of its own, by a name that no other has: what it erases is never of who sees the same file now. */
 async function putV1(
   drive: TeachersDriveV1,
   into: string,
-  name: string,
+  { id, name: called }: DriveItemV1,
   bytes: Uint8Array<ArrayBuffer>,
 ): Promise<DriveItemV1> {
-  for (const wait of [...WAITS_MS, null]) {
-    const opened = await drive.startUpload({ into, name, clash: 'fail' });
-    const sent =
-      'reason' in opened
-        ? ({ done: false, reason: opened.reason } as const)
-        : await drive.sendPart(opened.to, 0, bytes.length, bytes).catch(async (cause) => {
-            // It may have arrived, and only the answer not.
-            const there = await drive.named(into, name).catch(() => null);
-            if (there) await eraseV1(drive, [there]).catch(() => undefined);
-            throw cause;
-          });
-    if (sent?.done && sent.item) return sent.item;
-    const reason = sent && !sent.done ? sent.reason : 'away';
-    if (reason !== 'taken') throw new CloudRefusedV1(reason);
-    if (wait) await graphDefaultsV1.sleep(wait);
-  }
-  throw new CloudRefusedV1('away');
+  const name = `${id} ${crypto.randomUUID()}${splitNameV1(called)[1]}`;
+  const opened = await drive.startUpload({ into, name, clash: 'fail' });
+  if ('reason' in opened) throw new CloudRefusedV1(opened.reason);
+  const sent = await drive.sendPart(opened.to, 0, bytes.length, bytes).catch(async (cause) => {
+    // It may have arrived, and only the answer not.
+    const there = await drive.named(into, name).catch(() => null);
+    if (there) await eraseV1(drive, [there]).catch(() => undefined);
+    throw cause;
+  });
+  if (sent?.done && sent.item) return sent.item;
+  throw new CloudRefusedV1(sent && !sent.done ? sent.reason : 'away');
 }
 
 /** The pages of a file the teacher sees, out of the copy the page made of it. */
@@ -79,7 +71,7 @@ export function showLightV1(
     const bin = await drive.ensure(null, CLOUD_BIN_V1);
     const place = await drive.ensure(bin.id, PLACE);
     const [copy] = await Promise.all([
-      putV1(drive, place.id, item.id + splitNameV1(item.name)[1], bytes),
+      putV1(drive, place.id, item, bytes),
       sweepV1(drive, place.id).catch(() => undefined),
     ]);
     try {
