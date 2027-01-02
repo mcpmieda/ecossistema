@@ -48,7 +48,8 @@ function wordsOf(piece: LessonPieceV1): string {
     const caption = piece.text ? `legenda “${piece.text}”` : 'sem legenda';
     const { page, isHidden } = piece.source ?? {};
     const source = page && `fonte ${typedAddressV1(page)}${isHidden ? ', escondida' : ''}`;
-    return [centimetres(piece.wide), caption, source, piece.alt && `[mostra: ${piece.alt}]`]
+    const drawn = piece.made && 'desenho seu';
+    return [drawn, centimetres(piece.wide), caption, source, piece.alt && `[mostra: ${piece.alt}]`]
       .filter(Boolean)
       .join(', ');
   }
@@ -189,7 +190,7 @@ export const asSaid = (given: SheetPieceV1) => (figure: FigureV1) => figureOf(gi
 export type Brought = ReadonlyMap<SheetPieceV1, FigureV1>;
 /** A figure with another picture: it has to come, or to be chosen, before it goes in the sheet. */
 export const isToBring = ({ is, n, figure }: SheetPieceV1) =>
-  is === 'figure' && !figure?.same && (!n || Boolean(figure?.file || figure?.find));
+  is === 'figure' && !figure?.same && (!n || Boolean(figure?.file || figure?.find || figure?.draw));
 /** The piece as it is to be, or why it cannot be. */
 function pieceOf(
   given: SheetPieceV1,

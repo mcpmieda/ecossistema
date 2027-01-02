@@ -22,6 +22,7 @@ import type { GradebookPostgresTransactionalPortV1 } from '../../persistence/pos
 import { payAskV1 } from './asks-v1';
 import { microsOfV1, MODELS, takeTurnV1, withNamesV1 } from './assistant-v1';
 import { marksV1 } from './cloud/cloud-robot-v1';
+import { drawingSchemaV1 } from './drawing-shapes-v1';
 import { LESSON_RULES_V1 } from './lesson-sheet-rules-v1';
 import type { PortalPersonV1 } from './portal-v1';
 
@@ -70,6 +71,7 @@ const piece = z.union([
         })
         .strict()
         .optional(),
+      made: drawingSchemaV1.extend({ is: z.literal('drawing') }).optional(),
     })
     .strict(),
   z
@@ -136,7 +138,8 @@ const LINE = z.discriminatedUnion('t', [
   }),
   z.object({
     t: z.literal('figura'),
-    busca: z.string().trim().min(1).max(FIGURE_WORDS_V1),
+    busca: z.string().trim().max(FIGURE_WORDS_V1).default(''),
+    desenho: z.string().trim().max(2000).default(''),
     depois: place,
   }),
   z.object({ t: z.literal('fora'), n: z.number().int().min(1) }),
@@ -227,7 +230,7 @@ type SchoolV1 = {
   /** The classes of the teacher. */
   own: ReadonlySet<number>;
 };
-const marksInV1 = ({ students, former, own }: SchoolV1) =>
+export const marksInV1 = ({ students, former, own }: SchoolV1) =>
   marksOf(
     students.filter(({ classId, isHere }) => isHere && own.has(classId)),
     students,
@@ -252,7 +255,7 @@ export function withoutNamesV1(text: string, school: SchoolV1): { words: string;
 }
 
 /** "7º ano, Matemática", of the class in sight or, without it, of each that the teacher has. */
-function aboutV1(
+export function aboutV1(
   taught: readonly { id: string; code: string; subject: string }[],
   about: string | null,
 ): string {
@@ -264,11 +267,12 @@ function aboutV1(
 }
 
 type WrittenV1 = { micros: number; end: string | null };
-/** Asks Claude once, and gives each line of it as it comes. What it cost is known also when it was stopped. */
-async function writtenV1(
+/** Asks Claude once, by these rules, and gives each line of it as it comes. What it cost is known also when it was
+ * stopped. */
+export async function writtenV1(
   apiKey: string,
   chosen: AssistantModelV1,
-  request: string,
+  { rules, request }: { rules: string; request: string },
   onLine: (line: string) => void,
   signal: AbortSignal,
 ): Promise<WrittenV1> {
@@ -281,7 +285,7 @@ async function writtenV1(
       model,
       max_tokens: TOKENS_MOST,
       betas: ['server-side-fallback-2026-07-01'],
-      system: LESSON_RULES_V1,
+      system: rules,
       // More than for a request: it works each question out before it writes it.
       output_config: { effort: 'medium' },
       messages: [{ role: 'user', content: request }],
@@ -331,11 +335,13 @@ function readerV1(
     tell(one);
   };
   /** The piece it is put beside, or the last one there is; in a question, before its answers. */
-  const finds = ({ busca: text, depois }: Extract<LineV1, { t: 'figura' }>): boolean => {
+  const finds = ({ busca, desenho, depois }: Extract<LineV1, { t: 'figura' }>): boolean => {
     const beside = depois ? shown[depois - 1] : sheet.at(-1);
-    if (!beside) return false;
+    const text = desenho || busca;
+    if (!beside || !text) return false;
     const isAsked = beside.piece.is === 'question';
-    tell({ do: 'find', text, beside: beside.id, at: isAsked ? 'in' : undefined });
+    const at = isAsked ? 'in' : undefined;
+    tell({ do: 'find', text, isDrawn: desenho !== '', beside: beside.id, at });
     return true;
   };
   /** The title is changed, and never taken out: without it the sheet has no name. */
@@ -421,7 +427,13 @@ export async function writeLessonV1(
     tell: (event: LessonEventV1) => void,
   ): Promise<Extract<LessonEventV1, { do: 'end'; state: 'written' | 'away' }>> => {
     const ask = async (request: string, reader: ReturnType<typeof readerV1>) =>
-      writtenV1(apiKey, turn.model, request, reader.onLine, stop.signal);
+      writtenV1(
+        apiKey,
+        turn.model,
+        { rules: LESSON_RULES_V1, request },
+        reader.onLine,
+        stop.signal,
+      );
     /** Asked for once, also when what is missing is asked for again. */
     const found = new Set<string>();
     const tellOnce: typeof tell = (event) => {

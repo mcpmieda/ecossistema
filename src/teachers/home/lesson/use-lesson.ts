@@ -133,6 +133,10 @@ export type Picking = {
   readonly instead?: number;
   /** What to look for on the internet, to begin with. */
   readonly find?: string;
+  /** What to draw, to begin with. */
+  readonly draw?: string;
+  /** The drawing that is there is changed, and not another one put in its place. */
+  readonly isRedrawn?: boolean;
   /** With what else was said of it. */
   readonly as?: (figure: FigureV1) => FigureV1;
 };
@@ -416,8 +420,8 @@ export function useLesson() {
             return;
           }
           if (event.do === 'find') {
-            const { text: find, beside, at } = event;
-            finds.push({ beside, at, find });
+            const { text, isDrawn, beside, at } = event;
+            finds.push({ beside, at, ...(isDrawn ? { draw: text } : { find: text }) });
             return;
           }
           if (waiting.current) {

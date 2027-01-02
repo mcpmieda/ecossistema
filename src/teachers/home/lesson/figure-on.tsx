@@ -1,5 +1,15 @@
 import { Button } from '@heroui/react';
-import { ArrowDown, ArrowUp, Link2, Link2Off, Minus, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Link2,
+  Link2Off,
+  Minus,
+  PencilRuler,
+  Plus,
+  RefreshCw,
+  Trash2,
+} from 'lucide-react';
 import { useSyncExternalStore, type CSSProperties } from 'react';
 import { typedAddressV1 } from '../../../../shared/teachers/figures-v1';
 import type { FigureV1 } from '../../../../shared/teachers/lesson-sheet-v1';
@@ -90,6 +100,11 @@ export function FigureOn({
           {act('Subir a figura', ArrowUp, () => lesson.move(id, -1))}
           {act('Descer a figura', ArrowDown, () => lesson.move(id, 1))}
           {source ? act(...shows(source)) : null}
+          {figure.made
+            ? act('Mudar o desenho', PencilRuler, () =>
+                lesson.pick([{ beside: id, instead: id, isRedrawn: true }]),
+              )
+            : null}
           {act('Trocar a figura', RefreshCw, () => lesson.pick([{ beside: id, instead: id }]))}
           {act('Tirar a figura', Trash2, () => lesson.drop(id))}
         </span>

@@ -519,12 +519,15 @@ export function LessonPage({
   lesson,
   phone,
   onAsk,
+  onTell,
   onUsual,
   onClose,
 }: Readonly<{
   lesson: Lesson;
   phone: boolean;
   onAsk: (text: string) => void;
+  /** What the robot says of what was done. */
+  onTell: (line: string) => void;
   /** The title the school would give it. */
   onUsual: () => Promise<string>;
   onClose: () => void;
@@ -567,7 +570,12 @@ export function LessonPage({
       </div>
       {lesson.picking ? (
         <Suspense fallback={null}>
-          <FigureWindow key={lesson.picking.id} lesson={lesson} picking={lesson.picking} />
+          <FigureWindow
+            key={lesson.picking.id}
+            lesson={lesson}
+            picking={lesson.picking}
+            onTell={onTell}
+          />
         </Suspense>
       ) : null}
       {hasStory ? (

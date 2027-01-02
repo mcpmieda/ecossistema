@@ -755,6 +755,7 @@ export function HomePortal({
             phone={phone}
             onUsual={assistant.usualTitle}
             onAsk={assistant.askLesson}
+            onTell={assistant.tellLine}
             onClose={() => void assistant.closeLesson()}
           />
         );

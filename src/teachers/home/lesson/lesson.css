@@ -419,6 +419,18 @@
   font-size: 11px;
   overflow-wrap: anywhere;
 }
+/* What is wanted in it, and the two ways to have it. */
+.ls-wish {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ls-wish > input {
+  width: 100%;
+}
+.ls-wish > button {
+  flex: auto;
+}
 /* Where it comes from. */
 .ls-ways {
   display: grid;

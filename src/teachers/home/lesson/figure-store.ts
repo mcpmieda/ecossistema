@@ -1,6 +1,6 @@
 import { calledV1, type FigureFoundV1 } from '../../../../shared/teachers/figures-v1';
 import type { CloudItemV1, CloudTrailV1 } from '../../../../shared/teachers/cloud-v1';
-import type { FigureV1, LessonSheetV1 } from '../../../../shared/teachers/lesson-sheet-v1';
+import type { FigureV1, LessonSheetV1, MadeV1 } from '../../../../shared/teachers/lesson-sheet-v1';
 import { probePhotoSourceV1 } from '../../../../shared/student-photos/source-probe-v1';
 import { openPicture } from '../../cloud/robot/light';
 import { readContent, under } from '../../cloud/cloud-server';
@@ -8,7 +8,9 @@ import { kindOf } from '../../cloud/kinds';
 import { nameOf, openedPart, partsIn, type Bytes } from '../../cloud/robot/zip-write';
 import { bringFigure } from '../../server';
 import { deviceOwner } from '../device';
+import { inside } from '../papers/photo';
 import { mediaOf, type Figures } from './document';
+import { drawnOn } from './drawing';
 import { widthOf } from './paper';
 
 /*
@@ -62,6 +64,17 @@ async function keep(bytes: Bytes): Promise<string> {
 export const marksIn = (sheet: LessonSheetV1): string[] => [
   ...new Set(sheet.flatMap(({ piece }) => (piece.is === 'figure' ? [piece.mark] : []))),
 ];
+/** As sharp as what is printed, and in more dots than a photo: it is all lines. */
+const MADE = { wide: 1600, quality: 0.92 };
+/** What the page draws, as a picture. */
+function pictured(made: MadeV1): Bytes {
+  const canvas = document.createElement('canvas');
+  drawnOn(canvas, made, MADE.wide);
+  // At once: `toBlob` may take a second (docs/INTERFACES.md).
+  const bytes = atob(inside(canvas.toDataURL('image/jpeg', MADE.quality)));
+  canvas.width = 0;
+  return Uint8Array.from(bytes, (byte) => byte.codePointAt(0)!);
+}
 /** The pictures of a sheet, wherever they are: `bring` gives the file of it that is in the Nuvem. */
 export async function figuresOf(
   sheet: LessonSheetV1,
@@ -75,6 +88,10 @@ export async function figuresOf(
       .catch(() => undefined);
     if (kept) know(mark, new Uint8Array(await kept.arrayBuffer()));
   }
+  // What was drawn here is drawn here again.
+  for (const { piece } of sheet)
+    if (piece.is === 'figure' && piece.made && !known.get(piece.mark))
+      know(piece.mark, pictured(piece.made));
   const gone = lost();
   const file = gone.length ? await bring().catch(() => null) : null;
   const inFile = new Map((file ? partsIn(file) : []).map((part) => [nameOf(part), part]));
@@ -109,11 +126,19 @@ export async function figureFrom(file: Blob, alt: string): Promise<FigureV1> {
   const opened = await openPicture(await file.arrayBuffer());
   const bytes = await opened?.draw(DRAWN).finally(opened.close);
   if (!bytes) throw new NoFigure(OTHER);
+  return figureOf(bytes, alt);
+}
+async function figureOf(bytes: Bytes, alt: string): Promise<FigureV1> {
   const { width, height } = probePhotoSourceV1(bytes);
   const tall = height / width;
   const wide = widthOf(Math.min(Math.sqrt(BEGINS.area / tall), BEGINS.wide, BEGINS.tall / tall));
   return { is: 'figure', text: '', alt, mark: await keep(bytes), tall, wide };
 }
+/** One that the page draws, with what it is made of, for it to be changed. */
+export const figureMade = async (made: MadeV1, alt: string): Promise<FigureV1> => ({
+  ...(await figureOf(pictured(made), alt)),
+  made,
+});
 /** One that was found on the internet, with the page it came from. */
 export async function figureOfWeb({ pass, title, page }: FigureFoundV1): Promise<FigureV1> {
   const file = await bringFigure(pass);

@@ -301,11 +301,13 @@ describe('the sheet', () => {
 
 describe('the page of the sheet', () => {
   const SCHOOLS = 'AVALIAÇÃO DE ARTE DO I TRIMESTRE – 6º ANO';
+  const onTell = vi.fn();
   const Page = ({ onAsk = vi.fn() }: { onAsk?: (text: string) => void }) => (
     <LessonPage
       lesson={useLesson()}
       phone={false}
       onAsk={onAsk}
+      onTell={onTell}
       onUsual={async () => SCHOOLS}
       onClose={vi.fn()}
     />
@@ -433,12 +435,12 @@ describe('the page of the sheet', () => {
     SCHOOL.figures = true;
     const user = await opened();
     await user.click(screen.getByRole('button', { name: 'Pôr figura na questão 2' }));
-    const field = await screen.findByRole('textbox', { name: 'Procurar na internet' });
+    const field = await screen.findByRole('textbox', { name: 'O que a figura mostra?' });
     expect(looked).toEqual([]);
     await user.type(field, 'vulcão{Enter}');
     expect(await screen.findByText('A busca na internet ainda não está ligada.')).toBeTruthy();
     figures = { state: 'over', until: 'day' };
-    await user.click(screen.getByRole('button', { name: 'Procurar' }));
+    await user.click(screen.getByRole('button', { name: 'Procurar na internet' }));
     expect(await screen.findByText(/^As buscas de figura de hoje acabaram/u)).toBeTruthy();
     const all = Array.from({ length: 8 }, (_, at) => ({
       pass: `p${at}`,
@@ -446,7 +448,7 @@ describe('the page of the sheet', () => {
       page: `https://www.aula.example/vulcao-${at}`,
     }));
     figures = { state: 'found', figures: all };
-    await user.click(screen.getByRole('button', { name: 'Procurar' }));
+    await user.click(screen.getByRole('button', { name: 'Procurar na internet' }));
     const list = await screen.findByRole('list', { name: 'Figuras encontradas' });
     expect(within(list).getAllByRole('button')).toHaveLength(6);
     await user.click(screen.getByRole('button', { name: 'Ver outras' }));
@@ -475,7 +477,7 @@ describe('the page of the sheet', () => {
     const user = await opened();
     await user.click(screen.getByRole('button', { name: 'Pôr figura na questão 1' }));
     await user.type(
-      await screen.findByRole('textbox', { name: 'Procurar na internet' }),
+      await screen.findByRole('textbox', { name: 'O que a figura mostra?' }),
       'rio{Enter}',
     );
     expect(await screen.findByText('Tirei da busca o nome de um aluno.')).toBeTruthy();
@@ -490,7 +492,7 @@ describe('the page of the sheet', () => {
     expect(names()).toHaveLength(6);
     fails();
     expect(screen.getByText(/^As figuras não vieram/u)).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Procurar' }));
+    await user.click(screen.getByRole('button', { name: 'Procurar na internet' }));
     let come!: () => void;
     const late = new Promise<Response>((done) => {
       come = () => done(new Response('x'));
@@ -538,7 +540,7 @@ describe('the page of the sheet', () => {
     const { lesson, ask } = open();
     const came = ask('uma prova com figura', NEW);
     await tell(TITLE, put(2, question('Um?')));
-    await tell({ do: 'find', text: 'vulcão desenho', beside: 2, at: 'in' });
+    await tell({ do: 'find', text: 'vulcão desenho', isDrawn: false, beside: 2, at: 'in' });
     expect(lesson().picking).toBeNull();
     await tell(put(3, question('Dois?')), end(), 'close');
     await came;
@@ -546,7 +548,7 @@ describe('the page of the sheet', () => {
     // Who stops it asks for nothing more.
     act(() => lesson().pick([]));
     const stopped = ask('outra', CHANGE);
-    await tell({ do: 'find', text: 'rio', beside: 2, at: 'in' });
+    await tell({ do: 'find', text: 'rio', isDrawn: true, beside: 2, at: 'in' });
     act(() => lesson().stop());
     await act(async () => void (await stopped));
     expect(lesson().picking).toBeNull();
