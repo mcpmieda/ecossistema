@@ -1,8 +1,4 @@
-import {
-  ALOUD_PATH_V1,
-  type AloudAnswerV1,
-  type AloudAskedV1,
-} from '../../shared/teachers/aloud-v1';
+import type { AloudAnswerV1, AloudAskedV1 } from '../../shared/teachers/aloud-v1';
 import {
   SPOKEN_PATH_V1,
   type AskedV1,
@@ -15,6 +11,7 @@ import type { LessonAskV1, LessonEventV1 } from '../../shared/teachers/lesson-sh
 import { SCHOOL_LETTERHEAD_PATH_V1 } from '../../shared/school-letterhead-v1';
 import type { AfterV1 } from '../../shared/teachers/moment-v1';
 import { PAPER_PATH_V1, type PaperPhotoV1, type PaperReadV1 } from '../../shared/teachers/paper-v1';
+import { ALOUD_PATH_V1 } from '../../shared/teachers/robot-voice-v1';
 import {
   TEACHERS_PORTAL_PATH_V1,
   type ClassAbsencesV1,

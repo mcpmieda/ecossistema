@@ -7,9 +7,9 @@ import { validateEnv, type RuntimeEnv } from '../server/env';
 import { envAtV1 } from '../server/http/teachers-address-v1';
 import { SCHOOL_LETTERHEAD_PATH_V1 } from '../shared/school-letterhead-v1';
 import { PHOTO_AVATAR_BATCH_PATH_V1 } from '../shared/student-photos/avatar-batch-v1';
-import { ALOUD_PATH_V1 } from '../shared/teachers/aloud-v1';
 import { SPOKEN_PATH_V1 } from '../shared/teachers/assistant-v1';
 import { TEACHER_PHOTO_PATH_V1, TEACHERS_PORTAL_PATH_V1 } from '../shared/teachers/portal-v1';
+import { ALOUD_PATH_V1 } from '../shared/teachers/robot-voice-v1';
 import { adminSessionCookieV1, testEnv } from './fixtures';
 
 const TEACHERS = 'https://pro.escolaieda.com';

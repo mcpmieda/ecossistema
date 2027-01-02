@@ -406,7 +406,6 @@ export const ALOUD_COMMON_V1: readonly AloudV1[] = [
 /** How many of them are still to be made, and whether the last ones could not be. */
 export type AloudReadyV1 = { left: number; isAway: boolean; letters: number };
 
-export const ALOUD_PATH_V1 = '/api/gradebook/teachers-aloud';
 export type AloudAnswerV1 =
   /** The sound, an MP3 in base64, and the words of it when they name somebody: how is for the server to say. */
   | { state: 'said'; audio: string; text?: string }

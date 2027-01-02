@@ -270,6 +270,42 @@ describe('answering out loud', () => {
   });
   const phrases = () => say.mock.calls.map(([phrase]) => (phrase as { say: string }).say);
 
+  it('has the voice of an iPhone free from the first touch, before anybody asks for it', async () => {
+    vi.stubGlobal('navigator', { ...navigator, userAgent: 'iPhone' });
+    /** An iPhone says nothing until it is asked to within a touch that it takes for one. */
+    let isTouch = false;
+    let isFree = false;
+    const spoken: string[] = [];
+    vi.stubGlobal('speechSynthesis', {
+      speak(one: { text: string; onend: () => void }) {
+        isFree ||= isTouch;
+        if (!isFree) return;
+        spoken.push(one.text);
+        if (!one.text) one.onend();
+      },
+      cancel,
+      getVoices: () => [],
+    });
+    mouth = mouthOf();
+    const { result } = begin();
+    const touch = (isGood: boolean) => {
+      isTouch = isGood;
+      dispatchEvent(new Event('touchend'));
+      isTouch = false;
+    };
+    // The one that only moved the page is not enough, and after a good one there is nothing else to do.
+    for (const isGood of [false, true, true]) touch(isGood);
+    expect(spoken).toEqual(['']);
+    act(() => void result.current.left('fale em voz alta', true));
+    await wait();
+    expect(spoken).toEqual(['', 'Agora eu falo com você.']);
+  });
+  it('says nothing at a touch where the voice was always free', () => {
+    mouth = mouthOf();
+    begin();
+    dispatchEvent(new Event('touchend'));
+    expect(said).toEqual([]);
+  });
   it('begins when it is told to, and never before', () => {
     const { result, rerender } = begin();
     rerender({ page: SAID });

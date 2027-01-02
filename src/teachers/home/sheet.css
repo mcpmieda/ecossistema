@@ -848,10 +848,10 @@
 
     padding: 0;
   }
-  /* Under 16px on the glass a phone brings the page closer when the field is touched: it has them, and
-   * is only seen smaller until then. */
+}
+/* What is typed with a finger is larger (`--typed`), and is only seen smaller until the field is touched. */
+@media (max-width: 759px), (pointer: coarse) {
   .tr-field .tp-field {
-    --chip: var(--typed);
     --rest: 0.84;
 
     width: 3.5em;
@@ -860,9 +860,11 @@
     scale: var(--rest);
   }
   .tr-field .tp-field[data-state='absent'] {
-    --rest: 0.84;
+    --rest: 0.67;
 
     width: 4.4em;
+    margin: 0 -1.4em;
+    font-size: var(--typed);
     letter-spacing: -0.04em;
   }
   .tr-field .tp-field:read-only {

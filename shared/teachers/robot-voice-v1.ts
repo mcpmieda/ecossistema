@@ -45,5 +45,8 @@ export type RobotVoiceV1 = {
   /** Only what has to be said: "Oito alunos.", and not "São oito alunos." */
   brief: boolean;
 };
+/** Here, and not with what it says: the door of the portal asks for it, and has to open in a phone that cannot read the
+ * names. */
+export const ALOUD_PATH_V1 = '/api/gradebook/teachers-aloud';
 /** Google gives a million letters of this kind of voice a month, and charges what is over it. */
 export const LETTERS_A_MONTH_V1 = 900_000;
