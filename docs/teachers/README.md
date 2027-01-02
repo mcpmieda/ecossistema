@@ -339,10 +339,13 @@ Para onde o robô vai (escada de risco, desfazer, passos, segurança, jeito de f
 | `touch/screen.ts` e `touch/hand.ts` (página) | o que dá para tocar e o que está escrito na tela; o toque |
 | `does` e `withClaude`, em `assistant.tsx` | fazem a ação pelo mesmo caminho do pedido que a página entende sozinha |
 
+- **Número de nota é conferido** (`unreadIn`, em `agent.ts`): numa resposta sobre pontos, nota ou média, o número que não está no que ele leu nem no que o professor disse volta uma vez (`unread`). `study` já traz quanto falta no ano.
+- **Coluna sem valor nem dia** volta uma vez (`isOfNoGrade`, em `assistant.tsx`): pode ser a folha.
+- **Onde a folha está salva, e com que nome,** vai em todo pedido (`sheetTold`, em `lesson/by-hand.ts`).
 - **Uma ida quando basta uma.** Em cada ferramenta ele diz `next`: `end`, dando certo o pedido está atendido, ou `see`, quer ver o resultado. Com `end`, a página confirma que deu certo e responde ela mesma. Não deu? O motivo volta para ele. Duas perguntas no mesmo pedido: ele junta as respostas.
 - **Quem entende é a chave do Painel (BN-DEC-226):** Assistente › Quem entende o pedido, em `painel_professores.assistente_caminho`. Em "Só IA", o padrão, `ask` manda tudo o que foi escrito ou falado por `byClaude`, e nenhuma regra da página é consultada. A escolha é feita nesse lugar só, por `isForClaude`: **regra nova da página entra depois dele, em `byPage`.**
   - **Fica na página:** botão, "desfaz" e, com algo esperando na tela, o sim e o não ditos sozinhos. "Certo" não vale como título.
-  - **Com a Nuvem aberta,** o pedido vai primeiro à IA dos arquivos, que devolve o que não é de arquivo: nesse caso são duas idas. De outra página, a IA chama `files`, que abre a Nuvem e passa o pedido à IA dos arquivos.
+  - **Em qualquer página, também na Nuvem,** quem decide é o agente (BN-DEC-227). Para o que é de arquivo ele chama `files`, que abre a Nuvem, se ela não está aberta, e passa o pedido à IA dos arquivos (`by: 'claude'`, em `hand.ts`): são duas idas. Em "Grátis + IA", o que a página da Nuvem entende sozinha sai antes (`by: 'page'`).
   - **No ao vivo,** nada começa antes de a frase acabar: metade de um pedido seria uma ida paga à toa.
   - **Sem resposta da IA** (`Unanswered`), segue por `byPage`, sem perguntar de novo, e `withoutClaude` avisa.
   - **Página aberta:** a pergunta de cada meio minuto (`?presente=1`), e a de quem volta à aba, traz a escolha.

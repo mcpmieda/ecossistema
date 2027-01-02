@@ -4862,5 +4862,13 @@ ordem era ele saber do contexto."
 - **Fica na página, em "Grátis + IA",** só o pedido que ela entende por inteiro, sem nada que aponte para a tela ou para a conversa ("ele",
   "essa", "a segunda", "também"), e em que não falta nada: abrir, mostrar, contar, rolar, e a nota e a reserva, que esperam o sim.
 - **Quando falta algo para fazer o que a IA mandou,** o motivo volta para ela com as opções, e ela procura no que já foi dito ou pergunta.
+- **Um robô só.** "Não é tudo um robô só? Tem que ser 1 só." Toda fala vai ao mesmo agente, com a conversa e a tela, também com a Nuvem
+  aberta; os arquivos são uma ferramenta dele (`files`). Pergunta se responde sem trocar de página: onde a folha está salva, e com que nome,
+  ele já sabe.
+- **"Atividade", "prova" e "trabalho" são duas coisas:** a folha que o aluno responde e a coluna onde a nota entra. Com assunto, título,
+  questões ou texto, é a folha; só com valor e dia, a coluna. Na dúvida, a folha, que não grava nota nenhuma.
+- **Não dá? Diz que não dá e oferece outra coisa,** sem mudar nada.
+- **Nenhuma conta de cabeça com nota.** Quanto falta, soma e média vêm prontos da página, e um número que não veio de lugar nenhum volta
+  uma vez para ser conferido antes de aparecer.
 - Completa as BN-DEC-213 e 226: vale nos dois jeitos da chave, e também quando a IA não responde. Substitui, na BN-DEC-200, "sem o título, o
   robô pergunta" pela página e, na BN-DEC-190, a leitura da atividade por palavras.
