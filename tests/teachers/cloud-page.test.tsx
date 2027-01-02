@@ -154,7 +154,6 @@ async function cloud(url: URL, options?: RequestInit): Promise<unknown> {
   if (has('robo')) {
     asked.push(body as CloudAskV1);
     const said = orders.shift();
-    if (said === null) return { state: 'away' };
     const more = mayGoOn && orders.length > 0;
     return { state: 'read', orders: said, more, isWhole: true, cost: 2000 };
   }
@@ -183,7 +182,12 @@ globalThis.fetch = vi.fn(async (address: RequestInfo | URL, options?: RequestIni
     return new Response(bytes.some(Boolean) ? bytes : content);
   }
   if (!url.pathname.includes('/teachers-portal')) return new Response(null, { status: 404 });
-  if (claude && url.search.includes('pedido')) return Response.json(claude);
+  // The robot is one: what the page does not know alone, Claude says that is of the files.
+  if (url.search.includes('pedido')) {
+    const { text } = JSON.parse(String(options!.body)) as { text: string };
+    return Response.json(claude ?? claudeSays({ do: 'files', wish: text }));
+  }
+  if (url.search.includes('passo')) return Response.json({ state: 'away' });
   return Response.json(url.search.includes('faltas') ? {} : invented());
 });
 const textOf = (body: Blob) =>
@@ -891,13 +895,13 @@ it('with only Claude to understand what is asked, does nothing of the files by i
   expect(asked.map(({ text }) => text)).toEqual(['abre os recados']);
   expect(document.querySelector('.nv-viewer')).toBeNull();
   // Without an answer, it is done as before, and that is said.
-  orders.push(null!);
+  claude = { state: 'away' };
   await say('exclui a lista');
   await screen.findByText(/^A IA não respondeu agora\. Fiz só o que a página entende sozinha\./u);
   await waitFor(() => expect(names()).not.toContain('Lista.docx'));
   await say('desfaz');
   await waitFor(() => expect(names()).toContain('Lista.docx'));
-  expect(asked).toHaveLength(2);
+  expect(asked).toHaveLength(1);
 });
 
 it('comes to the files from any other page', async () => {
@@ -906,7 +910,6 @@ it('comes to the files from any other page', async () => {
   });
   await waitFor(() => expect(document.querySelector('.nv')).toBeNull());
   // It is in another folder, and only one has that name.
-  claude = claudeSays({ do: 'files', wish: 'abre a prova do 7A' });
   await say('abre o arquivo prova do 7A');
   await screen.findByRole('dialog', { name: 'Prova do 7A.docx' });
   expect(location.hash).toBe('#nuvem');

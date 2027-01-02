@@ -18,7 +18,7 @@ import { lendHand } from '../../src/teachers/cloud/robot/hand';
 import { useAssistant } from '../../src/teachers/home/assistant';
 import { useLesson } from '../../src/teachers/home/lesson/use-lesson';
 import { useNotebook } from '../../src/teachers/home/notebook';
-import { classTerm, SCHOOL } from '../../src/teachers/school';
+import { classTerm, SCHOOL, understoodBy } from '../../src/teachers/school';
 import { subjectName } from '../../src/teachers/subjects';
 import { NUVEM } from '../support/nuvem-v1';
 
@@ -429,9 +429,41 @@ describe('what the robot writes for a lesson', () => {
     await ask('faz a primeira atividade', ACTIVITY);
     expect(asked[0]!.sheet).toEqual([]);
     await ask('aquilo na folha ficou muito fácil pra eles', writes());
-    expect(told.at(-1)!.now).toContain('Há uma folha com o que você escreveu para a aula.');
+    expect(told.at(-1)!.now.join(' ')).toContain(
+      'Há uma folha com o que você escreveu para a aula',
+    );
     expect(asked[1]!.sheet).toHaveLength(1);
   });
+  it.each(['both', 'claude'] as const)(
+    'is of the sheet all along, also where it is saved and what comes out of it: %s',
+    async (way) => {
+      understoodBy(way);
+      questions = 3;
+      const { ask, title, lesson } = robot('folha');
+      const text =
+        'bora montar uma atividade sobre os vulcões da Itália pro sexto ano, o nome é Os Vulcões';
+      await ask(text, writes({ of: 'activity', title: 'Os Vulcões' }));
+      const file = `${PLACE}/Os Vulcões.docx`;
+      await ask('a 2 ficou moleza', writes());
+      expect(asked.map((one) => one.text)).toEqual([text, 'a 2 ficou moleza']);
+      await ask('ela já tá guardada na nuvem?', { do: 'say', line: 'Está, em I TRIMESTRE.' });
+      expect(told.at(-1)!.now.join(' ')).toContain(
+        `“Os Vulcões”, com ${lesson().sheet.length - 1} questões. Está salva na Nuvem, em ATIVIDADES ${SCHOOL.year} › I TRIMESTRE, no arquivo “Os Vulcões.docx”`,
+      );
+      const before = lesson().sheet;
+      await ask('tira a última', dictated([], { drop: [before.length] }));
+      expect(lesson().sheet).toEqual(before.slice(0, -1));
+      await ask('não, volta ela', { do: 'undo' });
+      expect(lesson().sheet).toEqual(before);
+      expect([title(), NUVEM.all(), location.hash, went]).toEqual([
+        'Os Vulcões',
+        [file],
+        '#folha',
+        [],
+      ]);
+      understoodBy('both');
+    },
+  );
   it('tells Claude which page it is', async () => {
     meant = { do: 'say', line: 'Oi.' };
     const { ask } = robot('folha');

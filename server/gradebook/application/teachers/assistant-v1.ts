@@ -117,6 +117,7 @@ export const assistantStepSchemaV1 = z
       .max(20),
     touch: z.array(text(4000)).max(60),
     seen: z.array(text(4000)).max(20),
+    unread: z.array(text(20)).max(20).optional(),
   })
   .strict() satisfies z.ZodType<AssistantStepV1>;
 
@@ -353,7 +354,11 @@ export function isOfWhoWasSaidV1(
   const names = new Set(all.map((refs) => refs.join()));
   /** Of a name that is not of one alone. */
   const doubtful = new Set(all.filter(({ length }) => length > 1).flat());
-  const about = now.code ?? before.flatMap((one) => one.code ?? []).at(-1) ?? code;
+  /** Of the class that was said now or, with none, of the one in sight or the last that was talked about: which of them, the
+   * card shows before the yes. */
+  const last = before.flatMap((one) => one.code ?? []).at(-1);
+  const about = now.code ? [now.code] : [code, last];
+  const isOfOne = new Set(marks.map(({ who }) => who.split(':')[0])).size <= 1;
   const numbers = numbersIn(now.digits);
   /** "A 9", "do 9", "número 9": without it the nine may be the grade, and not who has it. */
   const isCalled = (number: string) => {
@@ -370,7 +375,7 @@ export function isOfWhoWasSaidV1(
       if (value === 'tirar') return true;
       if (names.has(refsIn(who).join())) return true;
       const [, of, number] = /^(\w+):(\d+)$/u.exec(who) ?? [];
-      if (number === undefined || of !== about) return false;
+      if (number === undefined || !isOfOne || !about.includes(of)) return false;
       return isCalled(number) || (numbers.has(number) && !doubtful.has(who));
     })
   );
@@ -478,6 +483,8 @@ const asSpeltV1 = (action: AssistantActionV1, spelt: ThreadV1['spelt']): Assista
 /** The page does not take an answer that sends the teacher to do it. */
 const SENT =
   'Aviso da página: o professor não quer fazer com a mão, nem dizer de outro jeito. Faça você, com as ferramentas. Se não há como, diga o que dá para fazer, sem mandar tocar.';
+const unreadV1 = (numbers: readonly string[]) =>
+  `Aviso da página: a resposta ainda não foi mostrada, porque isto não está em nada que você leu nem no que ele disse: ${numbers.join('; ')}. Não faça conta de cabeça com nota: quanto falta, soma, média e porcentagem vêm prontos de study ou da ferramenta que calcula. Confira e responda de novo, sem falar deste aviso. Se estava certo (contou o que está na tela, dividiu o valor da prova), repita a resposta.`;
 const screenV1 = (
   { touch, seen }: Pick<AssistantRequestV1, 'touch' | 'seen'>,
   mask: (text: string) => string,
@@ -660,7 +667,7 @@ export async function stepAssistantV1(
   apiKey: string | undefined,
   person: PortalPersonV1,
   of: string,
-  { thread: sealed, came, ...screen }: AssistantStepV1,
+  { thread: sealed, came, unread = [], ...screen }: AssistantStepV1,
   secret?: string,
 ): Promise<AssistantAnswerV1> {
   if (!apiKey) return { state: 'off' };
@@ -678,7 +685,7 @@ export async function stepAssistantV1(
     role: 'user',
     content: [
       ...results,
-      ...(isSent ? [{ type: 'text' as const, text: SENT }] : []),
+      ...(isSent ? [{ type: 'text' as const, text: unread.length ? unreadV1(unread) : SENT }] : []),
       ...(screen.touch.length + screen.seen.length
         ? [{ type: 'text' as const, text: `${SCREEN}:\n${screenV1(screen, mask)}` }]
         : []),

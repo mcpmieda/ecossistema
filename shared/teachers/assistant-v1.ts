@@ -270,6 +270,8 @@ export type AssistantStepV1 = {
   /** What there is to be touched now, and the sheet; none when they are as they were. */
   touch: readonly string[];
   seen: readonly string[];
+  /** Numbers of its answer that are in nothing it was told: it is not taken before they are looked at again. */
+  unread?: readonly string[];
 };
 /** One of its tools, called. Once an action that `ends` is done, and the page saw that it is, so is the request. */
 /** The `line` is what to say of it then, in the place of what the page would. */

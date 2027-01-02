@@ -259,6 +259,33 @@ it.each(['both', 'claude'] as const)(
     expect(balloon()).not.toMatch(/\?/u);
   },
 );
+it('begins the sheet, and not the column of a grade, and leaves the card that was a mistake', async () => {
+  open('hoje');
+  const text = 'bora montar uma atividade sobre vulcões pro sexto ano, o nome é Os Vulcões';
+  const sheet = writes({ of: 'activity', title: 'Os Vulcões', wish: text });
+  questions = 3;
+  // With neither how much it is worth nor its day, it is told back before any card is there.
+  await say(text, does({ ...ACTIVITY, name: 'Os Vulcões' }), does(sheet));
+  expect(screen.queryByRole('dialog', { name: 'Nova atividade' })).toBeNull();
+  expect([title(), pieces().length]).toEqual(['Os Vulcões', 3]);
+  cleanup();
+  localStorage.clear();
+  open('hoje');
+  await say(text, does({ ...ACTIVITY, name: 'Os Vulcões', max: 2 }));
+  expect(screen.getByRole('dialog', { name: 'Nova atividade' })).toBeTruthy();
+  await say('a 2 ficou moleza', all({ do: 'drop' }, sheet));
+  expect(screen.queryByRole('dialog', { name: 'Nova atividade' })).toBeNull();
+  expect([title(), pieces().length, sent]).toEqual(['Os Vulcões', 3, []]);
+});
+it('takes no number of a grade that was counted by heart', async () => {
+  open('notas');
+  await say(
+    'quanto a 5 precisa pra passar?',
+    tells('Faltam 999 pontos.'),
+    tells('Faltam 7 pontos.'),
+  );
+  expect(balloon()).toMatch(/^Faltam 7 pontos/u);
+});
 it('has the titles of the school when none was said, and it is Claude who asks', async () => {
   open('notas');
   const ask = { do: 'ask', line: 'É a prova ou a atividade?', choices: ['A prova', 'A atividade'] };

@@ -129,7 +129,7 @@ type Asks = {
   isInstead?: boolean;
   signal?: AbortSignal;
   onStep?: Tools['onStep'];
-  isForClaude?: boolean;
+  by: 'page' | 'claude';
 };
 /** Why there is nothing to do. */
 type Unplanned = Pick<FilesAnswer, 'line' | 'cost' | 'unanswered'>;
@@ -305,7 +305,7 @@ export function useFilesRobot(files: Files): void {
           expect: (next) => {
             expected = next;
           },
-          choose: (label) => take(label, { isSpoken: false }),
+          choose: (label) => take(label, { isSpoken: false, by: 'claude' }),
           opensToEdit,
           arrives: (trail) => {
             there = trail;
@@ -482,8 +482,9 @@ export function useFilesRobot(files: Files): void {
     async function planOf(
       text: string,
       isSpoken: boolean,
-      { onStep, isForClaude }: Pick<Asks, 'onStep' | 'isForClaude'>,
-    ): Promise<(Round & Pick<Plan, 'by' | 'read'>) | Unplanned> {
+      { onStep, by }: Pick<Asks, 'onStep' | 'by'>,
+    ): Promise<(Round & Pick<Plan, 'by' | 'read'>) | Unplanned | null> {
+      const isForClaude = by === 'claude';
       const isWaited = isForClaude ? null : expected;
       expected = null;
       if (isForClaude) offered = [];
@@ -498,6 +499,7 @@ export function useFilesRobot(files: Files): void {
       const sought = await inOtherFolders(text).catch(() => null);
       if (sought?.n && !isForClaude)
         return byPage({ order: { do: 'open', n: sought.n }, seen: sought.found });
+      if (!isForClaude) return null;
       return planOfClaude(asked(text, isSpoken), seen, sought?.found.things ?? []);
     }
     /** `found` has that name in some other folder: which of them it is, Claude says. They go along, after what is on the
@@ -536,16 +538,16 @@ export function useFilesRobot(files: Files): void {
 
     async function take(
       text: string,
-      { isSpoken, isInstead, signal, onStep, isForClaude = false }: Asks,
+      { isSpoken, isInstead, signal, onStep, by: whose }: Asks,
     ): Promise<FilesAnswer | null> {
       const { open } = now.current;
       open?.holds(true);
       try {
         if (isInstead) await goBack(began);
         began = Date.now();
-        if (!isForClaude) await putRight(text);
-        const plan = await planOf(text, isSpoken, { onStep, isForClaude });
-        if (signal?.aborted) return null;
+        if (whose === 'page') await putRight(text);
+        const plan = await planOf(text, isSpoken, { onStep, by: whose });
+        if (!plan || signal?.aborted) return null;
         if ('line' in plan) return { ...plan, isFailed: true, by: 'claude' };
         const { queue, more, by, cost, read } = plan;
         if (queue.some(({ order }) => order.do === 'other')) return null;

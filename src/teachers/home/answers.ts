@@ -105,7 +105,7 @@ export type Known = {
   /** The robot answers out loud. */
   isAloud?: boolean;
   /** There is a sheet with what was written for a lesson. */
-  hasSheet?: boolean;
+  sheet?: string;
   /** How the class in sight sits now, also before the school has it. */
   seating?: Arrangement;
   /** How the year ended, once somebody asks and it is read; null when it could not be. */
